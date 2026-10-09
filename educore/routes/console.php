@@ -2,6 +2,7 @@
 
 use App\Console\Commands\AcademicRollover;
 use App\Console\Commands\BackupDatabase;
+use App\Console\Commands\CheckEduCoreDeployment;
 use App\Console\Commands\ExportCanonicalMigration;
 use App\Console\Commands\IngestDataMigration;
 use App\Console\Commands\ImportAcademicRepositoryDirectory;
@@ -32,6 +33,7 @@ app(ConsoleKernel::class)->registerCommand(app(InspectAcademicCycle::class));
 app(ConsoleKernel::class)->registerCommand(app(AcademicRollover::class));
 app(ConsoleKernel::class)->registerCommand(app(RepairAcademicCurrentState::class));
 app(ConsoleKernel::class)->registerCommand(app(BackupDatabase::class));
+app(ConsoleKernel::class)->registerCommand(app(CheckEduCoreDeployment::class));
 app(ConsoleKernel::class)->registerCommand(app(SendSubscriptionRenewalReminders::class));
 app(ConsoleKernel::class)->registerCommand(app(SendFeeDefaulterReminders::class));
 app(ConsoleKernel::class)->registerCommand(app(MailHealthCheck::class));
