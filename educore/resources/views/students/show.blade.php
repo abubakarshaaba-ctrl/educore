@@ -116,7 +116,7 @@
                 </div>
             </div>
             <div class="profile-meta">
-                <div class="meta-row"><span class="meta-key">Class</span><span class="meta-val">{{ optional($student->currentClassArm)->classLevel->name }} {{ optional($student->currentClassArm)->name ?? '—' }}</span></div>
+                <div class="meta-row"><span class="meta-key">Class</span><span class="meta-val">{{ $student->currentClassArm?->classLevel?->name ?? '—' }} {{ optional($student->currentClassArm)->name ?? '—' }}</span></div>
                 <div class="meta-row"><span class="meta-key">Gender</span><span class="meta-val">{{ ucfirst($student->gender ?? '—') }}</span></div>
                 <div class="meta-row"><span class="meta-key">Date of Birth</span><span class="meta-val">{{ optional($student->date_of_birth)->format('d M Y') ?? '—' }}</span></div>
                 <div class="meta-row"><span class="meta-key">Admitted</span><span class="meta-val">{{ optional($student->admission_date)->format('d M Y') ?? '—' }}</span></div>

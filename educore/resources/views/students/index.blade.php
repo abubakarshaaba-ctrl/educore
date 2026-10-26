@@ -213,7 +213,7 @@
                 <option value="">All Classes</option>
                 @foreach($classArms as $arm)
                     <option value="{{ $arm->id }}" {{ request('class_arm_id') == $arm->id ? 'selected' : '' }}>
-                        {{ $arm->classLevel->name }} {{ $arm->name }}
+                        {{ $arm->classLevel?->name ?? '—' }} {{ $arm->name }}
                     </option>
                 @endforeach
             </select>
@@ -276,7 +276,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td>{{ optional($student->currentClassArm)->classLevel->name }} {{ optional($student->currentClassArm)->name ?? '—' }}</td>
+                            <td>{{ $student->currentClassArm?->classLevel?->name ?? '—' }} {{ optional($student->currentClassArm)->name ?? '—' }}</td>
                             <td>{{ ucfirst($student->gender ?? '—') }}</td>
                             <td>{{ optional($student->admission_date)->format('d M Y') ?? '—' }}</td>
                             <td>
