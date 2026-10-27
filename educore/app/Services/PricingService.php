@@ -91,6 +91,19 @@ class PricingService
         return max(0, self::capacityFor($tenant) - self::activeStudentCount($tenant->id));
     }
 
+
+    /** Whether current enrollment needs payment rather than free or paid coverage. */
+    public static function subscriptionPaymentRequired(Tenant $tenant, int $studentCount): bool
+    {
+        if (self::isFree($studentCount)) {
+            return false;
+        }
+
+        return $studentCount > self::capacityFor($tenant)
+            || !$tenant->subscription_expires_at
+            || $tenant->subscription_expires_at->isPast();
+    }
+
     /** All published tiers, for display on pricing/marketing pages. */
     public static function tiers(): array
     {
