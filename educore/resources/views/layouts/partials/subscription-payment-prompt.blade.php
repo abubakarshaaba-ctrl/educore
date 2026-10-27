@@ -10,10 +10,11 @@
 @if($showSubscriptionPaymentPrompt)
     <div class="tenant-access-banner" role="alert" aria-label="Subscription payment required">
         <div>
-            <strong>Your school has exceeded the {{ \App\Services\PricingService::FREE_THRESHOLD }}-student free limit.</strong>
-            <p>You have {{ number_format($billingPromptCount) }} active students. Review your enrollment and pay for subscription coverage in Subscription &amp; Billing.</p>
+            <strong>Review your school's student capacity and subscription.</strong>
+            <p>You have {{ number_format($billingPromptCount) }} active students and capacity for {{ number_format(\App\Services\PricingService::capacityFor($billingPromptTenant)) }}. If you have reached this limit, pay for additional capacity before enrolling more students. Renew any expired subscription in Subscription &amp; Billing.</p>
             <p>The current rate is &#8358;{{ number_format(\App\Services\PricingService::PAID_RATE) }} per student per term, charged for all active students once enrollment exceeds the free limit.</p>
         </div>
         <a href="{{ route('billing.subscription') }}">Review &amp; Pay</a>
     </div>
 @endif
+

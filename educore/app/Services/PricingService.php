@@ -92,15 +92,18 @@ class PricingService
     }
 
 
-    /** Whether current enrollment needs payment rather than free or paid coverage. */
+    /** Prompt at capacity so schools can pay for room before the next admission. */
     public static function subscriptionPaymentRequired(Tenant $tenant, int $studentCount): bool
     {
+        if ($studentCount >= self::capacityFor($tenant)) {
+            return true;
+        }
+
         if (self::isFree($studentCount)) {
             return false;
         }
 
-        return $studentCount > self::capacityFor($tenant)
-            || !$tenant->subscription_expires_at
+        return !$tenant->subscription_expires_at
             || $tenant->subscription_expires_at->isPast();
     }
 
@@ -113,3 +116,4 @@ class PricingService
         ];
     }
 }
+

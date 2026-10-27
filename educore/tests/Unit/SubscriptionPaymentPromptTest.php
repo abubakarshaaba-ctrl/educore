@@ -12,13 +12,14 @@ class SubscriptionPaymentPromptTest extends TestCase
     public function test_free_schools_do_not_require_payment(): void
     {
         $tenant = $this->tenant(null, null);
-        foreach ([0, 49, 50] as $count) {
+        foreach ([0, 49] as $count) {
             self::assertFalse(PricingService::subscriptionPaymentRequired($tenant, $count));
         }
     }
 
     public function test_fifty_first_student_requires_payment_without_paid_coverage(): void
     {
+        self::assertTrue(PricingService::subscriptionPaymentRequired($this->tenant(null, null), 50));
         self::assertTrue(PricingService::subscriptionPaymentRequired($this->tenant(null, null), 51));
         self::assertTrue(PricingService::subscriptionPaymentRequired($this->tenant(50, CarbonImmutable::tomorrow()), 51));
     }
@@ -29,12 +30,17 @@ class SubscriptionPaymentPromptTest extends TestCase
         self::assertTrue(PricingService::subscriptionPaymentRequired($this->tenant(100, CarbonImmutable::yesterday()), 51));
     }
 
-    public function test_current_paid_coverage_hides_the_prompt_until_capacity_is_exceeded(): void
+    public function test_prompt_appears_at_each_paid_capacity_and_clears_after_an_increase(): void
     {
         $tenant = $this->tenant(100, CarbonImmutable::tomorrow());
         self::assertFalse(PricingService::subscriptionPaymentRequired($tenant, 51));
-        self::assertFalse(PricingService::subscriptionPaymentRequired($tenant, 100));
+        self::assertFalse(PricingService::subscriptionPaymentRequired($tenant, 99));
+        self::assertTrue(PricingService::subscriptionPaymentRequired($tenant, 100));
         self::assertTrue(PricingService::subscriptionPaymentRequired($tenant, 101));
+        $higherCapacity = $this->tenant(150, CarbonImmutable::tomorrow());
+        self::assertFalse(PricingService::subscriptionPaymentRequired($higherCapacity, 100));
+        self::assertFalse(PricingService::subscriptionPaymentRequired($higherCapacity, 149));
+        self::assertTrue(PricingService::subscriptionPaymentRequired($higherCapacity, 150));
     }
 
     private function tenant(?int $capacity, ?CarbonImmutable $expiry): Tenant
@@ -50,3 +56,4 @@ class SubscriptionPaymentPromptTest extends TestCase
         return $tenant;
     }
 }
+
