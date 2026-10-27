@@ -159,6 +159,9 @@ class StudentBulkUploadController extends Controller
             }
 
             DB::commit();
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return back()->withErrors($e->errors());
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->withErrors(['file' => 'Import failed: ' . $e->getMessage()]);

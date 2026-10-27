@@ -83,6 +83,48 @@ class Student extends BaseTenantModel
         ];
     }
 
+
+    /**
+     * Serialize enrollment increases against the school's confirmed capacity.
+     * Covers web/mobile admissions, imports, reactivation and restored records.
+     */
+    public function save(array $options = [])
+    {
+        if (empty($this->tenant_id)) {
+            $this->tenant_id = \Illuminate\Support\Facades\Auth::user()?->tenant_id
+                ?? \App\Models\Scopes\TenantContext::get();
+        }
+
+        return $this->getConnection()->transaction(function () use ($options) {
+            $tenant = Tenant::query()->lockForUpdate()->findOrFail($this->tenant_id);
+            $stored = $this->exists
+                ? static::withoutGlobalScopes()->whereKey($this->getKey())->first()
+                : null;
+            $status = $this->status ?? $stored?->status ?? self::STATUS_ACTIVE;
+            $willBeActive = $status === self::STATUS_ACTIVE && !$this->deleted_at;
+            $alreadyActive = $stored && !$stored->deleted_at
+                && $stored->status === self::STATUS_ACTIVE
+                && (int) $stored->tenant_id === (int) $this->tenant_id;
+
+            if ($willBeActive && !$alreadyActive) {
+                // A locking read sees current rows even inside an older MySQL
+                // repeatable-read transaction started by an import or lifecycle flow.
+                $current = static::withoutTenantScope()
+                    ->where('tenant_id', $tenant->id)
+                    ->where('status', self::STATUS_ACTIVE)
+                    ->lockForUpdate()->get(['id'])->count();
+                $capacity = \App\Services\PricingService::capacityFor($tenant);
+                if ($current >= $capacity) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'limit' => "Your school has reached its capacity of {$capacity} active students. Additional capacity stays blocked until payment is confirmed in Subscription & Billing.",
+                    ]);
+                }
+            }
+
+            return parent::save($options);
+        });
+    }
+
     // ---------------------------------------------------------------
     // Relationships
     // ---------------------------------------------------------------
@@ -353,3 +395,4 @@ class Student extends BaseTenantModel
 
 
 }
+
