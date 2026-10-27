@@ -145,7 +145,11 @@ class PlatformController extends Controller
                 Tenant::STATUS_SUSPENDED,
                 Tenant::STATUS_SUBSCRIPTION_EXPIRED,
             ])],
-            'students_capacity' => ['sometimes', 'integer', 'min:' . PricingService::FREE_THRESHOLD, 'max:1000000'],
+            'students_capacity' => ['sometimes', 'integer', 'min:' . PricingService::FREE_THRESHOLD, function ($attribute, $value, $fail) use ($tenant) {
+                if ((int) $value > PricingService::capacityFor($tenant)) {
+                    $fail('Additional capacity is activated only after payment is confirmed. Confirm the subscription invoice payment instead.');
+                }
+            }],
             'subscription_expires_at' => ['sometimes', 'nullable', 'date'],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
@@ -325,3 +329,4 @@ class PlatformController extends Controller
         return ['id'=>$agent->id,'name'=>$agent->name,'email'=>$agent->email,'phone'=>$agent->phone,'state'=>$agent->state,'commission_rate'=>(float)$agent->commission_rate,'referral_code'=>$agent->referral_code,'active'=>(bool)$agent->is_active,'referrals'=>$agent->referrals_count??$agent->referrals()->count(),'earned'=>(float)$agent->total_earned,'paid'=>(float)$agent->total_paid];
     }
 }
+
