@@ -91,6 +91,22 @@ class PricingService
         return max(0, self::capacityFor($tenant) - self::activeStudentCount($tenant->id));
     }
 
+
+    /** Prompt at capacity so schools can pay for room before the next admission. */
+    public static function subscriptionPaymentRequired(Tenant $tenant, int $studentCount): bool
+    {
+        if ($studentCount >= self::capacityFor($tenant)) {
+            return true;
+        }
+
+        if (self::isFree($studentCount)) {
+            return false;
+        }
+
+        return !$tenant->subscription_expires_at
+            || $tenant->subscription_expires_at->isPast();
+    }
+
     /** All published tiers, for display on pricing/marketing pages. */
     public static function tiers(): array
     {
@@ -100,3 +116,4 @@ class PricingService
         ];
     }
 }
+

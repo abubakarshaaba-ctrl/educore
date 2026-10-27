@@ -650,6 +650,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     </header>
 
     <div class="page-content">
+        @include('layouts.partials.subscription-payment-prompt')
         @if(isset($tenantAccessDecision) && $tenantAccessDecision->isWarning() && $tenantAccessDecision->state !== 'trial')
             <div class="tenant-access-banner">
                 <strong>{{ $tenantAccessDecision->title() }}</strong>
