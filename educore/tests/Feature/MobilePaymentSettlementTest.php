@@ -17,42 +17,29 @@ class MobilePaymentSettlementTest extends TestCase
     {
         parent::setUp();
         $this->rebuildPaymentSchema();
+        $migration = require base_path('database/migrations/2026_11_02_000001_unify_subscription_billing.php');
+        $migration->up();
     }
 
-    public function test_verified_subscription_payment_extends_expiry_and_capacity_once(): void
+    public function test_confirmed_top_up_changes_capacity_once_without_extending_expiry(): void
     {
-        $tenantId = DB::table('tenants')->insertGetId([
-            'name' => 'Payment School',
-            'slug' => 'payment-school',
-            'status' => 'active',
-            'subscription_expires_at' => now()->addDays(10)->toDateString(),
-            'students_capacity' => 60,
-            'created_at' => now(),
-            'updated_at' => now(),
+        $tenantId = $this->tenantFixture();
+        DB::table('subscription_periods')->insert([
+            'tenant_id'=>$tenantId,'starts_at'=>now()->subDays(56)->startOfDay(),'ends_at'=>now()->addDays(56)->startOfDay(),
+            'capacity'=>60,'billing_cycle'=>'termly','legacy'=>false,'created_at'=>now(),'updated_at'=>now(),
         ]);
-        $invoiceId = DB::table('platform_invoices')->insertGetId([
-            'tenant_id' => $tenantId,
-            'invoice_number' => 'INV-TEST-1',
-            'amount' => 25000,
-            'student_count' => 120,
-            'billing_cycle' => 'termly',
-            'status' => 'pending',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $service = app(SubscriptionPaymentService::class);
-        $first = $service->settle($invoiceId, 'SUB-TEST-1', 'paystack_online');
-        $firstExpiry = $first->subscription_expires_at?->toDateString();
-
-        $this->assertSame('paid', DB::table('platform_invoices')->where('id', $invoiceId)->value('status'));
-        $this->assertSame(120, (int) DB::table('tenants')->where('id', $tenantId)->value('students_capacity'));
-        $this->assertSame(1, DB::table('platform_payments')->where('reference', 'SUB-TEST-1')->count());
-
-        $second = $service->settle($invoiceId, 'SUB-TEST-1', 'paystack_online');
-
-        $this->assertSame(1, DB::table('platform_payments')->where('reference', 'SUB-TEST-1')->count());
-        $this->assertSame($firstExpiry, $second->subscription_expires_at?->toDateString());
+        $tenant = \App\Models\Tenant::findOrFail($tenantId);
+        $accounts=app(\App\Services\Billing\BillingAccountService::class);
+        $billing=app(\App\Services\Billing\SubscriptionBillingService::class);
+        $before=$accounts->current($tenant)->ends_at;
+        $invoice=$billing->createInvoice($tenant,'top_up','termly',120,(string)\Illuminate\Support\Str::uuid());
+        $attempt=$billing->submitTransfer($invoice->id,'SUB-TEST-1');
+        $billing->confirmTransfer($attempt->id,9,'SUB-TEST-1','Verified exact funds against original bank receipt.');
+        $billing->confirmTransfer($attempt->id,9,'SUB-TEST-1','Verified exact funds against original bank receipt.');
+        $this->assertSame('paid', DB::table('platform_invoices')->where('id',$invoice->id)->value('status'));
+        $this->assertSame(120, $accounts->summary($tenant)['students_capacity']);
+        $this->assertSame($before,$accounts->current($tenant)->ends_at);
+        $this->assertSame(1,DB::table('platform_payments')->count());
     }
 
     public function test_verified_school_fee_payment_updates_invoice_and_creates_one_ledger_record(): void
@@ -170,10 +157,10 @@ class MobilePaymentSettlementTest extends TestCase
         $this->assertStringContainsString("subscription/invoices/{invoice}/bank-transfer", $routes);
         $this->assertStringContainsString("Route::get('fees/children/{student}'", $routes);
         $this->assertStringContainsString("Route::get('fees/payments'", $routes);
-        $this->assertStringContainsString('Only the school administrator can manage subscription payments', $controller);
+        $this->assertStringContainsString('SubscriptionBillingController::class', $controller);
         $this->assertStringContainsString('This child is not linked to your parent account', $controller);
         $this->assertStringNotContainsString('paid=true', $controller);
-        $this->assertStringContainsString('verifyPlatformPayment', $controller);
+        $this->assertStringNotContainsString('private function verifyPlatformPayment', $controller);
         $this->assertStringContainsString('verifyTenantPayment', $controller);
     }
 
@@ -204,7 +191,7 @@ class MobilePaymentSettlementTest extends TestCase
     private function rebuildPaymentSchema(): void
     {
         Schema::disableForeignKeyConstraints();
-        foreach (['payment_transactions', 'online_payment_logs', 'invoices', 'students', 'platform_payments', 'platform_invoices', 'users', 'tenants'] as $table) {
+        foreach (['subscription_billing_outbox','subscription_entitlement_events','subscription_payment_attempts','subscription_periods','payment_transactions', 'online_payment_logs', 'invoices', 'students', 'platform_payments', 'platform_invoices', 'users', 'tenants'] as $table) {
             Schema::dropIfExists($table);
         }
         Schema::enableForeignKeyConstraints();
@@ -253,6 +240,7 @@ class MobilePaymentSettlementTest extends TestCase
             $table->string('currency')->nullable();
             $table->string('status')->nullable();
             $table->string('payment_method')->nullable();
+            $table->unsignedBigInteger('confirmed_by')->nullable();
             $table->text('description')->nullable();
             $table->timestamp('paid_at')->nullable();
             $table->timestamps();
@@ -262,6 +250,8 @@ class MobilePaymentSettlementTest extends TestCase
             $table->unsignedBigInteger('tenant_id');
             $table->string('first_name')->nullable();
             $table->string('last_name')->nullable();
+            $table->string('status')->default('active');
+            $table->softDeletes();
             $table->timestamps();
         });
         Schema::create('invoices', function (Blueprint $table) {
@@ -309,3 +299,4 @@ class MobilePaymentSettlementTest extends TestCase
         });
     }
 }
+

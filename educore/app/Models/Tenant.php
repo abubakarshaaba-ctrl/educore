@@ -134,34 +134,19 @@ class Tenant extends Model
 
     public function isExpired(): bool
     {
-        if ($this->status === self::STATUS_SUBSCRIPTION_EXPIRED) {
-            return true;
-        }
-
-        if (\App\Services\PricingService::isFree(\App\Services\PricingService::activeStudentCount($this->id))) {
-            return false;
-        }
-
-        return $this->subscription_expires_at && $this->subscription_expires_at->isPast();
+        return app(\App\Services\TenantAccessService::class)->applicationAccess($this)->isDenied();
     }
 
     public function isExpiringSoon(int $days = 14): bool
     {
-        if (!$this->subscription_expires_at || $this->isExpired()) {
-            return false;
-        }
-
-        if (\App\Services\PricingService::isFree(\App\Services\PricingService::activeStudentCount($this->id))) {
-            return false;
-        }
-
-        return $this->subscription_expires_at->isFuture()
-            && $this->subscription_expires_at->lessThanOrEqualTo(now()->addDays($days));
+        $accounts = app(\App\Services\Billing\BillingAccountService::class);
+        $period = $accounts->summary($this)['period'];
+        return $period && \Carbon\CarbonImmutable::parse($period->ends_at)->lessThanOrEqualTo(now()->addDays($days));
     }
 
     public function isPublicPortalAvailable(): bool
     {
-        return $this->isActive() && !$this->isExpired();
+        return app(\App\Services\TenantAccessService::class)->applicationAccess($this)->allowed;
     }
 
     public static function normalizeSlug(?string $slug): string
@@ -194,12 +179,9 @@ class Tenant extends Model
 
     public function scopePubliclyAccessible(Builder $query): Builder
     {
-        return $query
-            ->where('status', self::STATUS_ACTIVE)
-            ->where(function (Builder $expiry) {
-                $expiry->whereNull('subscription_expires_at')
-                    ->orWhereDate('subscription_expires_at', '>=', now()->toDateString());
-            });
+        $ids = static::query()->whereIn('status', [self::STATUS_ACTIVE, self::STATUS_SUBSCRIPTION_EXPIRED])->get()
+            ->filter(fn ($tenant) => app(\App\Services\TenantAccessService::class)->applicationAccess($tenant)->allowed)->modelKeys();
+        return $query->whereIn('id', $ids);
     }
 
     public function getCurrentSessionAttribute()
@@ -207,3 +189,4 @@ class Tenant extends Model
         return $this->academicSessions()->where('is_current', true)->first();
     }
 }
+

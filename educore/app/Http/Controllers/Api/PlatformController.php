@@ -27,7 +27,7 @@ class PlatformController extends Controller
         $this->guard($request);
 
         $payments = Schema::hasTable('platform_payments')
-            ? DB::table('platform_payments')->where('status', 'confirmed')
+            ? DB::table('platform_payments')->whereNull('platform_payments.reversed_at')->where('status', 'confirmed')
             : null;
         $recentTenants = Tenant::withCount(['users', 'students'])->latest()->limit(8)->get()
             ->map(fn (Tenant $tenant) => $this->tenantData($tenant));
@@ -39,8 +39,8 @@ class PlatformController extends Controller
                 'active_schools' => Tenant::where('status', Tenant::STATUS_ACTIVE)->count(),
                 'students' => Student::withoutTenantScope()->count(),
                 'platform_users' => User::whereNotNull('tenant_id')->count(),
-                'monthly_revenue' => $payments ? (float) (clone $payments)->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)->sum('amount') : 0,
-                'total_revenue' => $payments ? (float) (clone $payments)->sum('amount') : 0,
+                'monthly_revenue' => $payments ? (float) (clone $payments)->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')) : 0,
+                'total_revenue' => $payments ? (float) (clone $payments)->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')) : 0,
             ],
             'attention' => [
                 'pending' => Tenant::where('status', Tenant::STATUS_PENDING)->count(),
@@ -73,7 +73,7 @@ class PlatformController extends Controller
         if (!Schema::hasTable('platform_payments')) {
             return response()->json(['summary' => ['confirmed' => 0, 'pending' => 0, 'this_month' => 0], 'payments' => []]);
         }
-        $base = DB::table('platform_payments');
+        $base = DB::table('platform_payments')->whereNull('platform_payments.reversed_at');
         $payments = (clone $base)->join('tenants', 'tenants.id', '=', 'platform_payments.tenant_id')
             ->select('platform_payments.*', 'tenants.name as school_name')
             ->latest('platform_payments.created_at')->limit(50)->get()->map(fn ($payment) => [
@@ -89,9 +89,9 @@ class PlatformController extends Controller
 
         return response()->json([
             'summary' => [
-                'confirmed' => (float) (clone $base)->where('status', 'confirmed')->sum('amount'),
-                'pending' => (float) (clone $base)->where('status', 'pending')->sum('amount'),
-                'this_month' => (float) (clone $base)->where('status', 'confirmed')->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)->sum('amount'),
+                'confirmed' => (float) (clone $base)->where('status', 'confirmed')->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
+                'pending' => (float) (clone $base)->where('status', 'pending')->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
+                'this_month' => (float) (clone $base)->where('status', 'confirmed')->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
             ],
             'payments' => $payments,
         ]);
@@ -146,19 +146,18 @@ class PlatformController extends Controller
                 Tenant::STATUS_SUBSCRIPTION_EXPIRED,
             ])],
             'students_capacity' => ['sometimes', 'integer', 'min:' . PricingService::FREE_THRESHOLD, function ($attribute, $value, $fail) use ($tenant) {
-                if ((int) $value > PricingService::capacityFor($tenant)) {
+                if ((int) $value !== PricingService::capacityFor($tenant)) {
                     $fail('Additional capacity is activated only after payment is confirmed. Confirm the subscription invoice payment instead.');
                 }
             }],
-            'subscription_expires_at' => ['sometimes', 'nullable', 'date'],
+            'subscription_expires_at' => ['sometimes', 'nullable', 'date', function ($attribute, $value, $fail) use ($tenant) { if (($value ?: null) !== $tenant->subscription_expires_at?->toDateString()) $fail('Subscription dates are managed through verified billing periods.'); }],
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
         $reason = $data['reason'] ?? null;
         unset($data['reason']);
-        if (PricingService::isFree(PricingService::activeStudentCount($tenant->id))) {
-            $data['subscription_expires_at'] = null;
-        }
+        unset($data['students_capacity'], $data['subscription_expires_at']);
+
         $before = $tenant->only(array_keys($data));
 
         if (($data['status'] ?? null) === Tenant::STATUS_ACTIVE && $tenant->status !== Tenant::STATUS_ACTIVE) {
@@ -329,4 +328,5 @@ class PlatformController extends Controller
         return ['id'=>$agent->id,'name'=>$agent->name,'email'=>$agent->email,'phone'=>$agent->phone,'state'=>$agent->state,'commission_rate'=>(float)$agent->commission_rate,'referral_code'=>$agent->referral_code,'active'=>(bool)$agent->is_active,'referrals'=>$agent->referrals_count??$agent->referrals()->count(),'earned'=>(float)$agent->total_earned,'paid'=>(float)$agent->total_paid];
     }
 }
+
 

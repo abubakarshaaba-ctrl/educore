@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function (): void {
+            Route::group([], base_path('routes/subscription-billing.php'));
             Route::group([], base_path('routes/mail-health.php'));
             Route::group([], base_path('routes/system-health.php'));
             Route::group([], base_path('routes/audit-security.php'));
@@ -108,6 +109,8 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->validateCsrfTokens(except: ['webhooks/paystack', 'webhooks/subscriptions/*']);
+
         $middleware->trustProxies(
             at: '*',
             headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR
@@ -158,3 +161,4 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->withErrors(['login_id' => 'Your session expired. Please sign in again.']);
         });
     })->create();
+

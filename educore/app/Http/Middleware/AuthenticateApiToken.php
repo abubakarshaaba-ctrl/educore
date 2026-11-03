@@ -66,6 +66,17 @@ class AuthenticateApiToken
             ], 428);
         }
 
+        $billingExempt = $path === 'bootstrap' || $path === 'me' || $path === 'auth/logout'
+            || $path === 'profile/password' || str_starts_with($path, 'admin/subscription')
+            || str_starts_with($path, 'support') || $path === 'account-status';
+        if (!$user->isSuperAdmin() && $user->tenant && !$billingExempt) {
+            $decision = app(\App\Services\TenantAccessService::class)->applicationAccess($user->tenant);
+            if ($decision->isDenied()) return response()->json([
+                'message' => $decision->message, 'code' => 'subscription_required', 'state' => $decision->state,
+                'billing_url' => route('billing.subscription'),
+            ], 403);
+        }
+
         try {
             $allowed = $this->accessPolicy->allows($user, $request);
         } catch (Throwable $exception) {
@@ -118,3 +129,4 @@ class AuthenticateApiToken
         }
     }
 }
+

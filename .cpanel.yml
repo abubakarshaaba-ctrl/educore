@@ -6,6 +6,7 @@ deployment:
     #   vendor/ (composer-managed on server), and git/deploy metadata.
     # - index.php at the root is the custom main-domain router and is part
     #   of this repo — deploying it is intentional and safe.
+    - /bin/sh ./educore/tools/billing-deploy-preflight.sh
     - export DEPLOYPATH=/home/educoren/public_html
     - /usr/bin/rsync -a --delete-excluded
         --exclude='.git'
@@ -39,7 +40,7 @@ deployment:
     - /bin/rm -f $DEPLOYPATH/educore/bootstrap/cache/events.php
     - /bin/rm -rf $DEPLOYPATH/educore/storage/framework/cache/data
     # Run database migrations (safe no-op when nothing is pending)
-    - php $DEPLOYPATH/educore/artisan migrate --force || true
+    # Migrations already succeeded in preflight; never ignore a migration failure.
     # Belt and braces: also try artisan with the generic php binary
     - php $DEPLOYPATH/educore/artisan view:clear || true
     - php $DEPLOYPATH/educore/artisan route:clear || true

@@ -60,14 +60,8 @@ class PricingService
 
     public static function activeStudentCount(int $tenantId): int
     {
-        if (!Schema::hasTable((new Student)->getTable())) {
-            return 0;
-        }
-
-        return Student::withoutTenantScope()
-            ->where('tenant_id', $tenantId)
-            ->where('status', Student::STATUS_ACTIVE)
-            ->count();
+        $tenant = Tenant::find($tenantId);
+        return $tenant ? app(\App\Services\Billing\BillingAccountService::class)->activeCount($tenant) : 0;
     }
 
     /**
@@ -77,7 +71,10 @@ class PricingService
      */
     public static function capacityFor(Tenant $tenant): int
     {
-        return $tenant->students_capacity ?? self::FREE_THRESHOLD;
+        if (!Schema::hasTable('subscription_periods')) return $tenant->students_capacity ?? self::FREE_THRESHOLD;
+        $accounts = app(\App\Services\Billing\BillingAccountService::class);
+        $account = $accounts->synchronize($tenant);
+        return (int) ($accounts->current($account)->capacity ?? self::FREE_THRESHOLD);
     }
 
     /** Whether this tenant can enroll one more active student within their paid capacity. */
@@ -116,4 +113,5 @@ class PricingService
         ];
     }
 }
+
 
