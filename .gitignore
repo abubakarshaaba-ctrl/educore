@@ -68,3 +68,13 @@ educore/public/downloads/*.apk
 cgi-bin/
 parking-page.shtml
 nul
+
+# Credentials, generated diagnostics, and local database imports
+/.env.afeeshost
+/env.afeeshost
+/educore/.env.afeeshost
+/educore/env.afeeshost
+/educore/.tmp/
+/educore/database/*.sql
+/educore_backup.zip
+/educore/public/asc-debug.php
