@@ -55,6 +55,31 @@ class SelfDeployController extends Controller
         'educore/app/Http/Controllers/ExamBodyRegistrationController.php',
         'educore/app/Models/ExamBodyRegistration.php',
         'educore/resources/views/exam-bodies/index.blade.php',
+        // Retired diagnostics, historical SQL fixture, and unused backend-only branding.
+        'educore/public/asc-debug.php',
+        'educore/database/educore.sql',
+        'educore/brand/educore-brand.css',
+        'educore/brand/educore-icon.svg',
+        'educore/brand/educore-logo-full.svg',
+        'educore/brand/educore-logo-horizontal-dark.svg',
+        'educore/brand/educore-logo-horizontal.svg',
+        'educore/brand/favicon.svg',
+        'educore/audit.php',
+        'educore/test-gemini.php',
+        // Stale deployed files whose modules were retired from the current route/provider tree.
+        'educore/app/Http/Middleware/CheckRole.php',
+        'educore/app/Http/Controllers/Api/MobilePlatformBroadcastController.php',
+        'educore/app/Http/Controllers/ParallelCurriculumDiagnosticsController.php',
+        'educore/app/Http/Controllers/ParallelCurriculumWorkspaceController.php',
+        'educore/app/Http/Controllers/CertificateController.php',
+        'educore/app/Services/Notifications/PlatformBroadcastPushListener.php',
+        'educore/app/Models/TenantSubscription.php',
+        'educore/app/Models/SubscriptionPlan.php',
+        'educore/app/Models/CertificateIssuance.php',
+        'educore/app/Models/TenantContext.php',
+        'educore/resources/views/certificates/index.blade.php',
+        'educore/resources/views/certificates/certificate-pdf.blade.php',
+        'educore/resources/views/super/subscriptions.blade.php',
     ];
 
     public function pull(Request $request, PushNotificationService $push)
