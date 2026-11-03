@@ -46,21 +46,21 @@ class SuperAdminController extends Controller
             'pending'           => Tenant::where('status', 'pending')->count(),
             'total_students'    => Student::withoutTenantScope()->count(),
             'total_users'       => User::whereNotNull('tenant_id')->count(),
-            'revenue_this_month'=> DB::table('platform_payments')
+            'revenue_this_month'=> DB::table('platform_payments')->whereNull('platform_payments.reversed_at')
                                      ->where('status', 'confirmed')
-                                     ->whereMonth('paid_at', now()->month)
+                                     ->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)
                                      ->whereYear('paid_at', now()->year)
-                                     ->sum('amount'),
-            'revenue_total'     => DB::table('platform_payments')
+                                     ->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
+            'revenue_total'     => DB::table('platform_payments')->whereNull('platform_payments.reversed_at')
                                      ->where('status', 'confirmed')
-                                     ->sum('amount'),
+                                     ->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
             'expiring_soon'     => Tenant::where('subscription_expires_at', '<=', now()->addDays(14))
                                          ->where('subscription_expires_at', '>=', now())
                                          ->count(),
         ];
 
         $recentTenants  = Tenant::latest()->limit(8)->get();
-        $recentPayments = DB::table('platform_payments')
+        $recentPayments = DB::table('platform_payments')->whereNull('platform_payments.reversed_at')
                             ->join('tenants', 'tenants.id', '=', 'platform_payments.tenant_id')
                             ->select('platform_payments.*', 'tenants.name as school_name')
                             ->orderByDesc('platform_payments.created_at')
@@ -236,7 +236,7 @@ class SuperAdminController extends Controller
     {
         $this->guard();
         $tenant->load(['users', 'students']);
-        $payments = DB::table('platform_payments')->where('tenant_id', $tenant->id)
+        $payments = DB::table('platform_payments')->whereNull('platform_payments.reversed_at')->where('tenant_id', $tenant->id)
                       ->orderByDesc('created_at')->get();
         $onboardingStatus = $onboarding->status($tenant);
         $tenantAdmins = User::query()
@@ -330,9 +330,8 @@ class SuperAdminController extends Controller
             $validated['custom_domain'] = $hosts->validateCustomDomain($validated['custom_domain']);
         }
 
-        if (\App\Services\PricingService::isFree(\App\Services\PricingService::activeStudentCount($tenant->id))) {
-            $validated['subscription_expires_at'] = null;
-        }
+        unset($validated['subscription_expires_at']);
+
 
         if (($validated['status'] ?? null) === Tenant::STATUS_ACTIVE && $tenant->status !== Tenant::STATUS_ACTIVE) {
             $status = $onboarding->status($tenant);
@@ -408,7 +407,7 @@ class SuperAdminController extends Controller
     public function payments(Request $request)
     {
         $this->guard();
-        $query = DB::table('platform_payments')
+        $query = DB::table('platform_payments')->whereNull('platform_payments.reversed_at')
                    ->join('tenants', 'tenants.id', '=', 'platform_payments.tenant_id')
                    ->select('platform_payments.*', 'tenants.name as school_name')
                    ->orderByDesc('platform_payments.created_at');
@@ -418,10 +417,10 @@ class SuperAdminController extends Controller
         $payments = $query->paginate(25)->withQueryString();
 
         $revenue = [
-            'today'     => DB::table('platform_payments')->where('status','confirmed')->whereDate('paid_at', today())->sum('amount'),
-            'this_month'=> DB::table('platform_payments')->where('status','confirmed')->whereMonth('paid_at', now()->month)->sum('amount'),
-            'this_year' => DB::table('platform_payments')->where('status','confirmed')->whereYear('paid_at', now()->year)->sum('amount'),
-            'total'     => DB::table('platform_payments')->where('status','confirmed')->sum('amount'),
+            'today'     => DB::table('platform_payments')->whereNull('platform_payments.reversed_at')->where('status','confirmed')->whereDate('paid_at', today())->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
+            'this_month'=> DB::table('platform_payments')->whereNull('platform_payments.reversed_at')->where('status','confirmed')->whereMonth('paid_at', now()->month)->whereYear('paid_at', now()->year)->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
+            'this_year' => DB::table('platform_payments')->whereNull('platform_payments.reversed_at')->where('status','confirmed')->whereYear('paid_at', now()->year)->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
+            'total'     => DB::table('platform_payments')->whereNull('platform_payments.reversed_at')->where('status','confirmed')->sum(DB::raw('platform_payments.amount - platform_payments.refunded_amount')),
         ];
 
         return view('super.payments', compact('payments', 'revenue'));
@@ -868,44 +867,15 @@ class SuperAdminController extends Controller
     public function sendRenewalReminders()
     {
         $this->guard();
-        $expiring = Tenant::where('subscription_expires_at', '<=', now()->addDays(30))
-            ->where('subscription_expires_at', '>=', now())
-            ->get();
-
-        $sent = 0;
-        foreach ($expiring as $t) {
-            $days = (int) now()->diffInDays($t->subscription_expires_at);
-
-            try {
-                $t->notifyAdmins(new \App\Notifications\Tenant\SubscriptionExpiringNotification(
-                    $t,
-                    $t->subscription_expires_at->format('d M Y'),
-                    $days
-                ));
-                $sent++;
-            } catch (\Throwable $e) {
-                \Log::error("Renewal reminder failed for tenant {$t->id}: " . $e->getMessage());
-            }
-        }
-
-        return back()->with('success', "Renewal reminders sent to {$sent} schools.");
+        $count = app(\App\Services\Billing\BillingMaintenanceService::class)->enqueueReminders();
+        return back()->with('success', $count.' new reminder(s) queued. Previously queued thresholds will not be duplicated.');
     }
 
     public function extendTenant(Request $request, \App\Models\Tenant $tenant)
     {
         abort_unless(auth()->user()?->isSuperAdmin(), 403);
-        $data = $request->validate(['months' => ['required','integer','min:1','max:24']]);
-        $current = $tenant->subscription_expires_at ?? now();
-        $newExpiry = \Carbon\Carbon::parse($current)->addMonths($data['months']);
-        $tenant->update(['subscription_expires_at' => $newExpiry]);
-
-        try {
-            $tenant->notifyAdmins(new \App\Notifications\Tenant\SubscriptionRenewedNotification($tenant, $newExpiry->format('d M Y')));
-        } catch (\Throwable $e) {
-            \Log::error("Subscription renewed notification failed for tenant {$tenant->id}: " . $e->getMessage());
-        }
-
-        return back()->with('success', "Subscription extended by {$data['months']} month(s).");
+        return redirect()->route('billing.v3.workspace', ['tenant_id' => $tenant->id])
+            ->withErrors(['billing' => 'Renewal dates are derived from confirmed invoice payments. Use the shared billing review screen.']);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -914,149 +884,22 @@ class SuperAdminController extends Controller
     public function billingInvoices(Request $request)
     {
         $this->guard();
-        $invoices = DB::table('platform_invoices')
-            ->join('tenants','tenants.id','=','platform_invoices.tenant_id')
-            ->select('platform_invoices.*','tenants.name as school_name')
-            ->when($request->filled('status'), fn($q) => $q->where('platform_invoices.status', $request->status))
-            ->when($request->filled('tenant_id'), fn($q) => $q->where('platform_invoices.tenant_id', $request->tenant_id))
-            ->orderByDesc('platform_invoices.created_at')
-            ->paginate(20)->withQueryString();
-
-        $tenants = Tenant::orderBy('name')->get();
-        $stats = [
-            'total_invoiced' => DB::table('platform_invoices')->sum('amount'),
-            'total_paid'     => DB::table('platform_invoices')->where('status','paid')->sum('amount'),
-            'total_overdue'  => DB::table('platform_invoices')->where('status','overdue')->sum('amount'),
-            'pending_count'  => DB::table('platform_invoices')->where('status','pending')->count(),
-        ];
-
-        return view('super.billing', compact('invoices','tenants','stats'));
+        return app(BillingWorkspaceController::class)->index($request);
     }
 
     public function generateInvoice(Request $request)
     {
         $this->guard();
-        $data = $request->validate([
-            'tenant_id'      => ['required','exists:tenants,id'],
-            'billing_cycle'  => ['required','in:termly,annual'],
-            'capacity'       => ['required','integer','min:1','max:1000000'],
-            'due_date'       => ['required','date'],
-            'notes'          => ['nullable','string'],
-        ]);
-
-        $tenant       = Tenant::findOrFail($data['tenant_id']);
-        $studentCount = \App\Services\PricingService::activeStudentCount($tenant->id);
-
-        // Anticipated enrollment is the billable capacity. It may be above
-        // current enrollment for planned admissions, but never below it.
-        $capacity = max($studentCount, (int) ($data['capacity'] ?? $studentCount));
-        $amount = $data['billing_cycle'] === 'annual'
-            ? \App\Services\PricingService::annualAmount($capacity)
-            : \App\Services\PricingService::termlyAmount($capacity);
-
-        if (\App\Services\PricingService::isFree($capacity)) {
-            return back()->withErrors([
-                'capacity' => "Anticipated enrollment of {$capacity} students is covered by the free plan. No invoice is required.",
-            ])->withInput();
-        }
-
-        $ref = 'INV-'.strtoupper(Str::random(8));
-
-        DB::table('platform_invoices')->insert([
-            'tenant_id'      => $data['tenant_id'],
-            'plan_id'        => null,
-            'invoice_number' => $ref,
-            'amount'         => $amount,
-            'student_count'  => $capacity,
-            'billing_cycle'  => $data['billing_cycle'],
-            'status'         => 'pending',
-            'due_date'       => $data['due_date'],
-            'notes'          => $data['notes'] ?: ($capacity . ' anticipated students'),
-            'created_at'     => now(),
-            'updated_at'     => now(),
-        ]);
-
-        return back()->with('success', "Invoice {$ref} generated for {$tenant->name} — ₦".number_format($amount).".");
+        if ($request->has('capacity')) $request->merge(['anticipated_enrollment' => $request->input('capacity')]);
+        return app(BillingWorkspaceController::class)->generateInvoice($request);
     }
 
     public function markInvoicePaid(Request $request, $invoiceId)
     {
         $this->guard();
-        $invoice = DB::table('platform_invoices')->find($invoiceId);
-        if (!$invoice) abort(404);
-        if ($invoice->status === 'paid') {
-            return back()->with('success', 'This invoice was already paid. No duplicate payment was recorded.');
-        }
-
-        $data = $request->validate([
-            'payment_method' => ['required', Rule::in(['bank_transfer', 'card', 'cash', 'pos', 'other'])],
-            'payment_ref' => ['nullable', 'string', 'max:100', Rule::unique('platform_payments', 'reference')],
-        ]);
-
-        $paymentReference = $data['payment_ref'] ?: 'PAY-'.strtoupper(Str::random(12));
-        $processed = false;
-
-        DB::transaction(function () use ($invoiceId, $invoice, $data, $paymentReference, &$processed) {
-            $locked = DB::table('platform_invoices')->where('id', $invoiceId)->lockForUpdate()->first();
-            if (!$locked || $locked->status === 'paid') {
-                return;
-            }
-
-            DB::table('platform_invoices')->where('id',$invoiceId)->update([
-                'status'         => 'paid',
-                'paid_at'        => now(),
-                'payment_method' => $data['payment_method'],
-                'payment_ref'    => $paymentReference,
-                'updated_at'     => now(),
-            ]);
-
-            DB::table('platform_payments')->insert([
-                'reference' => $paymentReference,
-                'tenant_id' => $invoice->tenant_id,
-                'amount' => $invoice->amount,
-                'currency' => 'NGN',
-                'status' => 'confirmed',
-                'payment_method' => $data['payment_method'],
-                'description' => 'Invoice '.$invoice->invoice_number.' payment',
-                'confirmed_by' => auth()->id(),
-                'paid_at' => now(),
-                'updated_at' => now(),
-                'created_at' => now(),
-            ]);
-            $processed = true;
-        });
-
-        if (!$processed) {
-            return back()->with('success', 'This invoice was already paid. No duplicate payment was recorded.');
-        }
-
-        // Extend tenant subscription
-        $tenant = Tenant::find($invoice->tenant_id);
-        if ($tenant) {
-            $from   = max(now(), \Carbon\Carbon::parse($tenant->subscription_expires_at));
-            $newExpiry = match ($invoice->billing_cycle) {
-                'annual' => $from->addMonths(12),
-                'termly' => $from->addDays(112),
-                default  => $from->addMonths(1),
-            };
-            $tenant->update([
-                'subscription_expires_at' => $newExpiry,
-                'status' => 'active',
-                'students_capacity' => $invoice->student_count
-                    ? max($invoice->student_count, $tenant->students_capacity ?? 0)
-                    : $tenant->students_capacity,
-            ]);
-
-            $this->creditReferralCommission($tenant, (float) $invoice->amount);
-
-            try {
-                $tenant->notifyAdmins(new \App\Notifications\Tenant\SubscriptionRenewedNotification($tenant, $newExpiry->format('d M Y'), (float) $invoice->amount));
-            } catch (\Throwable $e) {
-                \Log::error("Subscription renewed notification failed for tenant {$tenant->id}: " . $e->getMessage());
-            }
-        }
-
-        return back()->with('success', 'Invoice marked as paid and subscription extended.');
+        $attempt = DB::table('subscription_payment_attempts')->where('invoice_id', $invoiceId)->where('gateway', 'bank_transfer')->where('status', 'submitted')->first();
+        abort_unless($attempt, 422, 'Review the submitted bank transfer in Subscription & Billing first.');
+        return app(BillingWorkspaceController::class)->confirm($request, $attempt->id);
     }
 
     public function invoicePdf($invoiceId)
@@ -1077,262 +920,37 @@ class SuperAdminController extends Controller
     // School admin sees their invoice and pays online via Paystack
     public function tenantPayInitiate($invoiceId)
     {
-        $invoice = DB::table('platform_invoices')->where('id', $invoiceId)->first();
-        if (!$invoice) abort(404);
-
-        // Only the tenant or super admin can pay this invoice
-        $user = auth()->user();
-        if (!$user->is_super_admin && $user->tenant_id != $invoice->tenant_id) abort(403);
-
-        if ($invoice->status === 'paid') {
-            return back()->withErrors(['error' => 'This invoice is already paid.']);
-        }
-        if ((float) $invoice->amount <= 0) {
-            return back()->withErrors(['error' => 'This legacy invoice has no payable amount. Enter the anticipated enrollment on the Subscription page to recalculate it.']);
-        }
-
-        // Platform-level gateway keys (stored in platform_settings key-value)
-        $keys = PlatformSetting::valuesFor([
-            'paystack_public_key', 'paystack_secret_key', 'paystack_is_live',
-            'monnify_api_key', 'monnify_secret_key', 'monnify_contract_code', 'monnify_is_live',
-            'bank_transfer_bank_name', 'bank_transfer_account_name', 'bank_transfer_account_number',
-        ]);
-
-        $publicKey       = $keys['paystack_public_key'] ?? null;
-        $paystackEnabled = !empty($publicKey);
-        $monnifyEnabled  = !empty($keys['monnify_api_key'])
-            && !empty($keys['monnify_secret_key'])
-            && !empty($keys['monnify_contract_code']);
-        $bankTransferEnabled = !empty($keys['bank_transfer_bank_name'])
-            && !empty($keys['bank_transfer_account_name'])
-            && !empty($keys['bank_transfer_account_number']);
-
-        if (!$paystackEnabled && !$monnifyEnabled && !$bankTransferEnabled) {
-            return back()->withErrors(['error' => 'No payment method is configured. Add a collection bank account or payment gateway in Platform Settings.']);
-        }
-
-        $settings  = (object) [
-            'paystack_public_key' => $publicKey,
-            'paystack_secret_key' => $keys['paystack_secret_key'] ?? null,
-        ];
-        $bankTransfer = (object) [
-            'bank_name' => $keys['bank_transfer_bank_name'] ?? null,
-            'account_name' => $keys['bank_transfer_account_name'] ?? null,
-            'account_number' => $keys['bank_transfer_account_number'] ?? null,
-        ];
-
-        $tenant    = Tenant::find($invoice->tenant_id);
-        $reference = 'SUB-' . strtoupper(\Illuminate\Support\Str::random(10));
-        $email     = optional($tenant->users()->whereIn('role', User::roleAliasesFor('admin'))->first())->email ?? $user->email ?? 'admin@school.ng';
-        $amount    = $invoice->amount;
-
-        // Store reference on invoice
-        DB::table('platform_invoices')->where('id', $invoiceId)
-            ->update(['payment_reference' => $reference, 'updated_at' => now()]);
-
-        return view('super.pay-subscription', compact(
-            'invoice', 'tenant', 'reference', 'amount', 'email', 'settings',
-            'paystackEnabled', 'monnifyEnabled', 'bankTransferEnabled', 'bankTransfer'
-        ));
+        $request = request();
+        $account = app(BillingWorkspaceController::class)->account($request, (int) $invoiceId);
+        return redirect()->route('billing.v3.workspace', ['tenant_id' => $account->id]);
     }
 
     public function tenantPayCallback(\Illuminate\Http\Request $request)
     {
-        $reference = $request->get('reference');
-        $invoice   = DB::table('platform_invoices')->where('payment_reference', $reference)->first();
-        $returnRoute = $request->user()?->isSuperAdmin() ? 'super.billing' : 'billing.subscription';
-
-        if (!$invoice) {
-            return redirect()->route($returnRoute)->withErrors(['error' => 'Payment reference not found.']);
-        }
-        $this->guardTenantInvoiceAccess($request, $invoice);
-
-        // Verify with Paystack using platform keys
-        $secretKey = PlatformSetting::valueFor('paystack_secret_key');
-        $verified  = false;
-
-        if ($secretKey) {
-            $response = \Illuminate\Support\Facades\Http::withToken($secretKey)
-                ->get("https://api.paystack.co/transaction/verify/{$reference}");
-            $verified = $response->successful()
-                && $response->json('data.status') === 'success'
-                && strtoupper((string) $response->json('data.currency')) === 'NGN'
-                && (int) $response->json('data.amount') === (int) round(((float) $invoice->amount) * 100);
-        }
-
-        if ($verified) {
-            $tenant = $this->creditInvoicePayment($invoice, $reference, 'paystack_online');
-            return redirect()->route($returnRoute)
-                ->with('success', "Payment confirmed! {$tenant->name} subscription extended to {$tenant->subscription_expires_at->format('d M Y')}.");
-        }
-
-        return redirect()->route($returnRoute)
-            ->withErrors(['error' => 'Payment could not be verified. Please try again or contact support.']);
+        return app(BillingWorkspaceController::class)->callback($request);
     }
 
     /**
      * Mark an invoice paid, record the payment, and extend the tenant's subscription.
      * Shared by the Paystack and Monnify verification callbacks.
      */
-    private function creditInvoicePayment($invoice, string $reference, string $method): Tenant
-    {
-        $settled = DB::transaction(function () use ($invoice, $reference, $method) {
-            $locked = DB::table('platform_invoices')->where('id', $invoice->id)->lockForUpdate()->first();
-            if (!$locked || $locked->status === 'paid' || DB::table('platform_payments')->where('reference', $reference)->exists()) {
-                return false;
-            }
 
-            DB::table('platform_invoices')->where('id', $invoice->id)
-                ->update([
-                    'status' => 'paid',
-                    'paid_at' => now(),
-                    'payment_method' => $method,
-                    'payment_ref' => $reference,
-                    'updated_at' => now(),
-                ]);
 
-            DB::table('platform_payments')->insert([
-                'tenant_id'  => $invoice->tenant_id,
-                'amount'     => $invoice->amount,
-                'reference'  => $reference,
-                'currency'   => 'NGN',
-                'payment_method' => $method,
-                'description' => 'Invoice '.$invoice->invoice_number.' online payment',
-                'status'     => 'confirmed',
-                'paid_at'    => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
 
-            return true;
-        });
-
-        $tenant = Tenant::find($invoice->tenant_id);
-        if (!$settled) {
-            return $tenant;
-        }
-
-        $days   = match ($invoice->billing_cycle) {
-            'annual' => 365,
-            'termly' => 112, // one academic term (~16 weeks)
-            default  => 30,
-        };
-        $expiry = $tenant->subscription_expires_at && $tenant->subscription_expires_at->isFuture()
-                  ? $tenant->subscription_expires_at->copy()->addDays($days)
-                  : now()->addDays($days);
-
-        $tenant->update([
-            'status'                  => 'active',
-            'subscription_expires_at' => $expiry,
-            'students_capacity'       => $invoice->student_count
-                ? max($invoice->student_count, $tenant->students_capacity ?? 0)
-                : $tenant->students_capacity,
-        ]);
-
-        $this->creditReferralCommission($tenant, (float) $invoice->amount);
-
-        try {
-            $tenant->notifyAdmins(new \App\Notifications\Tenant\SubscriptionRenewedNotification($tenant, $expiry->format('d M Y'), (float) $invoice->amount));
-        } catch (\Throwable $e) {
-            \Log::error("Subscription renewed notification failed for tenant {$tenant->id}: " . $e->getMessage());
-        }
-
-        return $tenant;
-    }
-
-    private function creditReferralCommission(Tenant $tenant, float $amount): void
-    {
-        if ($amount <= 0) {
-            return;
-        }
-
-        AgentController::recordReferralCommission($tenant->id, $amount);
-    }
 
     /**
      * Read Monnify credentials and resolve the correct API base URL (sandbox vs live).
      */
-    private function monnifyConfig(): ?object
-    {
-        $s = PlatformSetting::valuesFor([
-            'monnify_api_key',
-            'monnify_secret_key',
-            'monnify_contract_code',
-            'monnify_is_live',
-        ]);
 
-        if (empty($s['monnify_api_key']) || empty($s['monnify_secret_key']) || empty($s['monnify_contract_code'])) {
-            return null;
-        }
 
-        return (object) [
-            'apiKey'   => $s['monnify_api_key'],
-            'secret'   => $s['monnify_secret_key'],
-            'contract' => $s['monnify_contract_code'],
-            'base'     => (($s['monnify_is_live'] ?? '0') == '1')
-                            ? 'https://api.monnify.com'
-                            : 'https://sandbox.monnify.com',
-        ];
-    }
 
-    private function monnifyToken(object $cfg): ?string
-    {
-        $auth = \Illuminate\Support\Facades\Http::withBasicAuth($cfg->apiKey, $cfg->secret)
-            ->post("{$cfg->base}/api/v1/auth/login");
-
-        return $auth->successful() ? $auth->json('responseBody.accessToken') : null;
-    }
 
     /**
      * Start a Monnify checkout for an invoice and redirect the payer to Monnify.
      */
     public function monnifyPayInitiate($invoiceId)
     {
-        $invoice = DB::table('platform_invoices')->where('id', $invoiceId)->first();
-        if (!$invoice) abort(404);
-
-        $user = auth()->user();
-        if (!$user->is_super_admin && $user->tenant_id != $invoice->tenant_id) abort(403);
-        if ($invoice->status === 'paid') {
-            return back()->withErrors(['error' => 'This invoice is already paid.']);
-        }
-
-        $cfg = $this->monnifyConfig();
-        if (!$cfg) {
-            return back()->withErrors(['error' => 'Monnify is not configured. Add the API key, secret and contract code in Super Admin → Settings.']);
-        }
-
-        $token = $this->monnifyToken($cfg);
-        if (!$token) {
-            return back()->withErrors(['error' => 'Could not authenticate with Monnify. Please check the API key and secret.']);
-        }
-
-        $tenant    = Tenant::find($invoice->tenant_id);
-        $reference = 'SUB-' . strtoupper(\Illuminate\Support\Str::random(10));
-        $email     = optional($tenant->users()->whereIn('role', User::roleAliasesFor('admin'))->first())->email ?? $user->email ?? 'admin@school.ng';
-
-        DB::table('platform_invoices')->where('id', $invoiceId)
-            ->update(['payment_reference' => $reference, 'updated_at' => now()]);
-
-        $init = \Illuminate\Support\Facades\Http::withToken($token)
-            ->post("{$cfg->base}/api/v1/merchant/transactions/init-transaction", [
-                'amount'             => (float) $invoice->amount,
-                'customerName'       => $tenant->name,
-                'customerEmail'      => $email,
-                'paymentReference'   => $reference,
-                'paymentDescription' => 'Subscription — ' . $tenant->name,
-                'currencyCode'       => 'NGN',
-                'contractCode'       => $cfg->contract,
-                'redirectUrl'        => route('super.billing.pay.monnify.callback', ['reference' => $reference]),
-                'paymentMethods'     => ['CARD', 'ACCOUNT_TRANSFER'],
-            ]);
-
-        $checkoutUrl = $init->successful() ? $init->json('responseBody.checkoutUrl') : null;
-        if (!$checkoutUrl) {
-            return back()->withErrors(['error' => 'Could not start the Monnify checkout. Please try again.']);
-        }
-
-        return redirect()->away($checkoutUrl);
+        return $this->tenantPayInitiate($invoiceId);
     }
 
     /**
@@ -1340,53 +958,10 @@ class SuperAdminController extends Controller
      */
     public function monnifyPayCallback(\Illuminate\Http\Request $request)
     {
-        $reference = $request->get('paymentReference') ?: $request->get('reference');
-        $invoice   = DB::table('platform_invoices')->where('payment_reference', $reference)->first();
-        $returnRoute = $request->user()?->isSuperAdmin() ? 'super.billing' : 'billing.subscription';
-
-        if (!$invoice) {
-            return redirect()->route($returnRoute)->withErrors(['error' => 'Payment reference not found.']);
-        }
-        $this->guardTenantInvoiceAccess($request, $invoice);
-        if ($invoice->status === 'paid') {
-            return redirect()->route($returnRoute)->with('success', 'Payment already confirmed.');
-        }
-
-        $cfg      = $this->monnifyConfig();
-        $verified = false;
-
-        if ($cfg && ($token = $this->monnifyToken($cfg))) {
-            $query = \Illuminate\Support\Facades\Http::withToken($token)
-                ->get("{$cfg->base}/api/v1/merchant/transactions/query", ['paymentReference' => $reference]);
-            $reportedAmount = (float) ($query->json('responseBody.amountPaid')
-                ?? $query->json('responseBody.amount')
-                ?? 0);
-            $verified = $query->successful()
-                && $query->json('responseBody.paymentStatus') === 'PAID'
-                && strtoupper((string) $query->json('responseBody.currencyCode')) === 'NGN'
-                && $reportedAmount >= (float) $invoice->amount;
-        }
-
-        if ($verified) {
-            $tenant = $this->creditInvoicePayment($invoice, $reference, 'monnify_online');
-            return redirect()->route($returnRoute)
-                ->with('success', "Payment confirmed! {$tenant->name} subscription extended to {$tenant->subscription_expires_at->format('d M Y')}.");
-        }
-
-        return redirect()->route($returnRoute)
-            ->withErrors(['error' => 'Payment could not be verified yet. If you completed payment, please refresh in a moment.']);
+        return app(BillingWorkspaceController::class)->callback($request);
     }
 
-    private function guardTenantInvoiceAccess(Request $request, object $invoice): void
-    {
-        $user = $request->user();
 
-        abort_unless(
-            $user && ($user->isSuperAdmin() || (int) $user->tenant_id === (int) $invoice->tenant_id),
-            403,
-            'You cannot access another school’s subscription payment.'
-        );
-    }
 
     // ── Support Tickets (school → super admin) ────────────────────
     public function supportInbox(Request $request)
@@ -1452,3 +1027,4 @@ class SuperAdminController extends Controller
     }
 
 }
+

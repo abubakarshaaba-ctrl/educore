@@ -225,11 +225,19 @@ class PaymentGatewayController extends Controller
         }
 
         $reference = $request->input('data.reference');
+        if (is_string($reference) && \Illuminate\Support\Facades\Schema::hasTable('subscription_payment_attempts')
+            && \Illuminate\Support\Facades\DB::table('subscription_payment_attempts')->where('reference',$reference)->where('gateway','paystack')->exists()) {
+            return app(BillingWebhookController::class)->receive($request, 'paystack', app(\App\Services\Billing\SubscriptionGatewayService::class));
+        }
         $log = OnlinePaymentLog::where('reference', $reference)->first();
         $config = $log ? PaymentGatewayConfig::where('tenant_id', $log->tenant_id)
                                               ->where('gateway', 'paystack')
                                               ->first()
                        : null;
+
+        if (!$log || $log->gateway !== 'paystack' || !$config || !filled($config->secret_key)) {
+            return response('Unauthorized', 401);
+        }
 
         if ($config) {
             $expected = hash_hmac('sha512', $request->getContent(), $config->secret_key);
@@ -251,7 +259,7 @@ class PaymentGatewayController extends Controller
             && (int) ($data['amount'] ?? 0) === (int) round(((float) $log->amount) * 100)
             && ($data['status'] ?? null) === 'success';
 
-        if ($log && $log->status !== 'success' && $verifiedPayload) {
+        if ($log && $verifiedPayload) {
             $log->update(['gateway_response' => $data, 'status' => 'success', 'verified_at' => now()]);
             $this->applyPayment($log->fresh());
         }
@@ -263,3 +271,4 @@ class PaymentGatewayController extends Controller
         app(SchoolFeePaymentService::class)->settle($log);
     }
 }
+

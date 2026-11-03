@@ -96,7 +96,9 @@ class Student extends BaseTenantModel
         }
 
         return $this->getConnection()->transaction(function () use ($options) {
-            $tenant = Tenant::query()->lockForUpdate()->findOrFail($this->tenant_id);
+            $accounts = app(\App\Services\Billing\BillingAccountService::class);
+            $school = Tenant::findOrFail($this->tenant_id);
+            $tenant = Tenant::query()->lockForUpdate()->findOrFail($accounts->account($school)->id);
             $stored = $this->exists
                 ? static::withoutGlobalScopes()->whereKey($this->getKey())->first()
                 : null;
@@ -104,15 +106,12 @@ class Student extends BaseTenantModel
             $willBeActive = $status === self::STATUS_ACTIVE && !$this->deleted_at;
             $alreadyActive = $stored && !$stored->deleted_at
                 && $stored->status === self::STATUS_ACTIVE
-                && (int) $stored->tenant_id === (int) $this->tenant_id;
+                && in_array((int) $stored->tenant_id, $accounts->memberIds($tenant), true);
 
             if ($willBeActive && !$alreadyActive) {
                 // A locking read sees current rows even inside an older MySQL
                 // repeatable-read transaction started by an import or lifecycle flow.
-                $current = static::withoutTenantScope()
-                    ->where('tenant_id', $tenant->id)
-                    ->where('status', self::STATUS_ACTIVE)
-                    ->lockForUpdate()->get(['id'])->count();
+                $current = $accounts->activeCount($tenant, true);
                 $capacity = \App\Services\PricingService::capacityFor($tenant);
                 if ($current >= $capacity) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
@@ -395,4 +394,5 @@ class Student extends BaseTenantModel
 
 
 }
+
 

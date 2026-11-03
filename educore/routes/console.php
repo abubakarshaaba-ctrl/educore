@@ -75,6 +75,11 @@ Schedule::command('tenants:send-renewal-reminders')
     ->dailyAt('08:00')
     ->withoutOverlapping();
 
+// Shared, durable subscription recovery. Configure the host's cron to run schedule:run every minute.
+app(ConsoleKernel::class)->registerCommand(app(\App\Console\Commands\ReconcileSubscriptionBilling::class));
+app(ConsoleKernel::class)->registerCommand(app(\App\Console\Commands\AuditSubscriptionLedger::class));
+Schedule::command('billing:reconcile --limit=100')->everyFiveMinutes()->withoutOverlapping();
+
 // Weekly: nudge parents of students with an outstanding fee balance
 Schedule::command('fees:send-defaulter-reminders')
     ->weeklyOn(1, '08:30')
@@ -83,3 +88,4 @@ Schedule::command('fees:send-defaulter-reminders')
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+

@@ -100,7 +100,8 @@
                         </div>
                         <div class="form-group">
                             <label class="form-label">Subscription Expires</label>
-                            <input type="date" name="subscription_expires_at" class="form-control {{ $errors->has('subscription_expires_at') ? 'is-invalid' : '' }}" value="{{ old('subscription_expires_at', optional($tenant->subscription_expires_at)->format('Y-m-d')) }}">
+                            <input type="date" class="form-control" value="{{ optional($tenant->subscription_expires_at)->format('Y-m-d') }}" readonly aria-label="Subscription expiry is managed through verified billing">
+                            <a href="{{ route('billing.v3.workspace', ['tenant_id' => $tenant->id]) }}">Review paid capacity, periods and payment evidence</a>
                             @error('subscription_expires_at')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="form-group">
@@ -162,3 +163,4 @@
     </div>
 </div>
 @endsection
+
