@@ -23,7 +23,7 @@
 ## Rollout and verification
 Back up the production database and application before rollout. This migration preserves financial history and deliberately refuses automatic destructive rollback. Run on staging with production-like data first. Require the full repository CI suite before merging.
 
-The cPanel deploy definition must be changed before this release: its current `migrate --force || true` ignores failures and runs after code copy. Put the site in maintenance, sync the additive migration, run `php artisan migrate --force` successfully with the correct PHP binary, then release application code and clear caches. Do not deploy code against the old schema. On failure restore the previous application and investigate; do not drop ledger tables.
+The cPanel deploy definition now runs a fail-closed preflight before copying application code. It requires PHP 8.2+, applies the repository migrations against the live environment, and checks the resulting schema. Set `PHP_BIN` if the host default CLI is unsuitable. Verify the host stops subsequent deployment tasks when preflight fails. Put the site in maintenance for the reviewed rollout and clear caches after release. Do not deploy code against the old schema. On failure restore the previous application and investigate; do not drop ledger tables.
 
 Run `php artisan billing:audit` before and after rollout. Review every legacy invoice and pooled billing account flagged by the report. Existing dated paid caches are preserved as legacy periods, but unknown original cycles cannot be topped up until independently reconciled. Historical group-member receipts must be reconciled to the billing lead; do not sum historical capacities automatically.
 
