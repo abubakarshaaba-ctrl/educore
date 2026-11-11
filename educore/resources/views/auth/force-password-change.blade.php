@@ -40,13 +40,13 @@
                 </div>
                 <div class="ec-form-group">
                     <label class="ec-label" for="password">New Password</label>
-                    <input id="password" class="ec-input{{ $errors->has('password') ? ' ec-input--error' : '' }}" type="password" name="password" autocomplete="new-password" required minlength="10">
-                    <p style="font-size:11px;color:#64748B;margin:6px 0 0">Use at least 10 characters with uppercase, lowercase and a number.</p>
+                    <input id="password" class="ec-input{{ $errors->has('password') ? ' ec-input--error' : '' }}" type="password" name="password" autocomplete="new-password" required minlength="8">
+                    <p style="font-size:11px;color:#64748B;margin:6px 0 0">Use at least 8 characters with uppercase, lowercase and a number.</p>
                     @error('password')<p class="ec-field-error">{{ $message }}</p>@enderror
                 </div>
                 <div class="ec-form-group">
                     <label class="ec-label" for="password_confirmation">Confirm New Password</label>
-                    <input id="password_confirmation" class="ec-input" type="password" name="password_confirmation" autocomplete="new-password" required minlength="10">
+                    <input id="password_confirmation" class="ec-input" type="password" name="password_confirmation" autocomplete="new-password" required minlength="8">
                 </div>
                 <x-auth.submit-button>Save New Password</x-auth.submit-button>
             </form>
