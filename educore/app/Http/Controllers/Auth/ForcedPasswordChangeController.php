@@ -35,7 +35,7 @@ class ForcedPasswordChangeController extends Controller
             'password' => [
                 'required',
                 'confirmed',
-                Password::min(10)->letters()->mixedCase()->numbers(),
+                Password::min(8)->letters()->mixedCase()->numbers(),
                 'max:128',
             ],
         ]);
