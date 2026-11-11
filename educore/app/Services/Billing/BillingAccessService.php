@@ -32,7 +32,17 @@ class BillingAccessService
         $latest = DB::table('subscription_periods')->where('tenant_id', $account->id)->whereNull('reversed_at')->where('ends_at', '<=', now())->orderByDesc('ends_at')->first();
         $days = Schema::hasTable('platform_settings') ? max(0, (int) DB::table('platform_settings')->where('key', 'grace_period_days')->value('value')) : 0;
         if ($latest && $days > 0 && CarbonImmutable::parse($latest->ends_at)->addDays($days)->isFuture()) return TenantAccessDecision::warning('grace', 'Your subscription has expired and is in its grace period. Renew to avoid interruption; additional paid slots remain blocked.', CarbonImmutable::parse($latest->ends_at)->subSecond(), $summary);
-        return TenantAccessDecision::deny('expired', $latest ? 'Your subscription has expired. Renew through Subscription & Billing.' : 'Your school exceeds the free limit and has no current paid subscription. Complete payment through Subscription & Billing.', null, $summary);
+
+        $message = $latest
+            ? 'Your subscription has expired. School access remains available; renew through Subscription & Billing to restore paid student capacity.'
+            : 'Your school exceeds the free student limit and has no current paid subscription. School access remains available; complete payment through Subscription & Billing to add capacity above the free limit.';
+
+        return TenantAccessDecision::warning(
+            'expired',
+            $message,
+            $latest ? CarbonImmutable::parse($latest->ends_at)->subSecond() : null,
+            $summary
+        );
     }
 
     private function legacyDecision(Tenant $tenant, Tenant $account): TenantAccessDecision
@@ -45,6 +55,11 @@ class BillingAccessService
             : TenantAccessDecision::allow();
         $days = Schema::hasTable('platform_settings') ? max(0,(int)DB::table('platform_settings')->where('key','grace_period_days')->value('value')) : 0;
         if ($end && $days && $end->addDays($days)->isFuture()) return TenantAccessDecision::warning('grace','Renew during the subscription grace period.',$end->subSecond());
-        return TenantAccessDecision::deny('expired','A confirmed current subscription is required. Contact billing support.');
+
+        return TenantAccessDecision::warning(
+            'expired',
+            'The paid subscription is expired or not recorded. School access remains available; contact billing support to review paid student capacity.',
+            $end?->subSecond()
+        );
     }
 }
