@@ -11,12 +11,15 @@ use App\Models\CbtStudentSession;
 use App\Models\Student;
 use App\Models\Scopes\TenantScope;
 use App\Services\Cbt\CbtLanAccessService;
+use App\Services\Cbt\CbtLanQuestionMedia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /**
  * LAN CBT deployment with versioned package and two-way result/schedule sync.
@@ -35,8 +38,8 @@ use Illuminate\Support\Facades\Schema;
  */
 class CbtLanController extends Controller
 {
-    public const PACKAGE_VERSION = 3;
-    public const APPLICATION_RELEASE = '2026.08.21-lan-admission.1';
+    public const PACKAGE_VERSION = 4;
+    public const APPLICATION_RELEASE = '2026.11.19-lan.1';
 
     /** Tables carried in an export package, in FK-safe import order. */
     private const TABLES = [
@@ -98,17 +101,19 @@ class CbtLanController extends Controller
             ->pluck('c', 'cbt_exam_id');
 
         $lanRelease = self::APPLICATION_RELEASE;
+        $lanInstallation = $lanAccess->isPrivateHost(request());
         $studentAccessUrl = $lanAccess->isAvailable(request())
             ? route('cbt.lan.student.access')
             : null;
 
-        return view('cbt.lan', compact('exams', 'pendingCounts', 'lanRelease', 'studentAccessUrl'));
+        return view('cbt.lan', compact('exams', 'pendingCounts', 'lanRelease', 'studentAccessUrl', 'lanInstallation'));
     }
 
     // ── Export package (run on the CLOUD instance, while online) ────────
-    public function exportPackage(CbtExam $exam)
+    public function exportPackage(CbtExam $exam, CbtLanQuestionMedia $media)
     {
         $this->authorize404();
+        $this->authorizeExamTenant($exam);
         $exam->load('questionBank', 'classArm', 'classArms.classLevel');
         abort_unless($exam->question_bank_id && $exam->classArm, 404, 'Exam is missing its bank/class link.');
 
@@ -117,8 +122,9 @@ class CbtLanController extends Controller
         $classArmIds = $classArms->pluck('id');
         $bank      = $exam->questionBank;
 
-        $studentIds = DB::table('students')->whereIn('current_class_arm_id', $classArmIds)->pluck('id');
-        $userIds    = DB::table('students')->whereIn('current_class_arm_id', $classArmIds)->pluck('user_id')->filter();
+        $roster = DB::table('students')->where('tenant_id', $tenantId)->whereIn('current_class_arm_id', $classArmIds);
+        $studentIds = (clone $roster)->pluck('id');
+        $userIds = (clone $roster)->pluck('user_id')->filter();
 
         $rows = [];
         $rows['tenants']            = DB::table('tenants')->where('id', $tenantId)->get();
@@ -126,7 +132,7 @@ class CbtLanController extends Controller
         $sessionIds                 = $rows['terms']->pluck('session_id')->filter();
         $rows['academic_sessions']  = Schema::hasTable('academic_sessions') && $sessionIds->isNotEmpty()
             ? DB::table('academic_sessions')->whereIn('id', $sessionIds)->get() : collect();
-        $rows['class_levels']       = DB::table('class_levels')->whereIn('id', $classArms->pluck('class_level_id')->unique())->get();
+        $rows['class_levels']       = DB::table('class_levels')->whereIn('id', $classArms->pluck('class_level_id')->push($bank->class_level_id)->unique())->get();
         $rows['class_arms']         = DB::table('class_arms')->whereIn('id', $classArmIds)->get()
             ->map(function ($r) { $r->form_tutor_id = null; return $r; }); // form tutor account isn't exported
         $rows['subjects']           = DB::table('subjects')->where('id', $bank->subject_id)->get();
@@ -134,8 +140,20 @@ class CbtLanController extends Controller
             ? DB::table('assessment_types')->where('id', $exam->assessment_type_id)->get() : collect();
         $rows['cbt_question_banks'] = DB::table('cbt_question_banks')->where('id', $bank->id)->get();
         $rows['cbt_questions']      = DB::table('cbt_questions')->where('question_bank_id', $bank->id)->get();
-        $rows['users']              = DB::table('users')->whereIn('id', $userIds)->get();
-        $rows['students']           = DB::table('students')->whereIn('id', $studentIds)->get();
+        $localPassword = Hash::make(Str::random(64));
+        $rows['users']              = DB::table('users')->where('tenant_id', $tenantId)->where('role', 'student')
+            ->whereIn('id', $userIds)->get(['id', 'tenant_id', 'name', 'email', 'role', 'is_active', 'created_at', 'updated_at'])
+            ->map(function ($row) use ($localPassword) {
+                // Imported accounts authenticate through supervised LAN access only.
+                $row->password = $localPassword;
+                $row->remember_token = null;
+                return $row;
+            });
+        $rows['students']           = DB::table('students')->whereIn('id', $studentIds)->get([
+            'id', 'tenant_id', 'user_id', 'current_class_arm_id', 'admission_number',
+            'first_name', 'last_name', 'middle_name', 'status', 'created_at', 'updated_at', 'deleted_at',
+        ]);
+        $rows['students']->whereNotIn('user_id', $rows['users']->pluck('id'))->each(fn ($row) => $row->user_id = null);
         $rows['cbt_exams']          = DB::table('cbt_exams')->where('id', $exam->id)->get()->map(function ($row) { $row->created_by = null; return $row; });
         $rows['cbt_exam_class_arms'] = DB::table('cbt_exam_class_arms')->where('cbt_exam_id', $exam->id)->get();
         $rows['cbt_exam_sections']  = DB::table('cbt_exam_sections')->where('cbt_exam_id', $exam->id)->get()->map(function ($row) { $row->created_by = null; return $row; });
@@ -168,6 +186,7 @@ class CbtLanController extends Controller
             'integrity_events' => $historySessionIds->isEmpty() ? collect() : DB::table('cbt_integrity_events')->whereIn('cbt_student_session_id', $historySessionIds)->get(),
         ];
 
+        $questionMedia = $media->export($rows['cbt_questions']);
         $exportedAt = now();
         $token = Crypt::encryptString($tenantId . '|' . $exam->id . '|' . $exportedAt->copy()->addDays(90)->timestamp);
         $exam->update(['lan_sync_token' => $token, 'lan_exported_at' => $exportedAt]);
@@ -185,20 +204,23 @@ class CbtLanController extends Controller
             'exported_at'     => $exportedAt->toIso8601String(),
             'tables'          => collect($rows)->map(fn ($c) => $c->values())->toArray(),
             'history'         => collect($history)->map(fn ($c) => $c->values())->toArray(),
+            'question_media'  => (object) $questionMedia,
         ];
 
         $filename = 'lan-exam-' . $exam->id . '-' . now()->format('Ymd-His') . '.json';
 
-        return response(json_encode($payload, JSON_PRETTY_PRINT))
+        return response(json_encode($payload, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR))
             ->header('Content-Type', 'application/json')
+            ->header('Cache-Control', 'private, no-store')
             ->header('Content-Disposition', "attachment; filename=\"{$filename}\"");
     }
 
     // ── Import package (run on the LOCAL/LAN instance) ──────────────────
-    public function importPackage(Request $request, CbtLanAccessService $lanAccess)
+    public function importPackage(Request $request, CbtLanAccessService $lanAccess, CbtLanQuestionMedia $media)
     {
         $this->authorize404();
-        $request->validate(['package' => ['required', 'file']]);
+        abort_unless($lanAccess->isPrivateHost($request), 403, 'Import packages on the dedicated LAN installation.');
+        $request->validate(['package' => ['required', 'file', 'max:25600']]);
 
         $raw     = file_get_contents($request->file('package')->getRealPath());
         $payload = json_decode($raw, true);
@@ -206,6 +228,8 @@ class CbtLanController extends Controller
         if (!is_array($payload) || empty($payload['tables']) || empty($payload['exam_id'])) {
             return back()->withErrors(['error' => 'That file is not a valid LAN exam package.']);
         }
+        abort_unless(Auth::user()->isSuperAdmin()
+            || (int) Auth::user()->tenant_id === (int) ($payload['tenant_id'] ?? 0), 403);
         if ((int) ($payload['package_version'] ?? 0) !== self::PACKAGE_VERSION
             || (string) ($payload['required_lan_release'] ?? '') !== self::APPLICATION_RELEASE) {
             return back()->withErrors(['error' => 'This package requires a different EduCore LAN release. Update the LAN installation, then import the package again.']);
@@ -213,14 +237,23 @@ class CbtLanController extends Controller
         if ($message = $this->packageSchemaError($payload)) {
             return back()->withErrors(['error' => $message]);
         }
+        if (DB::table('tenants')->where('id', '!=', (int) $payload['tenant_id'])->exists()) {
+            return back()->withErrors(['error' => 'This installation belongs to another school. Use a separate school installation.']);
+        }
 
-        $activateStudentAccess = $lanAccess->isPrivateHost($request);
+        $media->import($payload['tables']['cbt_questions'], (array) ($payload['question_media'] ?? []));
 
-        DB::transaction(function () use ($payload, $lanAccess, $activateStudentAccess) {
+        DB::transaction(function () use ($payload, $lanAccess) {
             foreach (self::TABLES as $table) {
                 foreach ($payload['tables'][$table] ?? [] as $row) {
                     $row = (array) $row;
                     if (!isset($row['id'])) continue;
+                    if ($table === 'users' && DB::table('users')->where('id', $row['id'])
+                        ->where(fn ($query) => $query->whereNull('role')->orWhere('role', '!=', 'student'))->exists()) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'error' => 'A package account overlaps a local staff account. Contact the LAN administrator.',
+                        ]);
+                    }
                     DB::table($table)->updateOrInsert(['id' => $row['id']], $row);
                 }
             }
@@ -229,14 +262,10 @@ class CbtLanController extends Controller
                 'lan_sync_token' => $payload['sync_token'],
                 'lan_exported_at' => $payload['exported_at'] ?? now(),
             ]);
-            if ($activateStudentAccess) {
-                $lanAccess->provisionMissingStudentAccounts((int) $payload['exam_id']);
-            }
+            $lanAccess->provisionMissingStudentAccounts((int) $payload['exam_id']);
         });
 
-        if ($activateStudentAccess) {
-            $lanAccess->activateImportedPackage($payload);
-        }
+        $lanAccess->activateImportedPackage($payload);
 
         $exam = CbtExam::find($payload['exam_id']);
 
@@ -245,9 +274,11 @@ class CbtLanController extends Controller
     }
 
     // ── Push finished sessions to the cloud (run on the LOCAL instance) ──
-    public function syncNow(CbtExam $exam)
+    public function syncNow(CbtExam $exam, CbtLanAccessService $lanAccess)
     {
         $this->authorize404();
+        $this->authorizeExamTenant($exam);
+        abort_unless($lanAccess->isPrivateHost(request()), 403, 'Synchronize from the dedicated LAN installation.');
 
         if (!$exam->lan_sync_token) {
             return response()->json(['status' => 'no_token', 'message' => 'This exam was not imported from a LAN package.']);
@@ -300,20 +331,30 @@ class CbtLanController extends Controller
             return response()->json(['status' => 'rejected', 'message' => $resp->json('message') ?? 'Cloud rejected the sync.']);
         }
 
-        $accepted = $resp->json('accepted', []);
-        if ($accepted) {
-            CbtStudentSession::whereIn('id', $accepted)->update(['last_synced_at' => now()]);
+        $accepted = $sessions->whereIn('id', (array) $resp->json('accepted', []));
+        foreach ($accepted as $session) {
+            CbtStudentSession::whereKey($session->id)
+                ->whereNull('last_synced_at')
+                ->where('updated_at', $session->getRawOriginal('updated_at'))
+                ->where('status', $session->status)
+                ->update(['last_synced_at' => now()]);
         }
         $examRefreshed = $this->applyExamSnapshot($exam, (array) $resp->json('exam', []));
         $this->applyRetakeSnapshots((array) $resp->json('retake_authorizations', []), (int) Auth::id());
         $rejected = (array) $resp->json('rejected', []);
 
         return response()->json([
-            'status' => $rejected ? 'partial' : ($accepted ? 'synced' : ($examRefreshed ? 'refreshed' : 'nothing_to_sync')),
+            'status' => $rejected ? 'partial' : ($accepted->isNotEmpty() ? 'synced' : ($examRefreshed ? 'refreshed' : 'nothing_to_sync')),
             'count' => count($accepted),
             'rejected' => $rejected,
             'message' => $rejected ? count($rejected).' attempt(s) require attention.' : null,
         ]);
+    }
+
+    private function authorizeExamTenant(CbtExam $exam): void
+    {
+        $user = Auth::user();
+        abort_unless($user->isSuperAdmin() || (int) $user->tenant_id === (int) $exam->tenant_id, 403);
     }
 
     // ── Receive a sync push (runs on the CLOUD instance, no session auth) ─
@@ -324,6 +365,13 @@ class CbtLanController extends Controller
             // An empty list is valid: the LAN machine may only be polling
             // for a reschedule, security setting or retake authorization.
             'sessions' => ['present', 'array'],
+            'sessions.*' => ['array'],
+            'sessions.*.section_attempts' => ['sometimes', 'array'],
+            'sessions.*.section_attempts.*' => ['array'],
+            'sessions.*.question_scores' => ['sometimes', 'array'],
+            'sessions.*.question_scores.*' => ['array'],
+            'sessions.*.integrity_events' => ['sometimes', 'array'],
+            'sessions.*.integrity_events.*' => ['array'],
             'client' => ['nullable', 'array'],
         ]);
 
@@ -347,13 +395,20 @@ class CbtLanController extends Controller
             return response()->json(['message' => 'Sync token expired or malformed.'], 422);
         }
 
-        $exam = CbtExam::withoutGlobalScope(TenantScope::class)
-            ->where('id', $examId)->where('tenant_id', $tenantId)->first();
+        return DB::transaction(function () use ($request, $examId, $tenantId) {
+            $exam = CbtExam::withoutGlobalScope(TenantScope::class)
+                ->where('id', $examId)->where('tenant_id', $tenantId)->lockForUpdate()->first();
+            if (!$exam || !hash_equals((string) $exam->lan_sync_token, (string) $request->input('token'))) {
+                return response()->json(['message' => 'Exam not found for this token.'], 404);
+            }
+            return $this->receiveAttempts($exam, $request->input('sessions', []));
+        }, 3);
+    }
 
-        if (!$exam) {
-            return response()->json(['message' => 'Exam not found for this token.'], 404);
-        }
-
+    private function receiveAttempts(CbtExam $exam, array $sessions)
+    {
+        $examId = $exam->id;
+        $tenantId = $exam->tenant_id;
         $accepted = [];
         $rejected = [];
         $validSectionIds = DB::table('cbt_exam_sections')->where('cbt_exam_id', $examId)->pluck('id')->map(fn ($id) => (int) $id);
@@ -361,7 +416,7 @@ class CbtLanController extends Controller
         $assignedClassArmIds = DB::table('cbt_exam_class_arms')->where('cbt_exam_id', $examId)->pluck('class_arm_id')->map(fn ($id) => (int) $id);
         if ($assignedClassArmIds->isEmpty() && $exam->class_arm_id) $assignedClassArmIds->push((int) $exam->class_arm_id);
 
-        foreach ($request->input('sessions', []) as $incoming) {
+        foreach ($sessions as $incoming) {
             $lanSessionId = (int) ($incoming['id'] ?? 0);
             $studentId = (int) ($incoming['student_id'] ?? 0);
             $attemptNumber = (int) ($incoming['attempt_number'] ?? 1);
@@ -401,6 +456,13 @@ class CbtLanController extends Controller
 
             if ($existing && in_array($existing->status, ['invalidated', 'cancelled'], true)) {
                 $reject('The cloud attempt is locked as '.$existing->status.'.');
+                continue;
+            }
+            if ($existing?->isFinal() && (
+                (array) $existing->answers != (array) ($incoming['answers'] ?? [])
+                || (array) $existing->essay_answers != (array) ($incoming['essay_answers'] ?? [])
+            )) {
+                $reject('The cloud already has a final attempt with different answers.');
                 continue;
             }
 
@@ -559,11 +621,15 @@ class CbtLanController extends Controller
             // Never replace (or import dependent score rows over) a newer,
             // unsynchronized attempt that already exists on this LAN server.
             if ($existing && $existing->last_synced_at === null) continue;
-            $localId = $existing ? (int) $existing->id : $incomingId;
             unset($row['id']);
             $row['marked_by'] = null;
             $row['last_synced_at'] = now();
-            DB::table('cbt_student_sessions')->updateOrInsert(['id' => $localId], $row);
+            if ($existing) {
+                $localId = (int) $existing->id;
+                DB::table('cbt_student_sessions')->where('id', $localId)->update($row);
+            } else {
+                $localId = DB::table('cbt_student_sessions')->insertGetId($row);
+            }
             $sessionMap[$incomingId] = $localId;
         }
 

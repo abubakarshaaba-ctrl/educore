@@ -45,6 +45,9 @@ use App\Http\Controllers\StaffAttendanceController;
 use App\Http\Middleware\AuthenticateApiToken;
 use Illuminate\Support\Facades\Route;
 
+Route::post('lan/sync', [\App\Http\Controllers\CbtLanController::class, 'apiSync'])
+    ->middleware('throttle:30,1');
+
 /*
 |--------------------------------------------------------------------------
 | Mobile API (v1) — EduCore Staff App
@@ -365,3 +368,4 @@ Route::prefix('v1')->group(function () {
         });
     });
 });
+ 

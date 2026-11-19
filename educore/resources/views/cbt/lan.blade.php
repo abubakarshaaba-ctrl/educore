@@ -80,7 +80,7 @@
             <br><b>2. On the exam-day laptop</b> (running this exact EduCore LAN release locally via XAMPP, offline):
             open this same LAN Mode page and upload that package under "Import Package". The exam,
             its questions, and the enrolled students load into the local database.
-            <br><b>3. Students connect</b> to the laptop's WiFi hotspot, open the student examination
+            <br><b>3. Students connect</b> to the dedicated exam network, open the student examination
             address shown above, and enter only their admission number. No password is required.
             <br><b>4. When the laptop regains internet</b>, click "Sync Now" (or just leave this page
             open — it retries quietly in the background) to push finished sessions back to the cloud and receive schedule, security and retake updates.
@@ -88,6 +88,7 @@
     </div>
 </div>
 
+@if($lanInstallation)
 <div class="card">
     <div class="card-header"><span class="card-title">Import package</span></div>
     <div class="card-body">
@@ -98,6 +99,7 @@
         </form>
     </div>
 </div>
+@endif
 
 <div class="card">
     <div class="card-header"><span class="card-title">Exam packages and synchronization</span></div>
@@ -114,15 +116,16 @@
                     @endif
                     @if($pendingCounts[$exam->id] ?? 0)
                         <span class="pill">{{ $pendingCounts[$exam->id] }} pending sync</span>
-                    @elseif($exam->lan_sync_token)
-                        <span class="pill pill-ok">all synced</span>
+                    @elseif($lanInstallation && $exam->lan_sync_token)
+                        <span class="pill pill-ok">0 pending sync</span>
                     @endif
                 </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center">
+                @if(!$lanInstallation)
                 <a href="{{ route('cbt.lan.export', $exam) }}" class="btn btn-ghost">Export package</a>
-                @if($exam->lan_sync_token)
-                <button type="button" class="btn btn-primary" onclick="syncExam({{ $exam->id }})">Sync / refresh</button>
+                @elseif($exam->lan_sync_token)
+                <button type="button" class="btn btn-primary" data-sync-url="{{ route('cbt.lan.sync', $exam, false) }}" data-exam-id="{{ $exam->id }}" onclick="syncExam(this)">Sync / refresh</button>
                 <span class="sync-status" id="sync-status-{{ $exam->id }}"></span>
                 @endif
             </div>
@@ -137,17 +140,23 @@
 function copyStudentAccessUrl(button) {
     var input = document.getElementById('student-access-url');
     if (!input) return;
+    if (!navigator.clipboard) {
+        input.select();
+        return;
+    }
     navigator.clipboard.writeText(input.value).then(function() {
         button.textContent = 'Copied';
         setTimeout(function() { button.textContent = 'Copy address'; }, 1800);
     });
 }
 
-function syncExam(examId) {
-    var el = document.getElementById('sync-status-' + examId);
+function syncExam(button) {
+    if (button.disabled) return;
+    button.disabled = true;
+    var el = document.getElementById('sync-status-' + button.dataset.examId);
     el.classList.remove('is-error', 'is-ok');
     el.textContent = 'syncing…';
-    fetch('/cbt/exams/' + examId + '/lan-sync', {
+    fetch(button.dataset.syncUrl, {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
@@ -160,21 +169,22 @@ function syncExam(examId) {
         else if (data.status === 'refreshed') { el.textContent = '✓ cloud settings refreshed'; el.classList.add('is-ok'); }
         else if (data.status === 'nothing_to_sync') { el.textContent = '✓ up to date'; el.classList.add('is-ok'); }
         else if (data.status === 'offline') { el.textContent = 'offline — retrying automatically'; el.classList.add('is-error'); }
-        else if (data.status === 'partial') { el.textContent = data.message || 'some attempts require attention'; el.classList.add('is-error'); }
+        else if (data.status === 'partial') {
+            el.textContent = data.rejected.map(item => 'Attempt ' + item.id + ': ' + item.reason).join(' ');
+            el.classList.add('is-error');
+        }
         else { el.textContent = data.message || data.status; el.classList.add('is-error'); }
     })
-    .catch(function(){ el.textContent = 'offline — retrying automatically'; el.classList.add('is-error'); });
+    .catch(function(){ el.textContent = 'Sync unavailable. Check the connection and sign-in.'; el.classList.add('is-error'); })
+    .finally(function(){ button.disabled = false; });
 }
 
 // Quietly retry every 30s for any exam that has a sync token — this is what
 // makes sync "automatic" once the LAN laptop regains internet.
 document.addEventListener('DOMContentLoaded', function() {
-    var buttons = document.querySelectorAll('[onclick^="syncExam("]');
-    var examIds = Array.from(buttons).map(function(b) {
-        return parseInt(b.getAttribute('onclick').match(/\d+/)[0], 10);
-    });
-    if (!examIds.length) return;
-    setInterval(function() { examIds.forEach(syncExam); }, 30000);
+    var buttons = document.querySelectorAll('[data-sync-url]');
+    if (!buttons.length) return;
+    setInterval(function() { buttons.forEach(syncExam); }, 30000);
 });
 </script>
 @endsection
