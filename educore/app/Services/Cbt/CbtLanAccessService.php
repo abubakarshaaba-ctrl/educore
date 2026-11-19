@@ -21,12 +21,15 @@ class CbtLanAccessService
 
     public function isPrivateHost(Request $request): bool
     {
+        if (!config('cbt_lan.enabled')) {
+            return false;
+        }
+
         $host = strtolower(trim($request->getHost(), '[]'));
 
         if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)
             || str_ends_with($host, '.local')
-            || str_ends_with($host, '.test')
-            || !str_contains($host, '.')) {
+            || str_ends_with($host, '.test')) {
             return true;
         }
 
