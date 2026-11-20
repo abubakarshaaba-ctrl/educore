@@ -35,6 +35,7 @@
     <a href="{{ route('fees.categories') }}" class="page-tab">Fee Categories</a>
     <a href="{{ route('fees.structures') }}" class="page-tab">Fee Structures</a>
     <a href="{{ route('fees.invoices') }}" class="page-tab active" aria-current="page">Invoices</a>
+    <a href="{{ route('fees.debtors') }}" class="page-tab">Fee Debtors</a>
 </div>
 
 @if(session('success'))

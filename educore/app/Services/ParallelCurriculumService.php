@@ -76,6 +76,10 @@ class ParallelCurriculumService
 
     public function enabledForTenant(int $tenantId): bool
     {
+        if (!config('edu_modules.parallel-curriculum')) {
+            return false;
+        }
+
         return SchoolSetting::withoutTenantScope()
             ->where('tenant_id', $tenantId)
             ->where('key', 'parallel_curriculum_enabled')
