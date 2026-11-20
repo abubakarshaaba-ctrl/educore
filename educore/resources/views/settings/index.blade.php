@@ -42,7 +42,9 @@
             <button type="button" class="settings-tab" data-settings-tab="contact">Contact & Location</button>
             <button type="button" class="settings-tab" data-settings-tab="branding">Branding</button>
             <button type="button" class="settings-tab" data-settings-tab="week">School Week</button>
+            @if(config('edu_modules.parallel-curriculum'))
             <button type="button" class="settings-tab" data-settings-tab="parallel">Parallel Curriculum</button>
+            @endif
             @if($_portalBase)<button type="button" class="settings-tab" data-settings-tab="links">Portal Links</button>@endif
         </div>
     </div>
@@ -117,6 +119,7 @@
             </section>
         </div>
 
+        @if(config('edu_modules.parallel-curriculum'))
         <div class="settings-panel" data-settings-panel="parallel">
             <section class="settings-card">
                 <div class="settings-card-head">
@@ -151,6 +154,7 @@
                 </div>
             </section>
         </div>
+        @endif
 
         @if($_portalBase)
         <div class="settings-panel" data-settings-panel="links">

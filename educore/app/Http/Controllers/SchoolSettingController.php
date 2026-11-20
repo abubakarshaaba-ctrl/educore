@@ -94,10 +94,12 @@ class SchoolSettingController extends Controller
             );
         }
 
-        SchoolSetting::updateOrCreate(
-            ['tenant_id' => $tenant->id, 'key' => 'parallel_curriculum_enabled'],
-            ['value' => $request->boolean('parallel_curriculum_enabled') ? '1' : '0', 'group' => 'academic']
-        );
+        if (config('edu_modules.parallel-curriculum')) {
+            SchoolSetting::updateOrCreate(
+                ['tenant_id' => $tenant->id, 'key' => 'parallel_curriculum_enabled'],
+                ['value' => $request->boolean('parallel_curriculum_enabled') ? '1' : '0', 'group' => 'academic']
+            );
+        }
 
         $schoolWeek->save((int) $tenant->id, $data['school_open_days']);
 

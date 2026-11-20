@@ -1485,6 +1485,10 @@ class User extends Authenticatable
 
     public function canAccessModule(string $module): bool
     {
+        if (!config('edu_modules.'.trim($module), true)) {
+            return false;
+        }
+
         if ($this->isSuperAdmin()) {
             return true;
         }

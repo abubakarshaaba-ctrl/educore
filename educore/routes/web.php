@@ -731,6 +731,8 @@ Route::middleware(['auth', 'active.account', 'tenant', 'tenant.access', 'tenant.
         Route::get('structures',                 [FeeController::class, 'structures'])->name('structures');
         Route::post('structures',                [FeeController::class, 'storeStructure'])->name('structures.store');
         Route::get('invoices',                   [FeeController::class, 'invoices'])->name('invoices');
+        Route::get('debtors', [\App\Http\Controllers\FeeDebtorsController::class, 'index'])->name('debtors');
+        Route::get('debtors/pdf', [\App\Http\Controllers\FeeDebtorsController::class, 'pdf'])->name('debtors.pdf');
         Route::post('invoices/generate',         [FeeController::class, 'generateInvoices'])->name('invoices.generate');
         Route::get('invoices/{invoice}',         [FeeController::class, 'showInvoice'])->name('invoices.show');
         Route::get('invoices/{invoice}/print',   [FeeController::class, 'printInvoice'])->name('invoices.print');
