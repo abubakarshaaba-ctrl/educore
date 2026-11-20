@@ -13,7 +13,7 @@ class InjectEduCorePremiumTheme
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        if ($request->routeIs('home')) {
+        if ($request->routeIs('home') || $request->is('apply', 'apply/*', 'admissions/fee-callback')) {
             return $response;
         }
 

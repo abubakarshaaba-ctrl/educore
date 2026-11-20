@@ -32,11 +32,12 @@ p{font-size:15px;color:#64748B;margin-bottom:20px;line-height:1.6;overflow-wrap:
 }
 @media(max-width:380px){.card{padding:24px 14px}.info{padding:12px}}
 </style>
+    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
 </head>
-<body>
+<body class="admission-page admission-flow admission-success">
 <div class="card">
     <div class="check">&#10003;</div>
-    <h1>Application Submitted!</h1>
+    <h1>Application submitted</h1>
     <p>Thank you for applying to <strong>{{ $tenant->name }}</strong>. Your application has been received and is under review.</p>
 
     <div class="app-number">
@@ -47,11 +48,10 @@ p{font-size:15px;color:#64748B;margin-bottom:20px;line-height:1.6;overflow-wrap:
     <div class="info">
         <strong>&#128241; What happens next?</strong>
         Our admissions team will review your application.
-        @if($admission->guardian_phone) An SMS confirmation has been sent to <strong>{{ $admission->guardian_phone }}</strong>.@endif
-        You can check your application status at any time using your application number.
+        To track the application, use the number above and the guardian phone number entered on the form.
     </div>
 
-    <a href="{{ url('/apply/status') }}" class="btn btn-primary">Check Status Later</a>
+    <a href="{{ url('/apply/status') }}" class="btn btn-primary">Check application status</a>
     <a href="{{ url('/apply') }}" class="btn btn-outline">Back to Portal</a>
 
     <div class="sms-note">

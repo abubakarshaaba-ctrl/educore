@@ -17,16 +17,16 @@ body{font-family:system-ui,sans-serif;background:#F8FAFC;display:flex;align-item
 @media(max-width:480px){body{padding:12px}.card{padding:26px 18px}.amount{font-size:30px}.btn{font-size:14px}}
 @media(max-width:360px){body{padding:8px}.card{padding:22px 14px;border-radius:14px}.amount{font-size:27px}}
 </style>
+    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
 </head>
-<body>
+<body class="admission-page admission-flow admission-pay-paystack">
 <div class="card">
-    <div style="font-size:32px;margin-bottom:8px">🏫</div>
-    <div style="font-size:18px;font-weight:800;color:#1E293B;margin-bottom:4px">Application Fee</div>
+    <h1>Application fee</h1>
     <div style="font-size:13px;color:#64748B;margin-bottom:4px;overflow-wrap:anywhere">{{ $admission->first_name }} {{ $admission->last_name }}</div>
     <div class="ref">Ref: {{ $admission->application_number }}</div>
     <div class="amount">₦{{ number_format($amount) }}</div>
     <div class="desc">Pay your application fee to complete your submission</div>
-    <button class="btn" onclick="payWithPaystack()">💳 Pay Now with Paystack</button>
+    <button class="btn payment-btn" onclick="payWithPaystack()">Continue to Paystack</button>
     <div class="secure">🔒 Secured by Paystack · SSL Encrypted</div>
 </div>
 

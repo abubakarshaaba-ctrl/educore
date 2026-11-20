@@ -52,8 +52,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     .status-icon{font-size:34px}
 }
 </style>
+    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
 </head>
-<body>
+<body class="admission-page admission-flow admission-status">
 <div class="container">
     <div class="topbar">
         <div style="font-size:18px;flex-shrink:0">&#127981;</div>

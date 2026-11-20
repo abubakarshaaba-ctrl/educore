@@ -44,17 +44,8 @@ class PublicAdmissionController extends Controller
             ->where('tenant_id', $tenant->id)
             ->orderBy('name')->get();
 
-        $stats = [
-            'total_applied' => Admission::withoutTenantScope()
-                ->where('tenant_id', $tenant->id)
-                ->whereYear('created_at', date('Y'))->count(),
-            'admitted'      => Admission::withoutTenantScope()
-                ->where('tenant_id', $tenant->id)
-                ->where('status', 'admitted')->count(),
-        ];
-
         return view('portal.admissions.landing',
-            compact('tenant', 'settings', 'classLevels', 'stats'));
+            compact('tenant', 'settings', 'classLevels'));
     }
 
     // ── Application Form ─────────────────────────────────────────────
