@@ -13,6 +13,9 @@ class InjectEduCorePremiumTheme
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
+        if ($request->routeIs('home')) {
+            return $response;
+        }
 
         $contentType = (string) $response->headers->get('Content-Type', '');
         if (! str_contains(strtolower($contentType), 'text/html')) {
