@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Student;
-use App\Models\Tenant;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Message;
@@ -16,15 +13,7 @@ class PublicMarketingController extends Controller
 {
     public function index(): View
     {
-        $stats = [
-            'schools' => Tenant::publiclyAccessible()->count(),
-            'students' => Student::withoutTenantScope()->count(),
-            'staff' => User::whereNotNull('tenant_id')->where('is_active', true)->count(),
-        ];
-
-        $tiers = \App\Services\PricingService::tiers();
-
-        return view('welcome', compact('stats', 'tiers'));
+        return view('welcome');
     }
 
     public function privacy(): View
@@ -57,7 +46,9 @@ class PublicMarketingController extends Controller
             $data['message'],
         ]);
 
-        $this->dispatchInquiryMail($recipient, 'EduCore contact request: ' . $data['subject'], $body, $data['email'], $data['name']);
+        if (!$this->dispatchInquiryMail($recipient, 'EduCore contact request: ' . $data['subject'], $body, $data['email'], $data['name'])) {
+            return back()->withInput()->withErrors(['message' => 'We could not send your request. Please try again.']);
+        }
 
         return back()->with('contact_status', 'Thanks. Your message has been sent to EduCore.');
     }
@@ -97,19 +88,21 @@ class PublicMarketingController extends Controller
         return back()->with('onboarding_status', 'Your school onboarding request has been sent. EduCore will follow up shortly.');
     }
 
-    private function dispatchInquiryMail(string $recipient, string $subject, string $body, string $replyEmail, string $replyName): void
+    private function dispatchInquiryMail(string $recipient, string $subject, string $body, string $replyEmail, string $replyName): bool
     {
         try {
             Mail::raw($body, function (Message $message) use ($recipient, $subject, $replyEmail, $replyName) {
                 $message->to($recipient)->subject($subject);
                 $message->replyTo($replyEmail, $replyName);
             });
+            return true;
         } catch (\Throwable $e) {
             Log::warning('EduCore inquiry mail could not be sent', [
                 'recipient' => $recipient,
                 'subject' => $subject,
                 'error' => $e->getMessage(),
             ]);
+            return false;
         }
     }
 }
