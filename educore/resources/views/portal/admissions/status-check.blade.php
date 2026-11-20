@@ -30,19 +30,18 @@ input:focus{border-color:var(--gold);background:white;box-shadow:0 0 0 3px rgba(
 @media(max-width:480px){body{display:block;padding:10px}.shell{width:100%}.aside{padding:16px}.school-logo{width:38px;height:38px}.card{padding:24px 16px}.top{margin-bottom:22px}.top h1{font-size:22px}.top p{font-size:12px}input{font-size:16px}.btn{font-size:14px}.eyebrow{font-size:8px}}
 @media(max-width:360px){body{padding:6px}.card{padding:20px 12px}.aside{padding:14px 12px}}
 </style>
+    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
 </head>
-<body>
+<body class="admission-page admission-flow admission-status-check">
 @php $logoPath = $tenant->logo_path ? asset('storage/'.ltrim($tenant->logo_path,'/')) : asset('brand/educore-icon.svg'); @endphp
 <div class="shell">
 <aside class="aside">
     <div class="school"><img class="school-logo" src="{{ $logoPath }}" alt=""><div><strong>{{ $tenant->name }}</strong><span>Online Admissions</span></div></div>
-    <h2>Your admission journey, <em>in view.</em></h2>
-    <p>See the latest school decision securely without visiting the admissions office.</p>
-    <div class="secure"><b>✓</b><span>Your guardian phone number is used as a second verification step and is not displayed publicly.</span></div>
+    <h2>Track your application</h2>
+    <p>Your application number is on the confirmation page you received after applying.</p>
 </aside>
 <div class="card">
     <div class="top">
-        <div class="eyebrow">Secure application tracker</div>
         <h1>Check Application Status</h1>
         <p>Enter your application number and guardian phone number to see your current status.</p>
     </div>
@@ -54,15 +53,15 @@ input:focus{border-color:var(--gold);background:white;box-shadow:0 0 0 3px rgba(
     <form method="POST" action="{{ url('/apply/status') }}">
     @csrf
     <div class="fg">
-        <label>Application Number</label>
-        <input type="text" name="application_number" placeholder="e.g. APP-SCHOOL-2025-XXXXXX" required style="text-transform:uppercase">
+        <label for="application-number">Application number</label>
+        <input id="application-number" type="text" name="application_number" value="{{ old('application_number') }}" required autocomplete="off" style="text-transform:uppercase">
     </div>
     <div class="fg">
-        <label>Guardian Phone Number</label>
-        <input type="tel" name="guardian_phone" placeholder="e.g. 08012345678" required>
+        <label for="guardian-phone">Guardian phone number</label>
+        <input id="guardian-phone" type="tel" name="guardian_phone" placeholder="e.g. 08012345678" required autocomplete="tel">
     </div>
     <div class="hint">Use the same phone number entered on the application form.</div>
-    <button type="submit" class="btn">Check Status</button>
+    <button type="submit" class="btn status-submit">Check status</button>
     </form>
     <a href="{{ url('/apply') }}" class="back">&#8592; Back to Portal</a>
 </div>

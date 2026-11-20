@@ -72,22 +72,42 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 }
 @media(max-width:340px){.topbar{padding:10px}.back{margin-left:45px}.card-body{padding:14px 10px}.submit-bar{padding:12px 10px}}
 </style>
+    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
 </head>
-<body>
+<body class="admission-page admission-flow admission-apply">
 
 <div class="topbar">
     <div class="logo">
-        @if($tenant->logo_path)<img src="{{ asset($tenant->logo_path) }}">
+        @if($tenant->logo_path)<img src="{{ asset('storage/'.ltrim($tenant->logo_path, '/')) }}" alt="">
         @else{{ strtoupper(substr($tenant->name,0,1)) }}@endif
     </div>
     <div>
-        <h1>{{ $tenant->name }}</h1>
-        <p>Online Application Form @if($settings->academic_year)— {{ $settings->academic_year }}@endif</p>
+        <strong>{{ $tenant->name }}</strong>
+        <p>Online admissions</p>
     </div>
-    <a href="{{ url('/apply') }}" class="back">&#8592; Back</a>
+    <a href="{{ url('/apply') }}" class="back">&#8592; Admissions</a>
 </div>
 
-<div class="container">
+<main class="application-workspace">
+    <header class="application-heading">
+        @if($settings->academic_year)<p class="application-year">{{ $settings->academic_year }} admissions</p>@endif
+        <h1>Student application</h1>
+        <p>Complete the sections below. Required fields are marked with an asterisk.</p>
+    </header>
+    <div class="application-layout">
+    <aside class="application-sidebar">
+        <nav aria-label="Application sections">
+            <a href="#applicant-details"><span aria-hidden="true">01</span> Student details</a>
+            <a href="#guardian-details"><span aria-hidden="true">02</span> Parent or guardian</a>
+            <a href="#supporting-documents"><span aria-hidden="true">03</span> Supporting documents</a>
+        </nav>
+        <div class="application-fee">
+            <span>Application fee</span>
+            <strong>{{ $settings->application_fee > 0 ? '₦'.number_format($settings->application_fee, $settings->application_fee == floor($settings->application_fee) ? 0 : 2) : 'Free' }}</strong>
+            @if($settings->application_fee > 0)<p>Payment details appear after submission.</p>@endif
+        </div>
+    </aside>
+    <div class="application-fields">
 
 @if($errors->any())
 <div class="error">
@@ -96,26 +116,20 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 </div>
 @endif
 
-@if($settings->application_fee > 0)
-<div class="note">
-    &#128182; An application fee of <strong>&#8358;{{ number_format($settings->application_fee) }}</strong> is required. Payment details will be provided after submission.
-</div>
-@endif
-
 <form method="POST" action="{{ url('/apply/submit') }}" enctype="multipart/form-data">
 @csrf
 
 {{-- STUDENT INFO --}}
-<div class="card">
+<div class="card" id="applicant-details">
     <div class="card-header">
         <div class="num">1</div>
         <h2>Student Information</h2>
     </div>
     <div class="card-body">
         <div class="row3">
-            <div class="fg"><label>Last Name <span>*</span></label><input type="text" name="last_name" value="{{ old('last_name') }}" required placeholder="Surname"></div>
-            <div class="fg"><label>First Name <span>*</span></label><input type="text" name="first_name" value="{{ old('first_name') }}" required placeholder="Given name"></div>
-            <div class="fg"><label>Other Names</label><input type="text" name="other_names" value="{{ old('other_names') }}" placeholder="Middle name(s)"></div>
+            <div class="fg"><label for="applicant-last-name">Last name <span>*</span></label><input id="applicant-last-name" type="text" name="last_name" value="{{ old('last_name') }}" required autocomplete="section-applicant family-name"></div>
+            <div class="fg"><label for="applicant-first-name">First name <span>*</span></label><input id="applicant-first-name" type="text" name="first_name" value="{{ old('first_name') }}" required autocomplete="section-applicant given-name"></div>
+            <div class="fg"><label for="applicant-other-names">Other names</label><input id="applicant-other-names" type="text" name="other_names" value="{{ old('other_names') }}" autocomplete="section-applicant additional-name"></div>
         </div>
         <div class="row">
             <div class="fg"><label>Date of Birth <span>*</span></label><input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}" required></div>
@@ -182,7 +196,7 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 </div>
 
 {{-- GUARDIAN INFO --}}
-<div class="card">
+<div class="card" id="guardian-details">
     <div class="card-header">
         <div class="num">2</div>
         <h2>Parent / Guardian Information</h2>
@@ -217,7 +231,7 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 </div>
 
 {{-- DOCUMENTS --}}
-<div class="card">
+<div class="card" id="supporting-documents">
     <div class="card-header">
         <div class="num">3</div>
         <h2>Documents Upload</h2>
@@ -259,13 +273,15 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 
 <div class="submit-bar">
     <div style="font-size:13px;color:#64748B">
-        &#x26A0;&#xFE0F; By submitting, you confirm all information is accurate.
+        By submitting, you confirm all information is accurate.
     </div>
-    <button type="submit" class="btn btn-primary">&#128228; Submit Application</button>
+    <button type="submit" class="btn btn-primary">Submit application</button>
 </div>
 </form>
 
 </div>
+</div>
+</main>
 <script>
 var nigeriaGeo = @json(\App\Data\NigeriaGeo::all());
 
