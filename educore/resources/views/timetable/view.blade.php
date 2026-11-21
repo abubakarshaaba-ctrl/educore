@@ -164,11 +164,15 @@
     <div class="timetable-week">
 <div class="tt-outer">
     <div class="tbl"><table class="tt-table">
+        <colgroup>
+            <col class="timetable-time-column">
+            @foreach($days as $day)<col>@endforeach
+        </colgroup>
         <thead>
             <tr>
-                <th>Time</th>
+                <th scope="col">Time</th>
                 @foreach($days as $day)
-                <th>{{ ucfirst($day) }}@if($config)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $config->startingTimeFor($day) }}–{{ $config->closingTimeFor($day) }}</span>@endif</th>
+                <th scope="col">{{ ucfirst($day) }}@if($config)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $config->startingTimeFor($day) }}–{{ $config->closingTimeFor($day) }}</span>@endif</th>
                 @endforeach
             </tr>
         </thead>

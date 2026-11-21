@@ -15,8 +15,17 @@
     .timetable-display[data-display="auto"] .timetable-agenda,
     .timetable-display[data-display="week"] .timetable-agenda,
     .timetable-display[data-display="day"] .timetable-week{display:none}
-    .timetable-week .tt-table thead th{text-align:start}
-    .timetable-week .tt-table thead th:first-child{text-align:center}
+    .timetable-week .tt-table{table-layout:fixed}
+    .timetable-week col.timetable-time-column{width:110px}
+    .timetable-week .tt-table :is(thead th,tbody td){padding-inline:12px;text-align:start}
+    .timetable-week .tt-table :is(thead th,tbody td):first-child{text-align:center}
+    .timetable-week .tt-table tbody td:has(.period-item){padding-inline:0}
+    .timetable-week .period-cell{padding-inline:0}
+    .timetable-week .period-item{margin-inline:4px;padding-inline-start:7px}
+    .timetable-week .break-row td:not(:first-child){text-align:start}
+    .timetable-week .tt-table td.closed-cell{text-align:start!important}
+    .timetable-week :is(.empty-cell,.closed-cell){justify-content:flex-start}
+    .timetable-week .tt-table td:has(> .closed-cell){padding-inline:12px}
     @media(max-width:640px){
         .page-tabs.timetable-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow-x:visible!important}
         .timetable-nav .page-tab{white-space:normal;justify-content:center;text-align:center}

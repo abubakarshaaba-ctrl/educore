@@ -111,9 +111,13 @@
 <section class="timetable-display" data-timetable data-display="auto" aria-label="Timetable">
     @include('timetable.partials.day-agenda', ['agendaType' => 'teacher'])
     <div class="timetable-week">
-<div class="tt-outer">
+<div class="tt-outer responsive-table">
     <table class="tt-table">
-        <thead><tr><th>Time</th>@foreach($days as $day)<th>{{ ucfirst($day) }}@if($teacherTimetableConfig)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $teacherTimetableConfig->startingTimeFor($day) }}–{{ $teacherTimetableConfig->closingTimeFor($day) }}</span>@endif</th>@endforeach</tr></thead>
+        <colgroup>
+            <col class="timetable-time-column">
+            @foreach($days as $day)<col>@endforeach
+        </colgroup>
+        <thead><tr><th scope="col">Time</th>@foreach($days as $day)<th scope="col">{{ ucfirst($day) }}@if($teacherTimetableConfig)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $teacherTimetableConfig->startingTimeFor($day) }}–{{ $teacherTimetableConfig->closingTimeFor($day) }}</span>@endif</th>@endforeach</tr></thead>
         <tbody>
             @foreach($allSlots as $slot)
                 @if($slot['is_break'])
