@@ -149,12 +149,12 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 }
 .nav-item:hover svg, .nav-item.active svg { opacity: 1; }
 .nav-item:hover { background:rgba(255,255,255,0.06); color:#E2E8F0; }
-.nav-item.active { background: rgba(215,154,33,0.2); color: #F2C35B; }
+.nav-item.active { background: rgba(255,255,255,0.10); color: #fff; }
 .nav-item.active svg { color: var(--brand-gold-l); }
 .nav-item.active::before {
     content: '';
     position: absolute; left: 0; top: 4px; bottom: 4px;
-    width: 3px; background: #3B82F6; border-radius: 0 3px 3px 0;
+    width: 3px; background: var(--brand-gold); border-radius: 0 3px 3px 0;
 }
 .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
@@ -209,7 +209,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     border-bottom:1px solid var(--border);
     display:flex; align-items:center; justify-content:space-between;
     padding:0 24px; position:sticky; top:0; z-index:50;
-    box-shadow:var(--shadow);
+    box-shadow:none;
 }
 .topbar-left { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
 .mobile-toggle {
