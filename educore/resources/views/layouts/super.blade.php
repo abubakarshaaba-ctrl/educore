@@ -171,6 +171,7 @@ table { width:100%; border-collapse:collapse; }
 .alert-s{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:#065F46;margin-bottom:16px}
 .alert-e{background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;padding:12px 16px;font-size:13px;color:#991B1B;margin-bottom:16px}
     </style>
+    @include('layouts.partials.table-styles')
     @stack('styles')
 </head>
 <body>

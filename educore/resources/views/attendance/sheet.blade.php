@@ -9,25 +9,25 @@
     .context-info p { font-size:13px;color:var(--slate);margin-top:2px; }
     .alert-success { background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--emerald);margin-bottom:16px; }
     .sheet-card { background:white;border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.05);overflow:hidden; }
-    table { width:100%;border-collapse:collapse; }
-    thead th { font-size:11px;font-weight:600;color:var(--slate-light);text-transform:uppercase;letter-spacing:0.05em;padding:10px 16px;text-align:left;background:#F8FAFC;border-bottom:1px solid var(--border); }
-    thead th.status-th { text-align:center;min-width:90px; }
-    tbody td { padding:10px 16px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle; }
-    tbody tr:last-child td { border-bottom:none; }
-    tbody tr:hover td { background:#FAFBFF; }
+    .attendance-register { width:100%;min-width:0; }
+    .attendance-register th,.attendance-register td { padding:10px 16px; }
+    .attendance-register td { font-size:13px;vertical-align:middle; }
+    .attendance-register .status-th { width:55%; }
+    .attendance-register .student-index { color:var(--slate);margin-right:6px; }
     .student-name { font-weight:600;color:var(--midnight); }
     .student-adm  { font-size:11px;color:var(--slate-light); }
 
-    .status-options { display:flex;gap:6px;justify-content:center; }
-    .status-radio { display:none; }
-    .status-label { padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);color:var(--slate);transition:all 150ms;white-space:nowrap; }
+    .status-options { display:flex;gap:6px;flex-wrap:wrap;min-width:0;border:0;padding:0; }
+    .status-radio,.status-options legend { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
+    .status-radio:focus-visible + .status-label { outline:2px solid var(--indigo);outline-offset:2px; }
+    .status-label { padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);color:var(--slate);transition:background 150ms;min-height:36px;display:inline-flex;align-items:center;white-space:nowrap; }
     .status-label:hover { border-color:var(--indigo);color:var(--indigo); }
     .status-radio.present:checked + .status-label { background:#ECFDF5;border-color:#059669;color:#059669; }
     .status-radio.absent:checked  + .status-label { background:#FEF2F2;border-color:#DC2626;color:#DC2626; }
     .status-radio.late:checked    + .status-label { background:#FFFBEB;border-color:#D97706;color:#D97706; }
     .status-radio.excused:checked + .status-label { background:var(--indigo-bg);border-color:var(--indigo);color:var(--indigo); }
 
-    .sheet-footer { padding:14px 20px;border-top:1px solid var(--border);background:#F8FAFC;display:flex;align-items:center;justify-content:space-between; }
+    .sheet-footer { padding:14px 20px;border-top:1px solid var(--border);background:#F8FAFC;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
     .bulk-actions { display:flex;gap:8px;flex-wrap:wrap; }
     .bulk-btn { padding:7px 14px;font-size:12px;font-weight:600;font-family:inherit;border-radius:7px;border:1.5px solid var(--border);background:white;cursor:pointer;transition:all 150ms; }
     .bulk-btn:hover { border-color:var(--indigo);color:var(--indigo); }
@@ -35,6 +35,13 @@
     .btn-primary { background:var(--indigo);color:white; }
     .btn-primary:hover { background:#1D4ED8; }
     .btn-ghost { background:white;color:var(--midnight);border:1px solid var(--border); }
+    @media(max-width:600px) {
+        .attendance-register th,.attendance-register td { padding:8px; }
+        .status-options { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .status-label { justify-content:center;padding:4px; }
+        .sheet-footer { padding:12px; }
+        .student-name { overflow-wrap:anywhere; }
+    }
 </style>
 @endpush
 
@@ -64,50 +71,50 @@
     </div>
 </div>
 
-<form method="POST" action="{{ route('attendance.save') }}">
+<form id="attendance-register" method="POST" action="{{ route('attendance.save') }}">
     @csrf
     <input type="hidden" name="class_arm_id" value="{{ $classArm->id }}">
     <input type="hidden" name="date" value="{{ $date }}">
     <input type="hidden" name="term_id" value="{{ $currentTermId ?? '' }}">
 
     <div class="sheet-card">
-        <div class="tbl"><table>
+        <div class="responsive-table"><table class="attendance-register">
             <thead>
                 <tr>
-                    <th style="width:40px">#</th>
-                    <th>Student</th>
-                    <th class="status-th">Present</th>
-                    <th class="status-th">Absent</th>
-                    <th class="status-th">Late</th>
-                    <th class="status-th">Excused</th>
+                    <th scope="col">Student</th>
+                    <th scope="col" class="status-th">Attendance status</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach($students as $i => $student)
+                @forelse($students as $i => $student)
                 @php $rec = $existing->get($student->id); @endphp
                 <tr>
-                    <td style="color:var(--slate-light);font-size:12px">{{ $i + 1 }}</td>
                     <td>
-                        <div class="student-name">{{ $student->full_name }}</div>
+                        <div class="student-name"><span class="student-index">{{ $i + 1 }}.</span>{{ $student->full_name }}</div>
                         <div class="student-adm">{{ $student->admission_number }}</div>
                     </td>
-                    @foreach(['present','absent','late','excused'] as $status)
-                    <td style="text-align:center">
-                        <input
-                            type="radio"
-                            class="status-radio {{ $status }}"
-                            name="attendance[{{ $student->id }}]"
-                            id="att_{{ $student->id }}_{{ $status }}"
-                            value="{{ $status }}"
-                            {{ ($rec && $rec->status === $status) || (!$rec && $status === 'present') ? 'checked' : '' }}
-                        >
-                        <label for="att_{{ $student->id }}_{{ $status }}" class="status-label">
-                            {{ ucfirst($status) }}
-                        </label>
+                    <td>
+                        <fieldset class="status-options">
+                            <legend>Attendance for {{ $student->full_name }}</legend>
+                            @foreach(['present','absent','late','excused'] as $status)
+                            <input
+                                type="radio"
+                                class="status-radio {{ $status }}"
+                                name="attendance[{{ $student->id }}]"
+                                id="att_{{ $student->id }}_{{ $status }}"
+                                value="{{ $status }}"
+                                {{ ($rec && $rec->status === $status) || (!$rec && $status === 'present') ? 'checked' : '' }}
+                            >
+                            <label for="att_{{ $student->id }}_{{ $status }}" class="status-label">
+                                {{ ucfirst($status) }}
+                            </label>
+                            @endforeach
+                        </fieldset>
                     </td>
-                    @endforeach
                 </tr>
-                @endforeach
+                @empty
+                <tr><td colspan="2">No students are enrolled in this class.</td></tr>
+                @endforelse
             </tbody>
         </table></div>
 
@@ -129,7 +136,7 @@
 @push('scripts')
 <script>
 function markAll(status) {
-    document.querySelectorAll(`input[type="radio"][value="${status}"]`).forEach(r => r.checked = true);
+    document.querySelectorAll(`#attendance-register input[type="radio"][value="${status}"]`).forEach(r => r.checked = true);
 }
 </script>
 @endpush

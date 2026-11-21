@@ -312,30 +312,6 @@ textarea:focus,
   outline:none;
 }
 
-/* Tables */
-@media screen {
-  body table {
-    border-collapse:separate !important;
-    border-spacing:0 !important;
-    border:1px solid var(--brand-border) !important;
-    border-radius:8px;
-    overflow:hidden;
-    background:#FFF;
-  }
-  body table thead th {
-    background:var(--brand-navy) !important;
-    color:#FFF !important;
-    border-color:rgba(255,255,255,.11) !important;
-    border-bottom:3px solid var(--brand-gold) !important;
-    font-weight:700 !important;
-    letter-spacing:.025em;
-    vertical-align:middle;
-  }
-  body table tbody td { border-color:#E7EBF0 !important; color:var(--brand-text); }
-  body table tbody tr:nth-child(even) td { background:#FBFCFE; }
-  body table tbody tr:hover td { background:#F5F8FC !important; }
-}
-
 /* Tabs and badges */
 .page-tab.active,
 .tab.active,
@@ -440,7 +416,6 @@ img,svg,video,canvas { max-width:100%; }
   .dashboard-stat { padding:13px 14px !important; min-width:0; }
   .ec-stat-value,.stat-value,.kv,.metric-value,.summary-value,.dashboard-stat__value { font-size:21px; }
   .tbl table,.table-wrap table,.table-responsive table,.trx table,.subject-wrap table,.ec-table-wrap table { min-width:640px !important; }
-  body table th,body table td { white-space:nowrap; }
 }
 
 @media (max-width:480px) {

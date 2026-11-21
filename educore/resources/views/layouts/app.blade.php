@@ -572,6 +572,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
         body { background: white !important; }
     }
     </style>
+    @include('layouts.partials.table-styles')
     @stack('styles')
 </head>
 <body>

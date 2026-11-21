@@ -202,6 +202,7 @@ table { width:100%; border-collapse:collapse; }
 }
     </style>
     {!! \App\Helpers\ThemeHelper::css() !!}
+    @include('layouts.partials.table-styles')
     @stack('styles')
 </head>
 <body>

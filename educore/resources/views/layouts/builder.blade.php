@@ -164,6 +164,7 @@ html, body {
 }
 
     </style>
+    @include('layouts.partials.table-styles')
     @stack('styles')
 </head>
 <body class="builder-mode">
