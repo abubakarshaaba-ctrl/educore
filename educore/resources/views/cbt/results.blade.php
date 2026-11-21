@@ -36,6 +36,19 @@
         .manual-row input.control{flex:0 0 64px;min-width:0}
     }
     @media print{.result-filter-note,.attempt-breakdown{display:none!important}}
+    .results-menu > summary {
+        width: fit-content;
+        min-height: 40px;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: white;
+        color: var(--midnight);
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .results-menu-items {display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
 </style>
 @endpush
 @section('content')
@@ -52,13 +65,20 @@
         </div>
         <div class="actions">
             <a class="btn btn-light" href="{{ route('cbt.exams') }}">Exams</a>
-            @if(auth()->user()->isSuperAdmin() || auth()->user()->isAdmin())
-                <a class="btn btn-light" href="{{ route('cbt.retakes') }}">Retake control</a>
-            @endif
-            @if($exam)
-                <a class="btn btn-light" href="{{ route('cbt.results.export', ['exam' => $exam, 'format' => 'csv'] + request()->only(['student', 'status', 'attempt_number'])) }}">CSV</a>
-                <a class="btn btn-light" href="{{ route('cbt.results.export', ['exam' => $exam, 'format' => 'pdf'] + request()->only(['student', 'status', 'attempt_number'])) }}">PDF</a>
-                <button class="btn btn-primary" type="button" onclick="window.print()">Print</button>
+            @if($exam || auth()->user()->isSuperAdmin() || auth()->user()->isAdmin())
+                <details class="results-menu">
+                    <summary>Actions</summary>
+                    <div class="results-menu-items">
+                        @if(auth()->user()->isSuperAdmin() || auth()->user()->isAdmin())
+                            <a class="btn btn-light" href="{{ route('cbt.retakes') }}">Retake control</a>
+                        @endif
+                        @if($exam)
+                            <a class="btn btn-light" href="{{ route('cbt.results.export', ['exam' => $exam, 'format' => 'csv'] + request()->only(['student', 'status', 'attempt_number'])) }}">CSV</a>
+                            <a class="btn btn-light" href="{{ route('cbt.results.export', ['exam' => $exam, 'format' => 'pdf'] + request()->only(['student', 'status', 'attempt_number'])) }}">PDF</a>
+                            <button class="btn btn-primary" type="button" onclick="window.print()">Print</button>
+                        @endif
+                    </div>
+                </details>
             @endif
         </div>
     </div>
