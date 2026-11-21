@@ -149,7 +149,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 }
 .nav-item:hover svg, .nav-item.active svg { opacity: 1; }
 .nav-item:hover { background:rgba(255,255,255,0.06); color:#E2E8F0; }
-.nav-item.active { background: rgba(255,255,255,0.10); color: #fff; }
+.sidebar .nav-item.active { background: rgba(255,255,255,0.10) !important; color: #fff !important; }
 .nav-item.active svg { color: var(--brand-gold-l); }
 .nav-item.active::before {
     content: '';
