@@ -18,10 +18,31 @@
 
 @push('styles')
 @include('parallel-curriculum.partials.global-ui')
+<style>
+    .pc-overview .pc-overview-heading {
+        display:flex;align-items:center;justify-content:space-between;gap:12px;
+        flex-wrap:wrap;padding-block:4px 16px;margin-bottom:16px;border-bottom:1px solid var(--border);
+    }
+    .pc-overview-heading h1 {
+        margin:0;color:var(--brand-navy);font-family:Georgia,"Times New Roman",serif;
+        font-size:clamp(24px,3vw,32px)!important;font-weight:600;
+    }
+    .pc-overview-heading p { color:var(--slate);font-size:13px;margin:4px 0 0; }
+    .pc-period {
+        padding:6px 10px;border:1px solid var(--border);border-radius:5px;
+        background:#fff;color:var(--brand-navy);font-size:12px;font-weight:700;
+    }
+    .pc-overview .pc-card { border-radius:6px;box-shadow:none; }
+    .pc-overview .pc-head h2 { margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:600; }
+    .pc-overview .pc-feature-link,.pc-overview .workspace { border-radius:6px; }
+    .pc-overview .pc-feature-link { gap:6px; }
+    .pc-overview .pc-workspace-filter input { min-width:0; }
+    .pc-overview :is(#parallel-score-entry,#parallel-workspaces) { scroll-margin-top:72px; }
+</style>
 @endpush
 
 @section('content')
-<div class="pc-shell">
+<div class="pc-shell pc-overview">
     @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert-e" data-parallel-validation-error><strong>Could not save.</strong> {{ $errors->first() }}</div>@endif
     @if($canManage && $schemaReconciliationPending)
@@ -31,12 +52,17 @@
         </div>
     @endif
 
-    @include('parallel-curriculum.partials.module-navigation')
+    <header class="pc-overview-heading">
+        <div>
+            <h1>Parallel Curriculum</h1>
+            <p>Manage parallel classes and enter programme scores.</p>
+        </div>
+        @if($currentSession && $currentTerm)
+            <span class="pc-period">{{ $currentTerm->name }} · {{ $currentSession->name }}</span>
+        @endif
+    </header>
 
-    <div class="pc-hero">
-        <h2>Parallel Curriculum Integration</h2>
-        <p>Run a second curriculum independently from conventional classes, then calculate each learner's programme average and distribute it into a locked conventional destination subject according to that class level's Assessment Template.</p>
-    </div>
+    @include('parallel-curriculum.partials.module-navigation')
 
     <div class="pc-jumpbar" aria-label="Common parallel curriculum tasks">
         <span class="pc-jumpbar-label">Common tasks</span>
@@ -60,7 +86,7 @@
     </div>
 
     <section class="pc-card full" style="margin-bottom:14px" id="parallel-score-entry">
-        <div class="pc-head">Open Parallel Score Entry Sheet</div>
+        <div class="pc-head"><h2>Open Parallel Score Entry Sheet</h2></div>
         <div class="pc-body">
             @if($showQuickWorkspaceSelector)
             <form method="GET" action="{{ route('parallel-curriculum.score-sheet') }}" id="parallel-score-entry-form">
@@ -153,66 +179,12 @@
         </div>
     </section>
 
-    @if($canManage || $canViewOperations)
-    <section class="pc-card full" style="margin-bottom:14px">
-        <div class="pc-head">Parallel curriculum operations</div>
-        <div class="pc-body">
-            <div class="pc-feature-grid">
-                @if($canManage)
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.setup') }}">
-                    <strong>Programme setup & integration</strong>
-                    <span>Create programmes, levels and subjects, assign subjects to classes, configure standalone grading and map programme averages into compatible conventional subjects.</span>
-                    <small>Programme Setup</small>
-                </a>
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.lifecycle.index') }}#teaching-assignment-model">
-                    <strong>Subject & class-teacher assignment</strong>
-                    <span>Choose one class teacher for every subject in an arm, or assign teachers subject-by-subject. The same teacher may teach the same subject across several classes/arms when timetable times do not clash.</span>
-                    <small>Academic Lifecycle</small>
-                </a>
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.class-list') }}">
-                    <strong>Parallel class list</strong>
-                    <span>Generate a session-based learner register by programme, parallel class and class arm, with conventional placement shown only as a reference.</span>
-                    <small>Class List</small>
-                </a>
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.teacher-list') }}">
-                    <strong>Parallel teacher list</strong>
-                    <span>Review the effective teaching roster after class-teacher mode, default subject teachers and arm-specific subject overrides are resolved.</span>
-                    <small>Teacher List</small>
-                </a>
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#working-week">
-                    <strong>Days of the week</strong>
-                    <span>Set an independent Monday–Sunday working week for the parallel curriculum. Each day can be enabled or disabled without changing the conventional curriculum.</span>
-                    <small>Timetable & Attendance</small>
-                </a>
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#working-week">
-                    <strong>Daily work hours</strong>
-                    <span>Configure a different resumption time, closing time and late grace period for every enabled parallel-curriculum working day.</span>
-                    <small>Timetable & Attendance</small>
-                </a>
-                @endif
-                @if($canViewOperations)
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#parallel-timetable">
-                    <strong>Parallel timetable & learner attendance</strong>
-                    <span>View the arm timetable resolved from the effective teacher assignment and manage learner attendance independently on enabled parallel working days.</span>
-                    <small>Timetable & Attendance</small>
-                </a>
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#staff-attendance">
-                    <strong>Parallel staff attendance</strong>
-                    <span>Assigned parallel teachers can clock in and out against the selected day's own hours. Arrival and departure status remain separate from conventional staff attendance.</span>
-                    <small>Timetable & Attendance</small>
-                </a>
-                @endif
-            </div>
-        </div>
-    </section>
-    @endif
-
     @if(!$currentSession || !$currentTerm)
         <div class="alert-e">Set a current academic session and term before entering or synchronizing parallel-curriculum results.</div>
     @endif
 
     <div class="pc-card full" style="margin-bottom:14px" id="parallel-workspaces">
-        <div class="pc-head">{{ $canManage ? 'Available' : 'Assigned' }} parallel score workspaces @if($currentTerm) · {{ $currentTerm->name }}@endif</div>
+        <div class="pc-head"><h2>{{ $canManage ? 'Available' : 'Assigned' }} parallel score workspaces @if($currentTerm) · {{ $currentTerm->name }}@endif</h2></div>
         <div class="pc-body">
             @if($workspaces->isEmpty())
                 <div class="empty">{{ $canManage ? 'No parallel score workspace is configured yet.' : 'No parallel score workspace is assigned to this account yet.' }}</div>
@@ -221,6 +193,7 @@
                     <input
                         type="search"
                         name="workspace_q"
+                        aria-label="Filter score workspaces"
                         id="parallel-workspace-filter"
                         value="{{ $workspaceSearch }}"
                         placeholder="Filter by programme, class, arm, subject or teacher"
@@ -280,6 +253,60 @@
             @endif
         </div>
     </div>
+
+    @if($canManage || $canViewOperations)
+    <section class="pc-card full" style="margin-bottom:14px">
+        <div class="pc-head"><h2>Parallel curriculum operations</h2></div>
+        <div class="pc-body">
+            <div class="pc-feature-grid">
+                @if($canManage)
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.setup') }}">
+                    <strong>Programme setup & integration</strong>
+                    <span>Create programmes, levels and subjects, assign subjects to classes, configure standalone grading and map programme averages into compatible conventional subjects.</span>
+                    <small>Programme Setup</small>
+                </a>
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.lifecycle.index') }}#teaching-assignment-model">
+                    <strong>Subject & class-teacher assignment</strong>
+                    <span>Choose one class teacher for every subject in an arm, or assign teachers subject-by-subject. The same teacher may teach the same subject across several classes/arms when timetable times do not clash.</span>
+                    <small>Academic Lifecycle</small>
+                </a>
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.class-list') }}">
+                    <strong>Parallel class list</strong>
+                    <span>Generate a session-based learner register by programme, parallel class and class arm, with conventional placement shown only as a reference.</span>
+                    <small>Class List</small>
+                </a>
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.teacher-list') }}">
+                    <strong>Parallel teacher list</strong>
+                    <span>Review the effective teaching roster after class-teacher mode, default subject teachers and arm-specific subject overrides are resolved.</span>
+                    <small>Teacher List</small>
+                </a>
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#working-week">
+                    <strong>Days of the week</strong>
+                    <span>Set an independent Monday–Sunday working week for the parallel curriculum. Each day can be enabled or disabled without changing the conventional curriculum.</span>
+                    <small>Timetable & Attendance</small>
+                </a>
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#working-week">
+                    <strong>Daily work hours</strong>
+                    <span>Configure a different resumption time, closing time and late grace period for every enabled parallel-curriculum working day.</span>
+                    <small>Timetable & Attendance</small>
+                </a>
+                @endif
+                @if($canViewOperations)
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#parallel-timetable">
+                    <strong>Parallel timetable & learner attendance</strong>
+                    <span>View the arm timetable resolved from the effective teacher assignment and manage learner attendance independently on enabled parallel working days.</span>
+                    <small>Timetable & Attendance</small>
+                </a>
+                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#staff-attendance">
+                    <strong>Parallel staff attendance</strong>
+                    <span>Assigned parallel teachers can clock in and out against the selected day's own hours. Arrival and departure status remain separate from conventional staff attendance.</span>
+                    <small>Timetable & Attendance</small>
+                </a>
+                @endif
+            </div>
+        </div>
+    </section>
+    @endif
 
     @if($canManage)
     <section class="pc-card full" style="margin-bottom:14px">
