@@ -16,17 +16,16 @@
     .alert-success { background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--emerald);margin-bottom:16px; }
     .alert-warning { background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--amber);margin-bottom:16px; }
 
-    .sheet-wrap { width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain; }
-    .sheet-table { width:100%;border-collapse:collapse;background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.05);min-width:600px; }
+    .sheet-wrap { width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain;border:1px solid var(--border);border-radius:6px 6px 0 0; }
+    .sheet-table { width:100%;border-collapse:separate;border-spacing:0;background:white;min-width:600px; }
 
     .sheet-table thead tr:first-child th {
-        background:var(--midnight);color:white;padding:10px 14px;
+        background:#f2f5f9;color:var(--brand-navy);padding:10px 14px;
         font-size:11px;font-weight:600;text-align:center;
-        text-transform:uppercase;letter-spacing:0.05em;
-        border-right:1px solid rgba(255,255,255,0.08);
+        letter-spacing:.025em;
+        border-right:1px solid var(--border);
     }
-    .sheet-table thead tr:first-child th.student-col { text-align:left;min-width:200px; }
-    .sheet-table thead tr:second-child th,
+    .sheet-table thead tr:first-child th.student-col { text-align:left;min-width:180px;position:sticky;left:0;z-index:2; }
     .sheet-table thead tr:nth-child(2) th {
         background:#F8FAFC;font-size:10px;font-weight:600;color:var(--slate-light);
         text-align:center;padding:6px 8px;border-bottom:2px solid var(--border);
@@ -38,7 +37,7 @@
         border-right:1px solid var(--border);font-size:13px;
         vertical-align:middle;
     }
-    .sheet-table tbody td.student-col { text-align:left; }
+    .sheet-table tbody td.student-col { text-align:left;position:sticky;left:0;z-index:1;background:#fff; }
     .sheet-table tbody td.score-col { text-align:center;padding:6px 8px; }
     .sheet-table tbody td.total-col {
         text-align:center;font-weight:700;background:#F8FAFC;
@@ -78,7 +77,7 @@
     .total-amber { color:var(--amber); }
     .total-red   { color:var(--crimson); }
 
-    .sheet-footer { padding:14px 20px;border-top:1px solid var(--border);background:#F8FAFC;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+    .sheet-footer { padding:14px 20px;border:1px solid var(--border);border-top:0;border-radius:0 0 6px 6px;background:#F8FAFC;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
     .footer-info { font-size:12px;color:var(--slate); }
     .btn { display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;font-size:13px;font-weight:600;font-family:inherit;border-radius:8px;border:none;cursor:pointer;text-decoration:none;transition:background 150ms; }
     .btn-primary { background:var(--indigo);color:white; }
@@ -88,7 +87,11 @@
     .no-assessments { text-align:center;padding:50px;color:var(--slate-light); }
     .no-assessments h3 { font-size:15px;font-weight:600;color:var(--slate);margin-bottom:8px; }
 
+    .sheet-scroll-hint{display:none}
+    .sheet-wrap:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+
     @media(max-width:720px){
+        .sheet-scroll-hint{display:block;color:var(--slate);font-size:12px;margin-bottom:8px}
         .page-tabs{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;flex-wrap:nowrap}
         .page-tab{flex:0 0 auto;white-space:nowrap;padding:7px 12px}
         .context-bar{padding:12px 14px;align-items:flex-start;flex-direction:column}
@@ -155,8 +158,9 @@
     <input type="hidden" name="subject_id" value="{{ $subject->id }}">
     <input type="hidden" name="term_id" value="{{ $term->id }}">
 
-    <div class="sheet-wrap">
-        <div class="tbl"><table class="sheet-table">
+    <p class="sheet-scroll-hint">Scroll sideways to see all assessments.</p>
+    <div class="sheet-wrap responsive-table" tabindex="0" role="region" aria-label="Score entry table">
+        <table class="sheet-table">
             <thead>
                 <tr>
                     <th class="student-col" rowspan="2" style="vertical-align:middle;text-align:left">Student</th>
@@ -167,7 +171,7 @@
                         @if($at->isSplit())<span style="font-size:9px;opacity:0.7"> (OBJ+THEORY)</span>@endif
                     </th>
                     @endforeach
-                    <th style="background:#1E3A5F">Total / {{ $maxTotal }}</th>
+                    <th style="background:#e9eff7">Total / {{ $maxTotal }}</th>
                 </tr>
                 <tr>
                     @foreach($assessmentTypes as $at)
@@ -195,14 +199,14 @@
                     @foreach($assessmentTypes as $at)
                     @php $sourceRecord = $scoreRecords[$student->id][$at->id] ?? null; @endphp
                     @if($sourceRecord?->is_source_locked && $sourceRecord?->score_source === 'cbt')
-                        <td class="score-col">
+                        <td class="score-col" data-locked-score="{{ $sourceRecord->score }}">
                             <a class="source-score" href="{{ route('cbt.results', $sourceRecord->cbt_exam_id) }}#attempt-{{ $sourceRecord->source_reference_id }}" title="Open the CBT attempt and section breakdown">
                                 <span aria-hidden="true">🔒</span> {{ number_format((float) $sourceRecord->score, 1) }}
                             </a>
                             <span class="max-label">View breakdown</span>
                         </td>
                     @elseif($sourceRecord?->is_source_locked && $sourceRecord?->score_source === \App\Services\ParallelCurriculumService::SCORE_SOURCE)
-                        <td class="score-col">
+                        <td class="score-col" data-locked-score="{{ $sourceRecord->score }}">
                             @if(($parallelCurriculumEnabled ?? false) && $sourceRecord->source_reference_id)
                                 <a class="source-score" href="{{ route('parallel-curriculum.breakdown', $sourceRecord->source_reference_id) }}" title="Open the parallel curriculum composite and distribution">
                                     <span aria-hidden="true">🔒</span> {{ number_format((float) $sourceRecord->score, 1) }}
@@ -214,7 +218,7 @@
                             @endif
                         </td>
                     @elseif($sourceRecord?->is_source_locked)
-                        <td class="score-col">
+                        <td class="score-col" data-locked-score="{{ $sourceRecord->score }}">
                             <span class="source-score"><span aria-hidden="true">🔒</span> {{ number_format((float) $sourceRecord->score, 1) }}</span>
                             <span class="max-label">{{ ucfirst(str_replace('_',' ',(string)$sourceRecord->score_source)) }}</span>
                         </td>
@@ -226,14 +230,14 @@
                         <td class="score-col">
                             <div class="split-cell">
                                 <span class="split-obj {{ $obj === null ? 'missing' : '' }}">Obj: {{ $obj === null ? '—' : $obj }}/{{ $at->objective_max }}</span>
-                                <input type="number" name="scores[{{ $student->id }}][{{ $at->id }}]" class="split-theory-input {{ $theoryVal !== '' ? 'has-value' : '' }}" value="{{ $theoryVal !== '' ? $theoryVal : '' }}" min="0" max="{{ $at->theory_max }}" step="0.5" placeholder="Theory" title="Theory score (max {{ $at->theory_max }})" data-max="{{ $at->theory_max }}" data-objective="{{ $obj ?? 0 }}" data-split-cap="{{ $at->weight_percentage }}" data-student="{{ $student->id }}" oninput="updateTotal({{ $student->id }}); validateInput(this); updateSplitTotal({{ $student->id }}, {{ $at->id }})">
+                                <input type="number" name="scores[{{ $student->id }}][{{ $at->id }}]" aria-label="{{ $student->full_name }} — {{ $at->name }} theory score" class="split-theory-input {{ $theoryVal !== '' ? 'has-value' : '' }}" value="{{ $theoryVal !== '' ? $theoryVal : '' }}" min="0" max="{{ $at->theory_max }}" step="0.5" placeholder="Theory" title="Theory score (max {{ $at->theory_max }})" data-max="{{ $at->theory_max }}" data-objective="{{ $obj ?? 0 }}" data-split-cap="{{ $at->weight_percentage }}" data-student="{{ $student->id }}" oninput="updateTotal({{ $student->id }}); validateInput(this); updateSplitTotal({{ $student->id }}, {{ $at->id }})">
                                 <span class="split-total" id="split_total_{{ $student->id }}_{{ $at->id }}">= {{ ($obj !== null && $theoryVal !== '') ? min($obj + (float) $theoryVal, $at->weight_percentage) : '—' }}</span>
                             </div>
                         </td>
                     @else
                     @php $val = $existingScores[$student->id][$at->id] ?? ''; @endphp
                     <td class="score-col">
-                        <input type="number" name="scores[{{ $student->id }}][{{ $at->id }}]" class="score-input {{ $val !== '' ? 'has-value' : '' }}" value="{{ $val !== '' ? $val : '' }}" min="0" max="{{ $at->weight_percentage }}" step="0.5" placeholder="—" data-max="{{ $at->weight_percentage }}" data-student="{{ $student->id }}" oninput="updateTotal({{ $student->id }}); validateInput(this)">
+                        <input type="number" name="scores[{{ $student->id }}][{{ $at->id }}]" aria-label="{{ $student->full_name }} — {{ $at->name }} score" class="score-input {{ $val !== '' ? 'has-value' : '' }}" value="{{ $val !== '' ? $val : '' }}" min="0" max="{{ $at->weight_percentage }}" step="0.5" placeholder="—" data-max="{{ $at->weight_percentage }}" data-student="{{ $student->id }}" oninput="updateTotal({{ $student->id }}); validateInput(this)">
                     </td>
                     @endif
                     @endforeach
@@ -244,7 +248,7 @@
                 </tr>
                 @endforeach
             </tbody>
-        </table></div>
+        </table>
     </div>
 
     <div class="sheet-footer">
@@ -269,7 +273,10 @@ const atMaxValues = {
 const studentIds = @json($students->pluck('id'));
 const atIds = @json($assessmentTypes->pluck('id'));
 function updateTotal(studentId) {
-    let total = 0;
+    const el = document.getElementById('total_' + studentId);
+    if (!el) return;
+    let total = Array.from(el.closest('tr').querySelectorAll('[data-locked-score]'))
+        .reduce((sum, cell) => sum + (parseFloat(cell.dataset.lockedScore) || 0), 0);
     atIds.forEach(atId => {
         const input = document.querySelector(`input[name="scores[${studentId}][${atId}]"]`);
         if (!input) return;
@@ -278,8 +285,6 @@ function updateTotal(studentId) {
         const cap = parseFloat(input.dataset.splitCap || atMaxValues[atId]);
         total += input.dataset.objective !== undefined ? Math.min(val + objective, cap) : val;
     });
-    const el = document.getElementById('total_' + studentId);
-    if (!el) return;
     const maxTotal = {{ $maxTotal }};
     el.textContent = total > 0 ? total.toFixed(total % 1 === 0 ? 0 : 1) : '—';
     el.className = 'total-val ' + (total >= maxTotal * 0.5 ? 'total-green' : total >= maxTotal * 0.3 ? 'total-amber' : 'total-red');
@@ -306,9 +311,11 @@ function validateInput(input) {
 document.querySelectorAll('.score-input, .split-theory-input').forEach((input, idx, all) => {
     input.addEventListener('keydown', e => {
         if (e.key === 'Tab' && !e.shiftKey) {
-            e.preventDefault();
             const next = all[idx + 1];
-            if (next) next.focus();
+            if (next) {
+                e.preventDefault();
+                next.focus();
+            }
         }
     });
 });
