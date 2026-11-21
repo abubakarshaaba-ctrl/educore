@@ -4,13 +4,11 @@
 @push('styles')
 <style>
 .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}.ph-actions{display:flex;gap:8px;flex-wrap:wrap}
-.stats-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.sc{background:white;border:1px solid var(--border);border-radius:10px;padding:14px 16px;text-align:center;min-width:0}.sv{font-size:22px;font-weight:800;color:var(--midnight)}.sl{font-size:10px;font-weight:600;color:var(--slate-light);text-transform:uppercase;letter-spacing:.05em;margin-top:2px;line-height:1.25}.sv-p{color:var(--indigo)}.sv-g{color:var(--emerald)}.sv-r{color:var(--crimson)}.sv-a{color:var(--amber)}
+
 .card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;min-width:0}.filter-bar{background:white;border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}.fg{display:flex;flex-direction:column;gap:4px;min-width:0}.fl{font-size:10px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.05em}.fc{padding:8px 11px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#F8FAFC;outline:none;max-width:100%}.tbl{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain}.tbl table{min-width:820px}table{width:100%;border-collapse:collapse}thead th{font-size:10px;font-weight:700;color:var(--slate-light);text-transform:uppercase;letter-spacing:.05em;padding:8px 14px;text-align:left;background:#F8FAFC;border-bottom:1px solid var(--border);white-space:nowrap}tbody td{padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top}tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}.status{display:inline-flex;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px}.s-pending{background:#FFFBEB;color:var(--amber)}.s-admitted{background:#ECFDF5;color:var(--emerald)}.s-rejected{background:#FEF2F2;color:var(--crimson)}.s-shortlisted{background:#EFF6FF;color:var(--indigo)}.s-withdrawn{background:#F1F5F9;color:var(--slate)}.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 14px;font-size:12.5px;font-weight:600;font-family:inherit;border-radius:8px;border:none;cursor:pointer;text-decoration:none;transition:all 150ms;min-height:38px}.btn-p{background:var(--indigo);color:white}.btn-sm{padding:4px 10px;font-size:11px;min-height:32px}.admission-pagination{margin-top:14px;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-@media(max-width:1024px){.stats-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:768px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ph{align-items:flex-start}.ph-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.ph-actions .btn{width:100%}.filter-bar{display:grid;grid-template-columns:1fr 1fr}.filter-bar .btn{grid-column:1/-1}.fg,.fc{width:100%;min-width:0}.tbl table{min-width:760px}.sc{padding:12px}.sv{font-size:20px}.sl{font-size:9px}}
+@media(max-width:768px){.ph{align-items:flex-start}.ph-actions{width:100%;display:grid;grid-template-columns:1fr 1fr}.ph-actions .btn{width:100%}.filter-bar{display:grid;grid-template-columns:1fr 1fr}.filter-bar .btn{grid-column:1/-1}.fg,.fc{width:100%;min-width:0}.tbl table{min-width:760px}}
 @media(max-width:520px){.filter-bar{grid-template-columns:1fr;padding:12px}.filter-bar .btn{grid-column:auto;width:100%}.ph-actions{grid-template-columns:1fr 1fr;gap:6px}.ph-actions .btn{font-size:11px;padding:8px 9px}.tbl table{min-width:720px}thead th{font-size:9px;padding:8px 9px}tbody td{font-size:11px;padding:9px}.status{font-size:9px}.btn-sm{font-size:10px}}
-@media(max-width:360px){.ph-actions{grid-template-columns:1fr}.stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.ph-actions{grid-template-columns:1fr}}
 
 .admission-list thead th {background:#eef2f7;color:#334155}
 .admission-list th,.admission-list td {text-align:start}
@@ -26,6 +24,25 @@
     .admission-list td.admission-empty {grid-column:1/-1}
     .admission-list td:last-child {align-self:end}
 }
+    .admission-stats {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        margin: 6px 0 24px;
+    }
+    .admission-stat {padding: 3px clamp(10px, 1.6vw, 24px); border-inline-start: 1px solid #cbd5e1}
+    .admission-stat:first-child {border-inline-start: 0; padding-inline-start: 0}
+    .admission-stat dt {margin-bottom: 4px; color: var(--midnight); font-size: 13px; font-weight: 650}
+    .admission-stat dd {margin: 0; color: var(--midnight); font: 700 clamp(26px, 3vw, 38px)/1.05 Georgia, serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere}
+    .admission-stat .admission-stat-share {margin-top: 6px; color: var(--slate); line-height: 1.3; font-size: 12px; font-family: inherit; font-weight: 500}
+    @media (max-width: 700px) {
+        .admission-stats {grid-template-columns: repeat(2, minmax(0, 1fr))}
+        .admission-stat {padding: 10px 12px; border-block-end: 1px solid var(--border)}
+        .admission-stat:nth-child(odd) {border-inline-start: 0; padding-inline-start: 0}
+        .admission-stat:first-child {grid-column: 1/-1}
+        .admission-stat:nth-child(even) {border-inline-start: 0; padding-inline-start: 0}
+        .admission-stat:nth-child(odd):not(:first-child) {border-inline-start: 1px solid #cbd5e1; padding-inline-start: 12px}
+        .admission-stat:nth-last-child(-n+2) {border-block-end: 0}
+    }
 </style>
 @endpush
 @section('content')
@@ -36,13 +53,21 @@
         <a href="{{ route('admissions.create') }}" class="btn btn-p">+ New Application</a>
     </div>
 </div>
-<div class="stats-row">
-    <div class="sc"><div class="sv">{{ $stats['total'] }}</div><div class="sl">Total</div></div>
-    <div class="sc"><div class="sv sv-a">{{ $stats['pending'] }}</div><div class="sl">Pending</div></div>
-    <div class="sc"><div class="sv sv-p">{{ $stats['shortlisted'] }}</div><div class="sl">Shortlisted</div></div>
-    <div class="sc"><div class="sv sv-g">{{ $stats['admitted'] }}</div><div class="sl">Admitted</div></div>
-    <div class="sc"><div class="sv sv-r">{{ $stats['rejected'] }}</div><div class="sl">Rejected</div></div>
-</div>
+<dl class="admission-stats" aria-label="Application totals">
+    <div class="admission-stat">
+        <dt>Total applications</dt>
+        <dd>{{ number_format($stats['total']) }}</dd>
+    </div>
+    @foreach(['pending' => 'Pending', 'shortlisted' => 'Shortlisted', 'admitted' => 'Admitted', 'rejected' => 'Rejected'] as $key => $label)
+        <div class="admission-stat">
+            <dt>{{ $label }}</dt>
+            <dd>{{ number_format($stats[$key]) }}</dd>
+            @if($stats['total'] > 0)
+                <dd class="admission-stat-share">{{ number_format(100 * $stats[$key] / $stats['total'], 1) }}% of applications</dd>
+            @endif
+        </div>
+    @endforeach
+</dl>
 <form method="GET">
 <div class="filter-bar">
     <div class="fg"><label class="fl" for="admission-search">Search</label><input type="search" id="admission-search" name="search" class="fc" value="{{ request('search') }}" placeholder="Name or App. No."></div>
