@@ -488,10 +488,10 @@ class CbtController extends Controller
     }
 
     // ── Exams ─────────────────────────────────────────────────────────
-    public function exams()
+    public function exams(Request $request)
     {
         $user = Auth::user();
-        $examsQuery = CbtExam::with(['questionBank', 'classArm.classLevel', 'classArms.classLevel', 'term'])->latest();
+        $examsQuery = CbtExam::with(['questionBank.subject', 'classArm.classLevel', 'classArms.classLevel', 'term'])->latest()->orderByDesc('id');
         $banksQuery = CbtQuestionBank::with(['subject', 'classLevel']);
         $classArmsQuery = ClassArm::with('classLevel');
 
@@ -503,7 +503,19 @@ class CbtController extends Controller
             $classArmsQuery->whereIn('id', $this->teacherClassArmIds($user));
         }
 
-        $exams     = $examsQuery->get();
+        $search = $request->query('search');
+        if (is_string($search) && trim($search) !== '') {
+            $pattern = '%'.trim($search).'%';
+            $examsQuery->where(fn ($query) => $query->where('title', 'like', $pattern)
+                ->orWhereHas('questionBank.subject', fn ($subject) => $subject->where('name', 'like', $pattern)));
+        }
+
+        $status = $request->query('status');
+        if (in_array($status, ['draft', 'published', 'active', 'closed'], true)) {
+            $examsQuery->where('status', $status);
+        }
+
+        $exams     = $examsQuery->paginate(12)->withQueryString();
         $banks     = $banksQuery->get();
         $classArms = $classArmsQuery->get();
         $classLevels = $this->hasFullCbtAccess($user)
