@@ -46,6 +46,32 @@
 @media(max-width:1200px){.stats-grid{grid-template-columns:repeat(2,1fr)}.dash-lower{grid-template-columns:1fr 1fr}.dash-lower>.stack:last-child{grid-column:1/-1;grid-template-columns:1fr 1fr}.fee-layout{gap:14px}}
 @media(max-width:900px){.dash-grid,.dash-lower{grid-template-columns:1fr}.dash-lower>.stack:last-child{grid-column:auto;grid-template-columns:1fr}.dash-welcome{flex-direction:column}.dash-welcome>div:last-child{width:100%;display:flex;flex-wrap:wrap}.admissions-alert{flex:1}}
 @media(max-width:600px){.stats-grid{grid-template-columns:1fr}.stat-card{min-height:110px}.dash-greeting{font-size:24px}.fee-layout{flex-direction:column}.quick-actions{grid-template-columns:1fr}.attendance-chart{gap:4px}.bar{width:70%}.bar-label{font-size:8px}.card-body{padding:14px}}
+
+/* Phase one: dashboard-only presentation; all links and data stay unchanged. */
+.admin-dashboard .dash-greeting{font-family:Georgia,"Times New Roman",serif;font-size:32px;font-weight:600;letter-spacing:-.025em;color:var(--dash-navy)}
+.admin-dashboard .dash-welcome{padding-bottom:18px;border-bottom:1px solid #dce3ec}
+.admin-dashboard .term-pill{border-radius:5px}
+.admin-dashboard .dash-priority{margin-bottom:18px;border-radius:6px;box-shadow:none}
+.admin-dashboard .dash-priority .card-head{min-height:0;padding:12px 16px}
+.admin-dashboard .dash-priority .card-body{padding:10px 16px 14px}
+.admin-dashboard .quick-actions{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.admin-dashboard .action-btn{min-height:44px;border-radius:5px;color:var(--dash-navy);font-size:12px}
+.admin-dashboard .action-btn:hover{transform:none;background:#f6f8fb}
+.admin-dashboard .action-btn:focus-visible{outline:3px solid #d79a21;outline-offset:2px}
+.admin-dashboard .stats-grid{gap:0;background:#fff;border:1px solid var(--dash-line);border-radius:6px;overflow:hidden}
+.admin-dashboard .stat-card{min-height:105px;border:0;border-right:1px solid var(--dash-line);border-radius:0;box-shadow:none;padding:16px;gap:12px}
+.admin-dashboard .stat-card:last-child{border-right:0}
+.admin-dashboard .stat-card:hover{transform:none;box-shadow:none}
+.admin-dashboard .stat-card::after{display:none}
+.admin-dashboard .stat-icon{width:36px;height:36px;border-radius:5px}
+.admin-dashboard .stat-val{font-size:24px;color:var(--dash-navy)}
+.admin-dashboard .dash-card{border-radius:6px;box-shadow:none}
+.admin-dashboard .card-title{font-family:Georgia,"Times New Roman",serif;font-size:17px;font-weight:600;color:var(--dash-navy)}
+.admin-dashboard .card-meta,.admin-dashboard .stat-sub{font-size:12px}
+.admin-dashboard .card-link{color:#855900}
+@media(max-width:1200px){.admin-dashboard .stat-card:nth-child(2){border-right:0}.admin-dashboard .stat-card:nth-child(-n+2){border-bottom:1px solid var(--dash-line)}}
+@media(max-width:600px){.admin-dashboard .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .stat-card{min-height:95px;padding:12px 10px}.admin-dashboard .stat-icon{display:none}.admin-dashboard .stat-val{font-size:20px}.admin-dashboard .stat-label,.admin-dashboard .stat-sub{font-size:11px;white-space:normal}.admin-dashboard .dash-greeting{font-size:24px}.admin-dashboard .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .action-btn{font-size:11px;padding:8px}}
+@media(max-width:360px){.admin-dashboard .quick-actions{grid-template-columns:1fr}}
 </style>
 @endpush
 
@@ -82,6 +108,33 @@
             @endif
         </div>
     </div>
+
+            <section class="dash-card dash-priority" aria-label="Priority actions">
+                <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-bolt"/></svg></span><div><div class="card-title">Priority Actions</div><div class="card-meta">Frequent school operations for your role</div></div></div></div>
+                @php
+                    $dashboardUser = auth()->user();
+                @endphp
+                <div class="card-body"><div class="quick-actions">
+                    @if($dashboardUser->canAccessModule('attendance'))
+                    <a href="{{ route('attendance.index') }}" class="action-btn" style="--action:#bd7a0b"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-check-calendar"/></svg></span>Student Attendance</a>
+                    @endif
+                    @if($dashboardUser->canAccessModule('scores'))
+                    <a href="{{ route('scores.index') }}" class="action-btn" style="--action:#365cad"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-edit"/></svg></span>Enter Scores</a>
+                    @endif
+                    @if($dashboardUser->canAccessModule('reports'))
+                    <a href="{{ route('reports.index') }}" class="action-btn" style="--action:#1d58ac"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-card"/></svg></span>Report Cards</a>
+                    @endif
+                    @if($dashboardUser->canAccessModule('staff-attendance'))
+                    <a href="{{ route('staff-attendance.index') }}" class="action-btn" style="--action:#16794b"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-staff"/></svg></span>Staff Attendance</a>
+                    @endif
+                    @if($dashboardUser->canAccessModule('students'))
+                    <a href="{{ route('students.index') }}" class="action-btn" style="--action:#1d58ac"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-users"/></svg></span>Students</a>
+                    @endif
+                    @if($dashboardUser->canAccessModule('messages'))
+                    <a href="{{ route('messages.inbox') }}" class="action-btn" style="--action:#365cad"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-megaphone"/></svg></span>Messages</a>
+                    @endif
+                </div></div>
+            </section>
 
     <div class="stats-grid">
         <div class="stat-card" style="--tone:#1d58ac">
@@ -167,32 +220,7 @@
         </div>
 
         <div class="stack">
-            <section class="dash-card">
-                <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-bolt"/></svg></span><div><div class="card-title">Priority Actions</div><div class="card-meta">Frequent school operations for your role</div></div></div></div>
-                @php
-                    $dashboardUser = auth()->user();
-                @endphp
-                <div class="card-body"><div class="quick-actions">
-                    @if($dashboardUser->canAccessModule('attendance'))
-                    <a href="{{ route('attendance.index') }}" class="action-btn" style="--action:#bd7a0b"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-check-calendar"/></svg></span>Student Attendance</a>
-                    @endif
-                    @if($dashboardUser->canAccessModule('scores'))
-                    <a href="{{ route('scores.index') }}" class="action-btn" style="--action:#365cad"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-edit"/></svg></span>Enter Scores</a>
-                    @endif
-                    @if($dashboardUser->canAccessModule('reports'))
-                    <a href="{{ route('reports.index') }}" class="action-btn" style="--action:#1d58ac"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-card"/></svg></span>Report Cards</a>
-                    @endif
-                    @if($dashboardUser->canAccessModule('staff-attendance'))
-                    <a href="{{ route('staff-attendance.index') }}" class="action-btn" style="--action:#16794b"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-staff"/></svg></span>Staff Attendance</a>
-                    @endif
-                    @if($dashboardUser->canAccessModule('students'))
-                    <a href="{{ route('students.index') }}" class="action-btn" style="--action:#1d58ac"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-users"/></svg></span>Students</a>
-                    @endif
-                    @if($dashboardUser->canAccessModule('messages'))
-                    <a href="{{ route('messages.inbox') }}" class="action-btn" style="--action:#365cad"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-megaphone"/></svg></span>Messages</a>
-                    @endif
-                </div></div>
-            </section>
+
             @if(count($announcements) > 0)
             <section class="dash-card">
                 <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-megaphone"/></svg></span><div class="card-title">Announcements</div></div><a class="card-link" href="{{ route('announcements.index') }}">View all</a></div>
