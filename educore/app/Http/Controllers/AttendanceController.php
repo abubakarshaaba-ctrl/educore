@@ -8,6 +8,7 @@ use App\Models\ClassArm;
 use App\Models\Student;
 use App\Models\Term;
 use App\Services\Notifications\ActivityEmailService;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -200,28 +201,32 @@ class AttendanceController extends Controller
         $notificationCandidates = [];
 
         DB::transaction(function () use ($request, $allowedStudentIds, &$notificationCandidates) {
+            $attendanceDate = Carbon::parse($request->date)->startOfDay();
+
             foreach ($request->attendance as $studentId => $status) {
                 $studentId = (int) $studentId;
                 abort_unless(in_array($studentId, $allowedStudentIds, true), 403);
                 if (!in_array($status, ['present', 'absent', 'late', 'excused'])) continue;
 
                 $existing = AttendanceRecord::where('student_id', $studentId)
-                    ->whereDate('attendance_date', $request->date)
+                    ->whereDate('attendance_date', $attendanceDate)
                     ->first();
                 $previousStatus = $existing?->status;
+                $attributes = [
+                    'class_arm_id' => $request->class_arm_id,
+                    'term_id'      => $request->term_id,
+                    'status'       => $status,
+                    'marked_by'    => Auth::id(),
+                ];
 
-                AttendanceRecord::updateOrCreate(
-                    [
+                if ($existing) {
+                    $existing->update($attributes);
+                } else {
+                    AttendanceRecord::updateOrCreate([
                         'student_id'      => $studentId,
-                        'attendance_date' => $request->date,
-                    ],
-                    [
-                        'class_arm_id' => $request->class_arm_id,
-                        'term_id'      => $request->term_id,
-                        'status'       => $status,
-                        'marked_by'    => Auth::id(),
-                    ]
-                );
+                        'attendance_date' => $attendanceDate,
+                    ], $attributes);
+                }
 
                 if (in_array($status, ['absent', 'late'], true)
                     && !in_array($previousStatus, ['absent', 'late'], true)) {
