@@ -75,11 +75,38 @@
 @media(max-width:1200px){.admin-dashboard .dash-metric:nth-child(2){border-right:0}.admin-dashboard .dash-metric:nth-child(-n+2){border-bottom:1px solid var(--dash-line)}}
 @media(max-width:600px){.admin-dashboard .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .dash-metric{min-height:95px;padding:12px 10px}.admin-dashboard .stat-icon{display:none}.admin-dashboard .stat-val{font-size:20px}.admin-dashboard .stat-label,.admin-dashboard .stat-sub{font-size:11px;white-space:normal}.admin-dashboard .dash-greeting{font-size:24px}.admin-dashboard .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .action-btn{font-size:11px;padding:8px}}
 @media(max-width:360px){.admin-dashboard .quick-actions{grid-template-columns:1fr}}
+
+.admin-dashboard .dash-welcome {border:0;padding:0}
+.admin-dashboard .dash-greeting {font-size:clamp(28px,4vw,42px);font-weight:700}
+.admin-dashboard .overview-metrics {background:transparent;border:0;border-radius:0;overflow:visible;margin:24px 0 28px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.overview-metrics > div {border-inline-start:1px solid #cbd5e1;padding:0 clamp(10px,2vw,26px);min-width:0}
+.overview-metrics > div:first-child {border:0;padding-inline-start:0}
+.overview-metrics dt {font-size:13px;font-weight:650;margin-bottom:5px}
+.overview-metrics dd {margin:0;color:var(--dash-navy);font:700 clamp(24px,2.8vw,38px)/1.05 Georgia,serif;overflow-wrap:anywhere}
+.overview-metrics .metric-note {margin-top:6px;font:inherit;font-size:12px;color:var(--dash-muted)}
+.overview-quick > summary {background:var(--dash-navy);color:#fff;border-radius:6px;padding:10px 13px;cursor:pointer;font-weight:700}
+.overview-quick .quick-actions {margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.overview-operations .card-title {margin:0;font-size:23px}
+.overview-operations .card-meta {margin:3px 0 0}
+.overview-tasks {list-style:none;margin:0;padding:0 16px}
+.overview-tasks li {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--dash-line);font-size:13px}
+.overview-tasks li:last-child {border:0}
+.overview-tasks small {display:block;color:var(--dash-muted);margin-top:3px}
+.overview-tasks a {border:1px solid #94a3b8;border-radius:5px;padding:6px 8px;color:var(--dash-navy);text-align:center;font-size:12px;font-weight:700;text-decoration:none}
+.overview-lessons li {justify-content:flex-start}
+.overview-lessons time {border-inline-start:3px solid #bd7a0b;padding-inline-start:8px;white-space:nowrap;font-weight:700}
+@media(max-width:900px) {
+    .admin-dashboard .overview-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
+    .overview-metrics > div:nth-child(odd) {border:0;padding-inline-start:0}
+}
 </style>
 @endpush
 
 @section('content')
 @php
+    $dashboardUser = auth()->user();
+    $pendingScores = isset($scoreEntryProgress) && $scoreEntryProgress['expected'] > 0
+        ? max(0, $scoreEntryProgress['expected'] - $scoreEntryProgress['entered']) : null;
     $male = $genderBreakdown->get('male', 0);
     $female = $genderBreakdown->get('female', 0);
     $malePct = $totalStudents > 0 ? round(($male / $totalStudents) * 100) : 0;
@@ -92,8 +119,8 @@
 <div class="admin-dashboard">
     <div class="dash-welcome">
         <div>
-            <h1 class="dash-greeting">Good {{ now()->hour < 12 ? 'morning' : (now()->hour < 17 ? 'afternoon' : 'evening') }}, {{ auth()->user()->name ? explode(' ', auth()->user()->name)[0] : 'Administrator' }}</h1>
-            <p class="dash-intro">Here is what is happening across your school today.</p>
+            <h1 class="dash-greeting">School overview</h1>
+            <p class="dash-intro">A daily view of attendance, assessment and school operations.</p>
         </div>
         <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap">
             @if($currentTerm)
@@ -102,22 +129,11 @@
                 {{ $currentTerm->name }} · {{ optional($currentTerm->session)->name }}
             </div>
             @endif
-            @if($pendingAdmissions > 0)
-            <div class="admissions-alert">
-                <svg class="icon icon-sm"><use href="#i-bell"/></svg>
-                <span><strong>{{ $pendingAdmissions }}</strong> pending admissions</span>
-                <a href="{{ route('admissions.index') }}">Review →</a>
-            </div>
-            @endif
-        </div>
-    </div>
+            <span class="term-pill">{{ now()->format('D, d M Y') }}</span>
+            <details class="overview-quick">
+                <summary>Quick actions</summary>
+                <div class="quick-actions">
 
-            <section class="dash-card dash-priority" aria-label="Priority actions">
-                <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-bolt"/></svg></span><div><div class="card-title">Priority Actions</div><div class="card-meta">Frequent school operations for your role</div></div></div></div>
-                @php
-                    $dashboardUser = auth()->user();
-                @endphp
-                <div class="card-body"><div class="quick-actions">
                     @if($dashboardUser->canAccessModule('attendance'))
                     <a href="{{ route('attendance.index') }}" class="action-btn" style="--action:#bd7a0b"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-check-calendar"/></svg></span>Student Attendance</a>
                     @endif
@@ -136,26 +152,54 @@
                     @if($dashboardUser->canAccessModule('messages'))
                     <a href="{{ route('messages.inbox') }}" class="action-btn" style="--action:#365cad"><span class="action-icon"><svg class="icon icon-sm"><use href="#i-megaphone"/></svg></span>Messages</a>
                     @endif
-                </div></div>
-            </section>
+                </div>
+            </details>
+        </div>
+    </div>
 
-    <div class="stats-grid">
-        <div class="dash-metric" style="--tone:#1d58ac">
-            <div class="stat-icon"><svg class="icon"><use href="#i-users"/></svg></div>
-            <div class="stat-copy"><div class="stat-val">{{ number_format($totalStudents) }}</div><div class="stat-label">Active Students</div><div class="stat-sub">{{ $male }} male · {{ $female }} female</div></div>
-        </div>
-        <div class="dash-metric" style="--tone:#16794b">
-            <div class="stat-icon"><svg class="icon"><use href="#i-staff"/></svg></div>
-            <div class="stat-copy"><div class="stat-val">{{ number_format($totalStaff) }}</div><div class="stat-label">Active Staff</div><div class="stat-sub">Across {{ number_format($totalClasses) }} class arms</div></div>
-        </div>
-        <div class="dash-metric" style="--tone:#bd7a0b">
-            <div class="stat-icon"><svg class="icon"><use href="#i-wallet"/></svg></div>
-            <div class="stat-copy"><div class="stat-val">₦{{ $totalCollected >= 1000000 ? number_format($totalCollected/1000000,1).'M' : ($totalCollected >= 1000 ? number_format($totalCollected/1000,0).'K' : number_format($totalCollected)) }}</div><div class="stat-label">Fees Collected</div><div class="stat-sub"><span class="{{ $collectionRate >= 70 ? 'trend-good' : 'trend-risk' }}">{{ $collectionRate }}%</span> of ₦{{ number_format($totalInvoiced) }} invoiced</div></div>
-        </div>
-        <div class="dash-metric" style="--tone:{{ is_null($attendanceRate) ? '#1d58ac' : ($attendanceRate >= 75 ? '#16794b' : '#c9362b') }}">
-            <div class="stat-icon"><svg class="icon"><use href="#i-check-calendar"/></svg></div>
-            <div class="stat-copy"><div class="stat-val">{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</div><div class="stat-label">Today's Attendance</div><div class="stat-sub">{{ $presentToday }} present · {{ $absentToday }} absent</div></div>
-        </div>
+    <dl class="stats-grid overview-metrics">
+        <div><dt>Active students</dt><dd>{{ number_format($totalStudents) }}</dd><dd class="metric-note">{{ number_format($totalClasses) }} class arms</dd></div>
+        <div><dt>Attendance today</dt><dd>{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</dd><dd class="metric-note">{{ number_format($presentToday) }} present · {{ number_format($absentToday) }} absent</dd></div>
+        @isset($scoreEntryProgress)
+            <div><dt>Pending scores</dt><dd>{{ is_null($pendingScores) ? '—' : number_format($pendingScores) }}</dd><dd class="metric-note">{{ is_null($pendingScores) ? 'No expected entries yet' : 'Current term' }}</dd></div>
+        @else
+            <div><dt>Active staff</dt><dd>{{ number_format($totalStaff) }}</dd><dd class="metric-note">Current headcount</dd></div>
+        @endisset
+        <div><dt>Outstanding fees</dt><dd>₦{{ number_format($totalOutstanding) }}</dd><dd class="metric-note">{{ $collectionRate }}% collected</dd></div>
+    </dl>
+    <div class="dash-grid overview-operations">
+        <section class="dash-card">
+            <div class="card-head"><div><h2 class="card-title">Action centre</h2><p class="card-meta">Items that need follow-up</p></div></div>
+            <ul class="overview-tasks">
+                @if($dashboardUser->canAccessModule('attendance'))
+                    <li><div><strong>Student attendance</strong><small>{{ is_null($attendanceRate) ? 'No attendance recorded today' : number_format($presentToday + $absentToday).' records today' }}</small></div><a href="{{ route('attendance.index') }}">Open attendance</a></li>
+                @endif
+                @isset($scoreEntryProgress)
+                    <li><div><strong>Score entry</strong><small>{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</small></div><a href="{{ route('scores.index') }}">Review scores</a></li>
+                @endisset
+                @if($dashboardUser->canAccessModule('admissions'))
+                    <li><div><strong>Admissions</strong><small>{{ number_format($pendingAdmissions) }} pending applications</small></div><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></li>
+                @endif
+                @if($dashboardUser->canAccessModule('reports'))
+                    <li><div><strong>Report cards</strong></div><a href="{{ route('reports.index') }}">Open reports</a></li>
+                @endif
+            </ul>
+        </section>
+        @isset($todayLessons)
+            <section class="dash-card">
+                <div class="card-head"><div><h2 class="card-title">Today&rsquo;s timetable</h2><p class="card-meta">{{ now()->format('l, d M Y') }}</p></div><a class="card-link" href="{{ route('timetable.index') }}">Full timetable →</a></div>
+                <ul class="overview-tasks overview-lessons">
+                    @forelse($todayLessons as $lesson)
+                        <li>
+                            <time>{{ substr($lesson->start_time, 0, 5) }}–{{ substr($lesson->end_time, 0, 5) }}</time>
+                            <div><strong>{{ $lesson->subject?->name ?? 'Subject unavailable' }}</strong><small>{{ $lesson->classArm?->classLevel?->name }} {{ $lesson->classArm?->name }} @if($lesson->teacher) · {{ $lesson->teacher->name }} @endif</small></div>
+                        </li>
+                    @empty
+                        <li>No lessons scheduled today.</li>
+                    @endforelse
+                </ul>
+            </section>
+        @endisset
     </div>
 
     <div class="dash-grid">

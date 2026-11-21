@@ -281,8 +281,18 @@ class DashboardController extends Controller
             ];
         }
 
+        $todayLessons = null;
+        if (Auth::user()->canAccessModule('timetable')) {
+            $todayLessons = $currentTerm?->session_id
+                ? \App\Models\TimetablePeriod::with(['classArm.classLevel', 'subject', 'teacher'])
+                    ->where('session_id', $currentTerm->session_id)
+                    ->where('day_of_week', strtolower(now()->englishDayOfWeek))
+                    ->orderBy('start_time')->orderBy('id')->limit(6)->get()
+                : collect();
+        }
+
         return view('dashboard.index', compact(
-            'scoreEntryProgress',
+            'scoreEntryProgress', 'todayLessons',
             'currentTerm', 'totalStudents', 'totalStaff', 'totalClasses',
             'totalInvoiced', 'totalCollected', 'totalOutstanding', 'collectionRate',
             'presentToday', 'absentToday', 'attendanceRate',
