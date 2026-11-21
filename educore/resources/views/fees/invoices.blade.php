@@ -30,6 +30,9 @@
     .ch .invoice-result-count{font-size:12px;color:#dbe5f4;margin:4px 0 0}
     .invoice-pagination{border-top:1px solid var(--border);padding:14px}
     .invoice-mobile-label{display:none}
+    @media screen and (min-width:641px){
+        .invoice-table-wrap .invoice-amount{text-align:end;font-variant-numeric:tabular-nums}
+    }
     @media screen and (max-width:640px){
         .invoice-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
         .invoice-filter.search,.invoice-filters:not(:has(> a))>button{grid-column:1/-1}
@@ -139,9 +142,9 @@
                     <tr role="row">
                         <th scope="col" role="columnheader">Invoice no.</th>
                         <th scope="col" role="columnheader">Student</th>
-                        <th scope="col" role="columnheader">Total</th>
-                        <th scope="col" role="columnheader">Paid</th>
-                        <th scope="col" role="columnheader">Balance</th>
+                        <th scope="col" role="columnheader" class="invoice-amount">Total</th>
+                        <th scope="col" role="columnheader" class="invoice-amount">Paid</th>
+                        <th scope="col" role="columnheader" class="invoice-amount">Balance</th>
                         <th scope="col" role="columnheader">Progress</th>
                         <th scope="col" role="columnheader">Status</th>
                         <th scope="col" role="columnheader"><span class="sr-only">Actions</span></th>
@@ -156,9 +159,9 @@
                                 <strong>{{ optional($invoice->student)->full_name }}</strong>
                                 <small>{{ optional($invoice->term)->name }}</small>
                             </td>
-                            <td role="cell"><span class="invoice-mobile-label" aria-hidden="true">Total</span>&#8358;{{ number_format($invoice->total_amount) }}</td>
-                            <td role="cell" class="invoice-money-paid"><span class="invoice-mobile-label" aria-hidden="true">Paid</span>&#8358;{{ number_format($invoice->amount_paid) }}</td>
-                            <td role="cell" class="invoice-money-balance"><span class="invoice-mobile-label" aria-hidden="true">Balance</span>&#8358;{{ number_format($invoice->balance) }}</td>
+                            <td role="cell" class="invoice-amount"><span class="invoice-mobile-label" aria-hidden="true">Total</span>&#8358;{{ number_format($invoice->total_amount) }}</td>
+                            <td role="cell" class="invoice-money-paid invoice-amount"><span class="invoice-mobile-label" aria-hidden="true">Paid</span>&#8358;{{ number_format($invoice->amount_paid) }}</td>
+                            <td role="cell" class="invoice-money-balance invoice-amount"><span class="invoice-mobile-label" aria-hidden="true">Balance</span>&#8358;{{ number_format($invoice->balance) }}</td>
                             <td role="cell">
                                 <span class="invoice-mobile-label" aria-hidden="true">Payment progress</span>
                                 <div class="invoice-progress" role="progressbar" aria-label="Payment progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(round($pct),100) }}">

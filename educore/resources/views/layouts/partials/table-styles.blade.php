@@ -3,6 +3,12 @@
         margin: 0 !important;
     }
 
+    :where(table:not([role="presentation"], [contenteditable] *, #notesContent *))
+        > :where(thead, tbody, tfoot) > :where(tr) > :is(th, td) {
+        padding-inline: 12px;
+        text-align: start;
+    }
+
     table:where(:has(> thead):not([role="presentation"], [contenteditable] *, #notesContent *)) {
         --table-divider: #e1e7ee;
         --table-tint: #f6f8fb;
