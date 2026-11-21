@@ -1,65 +1,88 @@
 @extends('layouts.portal')
 @section('title','Parent Dashboard')
+@push('styles')
+@include('portal.partials.dashboard-styles')
+@endpush
+
 @section('content')
 {{-- Child selector --}}
 @if($students->count() > 1)
-<div class="child-tabs">
+<nav class="family-children" aria-label="Choose child">
+    <span>Choose child</span>
     @foreach($students as $s)
-    <a href="?student_id={{ $s->id }}" class="child-tab {{ optional($student)->id==$s->id ? 'active':'' }}">
-        👦 {{ $s->first_name }}
+    <a href="?student_id={{ $s->id }}" class="family-child" @if($student?->id === $s->id) aria-current="true" @endif>
+        {{ $s->full_name }}
     </a>
     @endforeach
-</div>
+</nav>
 @endif
 
 @if($student)
 {{-- Header --}}
-<div style="background:linear-gradient(135deg,#064E3B,#059669);border-radius:14px;padding:22px 24px;color:white;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+<header class="family-heading">
     <div>
-        <div style="font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Your Child</div>
-        <div style="font-size:20px;font-weight:800">{{ $student->full_name }}</div>
-        <div style="font-size:13px;opacity:.8;margin-top:3px">
+        <div class="family-kicker">Your Child</div>
+        <h1>{{ $student->full_name }}</h1>
+        <div class="family-context">
             {{ optional(optional($student->currentClassArm)->classLevel)->name }}
             {{ optional($student->currentClassArm)->name }}
             · Adm: {{ $student->admission_number }}
         </div>
     </div>
     @if($currentTerm)
-    <div style="text-align:right">
+    <div class="family-period">
         <div style="font-size:11px;opacity:.7">Current Term</div>
         <div style="font-size:14px;font-weight:700">{{ $currentTerm->name }}</div>
         <div style="font-size:11px;opacity:.7">{{ optional($currentTerm->session)->name }}</div>
     </div>
     @endif
-</div>
+</header>
+
+{{-- Priority parent tasks --}}
+<section class="family-actions" aria-label="Quick actions">
+    <h2>Quick actions</h2>
+    <div class="family-task-grid">
+    @foreach([
+        ['parent.attendance','✅','Child Attendance'],
+        ['parent.results','📊','Child Results'],
+        ['parent.fees','💳','Fees & Payments'],
+        ['parent.timetable','📅','Child Timetable'],
+    ] as [$route,$icon,$label])
+    <a href="{{ route($route, ['student_id'=>$student->id]) }}" class="family-task">
+        <span class="family-icon" aria-hidden="true">{{ $icon }}</span>{{ $label }}
+    </a>
+    @endforeach
+    </div>
+</section>
 
 {{-- KPIs --}}
-<div class="kpi-row">
-    <div class="kpi">
+<div class="family-metrics">
+    <div class="family-metric">
         @php $avg = $summary?->final_average ?? 0; @endphp
         <div class="kv" style="color:{{ $avg>=70?'#059669':($avg>=50?'#D97706':'#DC2626') }}">
             {{ $summary ? number_format($avg,1).'%' : '—' }}
         </div>
         <div class="kl">{{ optional($currentTerm)->name ?? 'Term' }} Average</div>
     </div>
-    <div class="kpi">
+    <div class="family-metric">
         <div class="kv" style="color:#2563EB">{{ $summary ? $summary->position_in_class.'/'.$summary->total_students_in_class : '—' }}</div>
         <div class="kl">Class Position</div>
     </div>
-    <div class="kpi">
+    <div class="family-metric">
         @php
-            $attPct = ($attendance && $attendance->total > 0)
+            $hasAttendance = ($attendance?->total ?? 0) > 0;
+            $attPct = $hasAttendance
                 ? round(($attendance->present / $attendance->total)*100) : 0;
         @endphp
         <div class="kv" style="color:{{ $attPct>=80?'#059669':($attPct>=60?'#D97706':'#DC2626') }}">
-            {{ $attendance ? $attPct.'%' : '—' }}
+            {{ $hasAttendance ? $attPct.'%' : '—' }}
         </div>
         <div class="kl">Attendance</div>
-        @if($attendance)
+        @if($hasAttendance)
         <div class="att-bar"><div class="att-fill" style="width:{{ $attPct }}%;background:{{ $attPct>=80?'#059669':($attPct>=60?'#D97706':'#DC2626') }}"></div></div>
         @endif
     </div>
-    <div class="kpi">
+    <div class="family-metric">
         <div class="kv" style="color:{{ $outstanding>0?'#DC2626':'#059669' }}">
             ₦{{ number_format($outstanding) }}
         </div>
@@ -67,22 +90,7 @@
     </div>
 </div>
 
-{{-- Priority parent tasks --}}
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px">
-    @foreach([
-        ['parent.attendance','✅','Child Attendance','#FFFBEB','#B45309'],
-        ['parent.results','📊','Child Results','#EFF6FF','#2563EB'],
-        ['parent.fees','💳','Fees & Payments','#F0FDF4','#059669'],
-        ['parent.timetable','📅','Child Timetable','#F5F3FF','#7C3AED'],
-    ] as [$route,$icon,$label,$bg,$color])
-    <a href="{{ route($route, ['student_id'=>$student->id]) }}"
-       style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px;background:{{ $bg }};border:1px solid color-mix(in srgb,{{ $color }} 24%,white);border-radius:12px;text-decoration:none;color:{{ $color }};font-size:13px;font-weight:700;text-align:center;transition:transform 150ms">
-        <span style="font-size:24px">{{ $icon }}</span>{{ $label }}
-    </a>
-    @endforeach
-</div>
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div class="family-panels">
     {{-- Announcements --}}
     <div class="card">
         <div class="ch">📢 School Announcements
