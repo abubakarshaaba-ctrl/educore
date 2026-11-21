@@ -26,6 +26,28 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
 .badge{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;background:var(--indigo-bg);color:var(--indigo)}
 .alert-success{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:10px 14px;font-size:13px;color:#059669;margin-bottom:16px}
 .alert-error{background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:10px 14px;font-size:13px;color:#DC2626;margin-bottom:16px}
+
+.page-content .transfers-table th,.page-content .transfers-table td {text-align:start;overflow-wrap:anywhere}
+.page-content .transfers-table thead th {background:#eef2f7;color:#334155}
+.transfers-table .transfer-status-pending {background:#fef3c7;color:#854d0e}
+.transfers-table .transfer-status-approved {background:#dbeafe;color:#1e40af}
+.transfers-table .transfer-status-completed {background:#dcfce7;color:#166534}
+.transfers-table .transfer-status-rejected {background:#fee2e2;color:#991b1b}
+.transfers-table .transfer-status-cancelled {background:#f1f5f9;color:#475569}
+.transfers-table .btn {min-height:40px}
+@media(max-width:900px) {
+    .page-content .transfers-table,.transfers-table tbody {display:block;min-width:0}
+    .transfers-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .transfers-table tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .transfers-table tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .transfers-table td:first-child,.transfers-table td[colspan] {grid-column:1/-1}
+    .transfers-table td[data-label]:not(:first-child):not(:last-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+    .transfers-table td:last-child {align-self:end}
+}
+@media(max-width:520px) {
+    .filters-grid .fg {flex:1 1 100%;min-width:0}
+    .filters-grid .fc {min-width:0;width:100%}
+}
 </style>
 @endpush
 
@@ -109,30 +131,30 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
 <div class="card">
     <div class="ch">↔ Transfer Requests</div>
     <div style="overflow-x:auto">
-    <table>
-        <thead>
-            <tr><th>Student</th><th>From</th><th>To</th><th>Session / Term</th><th>Effective</th><th>Status</th><th>Requested By</th><th></th></tr>
+    <table class="transfers-table" role="table">
+        <thead role="rowgroup">
+            <tr role="row"><th scope="col" role="columnheader">Student</th><th scope="col" role="columnheader">From</th><th scope="col" role="columnheader">To</th><th scope="col" role="columnheader">Session / Term</th><th scope="col" role="columnheader">Effective</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Requested By</th><th scope="col" role="columnheader">Details</th></tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
         @forelse($transfers as $transfer)
-        <tr>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Student">
                 <div style="font-weight:700">{{ optional($transfer->student)->full_name }}</div>
                 <div style="font-size:11px;color:var(--slate-light);font-family:monospace">{{ optional($transfer->student)->admission_number }}</div>
             </td>
-            <td>{{ optional($transfer->fromClassArm)->full_name ?? 'Not set' }}</td>
-            <td style="font-weight:700;color:var(--indigo)">{{ optional($transfer->toClassArm)->full_name ?? 'Not set' }}</td>
-            <td>
+            <td role="cell" data-label="From">{{ optional($transfer->fromClassArm)->full_name ?? 'Not set' }}</td>
+            <td role="cell" data-label="To" style="font-weight:700;color:var(--indigo)">{{ optional($transfer->toClassArm)->full_name ?? 'Not set' }}</td>
+            <td role="cell" data-label="Session / Term">
                 <div>{{ optional($transfer->academicSession)->name ?? 'Not set' }}</div>
                 <div style="font-size:11px;color:var(--slate-light)">{{ optional($transfer->term)->name ?? 'Not set' }}</div>
             </td>
-            <td>{{ optional($transfer->effective_date)->format('M d, Y') }}</td>
-            <td><span class="badge">{{ ucwords(str_replace('_',' ',$transfer->status)) }}</span></td>
-            <td style="font-size:12px">{{ optional($transfer->requestedBy)->name ?? 'System' }}</td>
-            <td><a href="{{ route('students.class-transfers.show', $transfer) }}" class="btn btn-g btn-sm">View</a></td>
+            <td role="cell" data-label="Effective">{{ optional($transfer->effective_date)->format('M d, Y') }}</td>
+            <td role="cell" data-label="Status"><span class="badge transfer-status-{{ $transfer->status }}">{{ ucwords(str_replace('_',' ',$transfer->status)) }}</span></td>
+            <td role="cell" data-label="Requested by" style="font-size:12px">{{ optional($transfer->requestedBy)->name ?? 'System' }}</td>
+            <td role="cell" data-label="View"><a href="{{ route('students.class-transfers.show', $transfer) }}" class="btn btn-g btn-sm">View</a></td>
         </tr>
         @empty
-        <tr><td colspan="8" style="text-align:center;padding:30px;color:var(--slate-light)">No interclass transfer records found.</td></tr>
+        <tr role="row"><td role="cell" colspan="8" style="text-align:center;padding:30px;color:var(--slate-light)">No interclass transfer records found.</td></tr>
         @endforelse
         </tbody>
     </table>
