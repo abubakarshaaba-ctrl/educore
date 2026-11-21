@@ -14,9 +14,9 @@
 .admissions-alert{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1px solid #f3d38a;background:#fff9eb;border-radius:11px;color:#805500;font-size:12px;box-shadow:0 5px 18px rgba(133,89,0,.06)}
 .admissions-alert svg{color:var(--dash-amber);flex:none}.admissions-alert strong{font-size:13px}.admissions-alert a{color:#996300;font-weight:800;text-decoration:none;margin-left:8px}.admissions-alert a:hover{text-decoration:underline}
 .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
-.stat-card{position:relative;display:flex;align-items:center;gap:15px;min-height:126px;padding:20px;background:#fff;border:1px solid var(--dash-line);border-radius:16px;box-shadow:0 4px 14px rgba(16,24,40,.035);overflow:hidden;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
-.stat-card:hover{transform:translateY(-2px);border-color:#ccd6e4;box-shadow:0 12px 28px rgba(16,24,40,.08)}
-.stat-card::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--tone)}
+.dash-metric{position:relative;display:flex;align-items:center;gap:15px;min-height:126px;padding:20px;background:#fff;border:1px solid var(--dash-line);border-radius:16px;box-shadow:0 4px 14px rgba(16,24,40,.035);overflow:hidden;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.dash-metric:hover{transform:translateY(-2px);border-color:#ccd6e4;box-shadow:0 12px 28px rgba(16,24,40,.08)}
+.dash-metric::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--tone)}
 .stat-icon{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--tone) 9%,white);border:1px solid color-mix(in srgb,var(--tone) 22%,white);color:var(--tone)}
 .stat-copy{min-width:0}.stat-val{font-size:27px;line-height:1;font-weight:850;letter-spacing:-.04em;color:var(--tone)}
 .stat-label{font-size:12px;font-weight:750;color:#344054;margin-top:7px}.stat-sub{font-size:11px;color:var(--dash-muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.trend-good{color:var(--dash-green);font-weight:800}.trend-risk{color:var(--dash-red);font-weight:800}
@@ -45,7 +45,7 @@
 .icon{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}.icon-sm{width:15px;height:15px}
 @media(max-width:1200px){.stats-grid{grid-template-columns:repeat(2,1fr)}.dash-lower{grid-template-columns:1fr 1fr}.dash-lower>.stack:last-child{grid-column:1/-1;grid-template-columns:1fr 1fr}.fee-layout{gap:14px}}
 @media(max-width:900px){.dash-grid,.dash-lower{grid-template-columns:1fr}.dash-lower>.stack:last-child{grid-column:auto;grid-template-columns:1fr}.dash-welcome{flex-direction:column}.dash-welcome>div:last-child{width:100%;display:flex;flex-wrap:wrap}.admissions-alert{flex:1}}
-@media(max-width:600px){.stats-grid{grid-template-columns:1fr}.stat-card{min-height:110px}.dash-greeting{font-size:24px}.fee-layout{flex-direction:column}.quick-actions{grid-template-columns:1fr}.attendance-chart{gap:4px}.bar{width:70%}.bar-label{font-size:8px}.card-body{padding:14px}}
+@media(max-width:600px){.stats-grid{grid-template-columns:1fr}.dash-metric{min-height:110px}.dash-greeting{font-size:24px}.fee-layout{flex-direction:column}.quick-actions{grid-template-columns:1fr}.attendance-chart{gap:4px}.bar{width:70%}.bar-label{font-size:8px}.card-body{padding:14px}}
 
 /* Phase one: dashboard-only presentation; all links and data stay unchanged. */
 .admin-dashboard .dash-greeting{font-family:Georgia,"Times New Roman",serif;font-size:32px;font-weight:600;letter-spacing:-.025em;color:var(--dash-navy)}
@@ -59,18 +59,18 @@
 .admin-dashboard .action-btn:hover{transform:none;background:#f6f8fb}
 .admin-dashboard .action-btn:focus-visible{outline:3px solid #d79a21;outline-offset:2px}
 .admin-dashboard .stats-grid{gap:0;background:#fff;border:1px solid var(--dash-line);border-radius:6px;overflow:hidden}
-.admin-dashboard .stat-card{min-height:105px;border:0;border-right:1px solid var(--dash-line);border-radius:0;box-shadow:none;padding:16px;gap:12px}
-.admin-dashboard .stat-card:last-child{border-right:0}
-.admin-dashboard .stat-card:hover{transform:none;box-shadow:none}
-.admin-dashboard .stat-card::after{display:none}
+.admin-dashboard .dash-metric{min-height:105px;border:0;border-right:1px solid var(--dash-line);border-radius:0;box-shadow:none;padding:16px;gap:12px}
+.admin-dashboard .dash-metric:last-child{border-right:0}
+.admin-dashboard .dash-metric:hover{transform:none;box-shadow:none}
+.admin-dashboard .dash-metric::after{display:none}
 .admin-dashboard .stat-icon{width:36px;height:36px;border-radius:5px}
 .admin-dashboard .stat-val{font-size:24px;color:var(--dash-navy)}
 .admin-dashboard .dash-card{border-radius:6px;box-shadow:none}
 .admin-dashboard .card-title{font-family:Georgia,"Times New Roman",serif;font-size:17px;font-weight:600;color:var(--dash-navy)}
 .admin-dashboard .card-meta,.admin-dashboard .stat-sub{font-size:12px}
 .admin-dashboard .card-link{color:#855900}
-@media(max-width:1200px){.admin-dashboard .stat-card:nth-child(2){border-right:0}.admin-dashboard .stat-card:nth-child(-n+2){border-bottom:1px solid var(--dash-line)}}
-@media(max-width:600px){.admin-dashboard .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .stat-card{min-height:95px;padding:12px 10px}.admin-dashboard .stat-icon{display:none}.admin-dashboard .stat-val{font-size:20px}.admin-dashboard .stat-label,.admin-dashboard .stat-sub{font-size:11px;white-space:normal}.admin-dashboard .dash-greeting{font-size:24px}.admin-dashboard .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .action-btn{font-size:11px;padding:8px}}
+@media(max-width:1200px){.admin-dashboard .dash-metric:nth-child(2){border-right:0}.admin-dashboard .dash-metric:nth-child(-n+2){border-bottom:1px solid var(--dash-line)}}
+@media(max-width:600px){.admin-dashboard .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .dash-metric{min-height:95px;padding:12px 10px}.admin-dashboard .stat-icon{display:none}.admin-dashboard .stat-val{font-size:20px}.admin-dashboard .stat-label,.admin-dashboard .stat-sub{font-size:11px;white-space:normal}.admin-dashboard .dash-greeting{font-size:24px}.admin-dashboard .quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-dashboard .action-btn{font-size:11px;padding:8px}}
 @media(max-width:360px){.admin-dashboard .quick-actions{grid-template-columns:1fr}}
 </style>
 @endpush
@@ -137,19 +137,19 @@
             </section>
 
     <div class="stats-grid">
-        <div class="stat-card" style="--tone:#1d58ac">
+        <div class="dash-metric" style="--tone:#1d58ac">
             <div class="stat-icon"><svg class="icon"><use href="#i-users"/></svg></div>
             <div class="stat-copy"><div class="stat-val">{{ number_format($totalStudents) }}</div><div class="stat-label">Active Students</div><div class="stat-sub">{{ $male }} male · {{ $female }} female</div></div>
         </div>
-        <div class="stat-card" style="--tone:#16794b">
+        <div class="dash-metric" style="--tone:#16794b">
             <div class="stat-icon"><svg class="icon"><use href="#i-staff"/></svg></div>
             <div class="stat-copy"><div class="stat-val">{{ number_format($totalStaff) }}</div><div class="stat-label">Active Staff</div><div class="stat-sub">Across {{ number_format($totalClasses) }} class arms</div></div>
         </div>
-        <div class="stat-card" style="--tone:#bd7a0b">
+        <div class="dash-metric" style="--tone:#bd7a0b">
             <div class="stat-icon"><svg class="icon"><use href="#i-wallet"/></svg></div>
-            <div class="stat-copy"><div class="stat-val">₦{{ $totalCollected >= 1000000 ? number_format($totalCollected/1000000,1).'M' : number_format($totalCollected/1000,0).'K' }}</div><div class="stat-label">Fees Collected</div><div class="stat-sub"><span class="{{ $collectionRate >= 70 ? 'trend-good' : 'trend-risk' }}">{{ $collectionRate }}%</span> of ₦{{ number_format($totalInvoiced) }} invoiced</div></div>
+            <div class="stat-copy"><div class="stat-val">₦{{ $totalCollected >= 1000000 ? number_format($totalCollected/1000000,1).'M' : ($totalCollected >= 1000 ? number_format($totalCollected/1000,0).'K' : number_format($totalCollected)) }}</div><div class="stat-label">Fees Collected</div><div class="stat-sub"><span class="{{ $collectionRate >= 70 ? 'trend-good' : 'trend-risk' }}">{{ $collectionRate }}%</span> of ₦{{ number_format($totalInvoiced) }} invoiced</div></div>
         </div>
-        <div class="stat-card" style="--tone:{{ is_null($attendanceRate) ? '#1d58ac' : ($attendanceRate >= 75 ? '#16794b' : '#c9362b') }}">
+        <div class="dash-metric" style="--tone:{{ is_null($attendanceRate) ? '#1d58ac' : ($attendanceRate >= 75 ? '#16794b' : '#c9362b') }}">
             <div class="stat-icon"><svg class="icon"><use href="#i-check-calendar"/></svg></div>
             <div class="stat-copy"><div class="stat-val">{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</div><div class="stat-label">Today's Attendance</div><div class="stat-sub">{{ $presentToday }} present · {{ $absentToday }} absent</div></div>
         </div>

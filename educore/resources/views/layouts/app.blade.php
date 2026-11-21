@@ -82,7 +82,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 }
 .sidebar.collapsed .nav-item svg { width: 20px; height: 20px; opacity: 0.85; }
 .sidebar.collapsed .nav-section { padding: 8px 6px 2px; }
-.sidebar.collapsed .sidebar-logo { justify-content: center; padding: 14px 8px; }
+.sidebar.collapsed .sidebar-logo { justify-content: center; flex-wrap: wrap; padding: 14px 8px; }
 .sidebar.collapsed .logo-icon { margin: 0; }
 .sidebar.collapsed .user-av { margin: auto; }
 
@@ -106,7 +106,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 
 /* Collapse toggle button */
 .collapse-btn {
-    position: absolute; right: -12px; top: 50%; transform: translateY(-50%);
+    flex: 0 0 24px;
     width: 24px; height: 24px; border-radius: 50%;
     background: #334155; border: 2px solid #0F172A;
     display: flex; align-items: center; justify-content: center;
@@ -115,7 +115,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 }
 .collapse-btn:hover { background: var(--brand-gold); color: var(--brand-navy); }
 .collapse-btn svg { width: 12px; height: 12px; transition: transform 280ms; }
-.sidebar.collapsed .collapse-btn { right: -12px; }
 .sidebar.collapsed .collapse-btn svg { transform: rotate(180deg); }
 
 /* Nav sections */
@@ -212,12 +211,12 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     box-shadow:none;
 }
 .topbar-left { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
-.mobile-toggle {
-    display:none; background:none; border:none; cursor:pointer;
+#mobileMenuToggle {
+    display:none !important; background:none; border:none; cursor:pointer;
     padding:6px; border-radius:7px; color:var(--slate); transition:background 150ms;
 }
-.mobile-toggle:hover { background:#F1F5F9; }
-.mobile-toggle svg { width:20px; height:20px; display:block; }
+#mobileMenuToggle:hover { background:#F1F5F9; }
+#mobileMenuToggle svg { width:20px; height:20px; display:block; }
 .topbar-title { font-size:16px; font-weight:700; color:var(--midnight); letter-spacing:-0.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 .topbar-right { display:flex; align-items:center; gap:10px; flex-shrink:0; }
@@ -289,7 +288,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     .sidebar.open { transform: translateX(0); visibility: visible; }
     .sidebar-overlay.open { display: block; }
     .main { margin-left: 0 !important; }
-    .mobile-toggle { display: flex; }
+    #mobileMenuToggle { display: flex !important; }
     .topbar { padding: 0 16px; }
     .page-content { padding: 14px; }
     .tenant-access-banner { align-items:flex-start; flex-direction:column; }
@@ -630,7 +629,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 <div class="main" id="mainContent">
     <header class="topbar">
         <div class="topbar-left">
-            <button class="mobile-toggle" id="mobileMenuToggle" onclick="toggleSidebar()" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
+            <button id="mobileMenuToggle" onclick="toggleSidebar()" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
             </button>
             <div class="topbar-title">@yield('page-title', 'Dashboard')</div>
