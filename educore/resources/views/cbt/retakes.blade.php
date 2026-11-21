@@ -41,6 +41,8 @@
     .retake-shell .filters {grid-template-columns:1fr}
     .retake-shell .filter-actions {justify-content:flex-start}
 }
+.retake-shell .action-toggle {width:fit-content;min-height:40px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.retake-shell .attempt-action-options {margin-top:8px}
 </style>
 @endpush
 @section('content')
@@ -57,17 +59,17 @@
 <th scope="col" role="columnheader">Attempt</th>
 <th scope="col" role="columnheader">Authorized by</th>
 <th scope="col" role="columnheader">Reason</th>
-<th scope="col" role="columnheader">Control</th></tr></thead>
+<th scope="col" role="columnheader">Actions</th></tr></thead>
 <tbody role="rowgroup">@foreach($pendingAuthorizations as $authorization)<tr role="row">
 <td role="cell" data-label="Student">{{ $authorization->student->full_name }}</td>
 <td role="cell" data-label="Exam">{{ $authorization->exam->title }}</td>
 <td role="cell" data-label="Attempt">#{{ $authorization->attempt_number }}</td>
 <td role="cell" data-label="Authorized by">{{ $authorization->authorizer->name }}</td>
 <td role="cell" data-label="Reason">{{ $authorization->reason }}</td>
-<td role="cell" data-label="Control">
+<td role="cell" data-label="Actions">
 <details>
-<summary>Revoke authorization</summary>
-<form class="inline-reason" method="POST" action="{{ route('cbt.retakes.revoke',$authorization) }}">@csrf<label>Revocation reason<input class="control" name="reason" required minlength="5" maxlength="1000"></label><button class="retake-btn danger">Revoke</button></form></details></td></tr>@endforeach</tbody></table></div></section>@endif
+<summary class="action-toggle">Actions</summary>
+<form class="inline-reason" method="POST" action="{{ route('cbt.retakes.revoke',$authorization) }}">@csrf<label>Revocation reason<input class="control" name="reason" required minlength="5" maxlength="1000"></label><button class="retake-btn danger">Revoke authorization</button></form></details></td></tr>@endforeach</tbody></table></div></section>@endif
 <section class="card" aria-labelledby="retake-attempts"><h2 class="section-title" id="retake-attempts">Exam attempts</h2>
 <form class="filters" method="GET" action="{{ route('cbt.retakes') }}">
 <label>Student<input class="control" name="student" value="{{ request('student') }}" placeholder="Name or admission number"></label>
@@ -83,7 +85,7 @@
 <th scope="col" role="columnheader">Status</th>
 <th scope="col" role="columnheader">Score</th>
 <th scope="col" role="columnheader">Integrity</th>
-<th scope="col" role="columnheader">Control</th></tr></thead>
+<th scope="col" role="columnheader">Actions</th></tr></thead>
 <tbody role="rowgroup">@forelse($attempts as $attempt)<tr role="row" id="attempt-{{ $attempt->id }}">
 <td role="cell" data-label="Student"><strong>{{ $attempt->student->full_name }}</strong><div class="muted">{{ $attempt->student->admission_number }}</div></td>
 <td role="cell" data-label="Exam">{{ $attempt->exam->title }}<div class="muted">{{ $attempt->exam->questionBank->subject->name ?? '' }}</div></td>
@@ -91,19 +93,30 @@
 <td role="cell" data-label="Status"><span class="status">{{ ucfirst(str_replace('_', ' ', $attempt->status)) }}</span></td>
 <td role="cell" data-label="Score">{{ $attempt->raw_score===null?'Pending':$attempt->raw_score.'/'.$attempt->maximum_score }}</td>
 <td role="cell" data-label="Integrity">{{ $attempt->focus_loss_count }} {{ \Illuminate\Support\Str::plural('event', $attempt->focus_loss_count) }}</td>
-<td role="cell" data-label="Control">
-@if(!$attempt->isFinal())<span class="muted">Available after the attempt ends</span>@endif
-@if($attempt->isFinal())<details>
+<td role="cell" data-label="Actions">
+@if($attempt->isFinal())
+<details>
+    <summary class="action-toggle">Actions</summary>
+    <div class="attempt-action-options">
+    <details>
     <summary>Authorize retake</summary>
     <form class="inline-reason" method="POST" action="{{ route('cbt.retakes.authorize', [$attempt->exam, $attempt->student]) }}">
         @csrf
         <label>Retake reason<input class="control" name="reason" required minlength="5" maxlength="1000"></label>
         <button class="retake-btn primary">Authorize</button>
     </form>
-</details>@endif
-@if(!$attempt->isInvalid() && $attempt->isFinal())<details>
+    </details>
+    @unless($attempt->isInvalid())
+    <details>
 <summary>Invalidate attempt</summary>
-<form class="inline-reason" method="POST" action="{{ route('cbt.attempts.invalidate',$attempt) }}">@csrf<label>Invalidation reason<input class="control" name="reason" required minlength="5" maxlength="1000"></label><button class="retake-btn danger">Invalidate</button></form></details>@endif
+<form class="inline-reason" method="POST" action="{{ route('cbt.attempts.invalidate',$attempt) }}">@csrf<label>Invalidation reason<input class="control" name="reason" required minlength="5" maxlength="1000"></label><button class="retake-btn danger">Invalidate</button></form>
+    </details>
+    @endunless
+    </div>
+</details>
+@else
+    <span class="muted">Available after the attempt ends</span>
+@endif
 </td></tr>@empty<tr role="row">
 <td role="cell" colspan="7" style="text-align:center;padding:30px;color:var(--slate)">No attempts match the filters.</td></tr>@endforelse</tbody></table></div></section><div style="margin-top:12px">{{ $attempts->links() }}</div></div>
 @endsection
