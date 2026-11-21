@@ -3,15 +3,17 @@
 @section('page-title','Admissions')
 @push('styles')
 <style>
-.page-grid{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);gap:16px;align-items:start}.card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;min-width:0}.ch{padding:13px 18px;border-bottom:1px solid var(--border);background:#F8FAFC;font-size:13px;font-weight:700;color:var(--midnight)}.cb{padding:18px}.info-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}.info-row:last-child{border-bottom:none}.ik{color:var(--slate);font-size:12px;flex:0 0 auto}.iv{font-weight:600;color:var(--midnight);text-align:right;min-width:0;overflow-wrap:anywhere}.status-big{display:inline-flex;font-size:13px;font-weight:700;padding:6px 16px;border-radius:20px;margin-bottom:14px}.s-pending{background:#FFFBEB;color:#92400E}.s-admitted{background:#ECFDF5;color:#065F46}.s-shortlisted{background:#EFF6FF;color:#1E40AF}.s-rejected{background:#FEF2F2;color:#991B1B}.s-withdrawn{background:#F1F5F9;color:var(--slate)}.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.fl{font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:.05em}.fc{padding:9px 12px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#F8FAFC;outline:none;width:100%;max-width:100%}.fc:focus{border-color:var(--indigo);background:white}.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;font-size:13px;font-weight:600;font-family:inherit;border-radius:8px;border:none;cursor:pointer;transition:all 150ms;width:100%;justify-content:center;text-decoration:none;min-height:40px;white-space:normal;text-align:center}.btn-p{background:var(--indigo);color:white}.btn-g{background:var(--emerald);color:white}.btn-r{background:#FEF2F2;color:var(--crimson);border:1px solid #FECACA}.btn-ghost{background:white;border:1px solid var(--border);color:var(--midnight)}.enrolled-notice{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:14px 16px;font-size:13px;color:#065F46;margin-bottom:14px;line-height:1.5;overflow-wrap:anywhere}.back{font-size:13px;color:var(--indigo);text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-bottom:16px}.alert-s{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--emerald);margin-bottom:14px}
-@media(max-width:900px){.page-grid{grid-template-columns:1fr}.page-grid>div{min-width:0}}
+.admission-review-grid{display:grid;grid-template-columns:minmax(260px,300px) minmax(0,1fr);gap:16px;align-items:start}.card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;min-width:0}.ch{padding:13px 18px;border-bottom:1px solid var(--border);background:#F8FAFC;font-size:13px;font-weight:700;color:var(--midnight)}.cb{padding:18px}.info-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}.info-row:last-child{border-bottom:none}.ik{color:var(--slate);font-size:12px;flex:0 0 auto}.iv{font-weight:600;color:var(--midnight);text-align:right;min-width:0;overflow-wrap:anywhere}.status-big{display:inline-flex;font-size:13px;font-weight:700;padding:6px 16px;border-radius:20px;margin-bottom:14px}.s-pending{background:#FFFBEB;color:#92400E}.s-admitted{background:#ECFDF5;color:#065F46}.s-shortlisted{background:#EFF6FF;color:#1E40AF}.s-rejected{background:#FEF2F2;color:#991B1B}.s-withdrawn{background:#F1F5F9;color:var(--slate)}.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.fl{font-size:11px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:.05em}.fc{padding:9px 12px;font-size:13px;font-family:inherit;border:1px solid var(--border);border-radius:8px;background:#F8FAFC;outline:none;width:100%;max-width:100%}.fc:focus{border-color:var(--indigo);background:white}.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;font-size:13px;font-weight:600;font-family:inherit;border-radius:8px;border:none;cursor:pointer;transition:all 150ms;width:100%;justify-content:center;text-decoration:none;min-height:40px;white-space:normal;text-align:center}.btn-p{background:var(--indigo);color:white}.btn-g{background:var(--emerald);color:white}.btn-r{background:#FEF2F2;color:var(--crimson);border:1px solid #FECACA}.btn-ghost{background:white;border:1px solid var(--border);color:var(--midnight)}.enrolled-notice{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:14px 16px;font-size:13px;color:#065F46;margin-bottom:14px;line-height:1.5;overflow-wrap:anywhere}.back{font-size:13px;color:var(--indigo);text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-bottom:16px}.alert-s{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--emerald);margin-bottom:14px}
+@media(max-width:900px){.admission-review-grid{grid-template-columns:1fr}.admission-review-grid>div{min-width:0}}
 @media(max-width:640px){.cb{padding:14px}.ch{padding:11px 14px}.info-row{gap:10px}.ik{font-size:11px}.iv{font-size:11px;max-width:62%}.status-big{font-size:11px;padding:5px 12px}.enrolled-notice{padding:12px;font-size:12px}.btn{font-size:12px;padding:9px 12px}}
 @media(max-width:380px){.info-row{flex-direction:column;gap:3px}.iv{text-align:left;max-width:100%}}
 
+.admission-review {width:100%;min-width:0;max-width:100%}
+.admission-review-grid > div,.review-header > div {min-width:0}
 .review-header {display:flex;justify-content:space-between;align-items:center;gap:14px;margin:0 0 18px;padding:18px;background:#fff;border:1px solid var(--border);border-radius:12px}
 .review-header h1 {margin:3px 0 8px;font:700 clamp(22px,4vw,32px)/1.1 Georgia,serif;color:var(--midnight);overflow-wrap:anywhere}
 .review-header .status-big {margin:0}
-.review-header .btn {width:auto}
+.review-header .btn {width:auto;max-width:100%}
 .review-id {margin:0;color:var(--slate);font-size:12px;overflow-wrap:anywhere}
 .review-heading {margin:0}
 .review-errors {padding:10px 16px;margin-bottom:14px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b}
@@ -21,6 +23,7 @@
 </style>
 @endpush
 @section('content')
+<div class="admission-review">
 @if(session('success'))<div class="alert-s" role="status">{{ session('success') }}</div>@endif
 <a href="{{ route('admissions.index') }}" class="back">← Back to Admissions</a>
 
@@ -28,14 +31,14 @@
 <div class="enrolled-notice">✅ This applicant has been enrolled as a student. <a href="{{ route('students.show',$admission->enrolled_as_student_id) }}" style="font-weight:700;color:inherit">View student record →</a></div>
 @endif
 
-<header class="review-header">
+<div class="review-header">
     <div>
         <p class="review-id">{{ $admission->application_number }}</p>
         <h1>{{ $admission->first_name }} {{ $admission->last_name }}</h1>
         <span class="status-big s-{{ $admission->status }}">{{ ucfirst($admission->status) }}</span>
     </div>
     <a href="{{ route('admissions.documents', $admission) }}" class="btn btn-ghost">Review submitted documents</a>
-</header>
+</div>
 
 @if($errors->any())
     <div class="review-errors" role="alert">
@@ -43,7 +46,7 @@
     </div>
 @endif
 
-<div class="page-grid">
+<div class="admission-review-grid">
   <div>
     <div class="card">
       <h2 class="ch review-heading">Applicant details</h2>
@@ -97,5 +100,6 @@
         @if($admission->status==='rejected' || $admission->status==='withdrawn')<form method="POST" action="{{ route('admissions.destroy',$admission) }}" onsubmit="return confirm('Permanently delete this application?')">@csrf @method('DELETE')<button type="submit" class="btn btn-r">Delete Application</button></form>@endif
     </div></div>
   </div>
+</div>
 </div>
 @endsection
