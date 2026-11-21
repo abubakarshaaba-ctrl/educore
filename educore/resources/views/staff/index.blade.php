@@ -67,6 +67,36 @@
         .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
         table{min-width:720px}
     }
+
+    .page-content .staff-directory th,.page-content .staff-directory td {text-align:start}
+    .page-content .staff-directory th {background:#eef2f7;color:#334155}
+    .staff-directory .staff-email,.staff-directory .staff-name {overflow-wrap:anywhere;white-space:normal}
+    .staff-directory .btn {min-height:40px}
+    @media screen and (max-width:800px) {
+        .page-content .staff-directory {overflow:visible}
+        .page-content .staff-directory table,.staff-directory tbody {display:block;min-width:0}
+        .staff-directory thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+        .page-content .staff-directory tbody tr {
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:12px;
+            padding:14px;
+            height:auto!important;
+            min-height:0!important;
+            border-bottom:1px solid var(--border);
+        }
+        .page-content .staff-directory tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+        .staff-directory tbody td:first-child {grid-column:1/-1}
+        .staff-directory td:not(:first-child):not(:last-child)::before {
+            display:block;
+            content:attr(data-label);
+            margin-bottom:4px;
+            color:var(--slate);
+            font-size:11px;
+            font-weight:700;
+        }
+        .staff-directory tbody td:last-child {align-self:end}
+    }
 </style>
 @endpush
 
@@ -104,15 +134,15 @@
     </div>
 </div>
 
-<form method="GET">
+<form method="GET" action="{{ route('staff.index') }}" aria-label="Staff filters">
     <div class="filters">
         <div class="filter-group">
-            <span class="filter-label">Search</span>
-            <input type="text" name="search" class="filter-control" placeholder="Name or email..." value="{{ request('search') }}">
+            <label class="filter-label" for="staff-search">Search</label>
+            <input id="staff-search" type="search" name="search" class="filter-control" placeholder="Name or email..." value="{{ request('search') }}">
         </div>
         <div class="filter-group">
-            <span class="filter-label">Role</span>
-            <select name="role" class="filter-control">
+            <label class="filter-label" for="staff-role">Role</label>
+            <select id="staff-role" name="role" class="filter-control">
                 <option value="">All Roles</option>
                 <optgroup label="Administration">
                     <option value="admin"             {{ request('role')==='admin'             ?'selected':'' }}>Admin</option>
@@ -148,38 +178,38 @@
 
 <div class="card">
     @if($staff->count())
-    <div class="tbl"><table>
-        <thead>
-            <tr>
-                <th>Staff Member</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Joined</th>
-                <th></th>
+    <div class="tbl staff-directory"><table role="table">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Staff Member</th>
+                <th scope="col" role="columnheader">Role</th>
+                <th scope="col" role="columnheader">Status</th>
+                <th scope="col" role="columnheader">Joined</th>
+                <th scope="col" role="columnheader">Profile</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
             @foreach($staff as $member)
-            <tr>
-                <td>
+            <tr role="row">
+                <td role="cell" data-label="Staff member">
                     <div class="staff-cell">
-                        <div class="staff-avatar">{{ strtoupper(substr($member->name, 0, 1)) }}</div>
+                        <div class="staff-avatar" aria-hidden="true">{{ strtoupper(substr($member->name, 0, 1)) }}</div>
                         <div>
                             <div class="staff-name">{{ $member->name }}</div>
                             <div class="staff-email">{{ $member->email }}</div>
                         </div>
                     </div>
                 </td>
-                <td>
+                <td role="cell" data-label="Role">
                     <span class="role-badge role-{{ $member->role }}">{{ $member->roleLabel() }}</span>
                 </td>
-                <td>
+                <td role="cell" data-label="Status">
                     <span class="status-dot {{ $member->is_active ? 'dot-active' : 'dot-inactive' }}"></span>
                     {{ $member->employmentStatusLabel() }}
                 </td>
-                <td style="font-size:12px;color:var(--slate)">{{ $member->created_at->format('d M Y') }}</td>
-                <td>
-                    <a href="{{ route('staff.show', $member) }}" class="btn btn-sm btn-indigo">View</a>
+                <td role="cell" data-label="Joined" style="font-size:12px;color:var(--slate)">{{ $member->created_at->format('d M Y') }}</td>
+                <td role="cell" data-label="Profile">
+                    <a href="{{ route('staff.show', $member) }}" class="btn btn-sm btn-indigo">View profile</a>
                 </td>
             </tr>
             @endforeach
@@ -188,7 +218,7 @@
     @else
     <div class="empty-state">
         <h3>No staff found</h3>
-        <p>Add your first staff member to get started.</p>
+        <p>{{ request()->anyFilled(['search', 'role']) ? 'Try another name, email, or role.' : 'Add your first staff member to get started.' }}</p>
     </div>
     @endif
 </div>
