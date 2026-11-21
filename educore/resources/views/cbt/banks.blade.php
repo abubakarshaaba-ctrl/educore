@@ -15,10 +15,10 @@
 .cbt-shell #bank-search-count {margin:6px 0 0;color:var(--slate);font-size:12px}
 .cbt-shell .bank-filter[hidden],.cbt-shell .bank-row[hidden] {display:none}
 .cbt-shell .bank-list {padding:0}
-.cbt-shell .bank-row {grid-template-columns:minmax(0,1.5fr) minmax(55px,.5fr) minmax(55px,.5fr) minmax(190px,1fr);align-items:start;padding:16px 18px}
+.cbt-shell .bank-row {grid-template-columns:minmax(0,1.5fr) minmax(55px,.5fr) minmax(55px,.5fr) minmax(110px,.65fr);align-items:start;padding:16px 18px}
 .cbt-shell .bank-main strong {white-space:normal;overflow-wrap:anywhere;font-size:14px}
 .cbt-shell .bank-cell span,.cbt-shell .bank-main span {font-size:12px}
-.cbt-shell .bank-menu summary {cursor:pointer;padding:10px 8px;font-size:12px;font-weight:700;color:var(--indigo)}
+.cbt-shell .bank-menu summary {cursor:pointer;min-height:40px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:white;font-size:12px;font-weight:700;color:var(--indigo)}
 .cbt-shell .bank-menu-links {display:grid;gap:5px;margin-top:5px}
 .cbt-shell .btn {font:inherit;font-size:12px;font-weight:650;min-height:40px}
 .cbt-shell .bank-menu-links form .btn {width:100%}
@@ -74,10 +74,10 @@
                     <div class="bank-cell"><b>{{ $bank->questions_count }}</b><span>Questions</span></div>
                     <div class="bank-cell"><b>{{ $bank->exams_count }}</b><span>Exams</span></div>
                     <div class="actions">
-                        <a href="{{ route('cbt.questions', $bank) }}" class="btn btn-primary">Open questions</a>
                         <details class="bank-menu">
-                            <summary>More actions</summary>
+                            <summary>Actions</summary>
                             <div class="bank-menu-links">
+                                <a href="{{ route('cbt.questions', $bank) }}" class="btn btn-primary">Open questions</a>
                         <a href="{{ route('cbt.bulk-upload', $bank) }}" class="btn btn-soft">Import</a>
                         <a href="{{ route('cbt.exams', ['bank' => $bank->id]) }}" class="btn btn-soft">Use in exam</a>
                         <a href="{{ route('cbt.banks.edit', $bank) }}" class="btn btn-soft">Edit</a>
