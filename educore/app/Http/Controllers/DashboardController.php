@@ -144,7 +144,7 @@ class DashboardController extends Controller
 
         // ── Attendance (today) ────────────────────────────────────────
         $today           = today()->toDateString();
-        $todayAttendance = AttendanceRecord::where('attendance_date', $today)->get();
+        $todayAttendance = AttendanceRecord::whereDate('attendance_date', $today)->get();
         $presentToday    = $todayAttendance->where('status', 'present')->count();
         $absentToday     = $todayAttendance->where('status', '!=', 'present')->count();
         $attendanceRate  = ($presentToday + $absentToday) > 0
@@ -153,14 +153,14 @@ class DashboardController extends Controller
 
         // ── Weekly Attendance Trend (last 7 days) ─────────────────────
         $attendanceTrend = AttendanceRecord::selectRaw(
-            'attendance_date, COUNT(*) as total, SUM(CASE WHEN status="present" THEN 1 ELSE 0 END) as present'
+            "DATE(attendance_date) as recorded_day, COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as present"
         )
         ->where('attendance_date', '>=', now()->subDays(6)->toDateString())
-        ->groupBy('attendance_date')
-        ->orderBy('attendance_date')
+        ->groupByRaw('DATE(attendance_date)')
+        ->orderBy('recorded_day')
         ->get()
         ->map(fn($r) => [
-            'date'    => Carbon::parse($r->attendance_date)->format('D'),
+            'date'    => Carbon::parse($r->recorded_day)->format('D'),
             'rate'    => $r->total > 0 ? round(($r->present / $r->total) * 100) : 0,
             'present' => $r->present,
             'total'   => $r->total,
@@ -300,7 +300,19 @@ class DashboardController extends Controller
                 : collect();
         }
 
+        $staffAttendance = null;
+        if (Auth::user()->canAccessModule('staff-attendance')) {
+            $staffAttendance = [
+                'recorded' => \App\Models\StaffAttendanceRecord::where('tenant_id', $tenantId)
+                    ->whereDate('attendance_date', $today)
+                    ->whereIn('status', ['early', 'present', 'late'])->count(),
+                'pending' => \App\Models\StaffOfflineClockIn::where('tenant_id', $tenantId)->where('status', 'pending')->count()
+                    + \App\Models\StaffProxyRequest::where('tenant_id', $tenantId)->where('status', 'pending')->count(),
+            ];
+        }
+
         return view('dashboard.index', compact(
+            'staffAttendance',
             'scoreEntryProgress', 'todayLessons',
             'currentTerm', 'totalStudents', 'totalStaff', 'totalClasses',
             'totalInvoiced', 'totalCollected', 'totalOutstanding', 'collectionRate',

@@ -127,6 +127,22 @@
 .metric-trend.is-down {color:#b42318}
 .metric-trend small {display:block;color:var(--dash-muted);line-height:1.2}
 .metric-trend svg {width:clamp(34px,5vw,76px);flex:none}
+
+.overview-metrics .tone-blue {color:#174897}
+.overview-metrics .tone-green {color:#14643d}
+.overview-metrics .tone-red {color:#a72525}
+.overview-metrics .tone-violet {color:#5c3c9d}
+.overview-metrics .tone-amber {color:#864800}
+.overview-metrics .metric-trend.is-up {color:#16794b}
+.overview-metrics .metric-trend.is-down {color:#b42318}
+.overview-state.is-alert {background:#fee4e2;color:#912018}
+.overview-state.is-review {background:#ede6fa;color:#5c3c9d}
+.overview-state.is-info {background:#e3efff;color:#174897}
+.overview-state.is-neutral {background:#eef0f4;color:#414d62}
+.overview-glance {display:flex;flex-wrap:wrap;gap:8px;margin:-10px 0 18px}
+.overview-glance > * {padding:7px 10px;border-radius:6px;background:#eaf1fc;color:#174897;font-size:12px;text-decoration:none}
+.overview-glance > a:hover {text-decoration:underline}
+.overview-glance > a:last-child {background:#f8eddf;color:#774300}
 </style>
 @endpush
 
@@ -188,14 +204,12 @@
 
     @php
         $metrics = [
-            ['label' => 'Active students', 'value' => number_format($totalStudents), 'note' => number_format($totalClasses).' class arms',
+            ['label' => 'Active students', 'tone' => 'blue', 'value' => number_format($totalStudents), 'note' => number_format($totalClasses).' class arms',
                 'history' => $enrollmentGrowth->pluck('count'), 'historyLabel' => 'Current roster by admission date', 'change' => $enrollmentGrowthPct, 'unit' => '%'],
-            ['label' => 'Attendance today', 'value' => is_null($attendanceRate) ? '—' : $attendanceRate.'%', 'note' => number_format($presentToday).' present · '.number_format($absentToday).' absent',
+            ['label' => 'Attendance today', 'tone' => is_null($attendanceRate) ? 'neutral' : ($attendanceRate >= 75 ? 'green' : 'red'), 'value' => is_null($attendanceRate) ? '—' : $attendanceRate.'%', 'note' => number_format($presentToday).' present · '.number_format($absentToday).' absent',
                 'history' => $attendanceTrend->pluck('rate'), 'historyLabel' => 'Recorded days in the past week', 'unit' => ' pp'],
-            isset($scoreEntryProgress)
-                ? ['label' => 'Pending scores', 'value' => is_null($pendingScores) ? '—' : number_format($pendingScores), 'note' => is_null($pendingScores) ? 'No expected entries yet' : 'Current term']
-                : ['label' => 'Active staff', 'value' => number_format($totalStaff), 'note' => 'Current headcount'],
-            ['label' => 'Outstanding fees', 'value' => '₦'.number_format($totalOutstanding), 'note' => $collectionRate.'% collected'],
+            ['label' => 'Active staff', 'tone' => 'violet', 'value' => number_format($totalStaff), 'note' => $currentTerm ? number_format($newStaffThisTerm).' new this term' : 'Current headcount'],
+            ['label' => 'Outstanding fees', 'tone' => $totalOutstanding > 0 ? 'amber' : 'green', 'value' => '₦'.number_format($totalOutstanding), 'note' => $collectionRate.'% collected'],
         ];
     @endphp
     <dl class="stats-grid overview-metrics">
@@ -216,7 +230,7 @@
             @endphp
             <div>
                 <dt>{{ $metric['label'] }}</dt>
-                <dd>{{ $metric['value'] }}</dd>
+                <dd class="metric-value tone-{{ $metric['tone'] }}">{{ $metric['value'] }}</dd>
                 <dd class="metric-note">{{ $metric['note'] }}</dd>
                 @if($points)
                     <dd class="metric-trend {{ $change < 0 ? 'is-down' : ($change > 0 ? 'is-up' : '') }}">
@@ -236,6 +250,11 @@
             </div>
         @endforeach
     </dl>
+    <div class="overview-glance" aria-label="School at a glance">
+        <span><strong>{{ number_format($totalClasses) }}</strong> class arms</span>
+        @if($dashboardUser->canAccessModule('admissions'))<a href="{{ route('admissions.index', ['status' => 'pending']) }}"><strong>{{ number_format($pendingAdmissions) }}</strong> pending admissions</a>@endif
+        @if(isset($openRiskFlags) && $dashboardUser->canAccessModule('risk'))<a href="{{ route('risk.index') }}"><strong>{{ number_format($openRiskFlags->sum()) }}</strong> open risk flags</a>@endif
+    </div>
     <div class="dash-grid overview-operations">
         <section class="dash-card">
             <div class="card-head"><div><h2 class="card-title">Action centre</h2><p class="card-meta">Items that need follow-up</p></div></div>
@@ -245,16 +264,24 @@
                     <tbody>
                         @if($dashboardUser->canAccessModule('attendance'))
                             @php $unmarkedClasses = $studentsByClass->whereNull('rate')->count(); @endphp
-                            <tr><th scope="row">Class attendance</th><td data-label="Details">{{ number_format($unmarkedClasses) }} classes without records today</td><td data-label="State"><span class="overview-state {{ $unmarkedClasses ? 'is-pending' : '' }}">{{ $unmarkedClasses ? 'Pending' : 'Up to date' }}</span></td><td><a href="{{ route('attendance.index') }}">Open attendance</a></td></tr>
+                            <tr><th scope="row">Class attendance</th><td data-label="Details">{{ number_format($unmarkedClasses) }} classes without records today</td><td data-label="State"><span class="overview-state {{ $unmarkedClasses ? 'is-alert' : '' }}">{{ $unmarkedClasses ? 'Pending' : 'Up to date' }}</span></td><td><a href="{{ route('attendance.index') }}">Open attendance</a></td></tr>
                         @endif
+                        @isset($staffAttendance)
+                            <tr>
+                                <th scope="row">Staff attendance</th>
+                                <td data-label="Details">{{ number_format($staffAttendance['recorded']) }} clock-ins today · {{ number_format($staffAttendance['pending']) }} requests awaiting review</td>
+                                <td data-label="State"><span class="overview-state {{ $staffAttendance['pending'] ? 'is-review' : ($staffAttendance['recorded'] ? 'is-info' : 'is-neutral') }}">{{ $staffAttendance['pending'] ? 'Needs review' : ($staffAttendance['recorded'] ? 'Clock-ins recorded' : 'No clock-ins yet') }}</span></td>
+                                <td><a href="{{ route('staff-attendance.index') }}">Open staff attendance</a></td>
+                            </tr>
+                        @endisset
                         @isset($scoreEntryProgress)
-                            <tr><th scope="row">Score entry</th><td data-label="Details">{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</td><td data-label="State"><span class="overview-state {{ $pendingScores ? 'is-pending' : '' }}">{{ is_null($pendingScores) ? 'Setup needed' : ($pendingScores ? 'Pending' : 'Complete') }}</span></td><td><a href="{{ route('scores.index') }}">Review scores</a></td></tr>
+                            <tr><th scope="row">Score entry</th><td data-label="Details">{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</td><td data-label="State"><span class="overview-state {{ is_null($pendingScores) ? 'is-info' : ($pendingScores ? 'is-pending' : '') }}">{{ is_null($pendingScores) ? 'Setup needed' : ($pendingScores ? 'Pending' : 'Complete') }}</span></td><td><a href="{{ route('scores.index') }}">Review scores</a></td></tr>
                         @endisset
                         @if($dashboardUser->canAccessModule('admissions'))
-                            <tr><th scope="row">Admissions</th><td data-label="Details">{{ number_format($pendingAdmissions) }} pending applications</td><td data-label="State"><span class="overview-state {{ $pendingAdmissions ? 'is-pending' : '' }}">{{ $pendingAdmissions ? 'Needs review' : 'Up to date' }}</span></td><td><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></td></tr>
+                            <tr><th scope="row">Admissions</th><td data-label="Details">{{ number_format($pendingAdmissions) }} pending applications</td><td data-label="State"><span class="overview-state {{ $pendingAdmissions ? 'is-review' : '' }}">{{ $pendingAdmissions ? 'Needs review' : 'Up to date' }}</span></td><td><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></td></tr>
                         @endif
                         @if($dashboardUser->canAccessModule('reports'))
-                            <tr><th scope="row">Report cards</th><td data-label="Details">Current term reports</td><td></td><td><a href="{{ route('reports.index') }}">Open reports</a></td></tr>
+                            <tr><th scope="row">Report cards</th><td data-label="Details">Current term reports</td><td data-label="State"><span class="overview-state is-neutral">Status by class</span></td><td><a href="{{ route('reports.index') }}">Open reports</a></td></tr>
                         @endif
                     </tbody>
                 </table>
