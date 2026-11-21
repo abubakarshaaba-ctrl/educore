@@ -43,9 +43,13 @@
         .admission-stat:nth-child(odd):not(:first-child) {border-inline-start: 1px solid #cbd5e1; padding-inline-start: 12px}
         .admission-stat:nth-last-child(-n+2) {border-block-end: 0}
     }
+.admissions-success {margin:0 0 14px;padding:10px 14px;border:1px solid #a7f3d0;border-radius:8px;background:#ecfdf5;color:#065f46;font-weight:600}
 </style>
 @endpush
 @section('content')
+@if(session('success'))
+    <p class="admissions-success" role="status">{{ session('success') }}</p>
+@endif
 <div class="ph">
     <div><h2 style="font-size:18px;font-weight:700">Admissions Management</h2></div>
     <div class="ph-actions">
