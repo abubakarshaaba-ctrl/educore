@@ -24,8 +24,6 @@
     .status-label:hover { border-color:var(--indigo);color:var(--indigo); }
     .status-radio.present:checked + .status-label { background:#ECFDF5;border-color:#059669;color:#059669; }
     .status-radio.absent:checked  + .status-label { background:#FEF2F2;border-color:#DC2626;color:#DC2626; }
-    .status-radio.late:checked    + .status-label { background:#FFFBEB;border-color:#D97706;color:#D97706; }
-    .status-radio.excused:checked + .status-label { background:var(--indigo-bg);border-color:var(--indigo);color:var(--indigo); }
 
     .sheet-footer { padding:14px 20px;border-top:1px solid var(--border);background:#F8FAFC;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
     .bulk-actions { display:flex;gap:8px;flex-wrap:wrap; }
@@ -97,7 +95,10 @@
                     <td>
                         <fieldset class="status-options">
                             <legend>Attendance for {{ $student->full_name }}</legend>
-                            @foreach(['present','absent','late','excused'] as $status)
+                            @if($rec && !in_array($rec->status, $attendanceStatuses, true))
+                                <span class="student-adm" style="grid-column:1/-1;width:100%">Previously marked {{ strtolower($rec->status) }}</span>
+                            @endif
+                            @foreach($attendanceStatuses as $status)
                             <input
                                 type="radio"
                                 class="status-radio {{ $status }}"
@@ -122,7 +123,7 @@
         <div class="sheet-footer">
             <div class="bulk-actions">
                 <span style="font-size:12px;color:var(--slate);margin-right:4px">Mark all:</span>
-                @foreach(['present','absent','late','excused'] as $status)
+                @foreach($attendanceStatuses as $status)
                 <button type="button" class="bulk-btn" onclick="markAll('{{ $status }}')">{{ ucfirst($status) }}</button>
                 @endforeach
             </div>

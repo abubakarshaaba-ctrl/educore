@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class AttendanceController extends Controller
 {
+    private const ATTENDANCE_STATUSES = ['present', 'absent'];
+
     private function tenantId(): int
     {
         return (int) auth()->user()->tenant_id;
@@ -169,7 +171,7 @@ class AttendanceController extends Controller
         $currentTermId = \App\Models\Term::where('is_current', true)->value('id');
         return view('attendance.sheet', compact(
             'classArm', 'date', 'students', 'existing', 'classArms', 'currentTermId'
-        ));
+        ) + ['attendanceStatuses' => self::ATTENDANCE_STATUSES]);
     }
 
     // ---------------------------------------------------------------
@@ -182,6 +184,7 @@ class AttendanceController extends Controller
             'date'         => ['required', 'date'],
             'term_id'      => ['required', Rule::exists('terms', 'id')->where('tenant_id', $this->tenantId())],
             'attendance'   => ['required', 'array'],
+            'attendance.*' => ['required', Rule::in(self::ATTENDANCE_STATUSES)],
         ]);
 
         $classArm = ClassArm::findOrFail($request->class_arm_id);
@@ -206,7 +209,6 @@ class AttendanceController extends Controller
             foreach ($request->attendance as $studentId => $status) {
                 $studentId = (int) $studentId;
                 abort_unless(in_array($studentId, $allowedStudentIds, true), 403);
-                if (!in_array($status, ['present', 'absent', 'late', 'excused'])) continue;
 
                 $existing = AttendanceRecord::where('student_id', $studentId)
                     ->whereDate('attendance_date', $attendanceDate)
@@ -228,7 +230,7 @@ class AttendanceController extends Controller
                     ], $attributes);
                 }
 
-                if (in_array($status, ['absent', 'late'], true)
+                if ($status === 'absent'
                     && !in_array($previousStatus, ['absent', 'late'], true)) {
                     $notificationCandidates[] = [
                         'student_id' => $studentId,
