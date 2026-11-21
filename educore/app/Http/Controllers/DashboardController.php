@@ -166,23 +166,26 @@ class DashboardController extends Controller
         ]);
 
         // ── Fee Collection Monthly Trend (last 6 months) ──────────────
-        $feesTrend = Invoice::selectRaw(
-            'MONTH(updated_at) as month, YEAR(updated_at) as year, SUM(amount_paid) as collected'
-        )
+        $invoiceQuery = Invoice::query();
+        $month = $invoiceQuery->getConnection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', updated_at)"
+            : "DATE_FORMAT(updated_at, '%Y-%m')";
+
+        $feesTrend = $invoiceQuery->selectRaw("$month as paid_month, SUM(amount_paid) as collected")
         ->where('amount_paid', '>', 0)
         ->where('updated_at', '>=', now()->subMonths(5)->startOfMonth())
-        ->groupBy('year', 'month')
-        ->orderBy('year')->orderBy('month')
+        ->groupBy('paid_month')
+        ->orderBy('paid_month')
         ->get()
         ->map(fn($r) => [
-            'label'     => Carbon::create($r->year, $r->month)->format('M'),
+            'label'     => Carbon::createFromFormat('!Y-m', $r->paid_month)->format('M'),
             'collected' => (float)$r->collected,
         ]);
 
         // ── Students by Class Level ───────────────────────────────────
         $studentsByClass = ClassArm::with('classLevel')
             ->withCount(['students as student_count' => fn($q) => $q->where('status', Student::STATUS_ACTIVE)])
-            ->having('student_count', '>', 0)
+            ->whereRelation('students', 'status', Student::STATUS_ACTIVE)
             ->orderBy('class_level_id')
             ->get()
             ->map(fn($a) => [

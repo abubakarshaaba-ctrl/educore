@@ -281,11 +281,12 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     .sidebar {
         width: 260px !important;
         transform: translateX(-100%);
-        transition: transform 250ms cubic-bezier(0.4,0,0.2,1);
+        visibility: hidden;
+        transition: transform 250ms cubic-bezier(0.4,0,0.2,1), visibility 250ms;
         box-shadow: 4px 0 24px rgba(0,0,0,0.35);
         z-index: 200;
     }
-    .sidebar.open { transform: translateX(0); }
+    .sidebar.open { transform: translateX(0); visibility: visible; }
     .sidebar-overlay.open { display: block; }
     .main { margin-left: 0 !important; }
     .mobile-toggle { display: flex; }
@@ -629,7 +630,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 <div class="main" id="mainContent">
     <header class="topbar">
         <div class="topbar-left">
-            <button class="mobile-toggle" onclick="toggleSidebar()" aria-label="Menu">
+            <button class="mobile-toggle" id="mobileMenuToggle" onclick="toggleSidebar()" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
             </button>
             <div class="topbar-title">@yield('page-title', 'Dashboard')</div>
@@ -688,20 +689,40 @@ function toggleCollapse() {
 })();
 
 // ── Sidebar toggle (mobile) ─────────────────────────────────────────
+const mobileSidebar = window.matchMedia('(max-width: 768px)');
+const menuToggle = document.getElementById('mobileMenuToggle');
+
+function setSidebarOpen(open) {
+    document.getElementById('sidebar').classList.toggle('open', open);
+    document.getElementById('sidebarOverlay').classList.toggle('open', open);
+    menuToggle.setAttribute('aria-expanded', String(open));
+    document.body.style.overflow = open ? 'hidden' : '';
+}
+
 function toggleSidebar() {
-    document.getElementById('sidebar').classList.toggle('open');
-    document.getElementById('sidebarOverlay').classList.toggle('open');
-    document.body.style.overflow =
-        document.getElementById('sidebar').classList.contains('open') ? 'hidden' : '';
+    const open = menuToggle.getAttribute('aria-expanded') === 'false';
+    setSidebarOpen(open);
+
+    if (open) {
+        document.querySelector('#sidebar .nav-item.active, #sidebar .nav-item')?.focus();
+    }
 }
+
 function closeSidebar() {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarOverlay').classList.remove('open');
-    document.body.style.overflow = '';
+    setSidebarOpen(false);
 }
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+        closeSidebar();
+        menuToggle.focus();
+    }
+});
+
+mobileSidebar.addEventListener('change', () => closeSidebar());
 document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', () => {
-        if (window.innerWidth <= 768) closeSidebar();
+        if (mobileSidebar.matches) closeSidebar();
     });
 });
 
