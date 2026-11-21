@@ -121,6 +121,12 @@
     .admin-dashboard .overview-table tbody th {order:-1}
     .overview-table td[data-label]::before {content:attr(data-label);display:block;color:var(--dash-muted);font-size:10px}
 }
+
+.overview-metrics .metric-trend {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:7px;color:var(--dash-muted);font:inherit;font-size:12px}
+.metric-trend.is-up {color:#16794b}
+.metric-trend.is-down {color:#b42318}
+.metric-trend small {display:block;color:var(--dash-muted);line-height:1.2}
+.metric-trend svg {width:clamp(34px,5vw,76px);flex:none}
 </style>
 @endpush
 
@@ -180,15 +186,55 @@
         </div>
     </div>
 
+    @php
+        $metrics = [
+            ['label' => 'Active students', 'value' => number_format($totalStudents), 'note' => number_format($totalClasses).' class arms',
+                'history' => $enrollmentGrowth->pluck('count'), 'historyLabel' => 'Current roster by admission date', 'change' => $enrollmentGrowthPct, 'unit' => '%'],
+            ['label' => 'Attendance today', 'value' => is_null($attendanceRate) ? '—' : $attendanceRate.'%', 'note' => number_format($presentToday).' present · '.number_format($absentToday).' absent',
+                'history' => $attendanceTrend->pluck('rate'), 'historyLabel' => 'Recorded days in the past week', 'unit' => ' pp'],
+            isset($scoreEntryProgress)
+                ? ['label' => 'Pending scores', 'value' => is_null($pendingScores) ? '—' : number_format($pendingScores), 'note' => is_null($pendingScores) ? 'No expected entries yet' : 'Current term']
+                : ['label' => 'Active staff', 'value' => number_format($totalStaff), 'note' => 'Current headcount'],
+            ['label' => 'Outstanding fees', 'value' => '₦'.number_format($totalOutstanding), 'note' => $collectionRate.'% collected'],
+        ];
+    @endphp
     <dl class="stats-grid overview-metrics">
-        <div><dt>Active students</dt><dd>{{ number_format($totalStudents) }}</dd><dd class="metric-note">{{ number_format($totalClasses) }} class arms</dd></div>
-        <div><dt>Attendance today</dt><dd>{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</dd><dd class="metric-note">{{ number_format($presentToday) }} present · {{ number_format($absentToday) }} absent</dd></div>
-        @isset($scoreEntryProgress)
-            <div><dt>Pending scores</dt><dd>{{ is_null($pendingScores) ? '—' : number_format($pendingScores) }}</dd><dd class="metric-note">{{ is_null($pendingScores) ? 'No expected entries yet' : 'Current term' }}</dd></div>
-        @else
-            <div><dt>Active staff</dt><dd>{{ number_format($totalStaff) }}</dd><dd class="metric-note">Current headcount</dd></div>
-        @endisset
-        <div><dt>Outstanding fees</dt><dd>₦{{ number_format($totalOutstanding) }}</dd><dd class="metric-note">{{ $collectionRate }}% collected</dd></div>
+        @foreach($metrics as $metric)
+            @php
+                $history = $metric['history'] ?? collect();
+                $points = '';
+                $change = null;
+                if ($history->count() >= 2) {
+                    $minimum = $history->min();
+                    $range = $history->max() - $minimum;
+                    $points = $history->map(fn ($value, $index) =>
+                        round(2 + 76 * $index / ($history->count() - 1), 2).','.
+                        ($range > 0 ? round(29 - 25 * ($value - $minimum) / $range, 2) : 17)
+                    )->implode(' ');
+                    $change = $metric['unit'] === '%' ? $metric['change'] : round($history->last() - $history->first(), 1);
+                }
+            @endphp
+            <div>
+                <dt>{{ $metric['label'] }}</dt>
+                <dd>{{ $metric['value'] }}</dd>
+                <dd class="metric-note">{{ $metric['note'] }}</dd>
+                @if($points)
+                    <dd class="metric-trend {{ $change < 0 ? 'is-down' : ($change > 0 ? 'is-up' : '') }}">
+                        <span>
+                            @if($change !== null)
+                                <strong><span aria-hidden="true">{{ $change > 0 ? '▲' : ($change < 0 ? '▼' : '–') }}</span>
+                                    {{ $change > 0 ? '+' : '' }}{{ number_format($change, 1) }}{{ $metric['unit'] }}</strong>
+                            @endif
+                            <small>{{ $metric['historyLabel'] }}</small>
+                        </span>
+                        <svg viewBox="0 0 80 35" role="img" aria-label="{{ $metric['historyLabel'] }} trend">
+                            <polygon points="2,35 {{ $points }} 78,35" fill="currentColor" opacity=".12"/>
+                            <polyline points="{{ $points }}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                        </svg>
+                    </dd>
+                @endif
+            </div>
+        @endforeach
     </dl>
     <div class="dash-grid overview-operations">
         <section class="dash-card">
