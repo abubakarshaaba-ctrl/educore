@@ -36,6 +36,7 @@
     .btn-primary:hover { background:#1D4ED8; }
     .btn-ghost { background:white;color:var(--midnight);border:1px solid var(--border); }
     @media(max-width:600px) {
+        .attendance-register { table-layout:fixed;min-width:0!important; }
         .attendance-register th,.attendance-register td { padding:8px; }
         .status-options { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); }
         .status-label { justify-content:center;padding:4px; }
