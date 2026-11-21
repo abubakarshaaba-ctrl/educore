@@ -184,15 +184,24 @@ class DashboardController extends Controller
         ]);
 
         // ── Students by Class Level ───────────────────────────────────
+        $attendanceByClass = $todayAttendance->groupBy('class_arm_id');
         $studentsByClass = ClassArm::with('classLevel')
             ->withCount(['students as student_count' => fn($q) => $q->where('status', Student::STATUS_ACTIVE)])
             ->whereRelation('students', 'status', Student::STATUS_ACTIVE)
             ->orderBy('class_level_id')
             ->get()
-            ->map(fn($a) => [
-                'label' => optional($a->classLevel)->name . ' ' . $a->name,
-                'count' => $a->student_count,
-            ]);
+            ->map(function ($a) use ($attendanceByClass) {
+                $records = $attendanceByClass->get($a->id, collect());
+                $present = $records->where('status', 'present')->count();
+
+                return [
+                    'present' => $present,
+                    'absent' => $records->count() - $present,
+                    'rate' => $records->isNotEmpty() ? round(100 * $present / $records->count(), 1) : null,
+                    'label' => optional($a->classLevel)->name . ' ' . $a->name,
+                    'count' => $a->student_count,
+                ];
+            });
 
         // ── Enrollment Growth (last 6 months, cumulative active students) ──
         $enrollmentGrowth = collect(range(5, 0))->map(function ($monthsAgo) {

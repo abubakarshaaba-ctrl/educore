@@ -99,6 +99,28 @@
     .admin-dashboard .overview-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
     .overview-metrics > div:nth-child(odd) {border:0;padding-inline-start:0}
 }
+
+.overview-breadcrumb {display:flex;gap:8px;margin-bottom:8px;font-size:12px;color:var(--dash-muted)}
+.overview-table {padding:0 12px 12px;min-width:0}
+.admin-dashboard .overview-table table {min-width:0;width:100%;border-collapse:collapse}
+.admin-dashboard .overview-table th,.admin-dashboard .overview-table td {text-align:left;padding:8px;vertical-align:middle;border-bottom:1px solid var(--dash-line);overflow-wrap:anywhere;font-size:12px}
+.admin-dashboard .overview-table thead th {background:#edf0f3;color:var(--dash-navy);font-size:10px;text-transform:uppercase}
+.overview-state {display:inline-block;border-radius:5px;padding:3px 6px;background:#e7f3ea;color:#14532d}
+.overview-state.is-pending {background:#fef0d7;color:#854d0e}
+.overview-table td a {display:inline-block;color:var(--dash-navy);border:1px solid #a0aaba;border-radius:5px;padding:5px 7px;text-decoration:none;font-weight:700}
+.overview-table .lesson-time {border-inline-start:2px solid #bd7a0b;white-space:nowrap}
+.overview-table .overview-total {background:#edf0f3;font-weight:700}
+.class-rate {display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.class-rate meter {width:65px;max-width:100%;height:12px}
+@media(max-width:700px) {
+    .admin-dashboard .overview-table table,.admin-dashboard .overview-table tbody {display:block}
+    .admin-dashboard .overview-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .admin-dashboard .overview-table tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px;border-top:1px solid var(--dash-line);height:auto!important;min-height:0!important}
+    .page-content .admin-dashboard .overview-table tbody :is(th,td) {display:block;padding:0;border:0;white-space:normal}
+    .page-content .admin-dashboard .overview-table tbody :is(th,td[colspan]) {grid-column:1/-1}
+    .admin-dashboard .overview-table tbody th {order:-1}
+    .overview-table td[data-label]::before {content:attr(data-label);display:block;color:var(--dash-muted);font-size:10px}
+}
 </style>
 @endpush
 
@@ -113,10 +135,11 @@
     $paid = $totalCollected;
     $pending = max(0, $totalOutstanding);
     $feeTotal = $paid + $pending;
-    $paidCircumference = $feeTotal > 0 ? ($paid / $feeTotal) * 314 : 0;
+    $paidCircumference = $feeTotal > 0 ? ($paid / $feeTotal) * 251.33 : 0;
 @endphp
 
 <div class="admin-dashboard">
+    <nav class="overview-breadcrumb" aria-label="Breadcrumb"><span>Home</span> <span aria-hidden="true">›</span> <span aria-current="page">Dashboard</span></nav>
     <div class="dash-welcome">
         <div>
             <h1 class="dash-greeting">School overview</h1>
@@ -170,62 +193,92 @@
     <div class="dash-grid overview-operations">
         <section class="dash-card">
             <div class="card-head"><div><h2 class="card-title">Action centre</h2><p class="card-meta">Items that need follow-up</p></div></div>
-            <ul class="overview-tasks">
-                @if($dashboardUser->canAccessModule('attendance'))
-                    <li><div><strong>Student attendance</strong><small>{{ is_null($attendanceRate) ? 'No attendance recorded today' : number_format($presentToday + $absentToday).' records today' }}</small></div><a href="{{ route('attendance.index') }}">Open attendance</a></li>
-                @endif
-                @isset($scoreEntryProgress)
-                    <li><div><strong>Score entry</strong><small>{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</small></div><a href="{{ route('scores.index') }}">Review scores</a></li>
-                @endisset
-                @if($dashboardUser->canAccessModule('admissions'))
-                    <li><div><strong>Admissions</strong><small>{{ number_format($pendingAdmissions) }} pending applications</small></div><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></li>
-                @endif
-                @if($dashboardUser->canAccessModule('reports'))
-                    <li><div><strong>Report cards</strong></div><a href="{{ route('reports.index') }}">Open reports</a></li>
-                @endif
-            </ul>
+            <div class="overview-table">
+                <table>
+                    <thead><tr><th scope="col">Task</th><th scope="col">Details</th><th scope="col">State</th><th scope="col">Action</th></tr></thead>
+                    <tbody>
+                        @if($dashboardUser->canAccessModule('attendance'))
+                            @php $unmarkedClasses = $studentsByClass->whereNull('rate')->count(); @endphp
+                            <tr><th scope="row">Class attendance</th><td data-label="Details">{{ number_format($unmarkedClasses) }} classes without records today</td><td data-label="State"><span class="overview-state {{ $unmarkedClasses ? 'is-pending' : '' }}">{{ $unmarkedClasses ? 'Pending' : 'Up to date' }}</span></td><td><a href="{{ route('attendance.index') }}">Open attendance</a></td></tr>
+                        @endif
+                        @isset($scoreEntryProgress)
+                            <tr><th scope="row">Score entry</th><td data-label="Details">{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</td><td data-label="State"><span class="overview-state {{ $pendingScores ? 'is-pending' : '' }}">{{ is_null($pendingScores) ? 'Setup needed' : ($pendingScores ? 'Pending' : 'Complete') }}</span></td><td><a href="{{ route('scores.index') }}">Review scores</a></td></tr>
+                        @endisset
+                        @if($dashboardUser->canAccessModule('admissions'))
+                            <tr><th scope="row">Admissions</th><td data-label="Details">{{ number_format($pendingAdmissions) }} pending applications</td><td data-label="State"><span class="overview-state {{ $pendingAdmissions ? 'is-pending' : '' }}">{{ $pendingAdmissions ? 'Needs review' : 'Up to date' }}</span></td><td><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></td></tr>
+                        @endif
+                        @if($dashboardUser->canAccessModule('reports'))
+                            <tr><th scope="row">Report cards</th><td data-label="Details">Current term reports</td><td></td><td><a href="{{ route('reports.index') }}">Open reports</a></td></tr>
+                        @endif
+                    </tbody>
+                </table>
+            </div>
         </section>
         @isset($todayLessons)
             <section class="dash-card">
                 <div class="card-head"><div><h2 class="card-title">Today&rsquo;s timetable</h2><p class="card-meta">{{ now()->format('l, d M Y') }}</p></div><a class="card-link" href="{{ route('timetable.index') }}">Full timetable →</a></div>
-                <ul class="overview-tasks overview-lessons">
-                    @forelse($todayLessons as $lesson)
-                        <li>
-                            <time>{{ substr($lesson->start_time, 0, 5) }}–{{ substr($lesson->end_time, 0, 5) }}</time>
-                            <div><strong>{{ $lesson->subject?->name ?? 'Subject unavailable' }}</strong><small>{{ $lesson->classArm?->classLevel?->name }} {{ $lesson->classArm?->name }} @if($lesson->teacher) · {{ $lesson->teacher->name }} @endif</small></div>
-                        </li>
-                    @empty
-                        <li>No lessons scheduled today.</li>
-                    @endforelse
-                </ul>
+                <div class="overview-table">
+                    <table>
+                        <thead><tr><th scope="col">Time</th><th scope="col">Lesson</th><th scope="col">Class</th><th scope="col">Teacher</th></tr></thead>
+                        <tbody>
+                            @forelse($todayLessons as $lesson)
+                                <tr>
+                                    <td data-label="Time" class="lesson-time">{{ substr($lesson->start_time, 0, 5) }}–{{ substr($lesson->end_time, 0, 5) }}</td>
+                                    <th scope="row">{{ $lesson->subject?->name ?? 'Subject unavailable' }}</th>
+                                    <td data-label="Class">{{ $lesson->classArm?->classLevel?->name }} {{ $lesson->classArm?->name }}</td>
+                                    <td data-label="Teacher">{{ $lesson->teacher?->name ?? '—' }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4">No lessons scheduled today.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </section>
         @endisset
     </div>
 
     <div class="dash-grid">
         <section class="dash-card">
-            <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-chart"/></svg></span><div><div class="card-title">Attendance Overview</div><div class="card-meta">Daily presence rate</div></div></div><span class="chart-filter">Last 7 Days</span></div>
-            <div class="card-body">
-                @if($attendanceTrend->count())
-                @php $maxRate = max(100, $attendanceTrend->max('rate') ?: 100); @endphp
-                <div class="attendance-chart">
-                    @foreach($attendanceTrend as $day)
-                    <div class="bar-wrap"><div class="bar-val">{{ $day['rate'] }}%</div><div class="bar {{ $day['rate'] >= 75 ? 'good' : ($day['rate'] >= 50 ? 'warn' : 'risk') }}" style="height:{{ max(5, ($day['rate']/$maxRate)*135) }}px"></div><div class="bar-label">{{ $day['date'] }}</div></div>
-                    @endforeach
-                </div>
-                <div class="chart-foot"><span class="chart-key">Healthy attendance target: 75%+</span><span>{{ $attendanceTrend->count() }} school days</span></div>
-                @else
-                <div class="empty-state"><svg class="icon" style="width:30px;height:30px"><use href="#i-chart"/></svg>No attendance data for the past seven days.</div>
-                @endif
+            <div class="card-head">
+                <div><h2 class="card-title">Attendance by class</h2><p class="card-meta">Today&rsquo;s recorded attendance</p></div>
+                @if($dashboardUser->canAccessModule('attendance'))<a class="card-link" href="{{ route('attendance.index') }}">View attendance →</a>@endif
+            </div>
+            <div class="overview-table">
+                <table>
+                    <thead><tr><th scope="col">Class</th><th scope="col">Enrolment</th><th scope="col">Present</th><th scope="col">Absent</th><th scope="col">Attendance</th></tr></thead>
+                    <tbody>
+                        @forelse($studentsByClass->take(6) as $class)
+                            <tr>
+                                <th scope="row">{{ $class['label'] }}</th>
+                                <td data-label="Enrolment">{{ number_format($class['count']) }}</td>
+                                <td data-label="Present">{{ is_null($class['rate']) ? '—' : number_format($class['present']) }}</td>
+                                <td data-label="Absent">{{ is_null($class['rate']) ? '—' : number_format($class['absent']) }}</td>
+                                <td data-label="Attendance">
+                                    @if(is_null($class['rate']))
+                                        Unmarked
+                                    @else
+                                        <span class="class-rate">{{ $class['rate'] }}% <meter aria-label="Recorded attendance for {{ $class['label'] }}" min="0" max="100" value="{{ $class['rate'] }}"></meter></span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5">No classes with active students.</td></tr>
+                        @endforelse
+                        @if($studentsByClass->isNotEmpty())
+                            <tr class="overview-total"><th scope="row">School total</th><td data-label="Enrolment">{{ number_format($totalStudents) }}</td><td data-label="Present">{{ number_format($presentToday) }}</td><td data-label="Absent">{{ number_format($absentToday) }}</td><td data-label="Attendance">{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</td></tr>
+                        @endif
+                    </tbody>
+                </table>
             </div>
         </section>
 
         <section class="dash-card">
-            <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-card"/></svg></span><div><div class="card-title">Fee Collection</div><div class="card-meta">Current billing position</div></div></div><span class="chart-filter">This Term</span></div>
+            <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-card"/></svg></span><div><div class="card-title">Fee Collection</div><div class="card-meta">Term collection progress and outstanding balance</div></div></div><span class="chart-filter">This Term</span></div>
             <div class="card-body">
                 <div class="fee-layout">
-                    <div class="donut-shell"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#edf1f6" stroke-width="13"/><circle cx="50" cy="50" r="40" fill="none" stroke="#16794b" stroke-width="13" stroke-dasharray="{{ $paidCircumference }} 314" stroke-linecap="round"/></svg><div class="donut-center"><strong>{{ $collectionRate }}%</strong><span>collected</span></div></div>
-                    <div class="fee-legend"><div class="fee-line" style="--dot:#16794b;--tone:#12663f"><small>Collected</small><strong>₦{{ number_format($totalCollected) }}</strong></div><div class="fee-line" style="--dot:#d79a21;--tone:#aa6a05"><small>Outstanding</small><strong>₦{{ number_format($totalOutstanding) }}</strong></div></div>
+                    <div class="donut-shell"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#edf1f6" stroke-width="13"/><circle cx="50" cy="50" r="40" fill="none" stroke="#16794b" stroke-width="13" stroke-dasharray="{{ $paidCircumference }} 251.33" stroke-linecap="round"/></svg><div class="donut-center"><strong>{{ $collectionRate }}%</strong><span>collected</span></div></div>
+                    <div class="fee-legend"><div class="fee-line" style="--dot:#64748b;--tone:var(--dash-navy)"><small>Total due</small><strong>₦{{ number_format($totalInvoiced) }}</strong></div><div class="fee-line" style="--dot:#16794b;--tone:#12663f"><small>Collected</small><strong>₦{{ number_format($totalCollected) }}</strong></div><div class="fee-line" style="--dot:#d79a21;--tone:#aa6a05"><small>Outstanding</small><strong>₦{{ number_format($totalOutstanding) }}</strong></div></div>
                 </div>
             </div>
         </section>
