@@ -9,6 +9,18 @@
 @media(max-width:900px){.filters-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.archive-head{align-items:flex-start;flex-direction:column}.archive-head .btn{width:100%}.stats-wrap{grid-template-columns:repeat(2,minmax(0,1fr))}.filters-card{padding:14px}.filters-grid{grid-template-columns:1fr}.filters-actions{grid-column:auto;display:grid;grid-template-columns:1fr 1fr}.filters-actions .btn{width:100%}.ch{padding:12px 14px}.archive-table{min-width:620px}.archive-table th,.archive-table td{padding:9px 11px}.pagination-wrap{padding:11px 14px}}
 @media(max-width:380px){.stats-wrap{grid-template-columns:1fr}.filters-actions{grid-template-columns:1fr}}
+
+.page-content .archive-table th,.page-content .archive-table td {text-align:start;overflow-wrap:anywhere}
+.page-content .archive-table thead th {background:#eef2f7;color:#334155}
+@media(max-width:800px) {
+    .page-content .archive-table,.archive-table tbody {display:block;min-width:0}
+    .archive-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .archive-table tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .archive-table tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .archive-table td:first-child,.archive-table td[colspan] {grid-column:1/-1}
+    .archive-table td[data-label]:not(:first-child):not(:last-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+    .archive-table td:last-child {align-self:end}
+}
 </style>
 @endpush
 
@@ -85,14 +97,14 @@
 <div class="card">
     <div class="ch">📦 Archived Students</div>
     <div class="archive-table-wrap">
-    <table class="archive-table">
-        <thead><tr><th>Student</th><th>Last Known Class</th><th>Status</th><th>Admission Date</th><th></th></tr></thead>
-        <tbody>
+    <table class="archive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Student</th><th scope="col" role="columnheader">Last Known Class</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Admission Date</th><th scope="col" role="columnheader">Record</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($students as $student)
-        <tr>
-            <td><div style="font-weight:700">{{ $student->full_name }}</div><div style="font-size:11px;color:var(--slate-light);font-family:monospace">{{ $student->admission_number }}</div></td>
-            <td>{{ optional(optional($student->currentClassArm)->classLevel)->name }} {{ optional($student->currentClassArm)->name ?? '-' }}</td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Student"><div style="font-weight:700">{{ $student->full_name }}</div><div style="font-size:11px;color:var(--slate-light);font-family:monospace">{{ $student->admission_number }}</div></td>
+            <td role="cell" data-label="Last known class">{{ optional(optional($student->currentClassArm)->classLevel)->name }} {{ optional($student->currentClassArm)->name ?? '-' }}</td>
+            <td role="cell" data-label="Status">
                 @php
                     $badgeClass = match(true) {
                         str_contains(strtolower($student->status_label ?? ''), 'graduat') => 'badge-success',
@@ -103,11 +115,11 @@
                 @endphp
                 <span class="badge {{ $badgeClass }}">{{ $student->status_label }}</span>
             </td>
-            <td>{{ optional($student->admission_date)->format('d M Y') ?? '-' }}</td>
-            <td><a href="{{ route('students.archive.show', $student) }}" class="btn btn-g" style="padding:6px 12px;font-size:11px;min-height:34px">View</a></td>
+            <td role="cell" data-label="Admission date">{{ optional($student->admission_date)->format('d M Y') ?? '-' }}</td>
+            <td role="cell" data-label="Record"><a href="{{ route('students.archive.show', $student) }}" class="btn btn-g" style="padding:6px 12px;font-size:11px;min-height:40px">View record</a></td>
         </tr>
         @empty
-        <tr><td colspan="5" style="text-align:center;padding:30px;color:var(--slate-light)">No archived students found.</td></tr>
+        <tr role="row"><td role="cell" colspan="5" style="text-align:center;padding:30px;color:var(--slate-light)">No archived students found.</td></tr>
         @endforelse
         </tbody>
     </table>
