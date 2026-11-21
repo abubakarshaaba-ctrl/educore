@@ -1,38 +1,45 @@
 <style media="screen">
-    table:where(:has(> thead):not([contenteditable] *)) {
+    table:not(:where([role="presentation"], [contenteditable] *, #notesContent *)) {
+        margin: 0 !important;
+    }
+
+    table:where(:has(> thead):not([role="presentation"], [contenteditable] *, #notesContent *)) {
         --table-divider: #e1e7ee;
-        --table-heading: #f2f5f9;
-        --table-ink: #0b1f3a;
         --table-tint: #f6f8fb;
         background: #fff;
     }
 
-    table:where(:has(> thead):not([contenteditable] *)) :where(thead > tr) > th {
-        background: var(--table-heading);
-        color: var(--table-ink);
-        border-bottom: 1px solid #cbd6e3;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: .025em;
+    table:where(:not([role="presentation"], [contenteditable] *, #notesContent *)) > thead > tr > :is(th, td),
+    table:where(:not([role="presentation"], [contenteditable] *, #notesContent *)) > tbody:first-child > tr:first-child:where(:not(:has(> td))) > th {
+        background-color: #e4ecf6 !important;
+        color: #0b1f3a !important;
+        border-bottom: 1px solid #b8c9dd !important;
+        font-size: 12px !important;
+        font-weight: 750 !important;
+        letter-spacing: .02em;
         text-transform: none;
-        text-align: start;
         vertical-align: middle;
     }
 
-    table:where(:has(> thead):not([contenteditable] *)) :where(tbody > tr) > :is(td, th) {
+    table:where(:not([role="presentation"], [contenteditable] *, #notesContent *)) > thead > tr + tr > :is(th, td) {
+        background-color: #f2f6fb !important;
+        font-size: 11px !important;
+    }
+
+    table:where(:has(> thead):not([role="presentation"], [contenteditable] *, #notesContent *)) :where(tbody > tr) > :is(td, th) {
         border-bottom: 1px solid var(--table-divider);
     }
 
-    table:where(:has(> thead):not([contenteditable] *)) :where(tbody > tr:last-child) > :is(td, th) {
+    table:where(:has(> thead):not([role="presentation"], [contenteditable] *, #notesContent *)) :where(tbody > tr:last-child) > :is(td, th) {
         border-bottom-color: transparent;
     }
 
-    table:where(:has(> thead):not([contenteditable] *)) :where(tbody > tr:focus-within) {
+    table:where(:has(> thead):not([role="presentation"], [contenteditable] *, #notesContent *)) :where(tbody > tr:focus-within) {
         background: var(--table-tint);
     }
 
     @media (hover: hover) {
-        table:where(:has(> thead):not([contenteditable] *)) :where(tbody > tr:hover) {
+        table:where(:has(> thead):not([role="presentation"], [contenteditable] *, #notesContent *)) :where(tbody > tr:hover) {
             background: var(--table-tint);
         }
     }
