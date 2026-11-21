@@ -113,7 +113,8 @@ class FeeController extends Controller
     public function invoices(Request $request)
     {
         $query = Invoice::with(['student', 'term'])
-                        ->latest();
+                        ->latest()
+                        ->orderByDesc('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -123,13 +124,24 @@ class FeeController extends Controller
             $query->where('term_id', $request->term_id);
         }
 
-        if ($request->filled('search')) {
-            $s = $request->search;
-            $query->whereHas('student', fn($q) =>
-                $q->where('first_name', 'like', "%$s%")
-                  ->orWhere('last_name', 'like', "%$s%")
-                  ->orWhere('admission_number', 'like', "%$s%")
-            );
+        $search = $request->input('search');
+        if (is_string($search) && trim($search) !== '') {
+            $search = trim($search);
+            $nameParts = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY);
+
+            $query->where(function ($matches) use ($search, $nameParts) {
+                $matches->where('invoice_number', 'like', "%{$search}%")
+                    ->orWhereHas('student', function ($student) use ($search, $nameParts) {
+                        $student->where('admission_number', 'like', "%{$search}%")
+                            ->orWhere(function ($names) use ($nameParts) {
+                                foreach ($nameParts as $part) {
+                                    $names->where(fn ($name) => $name
+                                        ->where('first_name', 'like', "%{$part}%")
+                                        ->orWhere('last_name', 'like', "%{$part}%"));
+                                }
+                            });
+                    });
+            });
         }
 
         $invoices = $query->paginate(20)->withQueryString();
