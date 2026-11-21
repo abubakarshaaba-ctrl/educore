@@ -23,6 +23,9 @@
 .dash-grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:16px;margin-bottom:16px}
 .dash-lower{display:grid;grid-template-columns:minmax(250px,1fr) minmax(220px,.78fr) minmax(260px,1.05fr);gap:16px;margin-bottom:16px}
 .stack{display:grid;gap:16px;align-content:start}
+.score-progress-summary{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.score-progress-value{font-size:24px;font-weight:800;color:var(--dash-navy)}
+.score-progress-meter{display:block;width:100%;height:10px;margin:10px 0 6px;accent-color:#365cad}
 .dash-card{background:#fff;border:1px solid var(--dash-line);border-radius:16px;overflow:hidden;box-shadow:0 4px 14px rgba(16,24,40,.03)}
 .card-head{min-height:54px;padding:14px 18px;border-bottom:1px solid #edf0f5;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .card-title-wrap{display:flex;align-items:center;gap:9px}.card-icon{width:29px;height:29px;border-radius:8px;display:grid;place-items:center;background:#f1f5fb;color:var(--dash-navy)}
@@ -220,6 +223,35 @@
         </div>
 
         <div class="stack">
+            @isset($scoreEntryProgress)
+            <section class="dash-card" aria-label="Score entry progress">
+                <div class="card-head">
+                    <div class="card-title-wrap">
+                        <span class="card-icon"><svg class="icon icon-sm"><use href="#i-edit"/></svg></span>
+                        <div>
+                            <div class="card-title">Score Entry Progress</div>
+                            <div class="card-meta">Current term · Conventional classes</div>
+                        </div>
+                    </div>
+                    <a class="card-link" href="{{ route('scores.index') }}">View scores →</a>
+                </div>
+                <div class="card-body">
+                    @if($scoreEntryProgress['expected'] > 0)
+                        @php
+                            $scoreEntryPercent = floor(100 * $scoreEntryProgress['entered'] / $scoreEntryProgress['expected']);
+                        @endphp
+                        <div class="score-progress-summary">
+                            <strong class="score-progress-value">{{ $scoreEntryPercent }}%</strong>
+                            <span class="card-meta">{{ number_format($scoreEntryProgress['entered']) }} of {{ number_format($scoreEntryProgress['expected']) }} scores entered</span>
+                        </div>
+                        <progress class="score-progress-meter" aria-label="Current term scores entered"
+                            value="{{ $scoreEntryProgress['entered'] }}" max="{{ $scoreEntryProgress['expected'] }}"></progress>
+                    @else
+                        <p class="card-meta">{{ $currentTerm ? 'No score entries are expected yet. Check class rosters, subject assignments and assessment setup.' : 'Set an active term to track score entry.' }}</p>
+                    @endif
+                </div>
+            </section>
+            @endisset
 
             @if(count($announcements) > 0)
             <section class="dash-card">

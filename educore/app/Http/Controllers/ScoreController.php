@@ -12,6 +12,7 @@ use App\Models\StudentEnrollment;
 use App\Models\Subject;
 use App\Models\Term;
 use App\Services\Scores\ObjectiveScoreResolver;
+use App\Services\Scores\ScoreEntryProgress;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -103,37 +104,9 @@ class ScoreController extends Controller
             $subjects  = Subject::where('is_active', true)->orderBy('name')->get();
         }
 
-        // ── Score Entry Progress per Class ─────────────────────────────
-        $progress = [];
-        if ($currentTerm) {
-            foreach ($classArms as $arm) {
-                // Count expected scores: students × subjects × assessment types
-                $studentCount = \App\Models\Student::where('current_class_arm_id', $arm->id)
-                                    ->where('status', Student::STATUS_ACTIVE)->count();
-                $subjectCount = \App\Models\ClassArmSubject::where('class_arm_id', $arm->id)
-                                    ->count();
-                $assessTypeCount = \App\Models\AssessmentType::where('term_id', $currentTerm->id)->count();
-
-                $expected = $studentCount * $subjectCount * $assessTypeCount;
-                $entered  = \App\Models\Score::where('term_id', $currentTerm->id)
-                                ->whereIn('student_id',
-                                    \App\Models\Student::where('current_class_arm_id', $arm->id)
-                                        ->where('status', Student::STATUS_ACTIVE)
-                                        ->pluck('id'))
-                                ->count();
-
-                if ($expected > 0) {
-                    $progress[$arm->id] = [
-                        'arm'       => $arm,
-                        'expected'  => $expected,
-                        'entered'   => $entered,
-                        'pct'       => min(100, round(($entered / $expected) * 100)),
-                        'students'  => $studentCount,
-                        'subjects'  => $subjectCount,
-                    ];
-                }
-            }
-        }
+        $progress = $currentTerm
+            ? app(ScoreEntryProgress::class)->forClasses($classArms, $currentTerm)
+            : [];
 
         $parallelService = app(\App\Services\ParallelCurriculumService::class);
         $parallelCurriculumEnabled = $parallelService->enabledForTenant($this->tenantId());

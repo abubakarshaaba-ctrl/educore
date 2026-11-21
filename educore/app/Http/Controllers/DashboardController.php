@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\StudentRiskFlag;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\Scores\ScoreEntryProgress;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -269,7 +270,19 @@ class DashboardController extends Controller
             ->groupBy('gender')
             ->pluck('count','gender');
 
+        $scoreEntryProgress = null;
+        if (Auth::user()->canAccessExactModule('scores')) {
+            $classes = $currentTerm
+                ? app(ScoreEntryProgress::class)->forClasses(ClassArm::get(), $currentTerm)
+                : [];
+            $scoreEntryProgress = [
+                'entered' => array_sum(array_column($classes, 'entered')),
+                'expected' => array_sum(array_column($classes, 'expected')),
+            ];
+        }
+
         return view('dashboard.index', compact(
+            'scoreEntryProgress',
             'currentTerm', 'totalStudents', 'totalStaff', 'totalClasses',
             'totalInvoiced', 'totalCollected', 'totalOutstanding', 'collectionRate',
             'presentToday', 'absentToday', 'attendanceRate',
