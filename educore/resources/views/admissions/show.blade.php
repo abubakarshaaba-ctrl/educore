@@ -7,25 +7,46 @@
 @media(max-width:900px){.page-grid{grid-template-columns:1fr}.page-grid>div{min-width:0}}
 @media(max-width:640px){.cb{padding:14px}.ch{padding:11px 14px}.info-row{gap:10px}.ik{font-size:11px}.iv{font-size:11px;max-width:62%}.status-big{font-size:11px;padding:5px 12px}.enrolled-notice{padding:12px;font-size:12px}.btn{font-size:12px;padding:9px 12px}}
 @media(max-width:380px){.info-row{flex-direction:column;gap:3px}.iv{text-align:left;max-width:100%}}
+
+.review-header {display:flex;justify-content:space-between;align-items:center;gap:14px;margin:0 0 18px;padding:18px;background:#fff;border:1px solid var(--border);border-radius:12px}
+.review-header h1 {margin:3px 0 8px;font:700 clamp(22px,4vw,32px)/1.1 Georgia,serif;color:var(--midnight);overflow-wrap:anywhere}
+.review-header .status-big {margin:0}
+.review-header .btn {width:auto}
+.review-id {margin:0;color:var(--slate);font-size:12px;overflow-wrap:anywhere}
+.review-heading {margin:0}
+.review-errors {padding:10px 16px;margin-bottom:14px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b}
+.review-errors ul {padding-inline-start:20px}
+@media(max-width:900px) {.review-workflow {order:-1}}
+@media(max-width:550px) {.review-header {align-items:stretch;flex-direction:column;padding:14px}}
 </style>
 @endpush
 @section('content')
-@if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
+@if(session('success'))<div class="alert-s" role="status">{{ session('success') }}</div>@endif
 <a href="{{ route('admissions.index') }}" class="back">← Back to Admissions</a>
 
 @if($admission->enrolled_as_student_id)
 <div class="enrolled-notice">✅ This applicant has been enrolled as a student. <a href="{{ route('students.show',$admission->enrolled_as_student_id) }}" style="font-weight:700;color:inherit">View student record →</a></div>
 @endif
 
+<header class="review-header">
+    <div>
+        <p class="review-id">{{ $admission->application_number }}</p>
+        <h1>{{ $admission->first_name }} {{ $admission->last_name }}</h1>
+        <span class="status-big s-{{ $admission->status }}">{{ ucfirst($admission->status) }}</span>
+    </div>
+    <a href="{{ route('admissions.documents', $admission) }}" class="btn btn-ghost">Review submitted documents</a>
+</header>
+
+@if($errors->any())
+    <div class="review-errors" role="alert">
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
+
 <div class="page-grid">
   <div>
     <div class="card">
-      <div style="padding:20px;text-align:center;border-bottom:1px solid var(--border)">
-        <div style="width:64px;height:64px;border-radius:50%;background:var(--indigo);color:white;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 12px">{{ strtoupper(substr($admission->first_name,0,1)) }}</div>
-        <div style="font-size:16px;font-weight:700;overflow-wrap:anywhere">{{ $admission->first_name }} {{ $admission->last_name }}</div>
-        <div style="font-size:11px;color:var(--slate-light);margin-top:3px;font-family:monospace;overflow-wrap:anywhere">{{ $admission->application_number }}</div>
-        <div style="margin-top:8px"><span class="status-big s-{{ $admission->status }}">{{ ucfirst($admission->status) }}</span></div>
-      </div>
+      <h2 class="ch review-heading">Applicant details</h2>
       <div style="padding:12px 16px">
         <div class="info-row"><span class="ik">Applied</span><span class="iv">{{ \Carbon\Carbon::parse($admission->application_date)->format('d M Y') }}</span></div>
         <div class="info-row"><span class="ik">DOB</span><span class="iv">{{ \Carbon\Carbon::parse($admission->date_of_birth)->format('d M Y') }}</span></div>
@@ -48,19 +69,20 @@
     </div></div>
   </div>
 
-  <div>
-    @if($admission->notes)<div class="card"><div class="ch">Notes</div><div class="cb" style="font-size:13px;color:var(--slate);line-height:1.6;overflow-wrap:anywhere">{{ $admission->notes }}</div></div>@endif
+  <div class="review-workflow">
 
     @if($admission->status !== 'admitted')
-    <div class="card"><div class="ch">Update Application Status</div><div class="cb">
+    <div class="card"><h2 class="ch review-heading">Application decision</h2><div class="cb">
         <form method="POST" action="{{ route('admissions.status',$admission) }}">@csrf @method('PATCH')
-          <div class="fg"><label class="fl">New Status</label><select name="status" class="fc">@foreach(['pending','shortlisted','admitted','rejected','withdrawn'] as $s)<option value="{{ $s }}" {{ $admission->status===$s?'selected':'' }}>{{ ucfirst($s) }}</option>@endforeach</select></div>
-          @if($admission->status !== 'admitted')<div class="fg"><label class="fl">Assign Class Arm (on admission)</label><select name="class_arm_id" class="fc"><option value="">— Assign later —</option>@foreach($classArms as $arm)<option value="{{ $arm->id }}">{{ $arm->classLevel->name }} {{ $arm->name }}</option>@endforeach</select></div>@endif
-          <div class="fg"><label class="fl">Notes / Decision Reason</label><textarea name="notes" class="fc" rows="3" placeholder="Optional reason for this decision">{{ $admission->notes }}</textarea></div>
+          <div class="fg"><label class="fl" for="review-status">New status</label><select id="review-status" name="status" class="fc">@foreach(['pending','shortlisted','admitted','rejected','withdrawn'] as $s)<option value="{{ $s }}" {{ old('status', $admission->status) === $s ? 'selected' : '' }}>{{ ucfirst($s) }}</option>@endforeach</select></div>
+          @if($admission->status !== 'admitted')<div class="fg"><label class="fl" for="review-class">Class arm on admission</label><select id="review-class" name="class_arm_id" class="fc"><option value="">— Assign later —</option>@foreach($classArms as $arm)<option value="{{ $arm->id }}" @selected((string) old('class_arm_id') === (string) $arm->id)>{{ $arm->classLevel->name }} {{ $arm->name }}</option>@endforeach</select></div>@endif
+          <div class="fg"><label class="fl" for="review-notes">Notes or decision reason</label><textarea id="review-notes" name="notes" class="fc" rows="3" placeholder="Optional reason for this decision">{{ old('notes', $admission->notes) }}</textarea></div>
           <button type="submit" class="btn btn-p">Update Status</button>
         </form>
     </div></div>
     @endif
+
+    @if($admission->notes)<div class="card"><h2 class="ch review-heading">Notes</h2><div class="cb" style="overflow-wrap:anywhere">{{ $admission->notes }}</div></div>@endif
 
     @if($admission->status === 'admitted')
     <div class="card"><div class="ch">Admission Offer Letter</div><div class="cb" style="display:flex;flex-direction:column;gap:8px">
@@ -70,8 +92,7 @@
     </div></div>
     @endif
 
-    <div class="card"><div class="ch">Actions</div><div class="cb" style="display:flex;flex-direction:column;gap:8px">
-        <a href="{{ route('admissions.documents', $admission) }}" class="btn btn-ghost">📂 Review Submitted Documents</a>
+    <div class="card"><div class="ch">Other actions</div><div class="cb" style="display:flex;flex-direction:column;gap:8px">
         <a href="{{ route('admissions.create') }}" class="btn btn-ghost">+ New Application</a>
         @if($admission->status==='rejected' || $admission->status==='withdrawn')<form method="POST" action="{{ route('admissions.destroy',$admission) }}" onsubmit="return confirm('Permanently delete this application?')">@csrf @method('DELETE')<button type="submit" class="btn btn-r">Delete Application</button></form>@endif
     </div></div>
