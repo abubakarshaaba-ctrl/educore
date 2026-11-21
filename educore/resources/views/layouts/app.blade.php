@@ -573,13 +573,15 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     }
     </style>
     @include('layouts.partials.table-styles')
+    @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
 </head>
 <body>
+<a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar" data-quick-nav-source>
     {{-- Logo & Collapse button --}}
     <div class="sidebar-logo">
         @php $tenant = auth()->user()?->tenant; @endphp
@@ -636,6 +638,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
             <div class="topbar-title">@yield('page-title', 'Dashboard')</div>
         </div>
         <div class="topbar-right">
+            @include('layouts.partials.quick-navigation-trigger')
             @if(session('impersonating_tenant_id'))
                 <form method="POST" action="{{ route('super.stop-impersonating') }}" style="margin:0">
                     @csrf
@@ -650,7 +653,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
         </div>
     </header>
 
-    <div class="page-content">
+    <div class="page-content" id="application-content" tabindex="-1" role="main">
         @include('layouts.partials.subscription-payment-prompt')
         @if(isset($tenantAccessDecision) && $tenantAccessDecision->isWarning() && $tenantAccessDecision->state !== 'trial')
             <div class="tenant-access-banner">
@@ -666,6 +669,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     </div>
 </div>
 
+@include('layouts.partials.quick-navigation')
 @stack('scripts')
 <script>
 // ── Sidebar collapse (desktop) ──────────────────────────────────────
