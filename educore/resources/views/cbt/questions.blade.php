@@ -122,6 +122,11 @@
 .q-card:before{content:"";position:absolute;left:-14px;top:0;bottom:0;width:3px;border-radius:4px;background:var(--hierarchy-color,#DCE6F3)}
 .hierarchy-badge{font-size:10px;font-weight:750;padding:2px 7px;border-radius:20px;background:#EEF4FC;color:#174F9E}
 @media(max-width:700px){.structure-grid{grid-template-columns:1fr}.q-card{margin-left:min(calc(var(--question-level, 0) * 12px), 36px)}}
+.question-actions {margin-top:10px}
+.question-actions > summary {width:fit-content;min-height:40px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--indigo);font-size:12px;font-weight:700;cursor:pointer}
+.question-action-items {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.question-action-items .btn {min-height:40px}
+.question-action-items .btn:not(.btn-danger) {background:#f8fafc;color:var(--midnight);border:1px solid var(--border)}
 </style>
 @endpush
 
@@ -188,18 +193,23 @@
                 </div>
                 @endif
 
-                <div class="q-meta" style="margin-top:8px">
-                    <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap">
-                        <button type="button" class="btn" onclick="openAddChild({{ $q->id }})" style="padding:4px 10px;font-size:11px;background:#FFFBEB;color:#9A6700;border:1px solid #F6D88A">+ Add part</button>
-                        <form method="POST" action="{{ route('cbt.questions.duplicate', [$bank, $q]) }}">@csrf<button type="submit" class="btn" style="padding:4px 10px;font-size:11px;background:#F8FAFC;color:var(--slate);border:1px solid var(--border)">Duplicate branch</button></form>
-                        <a href="{{ route('cbt.questions.edit', $q) }}" class="btn" style="padding:4px 10px;font-size:11px;background:#EFF6FF;color:var(--indigo);border:1px solid #BFDBFE">✏️ Edit</a>
+                <details class="question-actions">
+                    <summary>Actions</summary>
+                    <div class="question-action-items">
+                        <a href="{{ route('cbt.questions.edit', $q) }}" class="btn">Edit</a>
+                        <button type="button" class="btn" onclick="openAddChild({{ $q->id }})">Add part</button>
+                        <form method="POST" action="{{ route('cbt.questions.duplicate', [$bank, $q]) }}">
+                            @csrf
+                            <button type="submit" class="btn">Duplicate branch</button>
+                        </form>
                         <form method="POST" action="{{ route('cbt.questions.destroy', $q) }}"
                               onsubmit="return confirm('Delete this question and every sub-question below it?')">
-                            @csrf @method('DELETE')
+                            @csrf
+                            @method('DELETE')
                             <button type="submit" class="btn btn-danger">Delete</button>
                         </form>
                     </div>
-                </div>
+                </details>
             </div>
             @empty
             <div style="text-align:center;padding:50px;color:var(--slate-light)">
