@@ -53,6 +53,22 @@ tr:hover td{background:#FAFBFF}
     table{min-width:660px}
     .tab{padding:7px 12px;font-size:12px}
 }
+
+.account-table-wrap th,.account-table-wrap td {text-align:start}
+.account-table-wrap th {background:#eef2f7;color:#334155}
+.portal-account-menu > summary {width:fit-content;min-height:40px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--indigo);font-weight:700;cursor:pointer}
+.portal-account-menu-content {margin-top:8px}
+.portal-account-menu-content .btn {min-height:38px}
+@media screen and (max-width:850px) {
+    .account-table-wrap {overflow:visible}
+    .page-content .account-table-wrap table,.account-table-wrap tbody {display:block;min-width:0}
+    .account-table-wrap thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .account-table-wrap tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .account-table-wrap tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal;overflow-wrap:anywhere}
+    .account-table-wrap td:first-child,.account-table-wrap td:last-child {grid-column:1/-1}
+    .account-table-wrap td:not(:first-child):not(:last-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+    .account-table-wrap .inline-form,.account-table-wrap .account-actions {min-width:0}
+}
 </style>
 @endpush
 
@@ -93,37 +109,40 @@ tr:hover td{background:#FAFBFF}
 <div class="card">
     <div class="ch">🎓 Student Portal Accounts</div>
     <div class="account-table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>Student</th>
-                <th>Class</th>
-                <th>Admission No.</th>
-                <th>Portal Account</th>
-                <th>Status</th>
-                <th>Action</th>
+    <table role="table">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Student</th>
+                <th scope="col" role="columnheader">Class</th>
+                <th scope="col" role="columnheader">Admission No.</th>
+                <th scope="col" role="columnheader">Portal Account</th>
+                <th scope="col" role="columnheader">Status</th>
+                <th scope="col" role="columnheader">Actions</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
         @foreach($students as $s)
         @php $account = $studentAccountMap[$s->id] ?? null; @endphp
-        <tr>
-            <td style="font-weight:600">{{ $s->full_name }}</td>
-            <td style="font-size:12px;color:var(--slate)">{{ optional(optional($s->currentClassArm)->classLevel)->name }} {{ optional($s->currentClassArm)->name }}</td>
-            <td style="font-family:monospace;font-size:12px">{{ $s->admission_number }}</td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Student" style="font-weight:600">{{ $s->full_name }}</td>
+            <td role="cell" data-label="Class" style="font-size:12px;color:var(--slate)">{{ optional(optional($s->currentClassArm)->classLevel)->name }} {{ optional($s->currentClassArm)->name }}</td>
+            <td role="cell" data-label="Admission no." style="font-family:monospace;font-size:12px">{{ $s->admission_number }}</td>
+            <td role="cell" data-label="Portal account">
                 @if($account)
                     <span class="badge b-has">✓ {{ $account->email }}</span>
                 @else
                     <span class="badge b-none">No Account</span>
                 @endif
             </td>
-            <td>
+            <td role="cell" data-label="Status">
                 @if($account)
                 <span class="badge {{ $account->is_active ? 'b-active':'b-inactive' }}">{{ $account->is_active ? 'Active':'Disabled' }}</span>
                 @else <span style="color:var(--slate);font-size:12px">—</span> @endif
             </td>
-            <td>
+            <td role="cell" data-label="Actions">
+                <details class="portal-account-menu">
+                    <summary>Actions</summary>
+                    <div class="portal-account-menu-content">
                 @if($account)
                 <div class="account-actions">
                     <form method="POST" action="{{ route('portal-accounts.toggle', $account->id) }}">
@@ -138,11 +157,13 @@ tr:hover td{background:#FAFBFF}
                 @else
                 <form method="POST" action="{{ route('portal-accounts.students.create', $s->id) }}" class="inline-form">
                     @csrf
-                    <input type="email" name="email" class="fc-sm" placeholder="student@email.com"
+                    <input type="email" name="email" aria-label="Account email" class="fc-sm" placeholder="student@email.com"
                            value="{{ $s->email ?? '' }}" required>
                     <button type="submit" class="btn btn-p" style="padding:5px 10px;font-size:11px">+ Create</button>
                 </form>
                 @endif
+                    </div>
+                </details>
             </td>
         </tr>
         @endforeach
@@ -157,42 +178,45 @@ tr:hover td{background:#FAFBFF}
 <div class="card">
     <div class="ch">👪 Parent / Guardian Portal Accounts</div>
     <div class="account-table-wrap">
-    <table>
-        <thead>
-            <tr>
-                <th>Guardian</th>
-                <th>Phone</th>
-                <th>Children</th>
-                <th>Portal Account</th>
-                <th>Status</th>
-                <th>Action</th>
+    <table role="table">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Guardian</th>
+                <th scope="col" role="columnheader">Phone</th>
+                <th scope="col" role="columnheader">Children</th>
+                <th scope="col" role="columnheader">Portal Account</th>
+                <th scope="col" role="columnheader">Status</th>
+                <th scope="col" role="columnheader">Actions</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
         @foreach($guardians as $g)
         @php $account = $guardianAccountMap[$g->id] ?? null; @endphp
-        <tr>
-            <td style="font-weight:600">{{ $g->full_name }}<div style="font-size:11px;color:var(--slate)">{{ $g->relationship }}</div></td>
-            <td style="font-size:12px">{{ $g->phone ?? '—' }}</td>
-            <td style="font-size:12px">
+        <tr role="row">
+            <td role="cell" data-label="Guardian" style="font-weight:600">{{ $g->full_name }}<div style="font-size:11px;color:var(--slate)">{{ $g->relationship }}</div></td>
+            <td role="cell" data-label="Phone" style="font-size:12px">{{ $g->phone ?? '—' }}</td>
+            <td role="cell" data-label="Children" style="font-size:12px">
                 @foreach($g->students->take(2) as $sc)
                 <div>{{ $sc->full_name }}</div>
                 @endforeach
                 @if($g->students->count() > 2)<div style="color:var(--muted)">+{{ $g->students->count()-2 }} more</div>@endif
             </td>
-            <td>
+            <td role="cell" data-label="Portal account">
                 @if($account)
                     <span class="badge b-has">✓ {{ $account->email }}</span>
                 @else
                     <span class="badge b-none">No Account</span>
                 @endif
             </td>
-            <td>
+            <td role="cell" data-label="Status">
                 @if($account)
                 <span class="badge {{ $account->is_active ? 'b-active':'b-inactive' }}">{{ $account->is_active ? 'Active':'Disabled' }}</span>
                 @else <span style="color:var(--slate);font-size:12px">—</span> @endif
             </td>
-            <td>
+            <td role="cell" data-label="Actions">
+                <details class="portal-account-menu">
+                    <summary>Actions</summary>
+                    <div class="portal-account-menu-content">
                 @if($account)
                 <div class="account-actions">
                     <form method="POST" action="{{ route('portal-accounts.toggle', $account->id) }}">
@@ -207,11 +231,13 @@ tr:hover td{background:#FAFBFF}
                 @else
                 <form method="POST" action="{{ route('portal-accounts.guardians.create', $g->id) }}" class="inline-form">
                     @csrf
-                    <input type="email" name="email" class="fc-sm" placeholder="parent@email.com"
+                    <input type="email" name="email" aria-label="Account email" class="fc-sm" placeholder="parent@email.com"
                            value="{{ $g->email ?? '' }}" required>
                     <button type="submit" class="btn btn-p" style="padding:5px 10px;font-size:11px">+ Create</button>
                 </form>
                 @endif
+                    </div>
+                </details>
             </td>
         </tr>
         @endforeach
