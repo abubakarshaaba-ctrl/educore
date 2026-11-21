@@ -50,6 +50,16 @@
     .pc-picker summary { cursor:pointer;font-size:13px; }
     .pc-picker:not([open]) summary { border-bottom:0; }
     .pc-overview .pc-module-nav-panel { flex-wrap:wrap; }
+    .pc-overview .pc-module-nav-group { min-width:0;max-width:100%; }
+    .pc-overview .pc-module-nav-items { flex-wrap:wrap; }
+    .pc-overview .pc-module-nav-items a { white-space:normal; }
+    @media(max-width:640px) {
+        .pc-overview .pc-workspace-filter { grid-template-columns:minmax(0,1fr) auto; }
+        .pc-overview .pc-workspace-filter .pc-filter-actions { display:flex; }
+        .pc-overview .pc-workspace-filter .pc-filter-actions .btn { width:auto; }
+        .pc-overview .pc-workspace-filter:has(.pc-filter-actions a) input,
+        .pc-overview .pc-filter-count { grid-column:1/-1; }
+    }
     .pc-overview :is(#parallel-score-entry,#parallel-workspaces) { scroll-margin-top:72px; }
 </style>
 @endpush
@@ -92,7 +102,7 @@
                         aria-label="Filter score workspaces"
                         id="parallel-workspace-filter"
                         value="{{ $workspaceSearch }}"
-                        placeholder="Search programme, class, subject or teacher"
+                        placeholder="Search score sheets"
                         autocomplete="off"
                     >
                     <div class="pc-filter-actions">

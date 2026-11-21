@@ -55,7 +55,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     overflow-y: auto;
     overflow-x: hidden;
     z-index: 100;
-    transition: width 280ms cubic-bezier(0.4,0,0.2,1);
     scrollbar-width: thin;
     scrollbar-color: rgba(255,255,255,0.15) transparent;
 }
@@ -198,7 +197,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 ═══════════════════════════════════════════════ */
 .main {
     margin-left:var(--nav-w); min-height:100vh; min-width:0; display:flex; flex-direction:column;
-    transition: margin-left 280ms cubic-bezier(0.4,0,0.2,1);
 }
 .main.sidebar-collapsed { margin-left: var(--nav-w-collapsed); }
 
@@ -675,25 +673,23 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 // ── Sidebar collapse (desktop) ──────────────────────────────────────
 const COLLAPSE_KEY = 'sms_sidebar_collapsed';
 
-function toggleCollapse() {
-    const sidebar = document.getElementById('sidebar');
-    const main    = document.getElementById('mainContent');
-    const isNowCollapsed = !sidebar.classList.contains('collapsed');
-    sidebar.classList.toggle('collapsed');
-    main.classList.toggle('sidebar-collapsed');
-    localStorage.setItem(COLLAPSE_KEY, isNowCollapsed ? '1' : '0');
+const mobileSidebar = window.matchMedia('(max-width: 768px)');
+
+function syncDesktopSidebar() {
+    const collapsed = !mobileSidebar.matches && localStorage.getItem(COLLAPSE_KEY) === '1';
+    document.getElementById('sidebar').classList.toggle('collapsed', collapsed);
+    document.getElementById('mainContent').classList.toggle('sidebar-collapsed', collapsed);
 }
 
-// Restore collapsed state on load
-(function() {
-    if (window.innerWidth > 768 && localStorage.getItem(COLLAPSE_KEY) === '1') {
-        document.getElementById('sidebar').classList.add('collapsed');
-        document.getElementById('mainContent').classList.add('sidebar-collapsed');
-    }
-})();
+function toggleCollapse() {
+    const collapsed = document.getElementById('sidebar').classList.contains('collapsed');
+    localStorage.setItem(COLLAPSE_KEY, collapsed ? '0' : '1');
+    syncDesktopSidebar();
+}
+
+syncDesktopSidebar();
 
 // ── Sidebar toggle (mobile) ─────────────────────────────────────────
-const mobileSidebar = window.matchMedia('(max-width: 768px)');
 const menuToggle = document.getElementById('mobileMenuToggle');
 
 function setSidebarOpen(open) {
@@ -723,7 +719,10 @@ document.addEventListener('keydown', event => {
     }
 });
 
-mobileSidebar.addEventListener('change', () => closeSidebar());
+mobileSidebar.addEventListener('change', () => {
+    closeSidebar();
+    syncDesktopSidebar();
+});
 document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', () => {
         if (mobileSidebar.matches) closeSidebar();
