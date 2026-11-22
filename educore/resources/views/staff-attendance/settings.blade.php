@@ -49,6 +49,24 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
 @media (max-width: 480px) {
     .fr3 { grid-template-columns: 1fr !important; }
 }
+
+.attendance-settings-title {margin:0 0 14px;color:var(--midnight);font:700 clamp(24px,4vw,34px)/1.15 Georgia,serif}
+.attendance-settings-errors {margin-bottom:14px;padding:12px 16px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b}
+.attendance-settings-errors ul {margin:6px 0 0;padding-inline-start:20px}
+.settings-wrap .mobile-field,.settings-wrap .fg {min-width:0}
+.settings-wrap .fc {min-width:0;max-width:100%;box-sizing:border-box}
+.attendance-settings-actions {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.attendance-settings-actions .btn {min-height:44px;justify-content:center}
+@media(max-width:900px) {
+    .work-hours-head {display:none}
+    .settings-wrap .work-hours-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .work-day-name {grid-column:1/-1}
+    .settings-wrap .mobile-field::before {content:attr(data-label);display:block;margin-bottom:4px;color:var(--slate);font-weight:700;font-size:11px}
+}
+@media(max-width:380px) {
+    .settings-wrap .work-hours-row {grid-template-columns:minmax(0,1fr)}
+    .attendance-settings-actions .btn {flex:1 1 100%}
+}
 </style>
 @endpush
 
@@ -91,9 +109,16 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
     Settings
 </div>
 
-@if(session('success'))<div class="alert-s">✓ {{ session('success') }}</div>@endif
+@if(session('success'))<div class="alert-s" role="status">✓ {{ session('success') }}</div>@endif
 
 <div class="settings-wrap">
+<h1 class="attendance-settings-title">Staff attendance settings</h1>
+@if($errors->any())
+    <div class="attendance-settings-errors" role="alert">
+        <strong>Review the settings below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <form method="POST" action="{{ route('staff-attendance.settings.save') }}">
 @csrf
 
@@ -127,6 +152,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
                     <input type="checkbox"
                            name="days[{{ $key }}][is_working]"
                            value="1"
+                           aria-label="{{ ucfirst($key) }} working day"
                            data-work-toggle
                            {{ $working ? 'checked' : '' }}>
                     Enabled
@@ -134,7 +160,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
             </div>
             <div class="mobile-field" data-label="Resumption">
                 <input type="time"
-                       name="days[{{ $key }}][resumption_time]"
+                       name="days[{{ $key }}][resumption_time]" aria-label="{{ ucfirst($key) }} resumption time"
                        class="fc"
                        data-work-input
                        value="{{ old("days.$key.resumption_time", $day->resumption_time ? substr((string) $day->resumption_time, 0, 5) : '') }}"
@@ -143,7 +169,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
             </div>
             <div class="mobile-field" data-label="Closing">
                 <input type="time"
-                       name="days[{{ $key }}][closing_time]"
+                       name="days[{{ $key }}][closing_time]" aria-label="{{ ucfirst($key) }} closing time"
                        class="fc"
                        data-work-input
                        value="{{ old("days.$key.closing_time", $day->closing_time ? substr((string) $day->closing_time, 0, 5) : '') }}"
@@ -152,7 +178,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
             </div>
             <div class="mobile-field" data-label="Grace (min)">
                 <input type="number"
-                       name="days[{{ $key }}][grace_minutes]"
+                       name="days[{{ $key }}][grace_minutes]" aria-label="{{ ucfirst($key) }} grace minutes"
                        class="fc"
                        min="0"
                        max="180"
@@ -189,20 +215,20 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
         <div id="geoFields" style="{{ $settings->geo_enabled ? '':'display:none' }}">
             <div class="two">
                 <div class="fg">
-                    <label class="fl">School Latitude</label>
+                    <label class="fl" for="geoLat">School Latitude</label>
                     <input type="number" name="geo_lat" class="fc" step="0.0000001"
-                           id="geoLat" value="{{ $settings->geo_lat }}" placeholder="e.g. 9.0579">
+                           id="geoLat" value="{{ old('geo_lat', $settings->geo_lat) }}" placeholder="e.g. 9.0579">
                 </div>
                 <div class="fg">
-                    <label class="fl">School Longitude</label>
+                    <label class="fl" for="geoLng">School Longitude</label>
                     <input type="number" name="geo_lng" class="fc" step="0.0000001"
-                           id="geoLng" value="{{ $settings->geo_lng }}" placeholder="e.g. 7.4951">
+                           id="geoLng" value="{{ old('geo_lng', $settings->geo_lng) }}" placeholder="e.g. 7.4951">
                 </div>
             </div>
             <div class="fg">
-                <label class="fl">Allowed Radius (metres)</label>
-                <input type="number" name="geo_radius_meters" class="fc" min="10" max="2000"
-                       value="{{ $settings->geo_radius_meters ?? 100 }}" style="max-width:200px">
+                <label class="fl" for="geoRadius">Allowed Radius (metres)</label>
+                <input type="number" id="geoRadius" name="geo_radius_meters" class="fc" min="10" max="2000"
+                       value="{{ old('geo_radius_meters', $settings->geo_radius_meters ?? 100) }}" style="max-width:200px">
                 <div class="hint">Staff must be within this radius to clock in. 100m recommended for most schools.</div>
             </div>
             <button type="button" id="useLocationBtn" class="btn btn-g" style="font-size:12px;padding:7px 14px" onclick="useMyLocation()">
@@ -213,7 +239,7 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--indigo)}
     </div>
 </div>
 
-<div style="display:flex;gap:10px;margin-bottom:30px">
+<div class="attendance-settings-actions">
     <button type="submit" class="btn btn-p">💾 Save Settings</button>
     <a href="{{ route('staff-attendance.index') }}" class="btn btn-g">Cancel</a>
 </div>
