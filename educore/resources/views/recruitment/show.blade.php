@@ -22,6 +22,21 @@ select.inline{padding:5px 8px;font-size:11px;border:1px solid var(--border);bord
 .mini{font-size:11px;color:#94A3B8}
 details summary{cursor:pointer;color:var(--indigo);font-size:11px;font-weight:600;margin-top:6px}
 @media(max-width:600px){.fr{grid-template-columns:1fr}}
+
+.applicant-register {overflow-x:auto}
+.page-content .applicant-register th,.page-content .applicant-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .applicant-register thead th {background:#eef2f7;color:#334155}
+.applicant-messages {min-width:190px}
+.applicant-register summary {cursor:pointer;font-weight:700;color:var(--indigo);padding-block:7px}
+.applicant-register :is(select,input,textarea) {min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:1100px) {
+    .page-content .applicant-register table,.applicant-register tbody {display:block;min-width:0}
+    .applicant-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .applicant-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .applicant-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .applicant-register td:first-child,.applicant-register td:last-child {grid-column:1/-1}
+    .applicant-register td[data-label]:not(:first-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 @section('content')
@@ -47,49 +62,49 @@ details summary{cursor:pointer;color:var(--indigo);font-size:11px;font-weight:60
 
 <div class="card">
     <div class="ch">Applicants ({{ $applicants->total() }})</div>
-    <div style="overflow-x:auto"><table>
-        <thead><tr><th>Name</th><th>Contact</th><th>Status</th><th>Documents</th><th>Interviews</th><th>Schedule Interview</th><th>Offer Letter</th><th>Messages</th></tr></thead>
-        <tbody>
+    <div class="applicant-register"><table role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader">Contact</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Documents</th><th scope="col" role="columnheader">Interviews</th><th scope="col" role="columnheader">Schedule Interview</th><th scope="col" role="columnheader">Offer Letter</th><th scope="col" role="columnheader">Messages</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($applicants as $a)
-        <tr>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Applicant">
                 <div style="font-weight:600">{{ $a->name }}</div>
                 @if($a->resume_path)<a href="{{ asset('storage/' . $a->resume_path) }}" target="_blank" class="mini">📄 Resume</a>@endif
             </td>
-            <td class="mini">{{ $a->email }}<br>{{ $a->phone }}</td>
-            <td>
+            <td role="cell" data-label="Contact" class="mini">{{ $a->email }}<br>{{ $a->phone }}</td>
+            <td role="cell" data-label="Status">
                 <form method="POST" action="{{ route('recruitment.applicants.status', $a) }}">
                     @csrf @method('PATCH')
-                    <select name="status" class="inline" onchange="this.form.submit()">
+                    <select name="status" aria-label="Application status" class="inline" onchange="this.form.submit()">
                         @foreach(['applied','shortlisted','interview_scheduled','interviewed','offered','hired','rejected'] as $st)
                         <option value="{{ $st }}" {{ $a->status === $st ? 'selected' : '' }}>{{ ucwords(str_replace('_',' ',$st)) }}</option>
                         @endforeach
                     </select>
                 </form>
             </td>
-            <td class="mini">
+            <td role="cell" data-label="Documents" class="mini">
                 <a href="{{ route('recruitment.applicants.documents', $a) }}" style="color:var(--indigo);text-decoration:none">
                     📂 {{ $a->documents_count ?? $a->documents()->count() }} doc{{ ($a->documents_count ?? $a->documents()->count()) === 1 ? '' : 's' }}
                 </a>
             </td>
-            <td class="mini">
+            <td role="cell" data-label="Interviews" class="mini">
                 @forelse($a->interviews as $iv)
                     {{ $iv->interview_at->format('d M Y, h:ia') }} — {{ ucfirst($iv->outcome) }}<br>
                 @empty
                     None scheduled
                 @endforelse
             </td>
-            <td>
+            <td role="cell" data-label="Schedule interview">
                 <details>
                     <summary>Schedule</summary>
                     <form method="POST" action="{{ route('recruitment.applicants.interview', $a) }}" style="margin-top:6px">
                         @csrf
-                        <input type="datetime-local" name="interview_at" class="fc" style="margin-bottom:6px" required>
+                        <input type="datetime-local" name="interview_at" aria-label="Interview date and time" class="fc" style="margin-bottom:6px" required>
                         <button type="submit" class="btn" style="background:#F1F5F9;color:#475569;padding:5px 10px;font-size:11px">Set</button>
                     </form>
                 </details>
             </td>
-            <td class="mini">
+            <td role="cell" data-label="Offer letter" class="mini">
                 @if($a->offer_letter_sent)
                     <div style="margin-bottom:4px">✓ Sent {{ $a->offer_sent_at?->format('d M Y') }}</div>
                 @endif
@@ -101,7 +116,7 @@ details summary{cursor:pointer;color:var(--indigo);font-size:11px;font-weight:60
                 </form>
                 <a href="{{ route('recruitment.applicants.offer.download', $a) }}" class="mini" style="color:var(--indigo)">⬇ Download PDF</a>
             </td>
-            <td style="min-width:220px">
+            <td role="cell" data-label="Messages" class="applicant-messages">
                 <details>
                     <summary>{{ $a->messages->count() }} message{{ $a->messages->count() === 1 ? '' : 's' }}</summary>
                     <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto">
@@ -116,14 +131,14 @@ details summary{cursor:pointer;color:var(--indigo);font-size:11px;font-weight:60
                     </div>
                     <form method="POST" action="{{ route('recruitment.applicants.message', $a) }}" style="margin-top:6px">
                         @csrf
-                        <textarea name="body" class="fc" rows="2" placeholder="Message applicant..." required></textarea>
+                        <textarea name="body" aria-label="Message applicant" class="fc" rows="2" placeholder="Message applicant..." required></textarea>
                         <button type="submit" class="btn" style="background:#F1F5F9;color:#475569;padding:5px 10px;font-size:11px;margin-top:4px">Send</button>
                     </form>
                 </details>
             </td>
         </tr>
         @empty
-        <tr><td colspan="8" style="text-align:center;padding:30px;color:#94A3B8">No applicants yet.</td></tr>
+        <tr role="row"><td role="cell" colspan="8" style="text-align:center;padding:30px;color:#94A3B8">No applicants yet.</td></tr>
         @endforelse
         </tbody>
     </table></div>
