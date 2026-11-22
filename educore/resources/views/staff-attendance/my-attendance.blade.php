@@ -49,7 +49,7 @@ tbody tr:last-child td{border-bottom:none}
 
 .today-box {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center;text-align:start;padding:22px;background:#102546}
 .today-date {margin:0 0 6px;color:#cdd9ec;font-size:12px}
-.today-status {margin:0 0 6px;font:700 clamp(24px,3vw,34px)/1.15 Georgia,serif}
+.page-content .today-box h1.today-status {color:#fff;margin:0 0 6px;font:700 clamp(24px,3vw,34px)/1.15 Georgia,serif}
 .today-time {margin:4px 0;color:#e2eaf7;opacity:1;font-size:13px}
 .today-actions {display:flex;justify-content:flex-end;align-items:stretch;gap:8px;flex-wrap:wrap}
 .page-content .today-box .today-actions > .today-action {display:inline-flex;flex:0 1 auto;justify-content:center;align-items:center;box-sizing:border-box;height:44px!important;min-height:44px!important;max-height:none!important;padding:8px 12px;border:1px solid #a6b7d0;border-radius:8px;background:#193455;color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;text-align:center;cursor:pointer}
