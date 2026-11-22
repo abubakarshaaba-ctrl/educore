@@ -37,9 +37,23 @@ details summary{cursor:pointer;color:var(--indigo);font-size:11px;font-weight:60
     .applicant-register td:first-child,.applicant-register td:last-child {grid-column:1/-1}
     .applicant-register td[data-label]:not(:first-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
 }
+
+.recruitment-feedback {margin:0 0 14px;padding:12px 14px;border:1px solid #a7f3d0;border-radius:8px;background:#ecfdf5;color:#065f46;overflow-wrap:anywhere}
+.recruitment-feedback.is-error {border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.recruitment-feedback ul {margin:6px 0 0;padding-inline-start:20px}
+
+.page-content form .fg {min-width:0}
+.page-content form .fc {max-width:100%;min-width:0;box-sizing:border-box}
 </style>
 @endpush
 @section('content')
+@if(session('success'))<p class="recruitment-feedback" role="status">{{ session('success') }}</p>@endif
+@if($errors->any())
+    <div class="recruitment-feedback is-error" role="alert">
+        <strong>Review the following fields</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <a href="{{ route('recruitment.index') }}" class="back">← All Postings</a>
 
 <div class="card">
@@ -48,13 +62,13 @@ details summary{cursor:pointer;color:var(--indigo);font-size:11px;font-weight:60
         <form method="POST" action="{{ route('recruitment.applicants.store', $posting) }}" enctype="multipart/form-data">
             @csrf
             <div class="fr">
-                <div class="fg"><label class="fl">Name *</label><input type="text" name="name" class="fc" required></div>
-                <div class="fg"><label class="fl">Email</label><input type="email" name="email" class="fc"></div>
-                <div class="fg"><label class="fl">Phone</label><input type="text" name="phone" class="fc"></div>
-                <div class="fg"><label class="fl">Resume (PDF/DOC)</label><input type="file" name="resume" class="fc"></div>
+                <div class="fg"><label class="fl" for="applicant-name">Name *</label><input type="text" name="name" id="applicant-name" class="fc" required value="{{ old('name') }}"></div>
+                <div class="fg"><label class="fl" for="applicant-email">Email</label><input type="email" name="email" id="applicant-email" class="fc" value="{{ old('email') }}"></div>
+                <div class="fg"><label class="fl" for="applicant-phone">Phone</label><input type="text" name="phone" id="applicant-phone" class="fc" value="{{ old('phone') }}"></div>
+                <div class="fg"><label class="fl" for="applicant-resume">Resume (PDF/DOC)</label><input type="file" name="resume" id="applicant-resume" class="fc"></div>
             </div>
-            <div class="fg"><label class="fl">Certificates (PDF/image, multiple allowed)</label><input type="file" name="certificates[]" class="fc" multiple></div>
-            <div class="fg"><label class="fl">Cover Letter</label><textarea name="cover_letter" class="fc" rows="2"></textarea></div>
+            <div class="fg"><label class="fl" for="applicant-certificates">Certificates (PDF/image, multiple allowed)</label><input type="file" name="certificates[]" id="applicant-certificates" class="fc" multiple></div>
+            <div class="fg"><label class="fl" for="applicant-cover_letter">Cover Letter</label><textarea name="cover_letter" id="applicant-cover_letter" class="fc" rows="2">{{ old('cover_letter') }}</textarea></div>
             <button type="submit" class="btn btn-p">Add Applicant</button>
         </form>
     </div>
@@ -108,7 +122,7 @@ details summary{cursor:pointer;color:var(--indigo);font-size:11px;font-weight:60
                 @if($a->offer_letter_sent)
                     <div style="margin-bottom:4px">✓ Sent {{ $a->offer_sent_at?->format('d M Y') }}</div>
                 @endif
-                <form method="POST" action="{{ route('recruitment.applicants.offer', $a) }}" style="margin-bottom:4px" onsubmit="return confirm('Send offer letter to {{ $a->name }}?')">
+                <form method="POST" action="{{ route('recruitment.applicants.offer', $a) }}" style="margin-bottom:4px" onsubmit="return confirm('Send the offer letter to this applicant?')">
                     @csrf
                     <button type="submit" class="btn" style="background:#EEF2FF;color:var(--indigo);padding:5px 10px;font-size:11px">
                         {{ $a->offer_letter_sent ? 'Resend' : 'Send Offer' }}

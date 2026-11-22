@@ -27,12 +27,24 @@
 .btn-reject:hover{background:#DC2626}
 .btn-reset{background:#F1F5F9;color:var(--slate)}
 .btn-reset:hover{background:#E2E8F0}
-.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:9999;align-items:center;justify-content:center}
-.modal-overlay.active{display:flex}
-.modal-box{background:white;border-radius:14px;padding:24px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,0.2)}
-.modal-title{font-size:15px;font-weight:700;color:var(--midnight);margin-bottom:16px}
-.modal-box textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:13px;font-family:inherit;resize:vertical;min-height:80px;box-sizing:border-box}
-.modal-actions{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+
+
+.doc-card {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start}
+.doc-name {white-space:normal;overflow-wrap:anywhere}
+.doc-review {display:grid;gap:8px;justify-items:start}
+.doc-review summary {cursor:pointer;font-weight:700;color:var(--indigo);padding:9px 12px;border:1px solid var(--border);border-radius:7px}
+.doc-actions {margin-top:8px}
+.doc-actions .btn {min-height:40px}
+.doc-dialog {border:1px solid var(--border);border-radius:12px;padding:20px;width:min(420px,calc(100% - 32px));color:var(--midnight)}
+.doc-dialog::backdrop {background:#0f172a88}
+.doc-dialog textarea {box-sizing:border-box;width:100%;margin-block:8px;padding:10px;border:1px solid var(--border);border-radius:6px;font:inherit;resize:vertical}
+.doc-dialog-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.doc-errors {border:1px solid #fecaca;border-radius:8px;padding:12px 30px;background:#fef2f2;color:#991b1b}
+@media(max-width:680px) {
+    .doc-card {grid-template-columns:auto minmax(0,1fr);padding:12px}
+    .doc-review {grid-column:1/-1}
+    .doc-icon {width:30px;font-size:22px}
+}
 </style>
 @endpush
 
@@ -46,6 +58,9 @@
 <div style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;font-weight:600">
     ✓ {{ session('success') }}
 </div>
+@endif
+@if($errors->any())
+    <ul class="doc-errors" role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
 @endif
 
 <div style="background:white;border:1px solid var(--border);border-radius:14px;overflow:hidden">
@@ -90,7 +105,7 @@
             };
         @endphp
         <div class="doc-card">
-            <div class="doc-icon">{{ $icon }}</div>
+            <div class="doc-icon" aria-hidden="true">{{ $icon }}</div>
             <div class="doc-info">
                 <div class="doc-type">{{ ucwords(str_replace('_',' ', $doc->document_type)) }}</div>
                 <div class="doc-name">{{ $doc->original_name ?? basename($doc->file_path) }}</div>
@@ -103,10 +118,13 @@
                 </div>
                 @endif
             </div>
-            <div class="doc-actions">
+            <div class="doc-review">
                 <span class="badge {{ $badgeClass }}">{{ $badgeIcon }} {{ ucfirst($doc->verification_status) }}</span>
+                <details>
+                    <summary>Actions</summary>
+                    <div class="doc-actions">
 
-                <a href="{{ asset('storage/' . $doc->file_path) }}" target="_blank" class="btn btn-view">
+                <a href="{{ asset('storage/' . $doc->file_path) }}" target="_blank" rel="noopener" class="btn btn-view">
                     👁 View
                 </a>
                 <a href="{{ route('recruitment.applicants.documents.download', [$applicant, $doc]) }}" class="btn btn-download">
@@ -115,14 +133,14 @@
 
                 @if(!$doc->isVerified())
                 <button type="button" class="btn btn-verify"
-                    onclick="openVerifyModal({{ $doc->id }}, 'verified', '{{ route('recruitment.applicants.documents.verify', [$applicant, $doc]) }}')">
+                    onclick="openVerifyModal('verified', '{{ route('recruitment.applicants.documents.verify', [$applicant, $doc]) }}')">
                     ✓ Verify
                 </button>
                 @endif
 
                 @if(!$doc->isRejected())
                 <button type="button" class="btn btn-reject"
-                    onclick="openVerifyModal({{ $doc->id }}, 'rejected', '{{ route('recruitment.applicants.documents.verify', [$applicant, $doc]) }}')">
+                    onclick="openVerifyModal('rejected', '{{ route('recruitment.applicants.documents.verify', [$applicant, $doc]) }}')">
                     ✗ Reject
                 </button>
                 @endif
@@ -134,6 +152,8 @@
                     <button type="submit" class="btn btn-reset">↺ Reset</button>
                 </form>
                 @endif
+                    </div>
+                </details>
             </div>
         </div>
         @empty
@@ -146,58 +166,34 @@
     </div>
 </div>
 
-{{-- Verify / Reject modal --}}
-<div class="modal-overlay" id="verifyModal">
-    <div class="modal-box">
-        <div class="modal-title" id="modalTitle">Verify Document</div>
-        <label style="font-size:12px;font-weight:600;color:var(--slate);display:block;margin-bottom:6px">
-            Note <span style="font-weight:400;color:var(--slate-light)">(optional)</span>
-        </label>
-        <textarea id="modalNote" placeholder="Add a note for this decision…"></textarea>
-        <div class="modal-actions">
-            <button type="button" class="btn btn-reset" onclick="closeVerifyModal()">Cancel</button>
-            <button type="button" class="btn" id="modalSubmit" onclick="submitVerify()">Confirm</button>
+<dialog class="doc-dialog" id="verifyModal" aria-labelledby="modalTitle">
+    <form method="POST" id="verifyForm">
+        @csrf
+        <input type="hidden" name="action" id="formAction">
+        <h2 id="modalTitle"></h2>
+        <label for="modalNote">Note (optional)</label>
+        <textarea id="modalNote" name="note" rows="3" maxlength="500"></textarea>
+        <div class="doc-dialog-actions">
+            <button type="button" class="btn btn-reset" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="submit" class="btn" id="modalSubmit"></button>
         </div>
-    </div>
-</div>
-
-<form id="verifyForm" method="POST" style="display:none">
-    @csrf
-    <input type="hidden" name="action" id="formAction">
-    <input type="hidden" name="note"   id="formNote">
-</form>
+    </form>
+</dialog>
 @endsection
 
 @push('scripts')
 <script>
-let _action = '', _formUrl = '';
-
-function openVerifyModal(docId, action, url) {
-    _action  = action;
-    _formUrl = url;
-    document.getElementById('modalTitle').textContent = action === 'verified' ? 'Verify Document' : 'Reject Document';
-    const btn = document.getElementById('modalSubmit');
-    btn.textContent = action === 'verified' ? '✓ Confirm Verification' : '✗ Confirm Rejection';
-    btn.style.background = action === 'verified' ? '#10B981' : '#EF4444';
-    btn.style.color = 'white';
+function openVerifyModal(action, url) {
+    const dialog = document.getElementById('verifyModal');
+    const verifying = action === 'verified';
+    document.getElementById('verifyForm').action = url;
+    document.getElementById('formAction').value = action;
+    document.getElementById('modalTitle').textContent = verifying ? 'Verify document' : 'Reject document';
     document.getElementById('modalNote').value = '';
-    document.getElementById('verifyModal').classList.add('active');
+    const submit = document.getElementById('modalSubmit');
+    submit.textContent = verifying ? 'Confirm verification' : 'Confirm rejection';
+    submit.className = verifying ? 'btn btn-verify' : 'btn btn-reject';
+    dialog.showModal();
 }
-
-function closeVerifyModal() {
-    document.getElementById('verifyModal').classList.remove('active');
-}
-
-function submitVerify() {
-    const form = document.getElementById('verifyForm');
-    form.action = _formUrl;
-    document.getElementById('formAction').value = _action;
-    document.getElementById('formNote').value   = document.getElementById('modalNote').value;
-    form.submit();
-}
-
-document.getElementById('verifyModal').addEventListener('click', function(e) {
-    if (e.target === this) closeVerifyModal();
-});
 </script>
 @endpush

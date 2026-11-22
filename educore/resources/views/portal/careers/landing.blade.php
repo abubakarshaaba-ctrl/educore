@@ -58,6 +58,7 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
     .hero{padding-left:12px;padding-right:12px}
     .section{padding-left:10px;padding-right:10px}
 }
+.posting-title {margin:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -91,13 +92,13 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
             @foreach($postings as $p)
             <div class="posting-card">
                 <div>
-                    <div class="posting-title">{{ $p->title }}</div>
+                    <h2 class="posting-title">{{ $p->title }}</h2>
                     <div class="posting-meta">
                         @if($p->department){{ $p->department }} &nbsp;·&nbsp; @endif
                         @if($p->closes_at)Closes {{ $p->closes_at->format('d M Y') }}@else Open until filled @endif
                     </div>
                 </div>
-                <a href="{{ route('careers.show', [$tenant->slug, $p->id]) }}" class="btn-view">View & Apply →</a>
+                <a href="{{ url('careers/'.$p->id) }}" class="btn-view">View & Apply →</a>
             </div>
             @endforeach
         </div>
