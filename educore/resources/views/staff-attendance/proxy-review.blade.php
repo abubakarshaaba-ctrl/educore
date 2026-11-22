@@ -17,6 +17,24 @@
 .btn{display:inline-flex;align-items:center;gap:5px;padding:8px 14px;font-size:12.5px;font-weight:600;font-family:inherit;border-radius:8px;border:none;cursor:pointer;text-decoration:none}
 .btn-p{background:var(--emerald);color:white}
 .btn-r{background:#FEF2F2;color:var(--crimson);border:1px solid #FECACA}
+
+.proxy-queue-head {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.proxy-queue-head h1,.review-person h2 {margin:0;font-size:inherit;color:inherit}
+.proxy-register .review-row {grid-template-columns:repeat(2,minmax(0,130px)) minmax(0,1fr) auto;align-items:start}
+.proxy-register .photo-box {width:100%;max-width:120px;aspect-ratio:1;height:auto;text-align:center;padding:4px}
+.review-person {min-width:0;overflow-wrap:anywhere}
+.review-person h2 {font-size:16px;color:var(--midnight)}
+.review-actions {display:flex;gap:8px;flex-wrap:wrap}
+.review-actions .btn {min-height:44px;justify-content:center;text-align:center}
+@media(max-width:1000px) {
+    .proxy-register .review-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .review-person,.review-actions {grid-column:1/-1}
+    .review-person {order:-1}
+}
+@media(max-width:520px) {
+    .review-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .review-actions .btn {width:100%;padding-inline:6px}
+}
 </style>
 @endpush
 
@@ -27,15 +45,16 @@
     Proxy Clock-In Review
 </div>
 
-@if(session('success'))<div class="alert-s">✓ {{ session('success') }}</div>@endif
+@if(session('success'))<div class="alert-s" role="status">✓ {{ session('success') }}</div>@endif
 
-<div class="card">
-    <div class="ch">
-        Compare the captured photo against the passport photo — {{ $records->total() }} pending
+<section class="card proxy-register" aria-labelledby="proxy-queue-title">
+    <div class="ch proxy-queue-head">
+        <h1 id="proxy-queue-title">Proxy clock-in review</h1>
+        <span>{{ $records->total() }} pending</span>
     </div>
 
     @forelse($records as $rec)
-    <div class="review-row">
+    <article class="review-row">
         <div>
             <div class="photo-label">Passport photo</div>
             <div class="photo-box">
@@ -56,30 +75,30 @@
                 @endif
             </div>
         </div>
-        <div>
-            <div style="font-weight:700;color:var(--midnight)">{{ optional($rec->staff)->name }}</div>
+        <div class="review-person">
+            <h2>{{ optional($rec->staff)->name }}</h2>
             <div style="font-size:12px;color:var(--slate-light);margin-top:2px">
                 Clocked in by {{ optional($rec->clockedInBy)->name }} · {{ $rec->attendance_date->format('D d M Y') }} · {{ \Carbon\Carbon::parse($rec->clock_in_time)->format('g:i A') }}
             </div>
         </div>
-        <div style="display:flex;gap:8px">
+        <div class="review-actions">
             <form method="POST" action="{{ route('staff-attendance.proxy-review.decide', $rec) }}">
                 @csrf
                 <input type="hidden" name="action" value="confirmed">
-                <button class="btn btn-p">✓ Matches</button>
+                <button class="btn btn-p">Confirm match</button>
             </form>
             <form method="POST" action="{{ route('staff-attendance.proxy-review.decide', $rec) }}"
                   onsubmit="return confirm('Flag this clock-in as not matching the passport photo?')">
                 @csrf
                 <input type="hidden" name="action" value="flagged">
-                <button class="btn btn-r">✗ Doesn't match</button>
+                <button class="btn btn-r">Flag mismatch</button>
             </form>
         </div>
-    </div>
+    </article>
     @empty
     <div style="padding:40px;text-align:center;color:var(--slate-light)">No proxy clock-ins awaiting review.</div>
     @endforelse
-</div>
+</section>
 
 <div style="padding:0 4px">{{ $records->links() }}</div>
 @endsection
