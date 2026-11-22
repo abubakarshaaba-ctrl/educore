@@ -37,33 +37,49 @@ tr:last-child td{border:none}
     .leave-register td[data-label="Staff"],.leave-register td[data-label="Actions"],.leave-register td[colspan] {grid-column:1/-1}
     .leave-register td[data-label]:not([data-label="Staff"]):not([data-label="Actions"])::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font:700 11px/1.3 system-ui,sans-serif}
 }
+
+.leave-form-title {margin:0}
+.leave-feedback {margin:0 0 14px;padding:10px 14px;border:1px solid #a7f3d0;border-radius:8px;color:#065f46;background:#ecfdf5}
+.leave-errors {border-color:#fecaca;color:#991b1b;background:#fef2f2}
+.leave-errors ul {margin:6px 0 0;padding-inline-start:20px}
+.leave-submit {min-height:44px;justify-content:center}
+@media(max-width:600px) {.leave-submit {width:100%}.fg,.fc {min-width:0;max-width:100%}.fc {box-sizing:border-box}}
 </style>
 @endpush
 @section('content')
+@if(session('success'))
+    <p class="leave-feedback" role="status">{{ session('success') }}</p>
+@endif
+@if($errors->any())
+    <div class="leave-feedback leave-errors" role="alert">
+        <strong>Review your leave request</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <div class="card">
-    <div class="ch">Request Leave</div>
+    <h1 class="ch leave-form-title">Request leave</h1>
     <div class="cb">
         <form method="POST" action="{{ route('leave.store') }}">
             @csrf
             <div class="fr">
-                <div class="fg"><label class="fl">Leave Type *</label>
-                    <select name="leave_type" class="fc" required>
-                        <option value="annual">Annual</option><option value="sick">Sick</option>
-                        <option value="maternity">Maternity</option><option value="paternity">Paternity</option>
-                        <option value="compassionate">Compassionate</option><option value="unpaid">Unpaid</option><option value="other">Other</option>
+                <div class="fg"><label class="fl" for="leave-leave_type">Leave Type *</label>
+                    <select name="leave_type" id="leave-leave_type" class="fc" required>
+                        <option value="annual" @selected(old('leave_type', 'annual') === 'annual')>Annual</option><option value="sick" @selected(old('leave_type', 'annual') === 'sick')>Sick</option>
+                        <option value="maternity" @selected(old('leave_type', 'annual') === 'maternity')>Maternity</option><option value="paternity" @selected(old('leave_type', 'annual') === 'paternity')>Paternity</option>
+                        <option value="compassionate" @selected(old('leave_type', 'annual') === 'compassionate')>Compassionate</option><option value="unpaid" @selected(old('leave_type', 'annual') === 'unpaid')>Unpaid</option><option value="other" @selected(old('leave_type', 'annual') === 'other')>Other</option>
                     </select>
                 </div>
-                <div class="fg"><label class="fl">Start Date *</label><input type="date" name="start_date" class="fc" required></div>
-                <div class="fg"><label class="fl">End Date *</label><input type="date" name="end_date" class="fc" required></div>
+                <div class="fg"><label class="fl" for="leave-start_date">Start Date *</label><input type="date" name="start_date" id="leave-start_date" value="{{ old('start_date') }}" class="fc" required></div>
+                <div class="fg"><label class="fl" for="leave-end_date">End Date *</label><input type="date" name="end_date" id="leave-end_date" value="{{ old('end_date') }}" class="fc" required></div>
             </div>
-            <div class="fg"><label class="fl">Reason</label><textarea name="reason" class="fc" rows="2"></textarea></div>
-            <button type="submit" class="btn btn-p">Submit Request</button>
+            <div class="fg"><label class="fl" for="leave-reason">Reason</label><textarea name="reason" id="leave-reason" class="fc" rows="3">{{ old('reason') }}</textarea></div>
+            <button type="submit" class="btn btn-p leave-submit">Submit Request</button>
         </form>
     </div>
 </div>
 
 <div class="card">
-    <div class="ch">{{ $isAdmin ? 'All Leave Requests' : 'My Requests' }}</div>
+    <h2 class="ch leave-form-title">{{ $isAdmin ? 'All Leave Requests' : 'My Requests' }}</h2>
     <div class="leave-register"><table role="table">
         <thead role="rowgroup"><tr role="row">@if($isAdmin)<th scope="col" role="columnheader">Staff</th>@endif<th scope="col" role="columnheader">Type</th><th scope="col" role="columnheader">Dates</th><th scope="col" role="columnheader">Days</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Reviewed By</th><th scope="col" role="columnheader">Actions</th></tr></thead>
         <tbody role="rowgroup">
