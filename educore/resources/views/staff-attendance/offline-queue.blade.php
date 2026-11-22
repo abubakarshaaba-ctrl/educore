@@ -20,6 +20,20 @@ tbody tr:last-child td{border-bottom:none}
 .nav-tab{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:600;border:1.5px solid var(--border);background:white;color:var(--slate);text-decoration:none;transition:all 150ms}
 .nav-tab:hover{background:#F1F5F9;color:var(--midnight)}
 .nav-tab.active{background:var(--indigo);border-color:var(--indigo);color:white}
+
+.page-content .offline-register th,.page-content .offline-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .offline-register thead th {background:#eef2f7;color:#334155}
+.offline-register td:last-child form {display:inline-flex!important;margin:2px}
+.offline-register td:last-child .btn {min-height:40px;justify-content:center}
+@media(max-width:900px) {
+    .page-content .offline-register table,.offline-register tbody {display:block;min-width:0}
+    .offline-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .offline-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .offline-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .offline-register td:first-child,.offline-register td:last-child {grid-column:1/-1}
+    .offline-register td[data-label]:not(:first-child):not(:last-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font:700 11px/1.3 system-ui,sans-serif}
+    .offline-register td:last-child form {margin:0 6px 0 0}
+}
 </style>
 @endpush
 
@@ -70,22 +84,22 @@ tbody tr:last-child td{border-bottom:none}
 
 <div class="card">
     <div class="ch">📡 Pending Offline Clock-Ins — {{ $queue->total() }} record(s)</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Staff</th><th>Clocked By</th><th>Date</th><th>Clock-In Time</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>
+    <div class="tbl offline-register"><table role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Staff</th><th scope="col" role="columnheader">Clocked By</th><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Clock-In Time</th><th scope="col" role="columnheader">Location</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($queue as $rec)
-        <tr>
-            <td><strong>{{ optional($rec->staff)->name }}</strong></td>
-            <td style="font-size:12px;color:var(--slate-light)">{{ optional($rec->clockedBy)->name }}</td>
-            <td>{{ $rec->attendance_date->format('D d M Y') }}</td>
-            <td style="font-family:monospace;font-weight:700">{{ \Carbon\Carbon::parse($rec->clock_in_time)->format('H:i') }}</td>
-            <td style="font-size:11px;color:var(--slate-light)">
+        <tr role="row">
+            <td role="cell" data-label="Staff"><strong>{{ optional($rec->staff)->name }}</strong></td>
+            <td role="cell" data-label="Clocked by" style="font-size:12px;color:var(--slate-light)">{{ optional($rec->clockedBy)->name }}</td>
+            <td role="cell" data-label="Date">{{ $rec->attendance_date->format('D d M Y') }}</td>
+            <td role="cell" data-label="Clock-in time" style="font-family:monospace;font-weight:700">{{ \Carbon\Carbon::parse($rec->clock_in_time)->format('H:i') }}</td>
+            <td role="cell" data-label="Location" style="font-size:11px;color:var(--slate-light)">
                 @if($rec->lat && $rec->lng)
                     {{ number_format($rec->lat, 4) }}, {{ number_format($rec->lng, 4) }}
                 @else No GPS @endif
             </td>
-            <td><span class="badge b-{{ $rec->status }}">{{ ucfirst($rec->status) }}</span></td>
-            <td>
+            <td role="cell" data-label="Status"><span class="badge b-{{ $rec->status }}">{{ ucfirst($rec->status) }}</span></td>
+            <td role="cell" data-label="Actions">
                 <div style="display:flex;gap:6px">
                     <form method="POST" action="{{ route('staff-attendance.offline.process', $rec) }}" style="display:inline">
                         @csrf
@@ -103,7 +117,7 @@ tbody tr:last-child td{border-bottom:none}
             </td>
         </tr>
         @empty
-        <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--slate-light)">No pending offline records.</td></tr>
+        <tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:40px;color:var(--slate-light)">No pending offline records.</td></tr>
         @endforelse
         </tbody>
     </table></div>
