@@ -60,6 +60,18 @@ tbody tr:hover td{background:#F8FAFC}
     .stat-card{padding:11px 6px!important}
     .ch .btn.btn-sm{width:100%;margin-top:2px}
 }
+
+.page-content .clock-register th,.page-content .clock-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .clock-register thead th {background:#eef2f7;color:#334155}
+@media(max-width:900px) {
+    .clock-register {overflow:visible}
+    .page-content .clock-register table,.clock-register tbody {display:block;min-width:0}
+    .clock-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .clock-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .clock-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .clock-register td:first-child,.clock-register td[colspan] {grid-column:1/-1}
+    .clock-register td[data-label]:not(:first-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 
@@ -144,23 +156,23 @@ tbody tr:hover td{background:#F8FAFC}
                 Today's Physical Clock-ins ({{ $todayRecords->count() }}{{ $todaySchedule->is_working ? '/'.$staffTotal : '' }})
                 <a href="{{ route('staff-attendance.report') }}" class="btn btn-g btn-sm">View Monthly →</a>
             </div>
-            <div class="tbl"><table>
-                <thead><tr><th>Staff</th><th>Clock In</th><th>Clock Out</th><th>Status</th><th>Method</th><th>Photo</th></tr></thead>
-                <tbody>
+            <div class="tbl clock-register"><table role="table">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Staff</th><th scope="col" role="columnheader">Clock In</th><th scope="col" role="columnheader">Clock Out</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Method</th><th scope="col" role="columnheader">Photo</th></tr></thead>
+                <tbody role="rowgroup">
                 @forelse($todayRecords->sortBy('clock_in_time') as $rec)
-                <tr>
-                    <td>
+                <tr role="row">
+                    <td role="cell" data-label="Staff">
                         <div style="font-weight:600">{{ optional($rec->staff)->name }}</div>
                         <div style="font-size:11px;color:var(--slate-light)">{{ optional($rec->staff)->roleLabel() }}</div>
                     </td>
-                    <td style="font-weight:600;font-family:monospace">
+                    <td role="cell" data-label="Clock in" style="font-weight:600;font-family:monospace">
                         {{ $rec->clock_in_time ? \Carbon\Carbon::parse($rec->clock_in_time)->format('H:i') : '—' }}
                     </td>
-                    <td style="font-family:monospace;color:var(--slate-light)">
+                    <td role="cell" data-label="Clock out" style="font-family:monospace;color:var(--slate-light)">
                         {{ $rec->clock_out_time ? \Carbon\Carbon::parse($rec->clock_out_time)->format('H:i') : '—' }}
                     </td>
-                    <td><span class="badge b-{{ $rec->status }}">{{ $rec->statusLabel() }}</span></td>
-                    <td style="font-size:11px;color:var(--slate-light)">
+                    <td role="cell" data-label="Status"><span class="badge b-{{ $rec->status }}">{{ $rec->statusLabel() }}</span></td>
+                    <td role="cell" data-label="Method" style="font-size:11px;color:var(--slate-light)">
                         {{ match($rec->clock_in_method) {
                             'qr'      => '📱 QR',
                             'proxy'   => '👥 Proxy',
@@ -171,7 +183,7 @@ tbody tr:hover td{background:#F8FAFC}
                         @if($rec->geo_verified) <span style="color:var(--emerald)">📍</span> @endif
                         @if($rec->proxy_verified) <span style="color:var(--amber)" title="Proxy verified">🔒</span> @endif
                     </td>
-                    <td>
+                    <td role="cell" data-label="Photo">
                         <div style="display:flex;align-items:center;gap:6px">
                         @if($rec->clock_in_photo)
                             <img src="{{ Storage::url($rec->clock_in_photo) }}" alt="Selfie"
@@ -196,7 +208,7 @@ tbody tr:hover td{background:#F8FAFC}
                     </td>
                 </tr>
                 @empty
-                <tr><td colspan="5" style="text-align:center;padding:40px;color:var(--slate-light)">No clock-ins yet today.</td></tr>
+                <tr role="row"><td role="cell" colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No clock-ins yet today.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>
