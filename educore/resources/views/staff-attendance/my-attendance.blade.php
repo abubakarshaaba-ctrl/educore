@@ -34,6 +34,18 @@ tbody tr:last-child td{border-bottom:none}
 .nav-tab{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:600;border:1.5px solid var(--border);background:white;color:var(--slate);text-decoration:none;transition:all 150ms}
 .nav-tab:hover{background:#F1F5F9;color:var(--midnight)}
 .nav-tab.active{background:var(--indigo);border-color:var(--indigo);color:white}
+
+.page-content .personal-attendance th,.page-content .personal-attendance td {text-align:start;overflow-wrap:anywhere}
+.page-content .personal-attendance thead th {background:#eef2f7;color:#334155}
+@media(max-width:800px) {
+    .personal-attendance {overflow:visible}
+    .page-content .personal-attendance table,.personal-attendance tbody {display:block;min-width:0}
+    .personal-attendance thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .personal-attendance tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .personal-attendance tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .personal-attendance td[colspan] {grid-column:1/-1}
+    .personal-attendance td[data-label]:nth-child(n+3)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font:700 11px/1.3 system-ui,sans-serif}
+}
 </style>
 @endpush
 
@@ -193,29 +205,29 @@ $punctuality = $totalDays > 0 ? round((($counts['early']+$counts['present'])/$to
 {{-- Record table --}}
 <div class="card">
     <div class="ch">Attendance History — {{ \Carbon\Carbon::createFromDate($year,$month,1)->format('F Y') }}</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Date</th><th>Status</th><th>Clock In</th><th>Clock Out</th><th>Duration</th><th>Method</th></tr></thead>
-        <tbody>
+    <div class="tbl personal-attendance"><table role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Clock In</th><th scope="col" role="columnheader">Clock Out</th><th scope="col" role="columnheader">Duration</th><th scope="col" role="columnheader">Method</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($records as $rec)
-        <tr>
-            <td style="font-weight:600">{{ $rec->attendance_date->format('D d M') }}</td>
-            <td><span class="badge b-{{ $rec->status }}">{{ $rec->statusLabel() }}</span></td>
-            <td style="font-family:monospace">{{ $rec->clock_in_time ? \Carbon\Carbon::parse($rec->clock_in_time)->format('H:i') : '—' }}</td>
-            <td style="font-family:monospace;color:var(--slate-light)">{{ $rec->clock_out_time ? \Carbon\Carbon::parse($rec->clock_out_time)->format('H:i') : '—' }}</td>
-            <td style="font-size:12px;color:var(--slate-light)">
+        <tr role="row">
+            <td role="cell" data-label="Date" style="font-weight:600">{{ $rec->attendance_date->format('D d M') }}</td>
+            <td role="cell" data-label="Status"><span class="badge b-{{ $rec->status }}">{{ $rec->statusLabel() }}</span></td>
+            <td role="cell" data-label="Clock in" style="font-family:monospace">{{ $rec->clock_in_time ? \Carbon\Carbon::parse($rec->clock_in_time)->format('H:i') : '—' }}</td>
+            <td role="cell" data-label="Clock out" style="font-family:monospace;color:var(--slate-light)">{{ $rec->clock_out_time ? \Carbon\Carbon::parse($rec->clock_out_time)->format('H:i') : '—' }}</td>
+            <td role="cell" data-label="Duration" style="font-size:12px;color:var(--slate-light)">
                 @if($rec->clock_in_time && $rec->clock_out_time)
                     @php $diff = \Carbon\Carbon::parse($rec->clock_out_time)->diffInMinutes(\Carbon\Carbon::parse($rec->clock_in_time)) @endphp
                     {{ intdiv($diff,60) }}h {{ $diff%60 }}m
                 @else —
                 @endif
             </td>
-            <td style="font-size:11px;color:var(--slate-light)">
+            <td role="cell" data-label="Method" style="font-size:11px;color:var(--slate-light)">
                 {{ match($rec->clock_in_method) { 'qr'=>'📱 QR','proxy'=>'👥 Proxy','manual'=>'✏️ Manual','offline'=>'📡 Offline', default=>'—' } }}
                 @if($rec->geo_verified)<span style="color:var(--emerald)">📍</span>@endif
             </td>
         </tr>
         @empty
-        <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No attendance records for this month.</td></tr>
+        <tr role="row"><td role="cell" colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No attendance records for this month.</td></tr>
         @endforelse
         </tbody>
     </table></div>
