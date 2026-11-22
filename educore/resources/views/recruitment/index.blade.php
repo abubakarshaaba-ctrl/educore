@@ -21,6 +21,19 @@ tr:last-child td{border:none}
 .badge{display:inline-flex;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:capitalize}
 .b-open{background:#ECFDF5;color:#059669}.b-closed{background:#F1F5F9;color:#475569}
 @media(max-width:600px){.fr{grid-template-columns:1fr}}
+
+.recruitment-register {overflow-x:auto}
+.page-content .recruitment-register th,.page-content .recruitment-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .recruitment-register thead th {background:#eef2f7;color:#334155}
+.recruitment-register .btn {min-height:40px}
+@media(max-width:850px) {
+    .page-content .recruitment-register table,.recruitment-register tbody {display:block;min-width:0}
+    .recruitment-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .recruitment-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .recruitment-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .recruitment-register td:first-child,.recruitment-register td:last-child {grid-column:1/-1}
+    .recruitment-register td[data-label]:not(:first-child):not(:last-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 @section('content')
@@ -52,23 +65,23 @@ tr:last-child td{border:none}
 
 <div class="card">
     <div class="ch">Job Postings</div>
-    <div style="overflow-x:auto"><table>
-        <thead><tr><th>Title</th><th>Department</th><th>Applicants</th><th>Status</th><th></th></tr></thead>
-        <tbody>
+    <div class="recruitment-register"><table role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Title</th><th scope="col" role="columnheader">Department</th><th scope="col" role="columnheader">Applicants</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($postings as $p)
-        <tr>
-            <td><a href="{{ route('recruitment.show', $p) }}" style="color:var(--indigo);font-weight:600;text-decoration:none">{{ $p->title }}</a></td>
-            <td>{{ $p->department ?? '—' }}</td>
-            <td>{{ $p->applicants_count }}</td>
-            <td><span class="badge b-{{ $p->status }}">{{ ucfirst($p->status) }}</span></td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Title"><a href="{{ route('recruitment.show', $p) }}" style="color:var(--indigo);font-weight:600;text-decoration:none">{{ $p->title }}</a></td>
+            <td role="cell" data-label="Department">{{ $p->department ?? '—' }}</td>
+            <td role="cell" data-label="Applicants">{{ $p->applicants_count }}</td>
+            <td role="cell" data-label="Status"><span class="badge b-{{ $p->status }}">{{ ucfirst($p->status) }}</span></td>
+            <td role="cell" data-label="Actions">
                 @if($p->status === 'open')
                 <form method="POST" action="{{ route('recruitment.postings.close', $p) }}">@csrf @method('PATCH')<button class="btn btn-danger">Close</button></form>
                 @endif
             </td>
         </tr>
         @empty
-        <tr><td colspan="5" style="text-align:center;padding:30px;color:#94A3B8">No job postings yet.</td></tr>
+        <tr role="row"><td role="cell" colspan="5" style="text-align:center;padding:30px;color:#94A3B8">No job postings yet.</td></tr>
         @endforelse
         </tbody>
     </table></div>
