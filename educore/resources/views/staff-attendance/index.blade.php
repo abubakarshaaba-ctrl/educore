@@ -126,16 +126,13 @@ tbody tr:hover td{background:#F8FAFC}
             @if($settings->geo_enabled) · 📍 Geo-fence active @endif
         </div>
     </div>
+    @if($pendingOffline > 0)
     <div class="actions">
-        @if($pendingOffline > 0)
         <a href="{{ route('staff-attendance.offline-queue') }}" class="btn btn-g">
             <span class="offline-badge">{{ $pendingOffline }}</span> Offline Queue
         </a>
-        @endif
-        <a href="{{ route('staff-attendance.qr') }}" class="btn btn-p">📱 Display QR Code</a>
-        <a href="{{ route('staff-attendance.report') }}" class="btn btn-g">📊 Monthly Report</a>
-        <a href="{{ route('staff-attendance.settings') }}" class="btn btn-g">⚙️ Settings</a>
     </div>
+    @endif
 </div>
 
 @if(session('success'))<div class="alert-s">✓ {{ session('success') }}</div>@endif
