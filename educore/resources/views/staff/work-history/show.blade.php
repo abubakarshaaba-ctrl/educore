@@ -28,26 +28,42 @@
     .val{text-align:left}
     .btn{width:100%}
 }
+
+.work-detail-title {margin:8px 0;font:700 clamp(24px,4vw,34px)/1.15 Georgia,serif}
+.period-summary {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;color:var(--slate);font-size:13px;overflow-wrap:anywhere}
+.period-state {padding:3px 8px;border-radius:8px;background:#eef2f7;color:#334155;font-weight:700}
+.period-state.is-current {background:#dcfce7;color:#166534}
+.period-section {margin:0}
 </style>
 @endpush
 
 @section('content')
 <div class="work-detail-head">
     <a href="{{ route('staff.work-history.index', $history->staff) }}" class="work-detail-back">Back to work history</a>
-    <h1 class="work-detail-title">{{ optional($history->staff)->name }} - Work History</h1>
+    <h1 class="work-detail-title">{{ $history->position_title ?: 'Employment period' }}</h1>
+    <div class="period-summary">
+        <span>{{ $history->staff?->name }}</span>
+        @if($history->start_date)
+            <span><time datetime="{{ $history->start_date->toDateString() }}">{{ $history->start_date->format('d M Y') }}</time> –
+                @if($history->end_date)
+                    <time datetime="{{ $history->end_date->toDateString() }}">{{ $history->end_date->format('d M Y') }}</time>
+                @else
+                    Present
+                @endif
+            </span>
+        @endif
+        <span class="period-state {{ $history->end_date ? '' : 'is-current' }}">{{ $history->end_date ? 'Ended' : 'Current period' }}</span>
+    </div>
 </div>
 
 <div class="card">
-    <div class="card-header">{{ ucfirst(str_replace('_', ' ', $history->change_type)) }}</div>
+    <h2 class="card-header period-section">{{ ucfirst(str_replace('_', ' ', $history->change_type)) }}</h2>
     <div class="card-body">
-        <div class="row"><span class="key">Position</span><span class="val">{{ $history->position_title ?: '-' }}</span></div>
         <div class="row"><span class="key">Department</span><span class="val">{{ $history->department_name ?: '-' }}</span></div>
         <div class="row"><span class="key">Employment Type</span><span class="val">{{ $history->employment_type ?: '-' }}</span></div>
         <div class="row"><span class="key">Functional Role</span><span class="val">{{ $history->functional_role ?: '-' }}</span></div>
         <div class="row"><span class="key">Grade Level</span><span class="val">{{ $history->grade_level ?: '-' }}</span></div>
         <div class="row"><span class="key">Appointment Type</span><span class="val">{{ $history->appointment_type ?: '-' }}</span></div>
-        <div class="row"><span class="key">Start Date</span><span class="val">{{ optional($history->start_date)->format('d M Y') ?: '-' }}</span></div>
-        <div class="row"><span class="key">End Date</span><span class="val">{{ optional($history->end_date)->format('d M Y') ?: 'Current' }}</span></div>
         <div class="row"><span class="key">Recorded By</span><span class="val">{{ optional($history->recordedBy)->name ?: '-' }}</span></div>
         <div class="row"><span class="key">Approved By</span><span class="val">{{ optional($history->approvedBy)->name ?: '-' }}</span></div>
         <div class="reason-block">
