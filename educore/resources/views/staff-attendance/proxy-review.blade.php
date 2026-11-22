@@ -21,15 +21,17 @@
 .proxy-queue-head {display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .proxy-queue-head h1,.review-person h2 {margin:0;font-size:inherit;color:inherit}
 .proxy-register .review-row {grid-template-columns:repeat(2,minmax(0,130px)) minmax(0,1fr) auto;align-items:start}
-.proxy-register .photo-box {width:100%;max-width:120px;aspect-ratio:1;height:auto;text-align:center;padding:4px}
-.review-person {min-width:0;overflow-wrap:anywhere}
+.proxy-register .photo-label {display:grid;place-items:center;min-height:30px;margin-bottom:6px;line-height:1.25}
+.proxy-register .photo-box {margin-inline:auto;width:100%;max-width:120px;aspect-ratio:1;height:auto;text-align:center;padding:4px}
+.review-person {align-self:center;min-width:0;overflow-wrap:anywhere}
 .review-person h2 {font-size:16px;color:var(--midnight)}
-.review-actions {display:flex;gap:8px;flex-wrap:wrap}
-.review-actions .btn {min-height:44px;justify-content:center;text-align:center}
+.review-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-self:center}
+.proxy-register .review-actions .btn {width:100%;height:44px;box-sizing:border-box;justify-content:center;text-align:center}
 @media(max-width:1000px) {
     .proxy-register .review-row {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .review-person,.review-actions {grid-column:1/-1}
     .review-person {order:-1}
+    .proxy-register .photo-box {max-width:150px}
 }
 @media(max-width:520px) {
     .review-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
