@@ -48,7 +48,7 @@ tbody tr:last-child td{border-bottom:none}
 }
 
 .today-box {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center;text-align:start;padding:22px;background:#102546}
-.today-date {margin:0 0 6px;color:#cdd9ec;font-size:12px}
+.page-content .today-box .today-date {margin:0 0 8px;color:#f1f5ff;font-size:15px;font-weight:650;line-height:1.45}
 .page-content .today-box h1.today-status {color:#fff;margin:0 0 6px;font:700 clamp(24px,3vw,34px)/1.15 Georgia,serif}
 .today-time {margin:4px 0;color:#e2eaf7;opacity:1;font-size:13px}
 .today-actions {display:flex;justify-content:flex-end;align-items:stretch;gap:8px;flex-wrap:wrap}
