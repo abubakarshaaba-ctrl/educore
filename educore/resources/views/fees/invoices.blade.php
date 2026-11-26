@@ -61,7 +61,11 @@
     <a href="{{ route('fees.categories') }}" class="page-tab">Fee Categories</a>
     <a href="{{ route('fees.structures') }}" class="page-tab">Fee Structures</a>
     <a href="{{ route('fees.invoices') }}" class="page-tab active" aria-current="page">Invoices</a>
+    <a href="{{ route('fees.generate.index') }}" class="page-tab">Generate invoices</a>
     <a href="{{ route('fees.debtors') }}" class="page-tab">Fee Debtors</a>
+    <a href="{{ route('fees.plans.index') }}" class="page-tab">Payment plans</a>
+    <a href="{{ route('fees.reminders.index') }}" class="page-tab">Fee reminders</a>
+    <a href="{{ route('fees.gateway.settings') }}" class="page-tab">Online payments</a>
 </div>
 
 @if(session('success'))
@@ -189,7 +193,7 @@
     @else
         <div class="empty-state">
             <h3>No invoices found</h3>
-            <p>{{ request()->anyFilled(['search','term_id','status']) ? 'Try adjusting your filters.' : 'Generate invoices from Fee Structures to begin billing students.' }}</p>
+            <p>{{ request()->anyFilled(['search','term_id','status']) ? 'Try adjusting your filters.' : 'Open the invoice generator to begin billing students.' }}</p>
             @if(request()->anyFilled(['search','term_id','status']))
                 <a href="{{ route('fees.invoices') }}" class="btn btn-ghost">Clear filters</a>
             @endif

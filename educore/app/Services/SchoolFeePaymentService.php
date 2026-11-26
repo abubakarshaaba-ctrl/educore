@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\OnlinePaymentLog;
 use App\Models\PaymentTransaction;
 use App\Notifications\Tenant\FeePaymentReceivedNotification;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -47,10 +48,11 @@ class SchoolFeePaymentService
             $amount = min((float) $log->amount, $remaining);
             abort_unless($amount > 0, 422, 'Verified payment has no payable amount.');
 
-            $invoice->amount_paid = (float) $invoice->amount_paid + $amount;
+            $invoice->amount_paid = round($invoice->amount_paid + $amount, 2);
             $invoice->status = $invoice->amount_paid >= (float) $invoice->total_amount
                 ? 'paid'
                 : 'partially_paid';
+            $invoice->allocatePaymentToInstallments($amount, Carbon::parse($log->verified_at));
             $invoice->save();
 
             $student = $invoice->student;

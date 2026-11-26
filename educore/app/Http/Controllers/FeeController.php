@@ -15,6 +15,7 @@ use App\Models\Term;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class FeeController extends Controller
 {
@@ -96,7 +97,7 @@ class FeeController extends Controller
         ]);
 
         // Prevent duplicate
-        $exists = FeeStructure::where($validated)->exists();
+        $exists = FeeStructure::where(collect($validated)->except('amount')->all())->exists();
         if ($exists) {
             return back()->withErrors(['amount' => 'A fee structure for this category, class and term already exists.']);
         }
@@ -291,18 +292,23 @@ class FeeController extends Controller
     public function recordPayment(Request $request, Invoice $invoice)
     {
         $validated = $request->validate([
-            'amount_paid'   => ['required', 'numeric', 'min:1', 'max:' . $invoice->balance],
+            'amount_paid'   => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
             'paid_by_name'  => ['required', 'string', 'max:150'],
             'paid_by_phone' => ['nullable', 'string', 'max:20'],
             'gateway'       => ['required', 'in:cash,paystack,monnify,bank_transfer'],
         ]);
 
         DB::transaction(function () use ($validated, $invoice) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ((float) $validated['amount_paid'] > round($invoice->balance, 2)) {
+                throw ValidationException::withMessages(['amount_paid' => 'The payment exceeds the current invoice balance.']);
+            }
+
             // Record transaction
             PaymentTransaction::create([
                 'invoice_id'      => $invoice->id,
                 'student_id'      => $invoice->student_id,
-                'gateway_reference' => 'MAN-' . strtoupper(uniqid()),
+                'gateway_reference' => 'MAN-' . \Illuminate\Support\Str::uuid(),
                 'gateway'         => $validated['gateway'],
                 'amount_paid'     => $validated['amount_paid'],
                 'currency'        => 'NGN',
@@ -313,15 +319,15 @@ class FeeController extends Controller
             ]);
 
             // Update invoice
-            $newAmountPaid = $invoice->amount_paid + $validated['amount_paid'];
+            $newAmountPaid = round($invoice->amount_paid + (float) $validated['amount_paid'], 2);
             $newStatus     = $newAmountPaid >= $invoice->total_amount ? 'paid' : 'partially_paid';
 
-            $invoice->update([
-                'amount_paid' => $newAmountPaid,
-                'status'      => $newStatus,
-            ]);
+            $invoice->allocatePaymentToInstallments((float) $validated['amount_paid'], now());
+            $invoice->amount_paid = $newAmountPaid;
+            $invoice->status = $newStatus;
+            $invoice->save();
         });
 
-        return back()->with('success', 'Payment of ₦' . number_format($validated['amount_paid']) . ' recorded successfully.');
+        return back()->with('success', 'Payment of ₦' . number_format($validated['amount_paid'], 2) . ' recorded successfully.');
     }
 }

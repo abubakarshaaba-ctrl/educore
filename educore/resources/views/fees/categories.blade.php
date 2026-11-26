@@ -118,6 +118,7 @@
                     </div>
                     <div class="form-group">
                         <label class="fee-checkbox">
+                            <input type="hidden" name="is_mandatory" value="0">
                             <input type="checkbox" name="is_mandatory" value="1" {{ old('is_mandatory', '1') ? 'checked' : '' }}>
                             <span><strong>Mandatory for all students</strong><br><span style="color:var(--slate)">Include this category by default when applicable fee structures are generated.</span></span>
                         </label>

@@ -38,6 +38,11 @@
 .info-box{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--indigo);margin-bottom:14px;line-height:1.5}
 @media(max-width:1024px){.pg{grid-template-columns:1fr}.sg{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:640px){.sg{grid-template-columns:1fr 1fr}.slot-row{grid-template-columns:1fr}.install-row{overflow-x:auto}.install-slot{min-width:90px}}
+
+@media(max-width:640px) {
+    .install-row {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}
+    .install-slot {min-width:0;border-bottom:1px solid var(--border)}
+}
 </style>
 
 @endpush
@@ -92,7 +97,7 @@
                 @foreach($plan->installment_schedule ?? [] as $slot)
                 <div class="install-slot">
                     <div class="pct">{{ $slot['percentage'] }}%</div>
-                    <div class="label">{{ $slot['label'] }}</div>
+                    <div class="label">{{ $slot['label'] ?? 'Installment '.($slot['installment'] ?? $loop->iteration) }}</div>
                     <div class="label">Day {{ $slot['due_days'] }}</div>
                 </div>
                 @endforeach

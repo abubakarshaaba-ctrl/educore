@@ -40,6 +40,35 @@ class Invoice extends BaseTenantModel
         return max(0, $this->total_amount - $this->amount_paid);
     }
 
+    // Called inside the transaction that locks and updates this invoice.
+    public function allocatePaymentToInstallments(float $amount, \DateTimeInterface $paidAt): void
+    {
+        if (!$this->has_payment_plan) {
+            return;
+        }
+
+        $installments = FeeInstallment::where('invoice_id', $this->id)
+            ->orderBy('installment_number')->lockForUpdate()->get();
+        $remaining = (int) round($amount * 100);
+
+        foreach ($installments as $installment) {
+            $applied = min($remaining, (int) round($installment->balance * 100));
+            if ($applied <= 0) {
+                continue;
+            }
+
+            $remaining -= $applied;
+            $installment->amount_paid = round($installment->amount_paid + $applied / 100, 2);
+            $installment->status = round($installment->balance, 2) <= 0 ? 'paid' : 'partial';
+            if ($installment->status === 'paid') {
+                $installment->paid_date = $paidAt;
+            }
+            $installment->save();
+        }
+
+        $this->next_installment_due = $installments->where('status', '!=', 'paid')->sortBy('due_date')->first()?->due_date;
+    }
+
     public function isPaid(): bool { return $this->status === 'paid'; }
     public function isUnpaid(): bool { return $this->status === 'unpaid'; }
     public function isPartial(): bool { return $this->status === 'partially_paid'; }

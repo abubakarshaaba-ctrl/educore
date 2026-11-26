@@ -152,29 +152,8 @@
         <section class="ec-card" aria-labelledby="generate-invoices-heading">
             <div class="ec-card-head"><span class="ec-card-title" id="generate-invoices-heading">Generate Invoices</span></div>
             <div class="ec-card-body">
-                <div class="ec-note" style="margin-bottom:16px">Generate invoices for all active students in the selected class level and term. Existing server-side duplicate protections remain authoritative.</div>
-                <form method="POST" action="{{ route('fees.invoices.generate') }}" class="ec-stack">
-                    @csrf
-                    <div class="ec-field">
-                        <label class="ec-label" for="generate_term_id">Term <span class="ec-required">*</span></label>
-                        <select id="generate_term_id" name="term_id" class="ec-control" required>
-                            <option value="">Select term</option>
-                            @foreach($terms as $term)
-                                <option value="{{ $term->id }}">{{ $term->name }} — {{ $term->session->name ?? '' }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="ec-field">
-                        <label class="ec-label" for="generate_class_level_id">Class Level <span class="ec-required">*</span></label>
-                        <select id="generate_class_level_id" name="class_level_id" class="ec-control" required>
-                            <option value="">Select class</option>
-                            @foreach($classLevels as $level)
-                                <option value="{{ $level->id }}">{{ $level->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <button type="submit" class="ec-btn ec-btn-primary ec-btn-block">Generate Invoices</button>
-                </form>
+                <p class="ec-note" style="margin-bottom:12px">Open the invoice generator to preview student charges and review previous batches.</p>
+                <a href="{{ route('fees.generate.index') }}" class="ec-btn ec-btn-primary ec-btn-block">Open invoice generator</a>
             </div>
         </section>
     </div>

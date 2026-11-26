@@ -7,6 +7,7 @@ use App\Models\InvoicePaymentPlan;
 use App\Models\Invoice;
 use App\Models\NotificationQueue;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -45,6 +46,11 @@ class FeePaymentPlanController extends Controller
             'due_days.*'          => ['required', 'integer', 'min:0'],
         ]);
 
+        if (count($data['percentages']) !== (int) $data['installments_count']
+            || array_keys($data['percentages']) !== array_keys($data['due_days'])) {
+            throw ValidationException::withMessages(['percentages' => 'Enter a percentage and due day for every installment.']);
+        }
+
         // Validate percentages sum to 100
         $total = array_sum($data['percentages']);
         if ($total !== 100) {
@@ -52,11 +58,11 @@ class FeePaymentPlanController extends Controller
         }
 
         $schedule = [];
-        foreach ($data['percentages'] as $i => $pct) {
+        foreach (array_values($data['percentages']) as $i => $pct) {
             $schedule[] = [
                 'installment' => $i + 1,
                 'percentage'  => $pct,
-                'due_days'    => (int)($data['due_days'][$i] ?? 0),
+                'due_days'    => (int)array_values($data['due_days'])[$i],
                 'label'       => $this->ordinal($i + 1) . ' Installment',
             ];
         }
@@ -86,7 +92,7 @@ class FeePaymentPlanController extends Controller
             'start_date' => ['required', 'date'],
         ]);
 
-        $plan = FeePaymentPlan::findOrFail($data['plan_id']);
+        $plan = FeePaymentPlan::where('is_active', true)->findOrFail($data['plan_id']);
 
         // Can't reassign if already paid
         if ($invoice->status === 'paid') {
@@ -94,14 +100,15 @@ class FeePaymentPlanController extends Controller
         }
 
         DB::transaction(function () use ($invoice, $plan, $data) {
-            // Remove existing plan if any
-            InvoicePaymentPlan::where('invoice_id', $invoice->id)->delete();
-            FeeInstallment::where('invoice_id', $invoice->id)->delete();
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ($invoice->balance <= 0 || InvoicePaymentPlan::where('invoice_id', $invoice->id)->exists()) {
+                throw ValidationException::withMessages(['plan_id' => 'Choose an unpaid invoice without an existing payment plan.']);
+            }
 
             // Apply surcharge if any
             $totalAmount = $invoice->total_amount;
             if ($plan->surcharge_pct > 0) {
-                $totalAmount = $totalAmount * (1 + $plan->surcharge_pct / 100);
+                $totalAmount = round($totalAmount * (1 + $plan->surcharge_pct / 100), 2);
                 $invoice->update(['total_amount' => round($totalAmount, 2)]);
             }
 
@@ -113,18 +120,21 @@ class FeePaymentPlanController extends Controller
             ]);
 
             $startDate = Carbon::parse($data['start_date']);
-            $remaining = $totalAmount - $invoice->amount_paid;
+            $unallocatedPaid = (int) round($invoice->amount_paid * 100);
+            $totalKobo = (int) round($totalAmount * 100);
+            $unallocatedDue = $totalKobo;
+            $schedule = collect($plan->installment_schedule)->sortBy('installment')->values();
 
-            // Create installment records
-            foreach ($plan->installment_schedule as $slot) {
-                $slotAmount = round($totalAmount * ($slot['percentage'] / 100), 2);
-                $dueDate    = $startDate->copy()->addDays($slot['due_days']);
-                $paidAmount = 0;
-
-                // If already partially paid, apply it to earliest installment
-                if ($remaining < $totalAmount && $paidAmount < $slotAmount) {
-                    $paidAmount = min($invoice->amount_paid, $slotAmount);
-                }
+            foreach ($schedule as $index => $slot) {
+                $slotKobo = $index === $schedule->count() - 1
+                    ? $unallocatedDue
+                    : min($unallocatedDue, (int) round($totalKobo * $slot['percentage'] / 100));
+                $unallocatedDue -= $slotKobo;
+                $paidKobo = min($unallocatedPaid, $slotKobo);
+                $unallocatedPaid -= $paidKobo;
+                $slotAmount = $slotKobo / 100;
+                $paidAmount = $paidKobo / 100;
+                $dueDate = $startDate->copy()->addDays($slot['due_days']);
 
                 $status = 'pending';
                 if ($paidAmount >= $slotAmount) $status = 'paid';
@@ -161,17 +171,22 @@ class FeePaymentPlanController extends Controller
     public function payInstallment(Request $request, FeeInstallment $installment)
     {
         $data = $request->validate([
-            'amount'         => ['required', 'numeric', 'min:1'],
+            'amount'         => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
             'payment_method' => ['required', 'string'],
             'reference'      => ['nullable', 'string', 'max:100'],
         ]);
 
-        $amount    = min((float)$data['amount'], $installment->balance);
+        $amount = (float) $data['amount'];
         $invoice   = $installment->invoice;
         $tenantId  = auth()->user()->tenant_id;
 
         DB::transaction(function () use ($installment, $amount, $data, $invoice, $tenantId) {
-            $installment->amount_paid += $amount;
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            $installment = FeeInstallment::whereKey($installment->id)->lockForUpdate()->firstOrFail();
+            if ($amount > round(min($invoice->balance, $installment->balance), 2)) {
+                throw ValidationException::withMessages(['amount' => 'The payment exceeds the current installment or invoice balance.']);
+            }
+            $installment->amount_paid = round($installment->amount_paid + $amount, 2);
 
             if ($installment->amount_paid >= $installment->amount_due) {
                 $installment->status    = 'paid';
@@ -182,10 +197,8 @@ class FeePaymentPlanController extends Controller
             $installment->save();
 
             // Update parent invoice
-            $invoice->amount_paid += $amount;
-            $allPaid = FeeInstallment::where('invoice_id', $invoice->id)
-                ->where('status', '!=', 'paid')->doesntExist();
-            $invoice->status = $allPaid ? 'paid' : ($invoice->amount_paid > 0 ? 'partially_paid' : 'unpaid');
+            $invoice->amount_paid = round($invoice->amount_paid + $amount, 2);
+            $invoice->status = $invoice->balance <= 0 ? 'paid' : 'partially_paid';
 
             // Next installment due
             $nextDue = FeeInstallment::where('invoice_id', $invoice->id)
@@ -201,7 +214,7 @@ class FeePaymentPlanController extends Controller
                 'student_id'       => $invoice->student_id,
                 'amount_paid'      => $amount,
                 'gateway'          => $data['payment_method'],
-                'gateway_reference'=> $data['reference'] ?? 'INSTALL-' . $installment->id . '-' . date('YmdHis'),
+                'gateway_reference'=> $data['reference'] ?? 'INSTALL-' . \Illuminate\Support\Str::uuid(),
                 'status'           => 'success',
                 'paid_at'          => now(),
                 'gateway_response' => ['note' => "Installment {$installment->installment_number} payment"],
