@@ -204,20 +204,22 @@ class PayrollController extends Controller
 
     public function approve(PayrollPeriod $period)
     {
-        $period->update(['status' => 'approved', 'approved_by' => auth()->id()]);
+        abort_unless((int) $period->tenant_id === $this->tenantId(), 404);
+        $updated = PayrollPeriod::whereKey($period->id)->where('status', 'draft')
+            ->update(['status' => 'approved', 'approved_by' => auth()->id()]);
+        abort_unless($updated, 422, 'Only draft payroll periods can be approved.');
         return back()->with('success', 'Payroll approved.');
     }
 
     public function markPaid(PayrollPeriod $period, PayrollNotificationService $notifications)
     {
         abort_unless((int) $period->tenant_id === $this->tenantId(), 404);
-        abort_unless($period->status === 'approved', 422, 'Approve the payroll before marking it paid.');
-
         DB::transaction(function () use ($period): void {
-            $period->update([
+            $updated = PayrollPeriod::whereKey($period->id)->where('status', 'approved')->update([
                 'status' => 'paid',
                 'payment_date' => now()->toDateString(),
             ]);
+            abort_unless($updated, 422, 'Only approved payroll periods can be marked paid.');
             PayrollItem::where('tenant_id', $period->tenant_id)
                 ->where('payroll_period_id', $period->id)
                 ->update(['payment_status' => 'paid']);
@@ -419,7 +421,9 @@ class PayrollController extends Controller
         abort_if($item->payroll_period_id !== $period->id, 403);
         $item->load('staff');
         $tenant = auth()->user()->tenant;
-        return view('payroll.payslip-pdf', compact('period', 'item', 'tenant'));
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('payroll.payslip-pdf', compact('period', 'item', 'tenant'))
+            ->setPaper('a4')
+            ->stream("Payslip-{$period->id}-{$item->id}.pdf");
     }
 
     // ── Full payroll PDF download ─────────────────────────────────────
