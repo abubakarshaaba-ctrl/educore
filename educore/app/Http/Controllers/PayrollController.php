@@ -176,11 +176,30 @@ class PayrollController extends Controller
         return redirect()->route('payroll.show', $period)->with('success', 'Payroll generated.');
     }
 
-    public function show(PayrollPeriod $period)
+    public function show(Request $request, PayrollPeriod $period)
     {
         $items = PayrollItem::where('payroll_period_id', $period->id)
             ->with('staff')->get();
-        return view('payroll.show', compact('period', 'items'));
+        $historyStaff = null;
+        $payHistory = null;
+
+        if ($request->filled('staff_history')) {
+            $staffId = $request->integer('staff_history');
+            $historyStaff = $items->first(fn ($item) => (int) $item->staff_id === $staffId)?->staff;
+            abort_unless($historyStaff && (int) $historyStaff->tenant_id === (int) $period->tenant_id, 404);
+
+            $payHistory = PayrollItem::with('period')
+                ->where('tenant_id', $period->tenant_id)
+                ->where('staff_id', $historyStaff->id)
+                ->whereHas('period', fn ($query) => $query->where('tenant_id', $period->tenant_id))
+                ->orderByDesc(PayrollPeriod::select('period_start')->whereColumn('payroll_periods.id', 'payroll_items.payroll_period_id'))
+                ->orderByDesc('id')
+                ->paginate(12, ['payroll_items.*'], 'history_page')
+                ->appends(['staff_history' => $staffId])
+                ->fragment('staff-pay-history');
+        }
+
+        return view('payroll.show', compact('period', 'items', 'historyStaff', 'payHistory'));
     }
 
     public function approve(PayrollPeriod $period)

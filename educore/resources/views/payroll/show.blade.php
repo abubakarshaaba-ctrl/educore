@@ -45,6 +45,13 @@
     .print-header{display:block!important}
     .alert-success,.alert-warning{display:none!important}
 }
+
+.payroll-history-link {text-decoration:underline;text-underline-offset:3px}
+.staff-pay-history {margin-bottom:18px;scroll-margin-top:76px}
+.staff-pay-history h2 {margin:0;font-size:16px;overflow-wrap:anywhere}
+.staff-pay-history .payroll-card-head {flex-wrap:wrap;gap:8px}
+.pay-history-pagination {padding:14px}
+@media print {.staff-pay-history {display:none}}
 </style>
 @endpush
 
@@ -69,7 +76,6 @@
     </div>
     <div class="period-actions">
         <a href="{{ route('payroll.payslip', $period) }}" class="btn btn-primary">Payslips</a>
-        <button type="button" onclick="window.print()" class="btn btn-ghost">Print</button>
         <a href="{{ route('payroll.download.pdf', $period) }}" class="btn btn-ghost">PDF</a>
         <a href="{{ route('payroll.download.excel', $period) }}" class="btn btn-ghost">Excel</a>
         @if($period->status==='draft')
@@ -87,8 +93,40 @@
     <div class="summary-card"><div class="summary-value success">₦{{ number_format($period->total_net) }}</div><div class="summary-label">Net Pay</div></div>
 </div>
 
+@if($historyStaff)
+    <section class="payroll-card staff-pay-history" id="staff-pay-history" aria-labelledby="staff-pay-history-title">
+        <div class="payroll-card-head">
+            <h2 id="staff-pay-history-title">{{ $historyStaff->name }} &middot; Pay history</h2>
+            <a href="{{ route('payroll.show', $period) }}#staff-payroll" class="btn btn-ghost">Close pay history</a>
+        </div>
+        <div class="payroll-table-wrap">
+            <table class="payroll-table finance-responsive-table" role="table">
+                <thead role="rowgroup"><tr role="row">
+                    <th scope="col" role="columnheader">Period</th>
+                    <th scope="col" role="columnheader" data-numeric>Gross</th>
+                    <th scope="col" role="columnheader" data-numeric>Deductions</th>
+                    <th scope="col" role="columnheader" data-numeric>Net pay</th>
+                    <th scope="col" role="columnheader">Status</th>
+                </tr></thead>
+                <tbody role="rowgroup">
+                    @foreach($payHistory as $entry)
+                        <tr role="row">
+                            <td role="cell" data-label="Period"><a href="{{ route('payroll.show', $entry->period) }}">{{ $entry->period->title }}</a></td>
+                            <td role="cell" data-label="Gross" data-numeric>₦{{ number_format($entry->gross_pay, 2) }}</td>
+                            <td role="cell" data-label="Deductions" data-numeric>₦{{ number_format($entry->total_deductions, 2) }}</td>
+                            <td role="cell" data-label="Net pay" data-numeric>₦{{ number_format($entry->net_pay, 2) }}</td>
+                            <td role="cell" data-label="Status">{{ ucfirst($entry->payment_status) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @if($payHistory->hasPages())<div class="pay-history-pagination">{{ $payHistory->links() }}</div>@endif
+    </section>
+@endif
+
 <div class="payroll-card">
-    <div class="payroll-card-head">
+    <div class="payroll-card-head" id="staff-payroll">
         <span>Staff Payroll</span>
         <span style="font-size:12px;font-weight:600;color:var(--slate-light)">{{ $items->count() }} staff</span>
     </div>
@@ -100,7 +138,11 @@
             <tbody role="rowgroup">
             @forelse($items as $item)
             <tr role="row">
-                <td role="cell" data-label="Staff"><div class="staff-name">{{ optional($item->staff)->name ?? '—' }}</div><div class="staff-role">{{ optional($item->staff)->role }}</div></td>
+                <td role="cell" data-label="Staff">@if($item->staff)
+                        <a class="staff-name payroll-history-link" href="{{ route('payroll.show', [$period, 'staff_history' => $item->staff_id]) }}#staff-pay-history">{{ $item->staff->name }}</a>
+                    @else
+                        <span class="staff-name">—</span>
+                    @endif<div class="staff-role">{{ optional($item->staff)->role }}</div></td>
                 <td role="cell" data-label="Basic" data-numeric>₦{{ number_format($item->basic_salary, 2) }}</td>
                 <td role="cell" data-label="Allowances" data-numeric>₦{{ number_format($item->housing_allowance+$item->transport_allowance+$item->other_allowances, 2) }}</td>
                 <td role="cell" data-label="Gross" data-numeric style="font-weight:700">₦{{ number_format($item->gross_pay, 2) }}</td>
