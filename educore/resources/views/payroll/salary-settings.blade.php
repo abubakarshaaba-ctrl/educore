@@ -20,12 +20,24 @@
 .salary-note{font-size:12px;color:var(--slate);margin-bottom:16px;background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:12px 14px;line-height:1.5}
 .settings-actions{display:flex;gap:10px;flex-wrap:wrap}
 @media(max-width:640px){.settings-actions .btn{flex:1;justify-content:center;min-width:150px}}
+
+.salary-register .compact-control {max-width:100%;box-sizing:border-box}
+@media(max-width:900px) {
+    .page-content .salary-register tbody .compact-control {width:100%!important;min-width:0;min-height:42px}
+    .salary-register td[data-label="Role"] {grid-column:1/-1}
+    .salary-register td[data-label="Action"] .btn {min-height:44px}
+}
+.salary-errors {margin-bottom:16px;padding:10px 16px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b}
+.salary-errors ul {margin:0;padding-inline-start:18px}
 </style>
 @endpush
 
 @section('content')
 @if(session('success'))
 <div class="alert-success" role="status" aria-live="polite">{{ session('success') }}</div>
+@endif
+@if($errors->any())
+    <div class="salary-errors" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 
 <a href="{{ route('payroll.index') }}" class="btn btn-ghost" style="margin-bottom:16px">← Back to Payroll</a>
@@ -36,40 +48,42 @@
         <span class="settings-hint">Save each staff row independently</span>
     </div>
     <div class="settings-table-wrap">
-        <table class="settings-table">
-            <thead>
-                <tr>
-                    <th>Staff</th><th>Role</th><th>Basic (₦)</th><th>Housing (₦)</th><th>Transport (₦)</th><th>Other (₦)</th><th>Annual Rent (₦)</th><th>Bank</th><th>Acct No.</th><th>Acct Name</th><th>TIN</th><th>BVN</th><th>NIN</th><th>Action</th>
+        <table class="settings-table finance-responsive-table salary-register" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">Staff</th><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Basic (₦)</th><th scope="col" role="columnheader">Housing (₦)</th><th scope="col" role="columnheader">Transport (₦)</th><th scope="col" role="columnheader">Other (₦)</th><th scope="col" role="columnheader">Annual Rent (₦)</th><th scope="col" role="columnheader">Bank</th><th scope="col" role="columnheader">Acct No.</th><th scope="col" role="columnheader">Acct Name</th><th scope="col" role="columnheader">TIN</th><th scope="col" role="columnheader">BVN</th><th scope="col" role="columnheader">NIN</th><th scope="col" role="columnheader">Action</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
             @foreach($staff as $s)
             @php $ss = $settings[$s->id] ?? null; @endphp
-            <form method="POST" action="{{ route('payroll.salary.save') }}">
-                @csrf
-                <input type="hidden" name="staff_id" value="{{ $s->id }}">
-                <tr>
-                    <td>
+                <tr role="row">
+                    <td role="cell" data-label="Staff">
                         <div class="staff-name">{{ $s->name }}</div>
                         @if(optional($ss)->bank_details_locked)
                             <div class="staff-lock" title="Staff set these details themselves">🔒 Staff-managed bank details</div>
                         @endif
                     </td>
-                    <td style="text-transform:capitalize">{{ str_replace('_',' ',$s->role) }}</td>
-                    <td><input aria-label="Basic salary for {{ $s->name }}" type="number" name="basic_salary" class="compact-control" value="{{ optional($ss)->basic_salary ?? 0 }}" step="0.01" min="0" style="width:92px"></td>
-                    <td><input aria-label="Housing allowance for {{ $s->name }}" type="number" name="housing_allowance" class="compact-control" value="{{ optional($ss)->housing_allowance ?? 0 }}" step="0.01" min="0" style="width:82px"></td>
-                    <td><input aria-label="Transport allowance for {{ $s->name }}" type="number" name="transport_allowance" class="compact-control" value="{{ optional($ss)->transport_allowance ?? 0 }}" step="0.01" min="0" style="width:82px"></td>
-                    <td><input aria-label="Other allowances for {{ $s->name }}" type="number" name="other_allowances" class="compact-control" value="{{ optional($ss)->other_allowances ?? 0 }}" step="0.01" min="0" style="width:82px"></td>
-                    <td><input aria-label="Annual rent for {{ $s->name }}" type="number" name="annual_rent_paid" class="compact-control" value="{{ optional($ss)->annual_rent_paid ?? 0 }}" step="0.01" min="0" style="width:94px" title="Used for rent relief on PAYE tax"></td>
-                    <td><input aria-label="Bank name for {{ $s->name }}" type="text" name="bank_name" class="compact-control" value="{{ optional($ss)->bank_name }}" placeholder="Bank" style="width:104px"></td>
-                    <td><input aria-label="Account number for {{ $s->name }}" type="text" inputmode="numeric" pattern="[0-9]{10}" name="account_number" class="compact-control" value="{{ optional($ss)->account_number }}" placeholder="0000000000" maxlength="10" style="width:104px"></td>
-                    <td><input aria-label="Account name for {{ $s->name }}" type="text" name="account_name" class="compact-control" value="{{ optional($ss)->account_name }}" placeholder="Account name" style="width:124px"></td>
-                    <td><input aria-label="TIN for {{ $s->name }}" type="text" name="tax_identification_number" class="compact-control" value="{{ optional($ss)->tax_identification_number }}" placeholder="TIN" style="width:104px"></td>
-                    <td><input aria-label="BVN for {{ $s->name }}" type="text" inputmode="numeric" name="bvn" class="compact-control" value="{{ optional($ss)->bvn }}" placeholder="BVN" style="width:104px" maxlength="11"></td>
-                    <td><input aria-label="NIN for {{ $s->name }}" type="text" inputmode="numeric" name="nin" class="compact-control" value="{{ optional($ss)->nin }}" placeholder="NIN" style="width:104px" maxlength="11"></td>
-                    <td><button type="submit" class="btn btn-primary">Save</button></td>
+                    <td role="cell" data-label="Role" style="text-transform:capitalize">{{ str_replace('_',' ',$s->role) }}</td>
+                    <td role="cell" data-label="Basic (₦)"><input form="salary-{{ $s->id }}" aria-label="Basic salary for {{ $s->name }}" type="number" name="basic_salary" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('basic_salary') : (optional($ss)->basic_salary ?? 0) }}" step="0.01" min="0" style="width:92px"></td>
+                    <td role="cell" data-label="Housing (₦)"><input form="salary-{{ $s->id }}" aria-label="Housing allowance for {{ $s->name }}" type="number" name="housing_allowance" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('housing_allowance') : (optional($ss)->housing_allowance ?? 0) }}" step="0.01" min="0" style="width:82px"></td>
+                    <td role="cell" data-label="Transport (₦)"><input form="salary-{{ $s->id }}" aria-label="Transport allowance for {{ $s->name }}" type="number" name="transport_allowance" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('transport_allowance') : (optional($ss)->transport_allowance ?? 0) }}" step="0.01" min="0" style="width:82px"></td>
+                    <td role="cell" data-label="Other (₦)"><input form="salary-{{ $s->id }}" aria-label="Other allowances for {{ $s->name }}" type="number" name="other_allowances" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('other_allowances') : (optional($ss)->other_allowances ?? 0) }}" step="0.01" min="0" style="width:82px"></td>
+                    <td role="cell" data-label="Annual rent (₦)"><input form="salary-{{ $s->id }}" aria-label="Annual rent for {{ $s->name }}" type="number" name="annual_rent_paid" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('annual_rent_paid') : (optional($ss)->annual_rent_paid ?? 0) }}" step="0.01" min="0" style="width:94px" title="Used for rent relief on PAYE tax"></td>
+                    <td role="cell" data-label="Bank"><input form="salary-{{ $s->id }}" aria-label="Bank name for {{ $s->name }}" type="text" name="bank_name" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('bank_name') : (optional($ss)->bank_name) }}" placeholder="Bank" style="width:104px"></td>
+                    <td role="cell" data-label="Account number"><input form="salary-{{ $s->id }}" aria-label="Account number for {{ $s->name }}" type="text" inputmode="numeric" pattern="[0-9]{10}" name="account_number" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('account_number') : (optional($ss)->account_number) }}" placeholder="0000000000" maxlength="10" style="width:104px"></td>
+                    <td role="cell" data-label="Account name"><input form="salary-{{ $s->id }}" aria-label="Account name for {{ $s->name }}" type="text" name="account_name" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('account_name') : (optional($ss)->account_name) }}" placeholder="Account name" style="width:124px"></td>
+                    <td role="cell" data-label="TIN"><input form="salary-{{ $s->id }}" aria-label="TIN for {{ $s->name }}" type="text" name="tax_identification_number" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('tax_identification_number') : (optional($ss)->tax_identification_number) }}" placeholder="TIN" style="width:104px"></td>
+                    <td role="cell" data-label="BVN"><input form="salary-{{ $s->id }}" aria-label="BVN for {{ $s->name }}" type="text" inputmode="numeric" name="bvn" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('bvn') : (optional($ss)->bvn) }}" placeholder="BVN" style="width:104px" maxlength="11"></td>
+                    <td role="cell" data-label="NIN"><input form="salary-{{ $s->id }}" aria-label="NIN for {{ $s->name }}" type="text" inputmode="numeric" name="nin" class="compact-control" value="{{ (string) old('staff_id') === (string) $s->id ? old('nin') : (optional($ss)->nin) }}" placeholder="NIN" style="width:104px" maxlength="11"></td>
+                    <td role="cell" data-label="Action">
+                        <form id="salary-{{ $s->id }}" method="POST" action="{{ route('payroll.salary.save') }}">
+                            @csrf
+                            <input type="hidden" name="staff_id" value="{{ $s->id }}">
+                            <button type="submit" class="btn btn-primary">Save</button>
+                        </form>
+                    </td>
                 </tr>
-            </form>
             @endforeach
             </tbody>
         </table>
