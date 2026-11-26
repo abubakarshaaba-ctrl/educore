@@ -57,26 +57,26 @@
         <span style="font-size:11px;font-weight:600;color:var(--slate-light)">{{ $periods->total() }} total</span>
     </div>
     <div class="payroll-table-wrap">
-        <table class="payroll-table">
-            <thead>
-                <tr><th>Period</th><th>Gross</th><th>Deductions</th><th>Net</th><th>Status</th><th>Payment Date</th><th>Action</th></tr>
+        <table class="payroll-table finance-responsive-table" role="table">
+            <thead role="rowgroup">
+                <tr role="row"><th scope="col" role="columnheader">Period</th><th scope="col" role="columnheader" data-numeric>Gross</th><th scope="col" role="columnheader" data-numeric>Deductions</th><th scope="col" role="columnheader" data-numeric>Net</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Payment Date</th><th scope="col" role="columnheader">Action</th></tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
             @forelse($periods as $period)
-            <tr>
-                <td>
+            <tr role="row">
+                <td role="cell" data-label="Period">
                     <div class="period-title">{{ $period->title }}</div>
                     <div class="period-range">{{ \Carbon\Carbon::parse($period->period_start)->format('d M') }} – {{ \Carbon\Carbon::parse($period->period_end)->format('d M Y') }}</div>
                 </td>
-                <td>₦{{ number_format($period->total_gross) }}</td>
-                <td class="money-deduction">₦{{ number_format($period->total_deductions) }}</td>
-                <td class="money-net">₦{{ number_format($period->total_net) }}</td>
-                <td><span class="badge b-{{ $period->status }}">{{ ucfirst($period->status) }}</span></td>
-                <td>{{ $period->payment_date ? \Carbon\Carbon::parse($period->payment_date)->format('d M Y') : '—' }}</td>
-                <td><a href="{{ route('payroll.show',$period) }}" class="btn btn-primary">View</a></td>
+                <td role="cell" data-label="Gross" data-numeric>₦{{ number_format($period->total_gross, 2) }}</td>
+                <td role="cell" data-label="Deductions" data-numeric class="money-deduction">₦{{ number_format($period->total_deductions, 2) }}</td>
+                <td role="cell" data-label="Net" data-numeric class="money-net">₦{{ number_format($period->total_net, 2) }}</td>
+                <td role="cell" data-label="Status"><span class="badge b-{{ $period->status }}">{{ ucfirst($period->status) }}</span></td>
+                <td role="cell" data-label="Payment date">{{ $period->payment_date ? \Carbon\Carbon::parse($period->payment_date)->format('d M Y') : '—' }}</td>
+                <td role="cell" data-label="Action"><a href="{{ route('payroll.show',$period) }}" class="btn btn-primary">View</a></td>
             </tr>
             @empty
-            <tr><td colspan="7"><div class="empty-state">No payroll periods yet. Generate the first payroll period to begin.</div></td></tr>
+            <tr role="row"><td role="cell" colspan="7"><div class="empty-state">No payroll periods yet. Generate the first payroll period to begin.</div></td></tr>
             @endforelse
             </tbody>
         </table>

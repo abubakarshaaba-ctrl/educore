@@ -93,25 +93,25 @@
         <span style="font-size:12px;font-weight:600;color:var(--slate-light)">{{ $items->count() }} staff</span>
     </div>
     <div class="payroll-table-wrap">
-        <table class="payroll-table">
-            <thead>
-                <tr><th>Staff</th><th>Basic</th><th>Allowances</th><th>Gross</th><th>Tax</th><th>Pension</th><th>Net Pay</th><th>Bank</th><th>Status</th></tr>
+        <table class="payroll-table finance-responsive-table" role="table">
+            <thead role="rowgroup">
+                <tr role="row"><th scope="col" role="columnheader">Staff</th><th scope="col" role="columnheader" data-numeric>Basic</th><th scope="col" role="columnheader" data-numeric>Allowances</th><th scope="col" role="columnheader" data-numeric>Gross</th><th scope="col" role="columnheader" data-numeric>Tax</th><th scope="col" role="columnheader" data-numeric>Pension</th><th scope="col" role="columnheader" data-numeric>Net Pay</th><th scope="col" role="columnheader">Bank</th><th scope="col" role="columnheader">Status</th></tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
             @forelse($items as $item)
-            <tr>
-                <td><div class="staff-name">{{ optional($item->staff)->name ?? '—' }}</div><div class="staff-role">{{ optional($item->staff)->role }}</div></td>
-                <td>₦{{ number_format($item->basic_salary) }}</td>
-                <td>₦{{ number_format($item->housing_allowance+$item->transport_allowance+$item->other_allowances) }}</td>
-                <td style="font-weight:700">₦{{ number_format($item->gross_pay) }}</td>
-                <td class="money-deduction">₦{{ number_format($item->tax_deduction) }}</td>
-                <td class="money-deduction">₦{{ number_format($item->pension_deduction) }}</td>
-                <td class="money-net">₦{{ number_format($item->net_pay) }}</td>
-                <td>{{ $item->bank_name }}<br>{{ $item->account_number }}</td>
-                <td><span class="badge {{ $item->payment_status==='paid'?'b-paid':'b-draft' }}">{{ ucfirst($item->payment_status) }}</span></td>
+            <tr role="row">
+                <td role="cell" data-label="Staff"><div class="staff-name">{{ optional($item->staff)->name ?? '—' }}</div><div class="staff-role">{{ optional($item->staff)->role }}</div></td>
+                <td role="cell" data-label="Basic" data-numeric>₦{{ number_format($item->basic_salary, 2) }}</td>
+                <td role="cell" data-label="Allowances" data-numeric>₦{{ number_format($item->housing_allowance+$item->transport_allowance+$item->other_allowances, 2) }}</td>
+                <td role="cell" data-label="Gross" data-numeric style="font-weight:700">₦{{ number_format($item->gross_pay, 2) }}</td>
+                <td role="cell" data-label="Tax" data-numeric class="money-deduction">₦{{ number_format($item->tax_deduction, 2) }}</td>
+                <td role="cell" data-label="Pension" data-numeric class="money-deduction">₦{{ number_format($item->pension_deduction, 2) }}</td>
+                <td role="cell" data-label="Net pay" data-numeric class="money-net">₦{{ number_format($item->net_pay, 2) }}</td>
+                <td role="cell" data-label="Bank">{{ $item->bank_name }}<br>{{ $item->account_number }}</td>
+                <td role="cell" data-label="Status"><span class="badge {{ $item->payment_status==='paid'?'b-paid':'b-draft' }}">{{ ucfirst($item->payment_status) }}</span></td>
             </tr>
             @empty
-            <tr><td colspan="9"><div class="empty-state">No payroll items are available for this period.</div></td></tr>
+            <tr role="row"><td role="cell" colspan="9"><div class="empty-state">No payroll items are available for this period.</div></td></tr>
             @endforelse
             </tbody>
         </table>
