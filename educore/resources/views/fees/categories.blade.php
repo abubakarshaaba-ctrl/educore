@@ -12,6 +12,17 @@
     .fee-checkbox input{margin-top:2px}
     .fee-route{font-size:12px;color:var(--slate)}
     @media(max-width:1024px){.fee-category-grid{grid-template-columns:1fr}}
+
+.page-content .fee-setup-register th,.page-content .fee-setup-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .fee-setup-register thead th {background:#eef2f7;color:#334155}
+@media(max-width:1100px) {
+    .page-content .fee-setup-register,.page-content .fee-setup-register tbody {display:block;min-width:0!important}
+    .fee-setup-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .fee-setup-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .fee-setup-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .fee-setup-register td:first-child {grid-column:1/-1}
+    .fee-setup-register td[data-label]:not(:first-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 
@@ -41,20 +52,20 @@
         </div>
         @if($categories->count())
             <div class="tbl">
-                <table>
-                    <thead>
-                        <tr>
-                            <th scope="col">Category</th>
-                            <th scope="col">Routes to</th>
-                            <th scope="col">Requirement</th>
+                <table class="ec-table fee-setup-register" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Category</th>
+                            <th scope="col" role="columnheader">Routes to</th>
+                            <th scope="col" role="columnheader">Requirement</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                         @foreach($categories as $cat)
-                            <tr>
-                                <td><strong>{{ $cat->name }}</strong></td>
-                                <td class="fee-route">{{ optional($cat->subaccount)->purpose_name ?? '—' }}</td>
-                                <td>
+                            <tr role="row">
+                                <td role="cell" data-label="Category"><strong>{{ $cat->name }}</strong></td>
+                                <td role="cell" data-label="Routes to" class="fee-route">{{ optional($cat->subaccount)->purpose_name ?? '—' }}</td>
+                                <td role="cell" data-label="Requirement">
                                     @if($cat->is_mandatory)
                                         <span class="badge badge-success">Mandatory</span>
                                     @else
