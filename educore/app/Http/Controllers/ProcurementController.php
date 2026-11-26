@@ -8,6 +8,7 @@ use App\Models\Vendor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ProcurementController extends Controller
 {
@@ -39,16 +40,18 @@ class ProcurementController extends Controller
     public function storeOrder(Request $request)
     {
         $data = $request->validate([
-            'vendor_id'   => ['required', 'exists:vendors,id'],
+            'vendor_id'   => ['required', Rule::exists('vendors', 'id')->where('tenant_id', $request->user()->tenant_id)->where('is_active', true)],
             'notes'       => ['nullable', 'string'],
             'expected_delivery_date' => ['nullable', 'date'],
             'items'       => ['required', 'array', 'min:1'],
             'items.*.item_name'  => ['required', 'string', 'max:200'],
             'items.*.quantity'   => ['required', 'integer', 'min:1'],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
         ]);
 
-        $order = DB::transaction(function () use ($data) {
+        $order = DB::transaction(function () use ($data, $request) {
+            Vendor::whereKey($data['vendor_id'])->where('tenant_id', $request->user()->tenant_id)
+                ->where('is_active', true)->lockForUpdate()->firstOrFail();
             $order = PurchaseOrder::create([
                 'vendor_id'   => $data['vendor_id'],
                 'po_number'   => 'PO-' . now()->format('Ym') . '-' . strtoupper(Str::random(5)),
@@ -61,7 +64,7 @@ class ProcurementController extends Controller
 
             $total = 0;
             foreach ($data['items'] as $item) {
-                $lineTotal = $item['quantity'] * $item['unit_price'];
+                $lineTotal = round($item['quantity'] * $item['unit_price'], 2);
                 $total += $lineTotal;
                 PurchaseOrderItem::create([
                     'purchase_order_id' => $order->id,
@@ -81,19 +84,32 @@ class ProcurementController extends Controller
 
     public function approve(PurchaseOrder $order)
     {
-        $order->update(['status' => 'approved', 'approved_by' => auth()->id(), 'approved_at' => now()]);
+        $this->transition($order, ['pending_approval'], [
+            'status' => 'approved', 'approved_by' => auth()->id(), 'approved_at' => now(),
+        ]);
         return back()->with('success', 'Purchase order approved.');
     }
 
     public function markReceived(PurchaseOrder $order)
     {
-        $order->update(['status' => 'received']);
+        $this->transition($order, ['approved'], ['status' => 'received']);
         return back()->with('success', 'Purchase order marked as received.');
     }
 
     public function cancel(PurchaseOrder $order)
     {
-        $order->update(['status' => 'cancelled']);
+        $this->transition($order, ['draft', 'pending_approval', 'approved'], ['status' => 'cancelled']);
         return back()->with('success', 'Purchase order cancelled.');
+    }
+
+    private function transition(PurchaseOrder $order, array $allowedStatuses, array $changes): void
+    {
+        abort_unless((int) $order->tenant_id === (int) auth()->user()->tenant_id, 404);
+
+        $updated = PurchaseOrder::whereKey($order->id)
+            ->whereIn('status', $allowedStatuses)
+            ->update($changes);
+
+        abort_unless($updated, 422, 'The order status changed. Return to Procurement to see its current status.');
     }
 }
