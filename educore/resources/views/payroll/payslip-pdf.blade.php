@@ -37,7 +37,7 @@ table{width:100%;border-collapse:collapse}th{padding:4px 6px;background:#F8FAFC;
     <div class="payslip-label">
         <div class="title">PAYSLIP</div>
         <div class="gold-rule"></div>
-        <div class="sub">{{ $period->label }}</div>
+        <div class="sub">{{ $period->title }}</div>
         <div class="sub"><span class="status-badge {{ $item->payment_status === 'paid' ? 'paid' : 'pending' }}">{{ ucfirst($item->payment_status ?? 'Pending') }}</span></div>
     </div>
 </div>
@@ -51,7 +51,7 @@ table{width:100%;border-collapse:collapse}th{padding:4px 6px;background:#F8FAFC;
             <div class="info-item"><label>Role</label><span>{{ str_replace('_',' ', optional($item->staff)->role ?? '—') }}</span></div>
         </div>
         <div class="info-row">
-            <div class="info-item"><label>Pay Period</label><span>{{ $period->label }}</span></div>
+            <div class="info-item"><label>Pay Period</label><span>{{ $period->title }}</span></div>
             <div class="info-item"><label>Payment Date</label><span>{{ $item->paid_at ? \Carbon\Carbon::parse($item->paid_at)->format('d M Y') : '—' }}</span></div>
             <div class="info-item"><label>Reference</label><span>PAY-{{ str_pad($item->id, 5, '0', STR_PAD_LEFT) }}</span></div>
         </div>
