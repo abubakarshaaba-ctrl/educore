@@ -81,32 +81,32 @@
 
                 @if($outstanding->count())
                 <div class="reminder-table-wrap">
-                    <table class="reminder-table">
-                        <thead>
-                            <tr>
-                                <th scope="col" aria-label="Select"></th>
-                                <th scope="col">Student</th>
-                                <th scope="col">Guardian</th>
-                                <th scope="col">Billed</th>
-                                <th scope="col">Paid</th>
-                                <th scope="col">Balance</th>
+                    <table class="reminder-table finance-responsive-table" role="table">
+                        <thead role="rowgroup">
+                            <tr role="row">
+                                <th aria-label="Select" scope="col" role="columnheader" ><span class="sr-only">Action</span></th>
+                                <th scope="col" role="columnheader" >Student</th>
+                                <th scope="col" role="columnheader" >Guardian</th>
+                                <th scope="col" role="columnheader" data-numeric>Billed</th>
+                                <th scope="col" role="columnheader" data-numeric>Paid</th>
+                                <th scope="col" role="columnheader" data-numeric>Balance</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody role="rowgroup">
                         @foreach($outstanding as $inv)
                             @php $bal = $inv->total_amount - $inv->amount_paid; $guardian = optional($inv->student)->guardians?->first(); @endphp
-                            <tr>
-                                <td><input type="checkbox" name="invoice_ids[]" value="{{ $inv->id }}" class="reminder-checkbox inv-chk" aria-label="Select invoice for {{ optional($inv->student)->full_name }}"></td>
-                                <td><strong>{{ optional($inv->student)->full_name }}</strong></td>
-                                <td>
+                            <tr role="row">
+                                <td role="cell" data-label="Select"><input type="checkbox" name="invoice_ids[]" value="{{ $inv->id }}" class="reminder-checkbox inv-chk" aria-label="Select invoice for {{ optional($inv->student)->full_name }}"></td>
+                                <td role="cell" data-label="Student"><strong>{{ optional($inv->student)->full_name }}</strong></td>
+                                <td role="cell" data-label="Guardian">
                                     <div class="guardian-meta">
                                         {{ optional($guardian)->name ?: 'No guardian name' }}<br>
                                         {{ optional($guardian)->phone ?: 'No phone number' }}
                                     </div>
                                 </td>
-                                <td>₦{{ number_format($inv->total_amount) }}</td>
-                                <td class="money-paid">₦{{ number_format($inv->amount_paid) }}</td>
-                                <td class="money-balance">₦{{ number_format($bal) }}</td>
+                                <td role="cell" data-label="Billed" data-numeric>₦{{ number_format($inv->total_amount) }}</td>
+                                <td class="money-paid" role="cell" data-label="Paid" data-numeric>₦{{ number_format($inv->amount_paid) }}</td>
+                                <td class="money-balance" role="cell" data-label="Balance" data-numeric>₦{{ number_format($bal) }}</td>
                             </tr>
                         @endforeach
                         </tbody>

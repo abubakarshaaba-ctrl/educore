@@ -37,16 +37,16 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
             <button type="submit" class="btn btn-a">&#128241; Send Reminders</button>
         </form>
     </div>
-    <div class="tbl"><table>
-        <thead><tr><th>Student</th><th>Installment</th><th>Due Date</th><th>Amount Due</th><th>Balance</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="finance-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" >Student</th><th scope="col" role="columnheader" >Installment</th><th scope="col" role="columnheader" >Due Date</th><th scope="col" role="columnheader" data-numeric>Amount Due</th><th scope="col" role="columnheader" data-numeric>Balance</th></tr></thead>
+        <tbody role="rowgroup">
         @foreach($dueSoon as $inst)
-        <tr>
-            <td><strong>{{ optional(optional($inst->invoice)->student)->full_name }}</strong></td>
-            <td>Installment {{ $inst->installment_number }}</td>
-            <td style="color:var(--amber)"><strong>{{ $inst->due_date->format('d M Y') }}</strong></td>
-            <td>₦{{ number_format($inst->amount_due) }}</td>
-            <td style="font-weight:700">₦{{ number_format($inst->balance) }}</td>
+        <tr role="row">
+            <td role="cell" data-label="Student"><strong>{{ optional(optional($inst->invoice)->student)->full_name }}</strong></td>
+            <td role="cell" data-label="Installment">Installment {{ $inst->installment_number }}</td>
+            <td style="color:var(--amber)" role="cell" data-label="Due date"><strong>{{ $inst->due_date->format('d M Y') }}</strong></td>
+            <td role="cell" data-label="Amount due" data-numeric>₦{{ number_format($inst->amount_due) }}</td>
+            <td style="font-weight:700" role="cell" data-label="Balance" data-numeric>₦{{ number_format($inst->balance) }}</td>
         </tr>
         @endforeach
         </tbody>
@@ -56,21 +56,21 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 
 <div class="card">
     <div class="ch">Overdue Installments</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Student</th><th>Invoice</th><th>Installment</th><th>Due Date</th><th>Balance</th><th>Days Late</th><th></th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="finance-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" >Student</th><th scope="col" role="columnheader" >Invoice</th><th scope="col" role="columnheader" >Installment</th><th scope="col" role="columnheader" >Due Date</th><th scope="col" role="columnheader" data-numeric>Balance</th><th scope="col" role="columnheader" data-numeric>Days Late</th><th scope="col" role="columnheader" ><span class="sr-only">Action</span></th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($overdue as $inst)
-        <tr>
-            <td><strong>{{ optional(optional($inst->invoice)->student)->full_name }}</strong></td>
-            <td style="font-size:11px;font-family:monospace">{{ optional($inst->invoice)->invoice_number }}</td>
-            <td>No. {{ $inst->installment_number }}</td>
-            <td style="color:var(--crimson)">{{ $inst->due_date->format('d M Y') }}</td>
-            <td style="font-weight:700;color:var(--crimson)">₦{{ number_format($inst->balance) }}</td>
-            <td><span class="badge b-overdue">{{ $inst->due_date->diffInDays(now()) }} days</span></td>
-            <td><a href="{{ route('fees.invoices.show', $inst->invoice_id) }}" class="btn btn-p">View</a></td>
+        <tr role="row">
+            <td role="cell" data-label="Student"><strong>{{ optional(optional($inst->invoice)->student)->full_name }}</strong></td>
+            <td style="font-size:11px;font-family:monospace" role="cell" data-label="Invoice">{{ optional($inst->invoice)->invoice_number }}</td>
+            <td role="cell" data-label="Installment">No. {{ $inst->installment_number }}</td>
+            <td style="color:var(--crimson)" role="cell" data-label="Due date">{{ $inst->due_date->format('d M Y') }}</td>
+            <td style="font-weight:700;color:var(--crimson)" role="cell" data-label="Balance" data-numeric>₦{{ number_format($inst->balance) }}</td>
+            <td role="cell" data-label="Days late" data-numeric><span class="badge b-overdue">{{ $inst->due_date->diffInDays(now()) }} days</span></td>
+            <td role="cell" data-label="Action"><a href="{{ route('fees.invoices.show', $inst->invoice_id) }}" class="btn btn-p">View</a></td>
         </tr>
         @empty
-        <tr><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-light)">No overdue installments</td></tr>
+        <tr role="row"><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-light)" role="cell">No overdue installments</td></tr>
         @endforelse
         </tbody>
     </table></div>

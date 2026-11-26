@@ -36,6 +36,16 @@
     .hidden{display:none!important}
     @media(max-width:1024px){.invoice-grid{grid-template-columns:1fr}}
     @media(max-width:720px){.invoice-meta{grid-template-columns:1fr}.finance-card-head{align-items:flex-start;flex-direction:column}.installment-row{grid-template-columns:1fr}.installment-money{text-align:left}.installment-action{align-items:flex-start}.installment-form{justify-content:flex-start}.assign-plan-form{grid-template-columns:1fr}.assign-plan-form .btn-primary-finance{width:100%}.txn-row{align-items:flex-start}}
+
+.page-content .invoice-table {min-width:0!important}
+.page-content .invoice-table th,.page-content .invoice-table td {text-align:start;overflow-wrap:anywhere}
+.page-content .invoice-table .amount-right {text-align:end;font-variant-numeric:tabular-nums}
+@media(max-width:720px) {
+    .invoice-table th,.invoice-table td {padding-inline:10px}
+    .invoice-table th:first-child,.invoice-table td:first-child {white-space:normal}
+    .invoice-grid > *, .installment-row > *, .txn-row > * {min-width:0;overflow-wrap:anywhere}
+    .installment-form .form-control {min-width:0;max-width:100%;box-sizing:border-box}
+}
 </style>
 @endpush
 
