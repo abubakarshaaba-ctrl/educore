@@ -21,11 +21,19 @@ tbody tr:last-child td{border-bottom:none}
 .chip form{display:inline}
 .chip button{background:none;border:none;color:#DC2626;cursor:pointer;font-size:13px;line-height:1;padding:0;margin-left:2px}
 .empty{color:var(--slate-light);font-size:11px;font-style:italic}
+
+.deduction-editor summary {cursor:pointer;color:var(--indigo);font-weight:700;padding:8px 0}
+.deduction-editor form {display:grid;gap:7px}
+.deduction-editor label {font-size:12px;font-weight:650;color:var(--slate)}
+.deduction-editor .fc {width:100%;min-width:0;box-sizing:border-box}
+.deduction-editor .btn {min-height:42px;justify-content:center}
+.deduction-register .chip {max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:900px) {.deduction-register tbody td {grid-column:1/-1}}
 </style>
 @endpush
 @section('content')
-@if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
-@if($errors->any())<div class="alert-e">{{ $errors->first() }}</div>@endif
+@if(session('success'))<div class="alert-s" role="status">{{ session('success') }}</div>@endif
+@if($errors->any())<div class="alert-e" role="alert">{{ $errors->first() }}</div>@endif
 <a href="{{ route('payroll.salary') }}" class="back">← Back to Salary Settings</a>
 
 @if($templates->isEmpty())
@@ -47,13 +55,13 @@ tbody tr:last-child td{border-bottom:none}
 
 <div class="card">
     <div class="ch">Peculiar Deductions — School Loans, Cooperative, Child School Fees, etc.</div>
-    <div class="tbl"><table>
-        <thead><tr><th style="width:18%">Staff</th><th style="width:30%">Currently Assigned</th><th style="width:42%">Assign New Deduction</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="finance-responsive-table deduction-register" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Staff</th><th scope="col" role="columnheader">Currently Assigned</th><th scope="col" role="columnheader">Assign New Deduction</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($staff as $s)
-        <tr>
-            <td><strong>{{ $s->name }}</strong><div style="font-size:10px;color:var(--slate-light);text-transform:capitalize">{{ str_replace('_',' ',$s->role) }}</div></td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Staff"><strong>{{ $s->name }}</strong><div style="font-size:10px;color:var(--slate-light);text-transform:capitalize">{{ str_replace('_',' ',$s->role) }}</div></td>
+            <td role="cell" data-label="Assigned deductions">
                 @forelse($assigned->get($s->id, collect()) as $d)
                     <span class="chip">
                         {{ optional($d->template)->name ?? 'Deduction' }}
@@ -72,28 +80,34 @@ tbody tr:last-child td{border-bottom:none}
                     <span class="empty">No peculiar deductions assigned.</span>
                 @endforelse
             </td>
-            <td>
+            <td role="cell" data-label="New deduction">
                 @if($templates->isEmpty())
                     <span class="empty">No deduction templates yet — create one in Payroll → Templates first.</span>
                 @else
-                <form method="POST" action="{{ route('payroll.staff-deductions.store') }}" style="display:flex;gap:6px;align-items:start">
+                <details class="deduction-editor" @if($errors->any() && (string) old('staff_id') === (string) $s->id) open @endif>
+                    <summary>Assign deduction</summary>
+                <form method="POST" action="{{ route('payroll.staff-deductions.store') }}">
                     @csrf
                     <input type="hidden" name="staff_id" value="{{ $s->id }}">
-                    <select name="payroll_deduction_template_id" class="fc" style="width:130px" required>
+                    <label for="deduction-template-{{ $s->id }}">Deduction template</label>
+                    <select id="deduction-template-{{ $s->id }}" name="payroll_deduction_template_id" class="fc" required>
                         <option value="">Select…</option>
                         @foreach($templates as $t)
-                            <option value="{{ $t->id }}">{{ $t->label() }}</option>
+                            <option value="{{ $t->id }}" @selected((string) old('staff_id') === (string) $s->id && (string) old('payroll_deduction_template_id') === (string) $t->id)>{{ $t->label() }}</option>
                         @endforeach
                     </select>
-                    <input type="number" name="custom_amount" class="fc" placeholder="₦ override (optional)" step="0.01" min="0" style="width:130px">
-                    <input type="text" name="notes" class="fc" placeholder="Note (optional)" maxlength="150" style="width:120px">
+                    <label for="deduction-amount-{{ $s->id }}">Amount override (optional)</label>
+                    <input id="deduction-amount-{{ $s->id }}" type="number" name="custom_amount" class="fc" value="{{ (string) old('staff_id') === (string) $s->id ? old('custom_amount') : '' }}" step="0.01" min="0">
+                    <label for="deduction-notes-{{ $s->id }}">Note (optional)</label>
+                    <input id="deduction-notes-{{ $s->id }}" type="text" name="notes" class="fc" maxlength="150" value="{{ (string) old('staff_id') === (string) $s->id ? old('notes') : '' }}">
                     <button type="submit" class="btn btn-p btn-sm">Assign</button>
                 </form>
+                </details>
                 @endif
             </td>
         </tr>
         @empty
-        <tr><td colspan="3" class="empty">No payroll-eligible staff found.</td></tr>
+        <tr role="row"><td role="cell" colspan="3" class="empty">No payroll-eligible staff found.</td></tr>
         @endforelse
         </tbody>
     </table></div>
