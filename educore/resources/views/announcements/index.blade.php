@@ -36,7 +36,15 @@
 </style>
 @endpush
 @section('content')
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
+<header class="communication-heading"><div><h1>Announcements</h1><p>Read school updates and publish announcements for your audience.</p></div></header>
 <div class="ann-grid">
   <div>
     <div class="card">
@@ -77,8 +85,8 @@
       <div style="padding:16px">
         <form method="POST" action="{{ route('announcements.store') }}">
           @csrf
-          <div class="fg"><label class="fl">Title *</label><input type="text" name="title" class="fc" required></div>
-          <div class="fg"><label class="fl">Message *</label><x-rich-text-toolbar target="announcementBody" /><textarea id="announcementBody" name="body" class="fc edu-rich-target" rows="6" required></textarea></div>
+          <div class="fg"><label class="fl" for="announcement-title">Title *</label><input id="announcement-title" type="text" name="title" value="{{ old('title') }}" class="fc" required></div>
+          <div class="fg"><label class="fl" for="announcementBody">Message *</label><x-rich-text-toolbar target="announcementBody" /><textarea id="announcementBody" name="body" class="fc edu-rich-target" rows="6" required>{{ old('body') }}</textarea></div>
           <div class="fg"><label class="fl">For *</label>
             <select name="audience" class="fc">
               <option value="all">All (Staff + Parents)</option>
@@ -94,9 +102,11 @@
               <option value="urgent">Urgent</option>
             </select>
           </div>
-          <div class="fg"><label class="fl">Publish Date *</label><input type="date" name="publish_date" class="fc" value="{{ date('Y-m-d') }}" required></div>
-          <div class="fg"><label class="fl">Expire Date</label><input type="date" name="expire_date" class="fc"></div>
-          <button type="submit" class="btn btn-p">Publish</button>
+          <div class="fg"><label class="fl">Publish Date *</label><input type="date" name="publish_date" class="fc" value="{{ old('publish_date', today()->toDateString()) }}" required></div>
+          <div class="fg"><label class="fl">Expire Date</label><input type="date" name="expire_date" value="{{ old('expire_date') }}" class="fc"></div>
+          <input type="hidden" name="is_published" value="0">
+          <label class="fl"><input type="checkbox" name="is_published" value="1" @checked(old('is_published', true))> Publish to the selected audience</label>
+          <button type="submit" class="btn btn-p">Save announcement</button>
         </form>
       </div>
     </div>
@@ -106,6 +116,7 @@
 <div id="imageLightbox" class="image-lightbox" role="dialog" aria-modal="true" aria-label="Full image viewer">
   <button type="button" class="image-lightbox-close" aria-label="Close image">×</button>
   <img src="" alt="Full announcement image">
+</div>
 </div>
 @endsection
 @push('scripts')
