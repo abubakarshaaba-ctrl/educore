@@ -53,7 +53,12 @@
 @endif
 
 <div class="pr-card">
-    <div class="pr-card-head">Payslip History</div>
+    <div class="pr-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <span>Pay history</span>
+        @if($totals->count)
+            <a href="{{ route('staff.portal.payroll', ['format' => 'csv']) }}" class="pr-print-btn">Download history CSV</a>
+        @endif
+    </div>
     <div class="pr-table-wrap"><table class="pr-table finance-responsive-table" role="table">
         <thead role="rowgroup">
             <tr role="row">
@@ -81,7 +86,15 @@
                 </span>
             </td>
             <td role="cell" data-label="Action">
-                <a href="{{ route('staff.portal.payslip.print', $item->period) }}" target="_blank" rel="noopener" class="pr-print-btn">View payslip</a>
+                @if($item->period)
+                    <details>
+                        <summary>Actions</summary>
+                        <a href="{{ route('staff.portal.payslip.print', $item->period) }}" target="_blank" rel="noopener" class="pr-print-btn">View payslip</a>
+                        <a href="{{ route('staff.portal.payslip.print', ['period' => $item->period, 'format' => 'pdf']) }}" class="pr-print-btn">Download PDF</a>
+                    </details>
+                @else
+                    —
+                @endif
             </td>
         </tr>
         @empty
