@@ -52,3 +52,54 @@
             input[type="tel"], input[type="number"], input[type="search"], select, textarea) { font-size: 1rem; }
     }
 </style>
+
+<style>
+    @media screen and (max-width: 900px) {
+        html body .ec-mobile-table-scroll { max-width: 100%; min-width: 0; overflow-x: auto !important; overscroll-behavior-inline: contain; }
+        html body .ec-mobile-table-scroll > table.ec-mobile-table {
+            display: table !important; width: max-content !important; min-width: 100% !important;
+            max-width: none !important; border-collapse: collapse; margin: 0;
+        }
+        html body table.ec-mobile-table > thead {
+            display: table-header-group !important; position: static !important; width: auto !important;
+            height: auto !important; overflow: visible !important; clip: auto !important; clip-path: none !important;
+        }
+        html body table.ec-mobile-table > tbody { display: table-row-group !important; }
+        html body table.ec-mobile-table > tfoot { display: table-footer-group !important; }
+        html body table.ec-mobile-table > :is(thead, tbody, tfoot) > tr:not([hidden]) { display: table-row !important; }
+        html body table.ec-mobile-table > :is(thead, tbody, tfoot) > tr > :is(th, td):not([hidden]) {
+            display: table-cell !important; position: static !important; width: auto; min-width: 0;
+            padding: 9px 11px !important; border-bottom: 1px solid #dce5ef !important;
+            text-align: start !important; vertical-align: middle; white-space: normal !important;
+            max-width: 17rem; overflow-wrap: anywhere;
+        }
+        html body table.ec-mobile-table > thead > tr > th { white-space: nowrap !important; background: #e8eef7; color: #183652; }
+        html body table.ec-mobile-table > :is(thead, tbody, tfoot) > tr > [data-numeric] { text-align: end !important; font-variant-numeric: tabular-nums; }
+        html body table.ec-mobile-table > :is(tbody, tfoot) > tr > :is(th, td)[data-label]::before { display: none !important; content: none !important; }
+        html body .ec-mobile-table-scroll:focus-visible { outline: 2px solid #806019; outline-offset: -2px; }
+    }
+</style>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('table').forEach(table => {
+            if (!table.tHead || table.closest('[data-mobile-table="off"]') || table.parentElement?.closest('table')) return;
+
+            // Keep the original rows and cells so headers stay aligned and forms keep their state.
+            const parent = table.parentElement;
+            const wrapper = parent.matches('.tbl, .table-wrap, .responsive-table, .account-table-wrap, .pr-table-wrap, .billing-table')
+                ? parent : document.createElement('div');
+            if (wrapper !== parent) {
+                wrapper.classList.add('responsive-table');
+                parent.insertBefore(wrapper, table);
+                wrapper.appendChild(table);
+            }
+            table.classList.add('ec-mobile-table');
+            wrapper.classList.add('ec-mobile-table-scroll');
+            if (!wrapper.hasAttribute('tabindex') && matchMedia('(max-width: 900px)').matches) {
+                wrapper.tabIndex = 0;
+                wrapper.setAttribute('role', 'region');
+                wrapper.setAttribute('aria-label', table.caption?.textContent.trim() || table.getAttribute('aria-label') || 'Scrollable data table');
+            }
+        });
+    });
+</script>
