@@ -508,3 +508,17 @@ img,svg,video,canvas { max-width:100%; }
  .reporting-workspace .filter-bar .fc{width:100%}
  .reporting-workspace .export-card{padding:16px}
 }
+
+.settings-workspace{min-width:0;overflow-wrap:anywhere}
+.settings-page-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.settings-page-heading h1{font-size:22px;margin:0}
+.settings-page-heading p{margin:4px 0;color:#475569}
+.settings-jump{display:flex;flex-wrap:wrap;gap:8px}
+.settings-jump a{display:inline-flex;align-items:center;min-height:40px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;color:var(--brand-navy);background:#fff}
+.settings-workspace :is(input,textarea,select){max-width:100%;min-width:0;box-sizing:border-box}
+.settings-form-error{padding:12px 16px;margin-bottom:14px;border:1px solid #fecaca;border-radius:8px;background:#fff5f5;color:#991b1b}
+.settings-account-search{display:grid;gap:6px;margin-bottom:12px;max-width:460px}
+.settings-account-search input{width:100%;min-height:44px;border:1px solid var(--border);background:white;border-radius:8px;padding:8px 12px}
+.settings-account-search p{color:#475569;margin:0}
+.page-content .settings-workspace .account-table-wrap tr[hidden]{display:none!important}
+.page-content .billing-table .finance-responsive-table{min-width:0!important}
