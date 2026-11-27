@@ -176,25 +176,54 @@ table { width:100%; border-collapse:collapse; }
     @stack('styles')
     <style>
         :root { --nav-w: 248px; --bg: #f2f5fa; }
-        body.super-console .sidebar { background: #101f37; height: 100dvh; }
-        .super-console .sidebar-logo { padding: 20px 18px 16px; }
+        body.super-console .sidebar {
+            height: 100dvh;
+            overflow: hidden;
+            background: linear-gradient(165deg, #142a48, #0b1a30 60%);
+            border-inline-end: 1px solid #2c405b;
+        }
+        .super-console .sidebar-logo {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            flex: none; padding: 18px 16px; border-bottom: 1px solid #2c405b;
+        }
+        .super-console .logo-badge { min-width: 0; gap: 10px; text-decoration: none; }
+        .super-console .logo-icon { flex: none; }
         .super-console .logo-text { font-size: 16px; }
-        .super-console .logo-text small, .super-console .user-role { color: #b7c7de; }
-        .super-console .super-badge { display: none; }
-        .super-console .super-navigation { flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #50627d transparent; }
-        .super-console .nav-section { padding: 14px 12px 3px; }
-        .super-console .nav-label { color: #c4d1e4; margin-bottom: 5px; }
-        .super-console .nav-item { color: #dce6f6; min-height: 38px; }
-        .super-console .nav-item.active { color: #ffe09a; background: #263b58; border-color: #f7be53; }
-        .super-console .nav-item:focus-visible, .super-console .super-sign-out:focus-visible, .super-console .super-close:focus-visible { outline: 2px solid #f7be53; outline-offset: -2px; }
-        .super-console .sidebar-footer { padding: 10px 12px; }
-        .super-console .user-block { background: transparent; }
+        .super-console .logo-text small, .super-console .user-role { color: #b7c8df; }
+        .super-console .super-navigation {
+            flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+            padding: 6px 10px 12px; scrollbar-width: thin; scrollbar-color: #617895 transparent;
+        }
+        .super-console .nav-section { padding: 12px 0 3px; }
+        .super-console .nav-label { color: #9db4d1; padding-inline: 10px; margin-bottom: 5px; }
+        .super-console .nav-item {
+            color: #e1ebf9; min-height: 38px; gap: 10px; padding: 8px 10px;
+            border: 1px solid transparent; margin-bottom: 2px; line-height: 1.35;
+        }
+        .super-console .nav-item svg { width: 16px; height: 16px; color: #a4bbd8; opacity: 1; }
+        .super-console .nav-item:hover { background: #203550; }
+        .super-console .nav-item.active {
+            color: #ffe2a1; background: #283c57; border: 1px solid #43546b;
+            box-shadow: inset 3px 0 #f7be53; font-weight: 700;
+        }
+        .super-console .nav-item.active svg { color: #f7be53; }
+        .super-console .sidebar :is(a, button):focus-visible { outline: 2px solid #f7be53; outline-offset: -2px; }
+        .super-console .sidebar-footer {
+            display: flex; align-items: center; gap: 6px; flex: none; margin: 0;
+            padding: 10px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid #2c405b; background: #0c1c32;
+        }
+        .super-console .user-block { flex: 1; min-width: 0; padding: 4px 0; background: transparent; }
         .super-console .user-av { color: #101f37; background: #f7c464; }
-        .super-console .user-name { overflow-wrap: anywhere; }
-        .super-console .super-sign-out, .super-console .super-close { background: transparent; border: 1px solid #526581; border-radius: 8px; color: #eaf1fb; cursor: pointer; min-height: 36px; }
-        .super-console .super-sign-out { width: 100%; }
+        .super-console .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .super-console .super-sign-out, .super-console .super-close {
+            display: inline-grid; place-items: center; width: 40px; height: 40px;
+            background: transparent; border: 1px solid #526581; border-radius: 8px; color: #eaf1fb; cursor: pointer;
+        }
         .super-console .super-sign-out:hover, .super-console .super-close:hover { background: #263b58; }
-        .super-console .super-close { display: none; width: 40px; font-size: 20px; }
+        .super-console .super-close { display: none; font-size: 20px; }
+        @media (prefers-reduced-motion: reduce) {
+            .super-console .sidebar, .super-console .nav-item { transition: none; }
+        }
         .super-console .topbar { justify-content: flex-start; gap: 12px; height: 64px; box-shadow: none; }
         .super-console .topbar-right { margin-inline-start: auto; }
         .super-console .super-top-sign-out { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 10px; background: white; border: 1px solid #b8c7d9; border-radius: 8px; color: #162d49; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -207,9 +236,10 @@ table { width:100%; border-collapse:collapse; }
         .super-console .page-content :is(.tbl, .table-wrap, .responsive-table) { max-width: 100%; overflow-x: auto; }
         .super-console .page-content table thead th { background: #e8eef7; color: #243b58; }
         @media (max-width: 768px) {
+            .super-console .sidebar { width: min(292px, calc(100vw - 28px)); }
             .super-console .sidebar:not(.open) { visibility: hidden; }
             .super-console .sidebar-logo { display: flex; justify-content: space-between; gap: 8px; }
-            .super-console .super-close { display: block; flex-shrink: 0; }
+            .super-console .super-close { display: inline-grid; flex-shrink: 0; }
             .super-console .topbar { height: 58px; padding-inline: 12px; }
             .super-console .super-pill { display: none; }
         }
@@ -221,15 +251,15 @@ table { width:100%; border-collapse:collapse; }
 
 <div class="super-overlay" id="superOverlay" onclick="closeSuperSidebar()"></div>
 
-<aside class="sidebar" id="superSidebar" data-quick-nav-source>
+<aside class="sidebar" id="superSidebar" aria-label="Platform navigation" data-quick-nav-source>
     <div class="sidebar-logo">
-        <div class="logo-badge">
-            <div class="logo-icon" style="background:transparent"><img src="/brand/educore-icon.svg" alt="EduCore" style="width:36px;height:36px;border-radius:8px"></div>
+        <a class="logo-badge" href="{{ route('super.dashboard') }}">
+            <div class="logo-icon" style="background:transparent"><img src="/brand/educore-icon.svg" alt="" style="width:36px;height:36px;border-radius:8px"></div>
             <div class="logo-text">
                 EduCore
                 <small>Platform Control</small>
             </div>
-        </div>
+        </a>
         <button type="button" class="super-close" id="superClose" onclick="closeSuperSidebar()" aria-label="Close navigation">×</button>
     </div>
     <nav class="super-navigation" aria-label="Super administrator pages">
@@ -327,13 +357,6 @@ table { width:100%; border-collapse:collapse; }
     </nav>
 
     <div class="sidebar-footer">
-        <form method="POST" action="{{ route('logout') }}" style="margin:0 0 8px">
-            @csrf
-            <button type="submit" class="super-sign-out">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
-                Sign Out
-            </button>
-        </form>
         <div class="user-block" style="cursor:default">
             <div class="user-av">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
             <div style="flex:1;min-width:0">
@@ -341,6 +364,12 @@ table { width:100%; border-collapse:collapse; }
                 <div class="user-role">Super Administrator</div>
             </div>
         </div>
+        <form method="POST" action="{{ route('logout') }}" style="margin:0">
+            @csrf
+            <button type="submit" class="super-sign-out" aria-label="Sign Out" title="Sign Out">
+                <svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+            </button>
+        </form>
     </div>
 </aside>
 
@@ -378,6 +407,18 @@ const superOverlay = document.getElementById('superOverlay');
 const superMenu = document.getElementById('superMenuButton');
 const superMain = document.getElementById('superMain');
 const superMobile = matchMedia('(max-width: 768px)');
+const superNavigation = superSidebar.querySelector('.super-navigation');
+const superActiveLink = superNavigation.querySelector('.nav-item.active');
+const superClose = document.getElementById('superClose');
+
+function revealSuperActiveLink() {
+    if (!superActiveLink) return;
+    const link = superActiveLink.getBoundingClientRect();
+    const navigation = superNavigation.getBoundingClientRect();
+    if (link.top < navigation.top || link.bottom > navigation.bottom) {
+        superNavigation.scrollTop += link.top - navigation.top - 12;
+    }
+}
 
 function toggleSuperSidebar() {
     if (superSidebar.classList.contains('open')) {
@@ -389,20 +430,43 @@ function toggleSuperSidebar() {
     superMenu.setAttribute('aria-expanded', 'true');
     superMain.inert = true;
     document.body.style.overflow = 'hidden';
-    document.getElementById('superClose').focus();
+    superSidebar.setAttribute('role', 'dialog');
+    superSidebar.setAttribute('aria-modal', 'true');
+    revealSuperActiveLink();
+    superClose.focus();
 }
 function closeSuperSidebar() {
     if (!superSidebar.classList.contains('open')) return;
     superSidebar.classList.remove('open');
     superOverlay.classList.remove('open');
     superMenu.setAttribute('aria-expanded', 'false');
+    superSidebar.removeAttribute('role');
+    superSidebar.removeAttribute('aria-modal');
     superMain.inert = false;
     document.body.style.overflow = '';
     if (superMobile.matches) superMenu.focus();
 }
-superSidebar.querySelector('.nav-item.active')?.setAttribute('aria-current', 'page');
+superActiveLink?.setAttribute('aria-current', 'page');
+if (!superMobile.matches) revealSuperActiveLink();
+
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeSuperSidebar();
+    if (!superSidebar.classList.contains('open')) return;
+    if (event.key === 'Escape') {
+        closeSuperSidebar();
+        return;
+    }
+    if (event.key !== 'Tab') return;
+
+    const items = [...superSidebar.querySelectorAll('a[href], button:not([disabled])')];
+    const first = items[0];
+    const last = items.at(-1);
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
 });
 superMobile.addEventListener('change', closeSuperSidebar);
 document.querySelectorAll('.page-content table').forEach(function(table){
