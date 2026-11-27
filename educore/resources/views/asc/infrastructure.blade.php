@@ -3,6 +3,7 @@
 @section('page-title','Annual School Census — Data Workspace')
 
 @section('content')
+<div class="reporting-workspace">
 @if(session('success'))
 <div style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;font-weight:600">
     ✓ {{ session('success') }}
@@ -36,8 +37,8 @@
 {{-- Census year selector uses GET so changing year never saves a partially filled form. --}}
 <form method="GET" action="{{ route('asc.infrastructure') }}" style="background:white;border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:16px;display:flex;align-items:end;gap:12px;flex-wrap:wrap">
     <div>
-        <label class="flabel">Census Year</label>
-        <select name="year" class="finput" style="width:190px">
+        <label class="flabel" for="census-year">Census year</label>
+        <select id="census-year" name="year" class="finput" style="width:190px">
             @for($y = now()->year; $y >= 2020; $y--)
             <option value="{{ $y }}" @selected($y == $year)>{{ $y }}/{{ $y+1 }}</option>
             @endfor
@@ -320,4 +321,5 @@
 .check-card{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px;border:1px solid var(--border);border-radius:10px;font-size:13px;font-weight:600;color:var(--midnight)}.check-card input[type=checkbox]{width:18px;height:18px;accent-color:var(--indigo)}
 </style>
 @endpush
+</div>
 @endsection
