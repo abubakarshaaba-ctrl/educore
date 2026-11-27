@@ -32,9 +32,10 @@
 </style>
 @endpush
 @section('content')
-<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+<div class="communication-workspace">
+<div class="communication-heading">
     <div>
-        <h2 style="font-size:17px;font-weight:800;color:var(--midnight)">Platform Notices</h2>
+        <h1>Platform notices</h1>
         <div style="font-size:12px;color:#64748B;margin-top:2px">Messages and announcements sent by the platform team</div>
     </div>
     <a href="{{ route('support.index') }}" style="font-size:12px;font-weight:600;color:var(--indigo);text-decoration:none;padding:7px 14px;background:#EFF6FF;border-radius:8px">Contact Support →</a>
@@ -89,6 +90,7 @@
         <div style="font-size:13px;margin-top:4px">Platform announcements will appear here</div>
     </div>
     @endforelse
+</div>
 </div>
 @endsection
 

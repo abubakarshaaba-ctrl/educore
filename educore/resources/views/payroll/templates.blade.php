@@ -35,6 +35,14 @@
 .page-tab{padding:8px 18px;font-size:13px;font-weight:600;border-radius:8px;border:1.5px solid var(--border);background:white;cursor:pointer;color:var(--slate);text-decoration:none;transition:all 150ms}
 .page-tab.active,.page-tab:hover{background:var(--indigo);border-color:var(--indigo);color:white}
 @media(max-width:900px){.tpl-grid{grid-template-columns:1fr}.form-row{grid-template-columns:1fr}.role-grid{grid-template-columns:repeat(2,1fr)}}
+
+.tpl-grid > *, .tpl-grid .form-group {min-width:0}
+.tpl-grid .form-control {min-width:0;max-width:100%;box-sizing:border-box}
+.tpl-grid .role-title,.tpl-grid .deduct-item {gap:8px;flex-wrap:wrap}
+.tpl-grid .deduct-item > div,.tpl-grid .role-title > span {min-width:0;overflow-wrap:anywhere}
+.template-errors {margin-bottom:16px;padding:10px 14px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b}
+.template-errors ul {margin:0;padding-inline-start:20px}
+@media(max-width:900px) {.tpl-grid,.tpl-grid .form-row {grid-template-columns:minmax(0,1fr)}.role-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 @endpush
 
@@ -45,7 +53,11 @@
     <a href="{{ route('payroll.templates') }}" class="page-tab active">Templates & Deductions</a>
 </div>
 
-@if(session('success'))<div class="alert-success">✓ {{ session('success') }}</div>@endif
+@if(session('success'))<div class="alert-success" role="status">✓ {{ session('success') }}</div>@endif
+
+@if($errors->any())
+    <div class="template-errors" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
 
 <div class="tpl-grid">
 
@@ -92,8 +104,8 @@
                 @csrf
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Role *</label>
-                        <select name="role" class="form-control" required>
+                        <label class="form-label" for="template-role">Role *</label>
+                        <select name="role" id="template-role" class="form-control" required>
                             <option value="">— Select —</option>
                             @foreach($roles as $r)
                             <option value="{{ $r }}">{{ ucwords(str_replace('_',' ',$r)) }}</option>
@@ -101,28 +113,28 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Display Label</label>
-                        <input type="text" name="label" class="form-control" placeholder="e.g. Senior Teacher">
+                        <label class="form-label" for="template-label">Display Label</label>
+                        <input type="text" name="label" id="template-label" class="form-control" placeholder="e.g. Senior Teacher">
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Basic Salary (₦) *</label>
-                        <input type="number" name="basic_salary" class="form-control" step="0.01" min="0" required>
+                        <label class="form-label" for="template-basic_salary">Basic Salary (₦) *</label>
+                        <input type="number" name="basic_salary" id="template-basic_salary" class="form-control" step="0.01" min="0" required>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Housing Allowance (₦)</label>
-                        <input type="number" name="housing_allowance" class="form-control" step="0.01" min="0" value="0">
+                        <label class="form-label" for="template-housing_allowance">Housing Allowance (₦)</label>
+                        <input type="number" name="housing_allowance" id="template-housing_allowance" class="form-control" step="0.01" min="0" value="0">
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Transport Allowance (₦)</label>
-                        <input type="number" name="transport_allowance" class="form-control" step="0.01" min="0" value="0">
+                        <label class="form-label" for="template-transport_allowance">Transport Allowance (₦)</label>
+                        <input type="number" name="transport_allowance" id="template-transport_allowance" class="form-control" step="0.01" min="0" value="0">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Other Allowances (₦)</label>
-                        <input type="number" name="other_allowances" class="form-control" step="0.01" min="0" value="0">
+                        <label class="form-label" for="template-other_allowances">Other Allowances (₦)</label>
+                        <input type="number" name="other_allowances" id="template-other_allowances" class="form-control" step="0.01" min="0" value="0">
                     </div>
                 </div>
                 @if($deductions->count())
@@ -162,7 +174,7 @@
                     <form method="POST" action="{{ route('payroll.templates.deduction.destroy', $d) }}"
                           onsubmit="return confirm('Delete deduction template?')">
                         @csrf @method('DELETE')
-                        <button type="submit" class="btn btn-danger">✕</button>
+                        <button type="submit" class="btn btn-danger" aria-label="Delete {{ $d->name }}">✕</button>
                     </form>
                 </div>
                 @empty
@@ -180,13 +192,13 @@
                 <form method="POST" action="{{ route('payroll.templates.deduction.store') }}">
                 @csrf
                 <div class="form-group">
-                    <label class="form-label">Name *</label>
-                    <input type="text" name="name" class="form-control" placeholder="e.g. PAYE Tax, NHF, Pension" required>
+                    <label class="form-label" for="template-name">Name *</label>
+                    <input type="text" name="name" id="template-name" class="form-control" placeholder="e.g. PAYE Tax, NHF, Pension" required>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Type *</label>
-                        <select name="type" class="form-control" required>
+                        <label class="form-label" for="template-type">Type *</label>
+                        <select name="type" id="template-type" class="form-control" required>
                             <option value="tax">Tax (PAYE)</option>
                             <option value="pension">Pension</option>
                             <option value="loan">Loan Repayment</option>
@@ -194,20 +206,20 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Calculation Method *</label>
-                        <select name="calc_method" class="form-control" required>
+                        <label class="form-label" for="template-calc_method">Calculation Method *</label>
+                        <select name="calc_method" id="template-calc_method" class="form-control" required>
                             <option value="percentage">Percentage of Gross (%)</option>
                             <option value="fixed">Fixed Amount (₦)</option>
                         </select>
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Value *</label>
-                    <input type="number" name="value" class="form-control" step="0.01" min="0" required placeholder="e.g. 7.5 for 7.5%">
+                    <label class="form-label" for="template-value">Value *</label>
+                    <input type="number" name="value" id="template-value" class="form-control" step="0.01" min="0" required placeholder="e.g. 7.5 for 7.5%">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Description (optional)</label>
-                    <input type="text" name="description" class="form-control" placeholder="e.g. Employee pension contribution">
+                    <label class="form-label" for="template-description">Description (optional)</label>
+                    <input type="text" name="description" id="template-description" class="form-control" placeholder="e.g. Employee pension contribution">
                 </div>
                 <button type="submit" class="btn btn-primary btn-full">Add Deduction Template</button>
                 </form>

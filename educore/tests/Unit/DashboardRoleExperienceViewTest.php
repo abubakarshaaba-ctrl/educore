@@ -37,7 +37,22 @@ class DashboardRoleExperienceViewTest extends TestCase
         $this->assertStringContainsString("route('staff-attendance.index')", $view);
         $this->assertStringContainsString("route('students.index')", $view);
         $this->assertStringContainsString("route('messages.inbox')", $view);
-        $this->assertStringContainsString('Priority Actions', $view);
+        $this->assertStringContainsString('<summary>Quick actions</summary>', $view);
+        $this->assertStringContainsString('>Action centre</h2>', $view);
+
+        $quickActions = \Illuminate\Support\Str::between($view, '<summary>Quick actions</summary>', '</details>');
+        foreach ([
+            'attendance' => 'attendance.index',
+            'scores' => 'scores.index',
+            'reports' => 'reports.index',
+            'staff-attendance' => 'staff-attendance.index',
+            'students' => 'students.index',
+            'messages' => 'messages.inbox',
+        ] as $module => $route) {
+            $guard = preg_quote("canAccessModule('{$module}')", '~');
+            $link = preg_quote("route('{$route}')", '~');
+            $this->assertMatchesRegularExpression("~{$guard}[^@]+{$link}[^@]*@endif~", $quickActions);
+        }
     }
 
     public function test_student_dashboard_exposes_task_first_academic_shortcuts(): void

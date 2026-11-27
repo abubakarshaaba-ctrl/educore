@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\StudentRiskFlag;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\Scores\ScoreEntryProgress;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -143,7 +144,7 @@ class DashboardController extends Controller
 
         // ── Attendance (today) ────────────────────────────────────────
         $today           = today()->toDateString();
-        $todayAttendance = AttendanceRecord::where('attendance_date', $today)->get();
+        $todayAttendance = AttendanceRecord::whereDate('attendance_date', $today)->get();
         $presentToday    = $todayAttendance->where('status', 'present')->count();
         $absentToday     = $todayAttendance->where('status', '!=', 'present')->count();
         $attendanceRate  = ($presentToday + $absentToday) > 0
@@ -152,43 +153,55 @@ class DashboardController extends Controller
 
         // ── Weekly Attendance Trend (last 7 days) ─────────────────────
         $attendanceTrend = AttendanceRecord::selectRaw(
-            'attendance_date, COUNT(*) as total, SUM(CASE WHEN status="present" THEN 1 ELSE 0 END) as present'
+            "DATE(attendance_date) as recorded_day, COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as present"
         )
         ->where('attendance_date', '>=', now()->subDays(6)->toDateString())
-        ->groupBy('attendance_date')
-        ->orderBy('attendance_date')
+        ->groupByRaw('DATE(attendance_date)')
+        ->orderBy('recorded_day')
         ->get()
         ->map(fn($r) => [
-            'date'    => Carbon::parse($r->attendance_date)->format('D'),
+            'date'    => Carbon::parse($r->recorded_day)->format('D'),
             'rate'    => $r->total > 0 ? round(($r->present / $r->total) * 100) : 0,
             'present' => $r->present,
             'total'   => $r->total,
         ]);
 
         // ── Fee Collection Monthly Trend (last 6 months) ──────────────
-        $feesTrend = Invoice::selectRaw(
-            'MONTH(updated_at) as month, YEAR(updated_at) as year, SUM(amount_paid) as collected'
-        )
+        $invoiceQuery = Invoice::query();
+        $month = $invoiceQuery->getConnection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', updated_at)"
+            : "DATE_FORMAT(updated_at, '%Y-%m')";
+
+        $feesTrend = $invoiceQuery->selectRaw("$month as paid_month, SUM(amount_paid) as collected")
         ->where('amount_paid', '>', 0)
         ->where('updated_at', '>=', now()->subMonths(5)->startOfMonth())
-        ->groupBy('year', 'month')
-        ->orderBy('year')->orderBy('month')
+        ->groupBy('paid_month')
+        ->orderBy('paid_month')
         ->get()
         ->map(fn($r) => [
-            'label'     => Carbon::create($r->year, $r->month)->format('M'),
+            'label'     => Carbon::createFromFormat('!Y-m', $r->paid_month)->format('M'),
             'collected' => (float)$r->collected,
         ]);
 
         // ── Students by Class Level ───────────────────────────────────
+        $attendanceByClass = $todayAttendance->groupBy('class_arm_id');
         $studentsByClass = ClassArm::with('classLevel')
             ->withCount(['students as student_count' => fn($q) => $q->where('status', Student::STATUS_ACTIVE)])
-            ->having('student_count', '>', 0)
+            ->whereRelation('students', 'status', Student::STATUS_ACTIVE)
             ->orderBy('class_level_id')
             ->get()
-            ->map(fn($a) => [
-                'label' => optional($a->classLevel)->name . ' ' . $a->name,
-                'count' => $a->student_count,
-            ]);
+            ->map(function ($a) use ($attendanceByClass) {
+                $records = $attendanceByClass->get($a->id, collect());
+                $present = $records->where('status', 'present')->count();
+
+                return [
+                    'present' => $present,
+                    'absent' => $records->count() - $present,
+                    'rate' => $records->isNotEmpty() ? round(100 * $present / $records->count(), 1) : null,
+                    'label' => optional($a->classLevel)->name . ' ' . $a->name,
+                    'count' => $a->student_count,
+                ];
+            });
 
         // ── Enrollment Growth (last 6 months, cumulative active students) ──
         $enrollmentGrowth = collect(range(5, 0))->map(function ($monthsAgo) {
@@ -266,7 +279,41 @@ class DashboardController extends Controller
             ->groupBy('gender')
             ->pluck('count','gender');
 
+        $scoreEntryProgress = null;
+        if (Auth::user()->canAccessExactModule('scores')) {
+            $classes = $currentTerm
+                ? app(ScoreEntryProgress::class)->forClasses(ClassArm::get(), $currentTerm)
+                : [];
+            $scoreEntryProgress = [
+                'entered' => array_sum(array_column($classes, 'entered')),
+                'expected' => array_sum(array_column($classes, 'expected')),
+            ];
+        }
+
+        $todayLessons = null;
+        if (Auth::user()->canAccessModule('timetable')) {
+            $todayLessons = $currentTerm?->session_id
+                ? \App\Models\TimetablePeriod::with(['classArm.classLevel', 'subject', 'teacher'])
+                    ->where('session_id', $currentTerm->session_id)
+                    ->where('day_of_week', strtolower(now()->englishDayOfWeek))
+                    ->orderBy('start_time')->orderBy('id')->limit(6)->get()
+                : collect();
+        }
+
+        $staffAttendance = null;
+        if (Auth::user()->canAccessModule('staff-attendance')) {
+            $staffAttendance = [
+                'recorded' => \App\Models\StaffAttendanceRecord::where('tenant_id', $tenantId)
+                    ->whereDate('attendance_date', $today)
+                    ->whereIn('status', ['early', 'present', 'late'])->count(),
+                'pending' => \App\Models\StaffOfflineClockIn::where('tenant_id', $tenantId)->where('status', 'pending')->count()
+                    + \App\Models\StaffProxyRequest::where('tenant_id', $tenantId)->where('status', 'pending')->count(),
+            ];
+        }
+
         return view('dashboard.index', compact(
+            'staffAttendance',
+            'scoreEntryProgress', 'todayLessons',
             'currentTerm', 'totalStudents', 'totalStaff', 'totalClasses',
             'totalInvoiced', 'totalCollected', 'totalOutstanding', 'collectionRate',
             'presentToday', 'absentToday', 'attendanceRate',

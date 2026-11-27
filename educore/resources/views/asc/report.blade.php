@@ -32,6 +32,7 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
 @endpush
 
 @section('content')
+<div class="reporting-workspace">
 {{-- Toolbar --}}
 <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div style="display:flex;gap:8px;align-items:center">
@@ -145,17 +146,17 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
         <div style="font-size:11px;font-weight:800;color:var(--indigo);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;padding:4px 0;border-bottom:1px solid #E2E8F0">
             {{ $sectionLabel }}
         </div>
-        <table class="asc-table">
-            <thead>
-                <tr>
-                    <th>Class / Level</th>
-                    <th class="num">Male</th>
-                    <th class="num">Female</th>
-                    <th class="num">Total</th>
-                    <th class="num">Special Needs</th>
+        <table class="asc-table report-responsive-table" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">Class / Level</th>
+                    <th class="num" scope="col" role="columnheader" data-numeric>Male</th>
+                    <th class="num" scope="col" role="columnheader" data-numeric>Female</th>
+                    <th class="num" scope="col" role="columnheader" data-numeric>Total</th>
+                    <th class="num" scope="col" role="columnheader" data-numeric>Special Needs</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
             @php $secMale = $secFemale = $secSN = 0; @endphp
             @foreach($levelGroups as $levelName => $levelRows)
             @php
@@ -171,22 +172,22 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
                 $grandSN     += $sn;
                 $grandTotal  += $total;
             @endphp
-            <tr>
-                <td>{{ $levelName }}</td>
-                <td class="num">{{ $male }}</td>
-                <td class="num">{{ $female }}</td>
-                <td class="num" style="font-weight:700">{{ $total }}</td>
-                <td class="num">{{ $sn ?: '—' }}</td>
+            <tr role="row">
+                <td role="cell" data-label="Class / Level">{{ $levelName }}</td>
+                <td role="cell" data-label="Male" data-numeric class="num">{{ $male }}</td>
+                <td role="cell" data-label="Female" data-numeric class="num">{{ $female }}</td>
+                <td role="cell" data-label="Total" data-numeric class="num" style="font-weight:700">{{ $total }}</td>
+                <td role="cell" data-label="Special Needs" data-numeric class="num">{{ $sn ?: '—' }}</td>
             </tr>
             @endforeach
             </tbody>
-            <tfoot>
-                <tr>
-                    <td><strong>{{ $sectionLabel }} Sub-total</strong></td>
-                    <td class="num">{{ $secMale }}</td>
-                    <td class="num">{{ $secFemale }}</td>
-                    <td class="num">{{ $secMale + $secFemale }}</td>
-                    <td class="num">{{ $secSN ?: '—' }}</td>
+            <tfoot role="rowgroup">
+                <tr role="row">
+                    <td role="cell" data-label="Class / Level"><strong>{{ $sectionLabel }} Sub-total</strong></td>
+                    <td role="cell" data-label="Male" data-numeric class="num">{{ $secMale }}</td>
+                    <td role="cell" data-label="Female" data-numeric class="num">{{ $secFemale }}</td>
+                    <td role="cell" data-label="Total" data-numeric class="num">{{ $secMale + $secFemale }}</td>
+                    <td role="cell" data-label="Special Needs" data-numeric class="num">{{ $secSN ?: '—' }}</td>
                 </tr>
             </tfoot>
         </table>
@@ -194,7 +195,7 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
     @endforeach
 
     {{-- Grand Total --}}
-    <table class="asc-table" style="margin-top:8px">
+    <div class="report-wide-table"><table class="asc-table" style="margin-top:8px">
         <tfoot>
             <tr style="background:#071E45 !important">
                 <td style="color:white;font-weight:800;font-size:13px">GRAND TOTAL — ALL STUDENTS</td>
@@ -204,7 +205,7 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
                 <td class="num" style="color:white;font-weight:800">{{ $grandSN ?: '—' }}</td>
             </tr>
         </tfoot>
-    </table>
+    </table></div>
 
     {{-- ── Section 3: Staff ── --}}
     <div class="section-header">Section 3 — Teaching Staff by Qualification</div>
@@ -227,17 +228,17 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
         $nonTeaching = $allStaff->whereIn('role', $nonTeachingRoles);
     @endphp
 
-    <table class="asc-table">
-        <thead>
-            <tr>
-                <th>Qualification</th>
-                <th class="num">Teaching Staff</th>
-                <th class="num">Management</th>
-                <th class="num">Non-Teaching</th>
-                <th class="num">Total</th>
+    <table class="asc-table report-responsive-table" role="table">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Qualification</th>
+                <th class="num" scope="col" role="columnheader" data-numeric>Teaching Staff</th>
+                <th class="num" scope="col" role="columnheader" data-numeric>Management</th>
+                <th class="num" scope="col" role="columnheader" data-numeric>Non-Teaching</th>
+                <th class="num" scope="col" role="columnheader" data-numeric>Total</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
         @foreach($qualLabels as $qualKey => $qualLabel)
         @php
             $t  = $teachers->where('qualification', $qualKey ?: null)->count()
@@ -248,22 +249,22 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
                 + $nonTeaching->where('qualification', '')->count() * ($qualKey === '' ? 1 : 0);
             if($t + $m + $nt === 0) continue;
         @endphp
-        <tr>
-            <td>{{ $qualLabel }}</td>
-            <td class="num">{{ $t ?: '—' }}</td>
-            <td class="num">{{ $m ?: '—' }}</td>
-            <td class="num">{{ $nt ?: '—' }}</td>
-            <td class="num" style="font-weight:700">{{ $t+$m+$nt }}</td>
+        <tr role="row">
+            <td role="cell" data-label="Qualification">{{ $qualLabel }}</td>
+            <td role="cell" data-label="Teaching Staff" data-numeric class="num">{{ $t ?: '—' }}</td>
+            <td role="cell" data-label="Management" data-numeric class="num">{{ $m ?: '—' }}</td>
+            <td role="cell" data-label="Non-Teaching" data-numeric class="num">{{ $nt ?: '—' }}</td>
+            <td role="cell" data-label="Total" data-numeric class="num" style="font-weight:700">{{ $t+$m+$nt }}</td>
         </tr>
         @endforeach
         </tbody>
-        <tfoot>
-            <tr>
-                <td><strong>TOTAL</strong></td>
-                <td class="num">{{ $teachers->count() }}</td>
-                <td class="num">{{ $management->count() }}</td>
-                <td class="num">{{ $nonTeaching->count() }}</td>
-                <td class="num">{{ $allStaff->count() }}</td>
+        <tfoot role="rowgroup">
+            <tr role="row">
+                <td role="cell" data-label="Qualification"><strong>TOTAL</strong></td>
+                <td role="cell" data-label="Teaching Staff" data-numeric class="num">{{ $teachers->count() }}</td>
+                <td role="cell" data-label="Management" data-numeric class="num">{{ $management->count() }}</td>
+                <td role="cell" data-label="Non-Teaching" data-numeric class="num">{{ $nonTeaching->count() }}</td>
+                <td role="cell" data-label="Total" data-numeric class="num">{{ $allStaff->count() }}</td>
             </tr>
         </tfoot>
     </table>
@@ -289,17 +290,17 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
         ];
         $staffByRole = $allStaff->groupBy('role');
     @endphp
-    <table class="asc-table">
-        <thead>
-            <tr><th>Role / Category</th><th class="num">Count</th><th>Category</th></tr>
+    <table class="asc-table report-responsive-table" role="table">
+        <thead role="rowgroup">
+            <tr role="row"><th scope="col" role="columnheader">Role / Category</th><th class="num" scope="col" role="columnheader" data-numeric>Count</th><th scope="col" role="columnheader">Category</th></tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
         @foreach($roleLabels as $role => $label)
         @php $count = ($staffByRole[$role] ?? collect())->count(); if(!$count) continue; @endphp
-        <tr>
-            <td>{{ $label }}</td>
-            <td class="num">{{ $count }}</td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Role / Category">{{ $label }}</td>
+            <td role="cell" data-label="Count" data-numeric class="num">{{ $count }}</td>
+            <td role="cell" data-label="Category">
                 @if(in_array($role, $managementRoles))
                     <span class="badge badge-blue">Management</span>
                 @elseif(in_array($role, $teachingRoles))
@@ -311,8 +312,8 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
         </tr>
         @endforeach
         </tbody>
-        <tfoot>
-            <tr><td><strong>TOTAL STAFF</strong></td><td class="num">{{ $allStaff->count() }}</td><td></td></tr>
+        <tfoot role="rowgroup">
+            <tr role="row"><td role="cell" data-label="Role / Category"><strong>TOTAL STAFF</strong></td><td role="cell" data-label="Count" data-numeric class="num">{{ $allStaff->count() }}</td><td role="cell" data-label="Category"></td></tr>
         </tfoot>
     </table>
 
@@ -334,9 +335,9 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
         <div class="kv-item"><div class="kv-label">Computers</div><div class="kv-value">{{ $infra->computer_count }}</div></div>
     </div>
 
-    <table class="asc-table">
-        <thead><tr><th>Facility</th><th class="num">Available</th></tr></thead>
-        <tbody>
+    <table class="asc-table report-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Facility</th><th class="num" scope="col" role="columnheader">Available</th></tr></thead>
+        <tbody role="rowgroup">
         @foreach([
             'has_library'         => 'Library',
             'has_science_lab'     => 'Science Laboratory',
@@ -344,9 +345,9 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
             'has_sports_facility' => 'Sports / Playground',
             'has_first_aid'       => 'First Aid / Sick Bay',
         ] as $field => $label)
-        <tr>
-            <td>{{ $label }}</td>
-            <td class="num">
+        <tr role="row">
+            <td role="cell" data-label="Facility">{{ $label }}</td>
+            <td role="cell" data-label="Available" class="num">
                 @if($infra->{$field})
                     <span class="badge badge-green">✓ Yes</span>
                 @else
@@ -397,5 +398,6 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
         <div>Generated: {{ now()->format('d M Y, H:i') }} — EduCore SaaS</div>
         <div>Academic Year: {{ $year }}/{{ $year+1 }}</div>
     </div>
+</div>
 </div>
 @endsection

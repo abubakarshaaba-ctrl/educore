@@ -54,6 +54,7 @@
 @endpush
 
 @section('content')
+<div class="reporting-workspace">
 
 <div style="margin-bottom:16px">
     <a href="{{ route('risk.index') }}" style="font-size:13px;color:var(--indigo);text-decoration:none">
@@ -153,15 +154,15 @@
         <div class="card">
             <div class="card-head"><span class="card-title">📝 Score Breakdown (This Term)</span></div>
             <div style="overflow-x:auto">
-                <table class="score-table">
-                    <thead>
-                        <tr>
-                            <th>Subject</th>
-                            <th>Type</th>
-                            <th>Score</th>
+                <table class="score-table report-responsive-table" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Subject</th>
+                            <th scope="col" role="columnheader">Type</th>
+                            <th scope="col" role="columnheader" data-numeric>Score</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                     @foreach($scores as $subjectId => $subjectScores)
                         @php
                             $subjectName = optional(optional($subjectScores->first())->subject)->name ?? 'Unknown';
@@ -169,8 +170,8 @@
                             $isFail = $subjectTotal < 40;
                         @endphp
                         @foreach($subjectScores as $score)
-                        <tr>
-                            <td>
+                        <tr role="row">
+                            <td role="cell" data-label="Subject">
                                 @if($loop->first)
                                 <span style="font-weight:600{{ $isFail ? ';color:#DC2626' : '' }}">
                                     {{ $subjectName }}
@@ -178,10 +179,10 @@
                                 </span>
                                 @endif
                             </td>
-                            <td style="font-size:12px;color:var(--slate-light)">
+                            <td role="cell" data-label="Type" style="font-size:12px;color:var(--slate-light)">
                                 {{ optional(optional($score)->assessmentType)->name ?? '—' }}
                             </td>
-                            <td class="{{ $score->score < 40 ? 'score-fail' : '' }}">
+                            <td role="cell" data-label="Score" data-numeric class="{{ $score->score < 40 ? 'score-fail' : '' }}">
                                 {{ number_format($score->score, 1) }}
                             </td>
                         </tr>
@@ -284,7 +285,8 @@
                 </p>
                 <form method="POST" action="{{ route('risk.acknowledge', $flag) }}">
                     @csrf
-                    <textarea name="intervention_note" class="form-control" rows="3"
+                    <label for="risk-note-1">Intervention note</label>
+                    <textarea id="risk-note-1" name="intervention_note" class="form-control" rows="3"
                               placeholder="Note what action you plan to take..."></textarea>
                     <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:10px">
                         ✅ Acknowledge
@@ -304,7 +306,8 @@
                 </p>
                 <form method="POST" action="{{ route('risk.resolve', $flag) }}">
                     @csrf
-                    <textarea name="intervention_note" class="form-control" rows="3"
+                    <label for="risk-note-2">Intervention note</label>
+                    <textarea id="risk-note-2" name="intervention_note" class="form-control" rows="3"
                               placeholder="Describe what intervention worked...">{{ $flag->intervention_note }}</textarea>
                     <button type="submit" class="btn btn-success" style="width:100%;justify-content:center;margin-top:10px">
                         🎯 Mark as Resolved
@@ -348,5 +351,6 @@
         </a>
     </div>
 
+</div>
 </div>
 @endsection

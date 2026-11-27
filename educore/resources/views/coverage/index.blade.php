@@ -22,6 +22,19 @@ tr:last-child td{border:none}
 .badge{display:inline-flex;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;text-transform:capitalize}
 .b-scheduled{background:#EFF6FF;color:#2563EB}.b-completed{background:#ECFDF5;color:#059669}.b-cancelled{background:#FEF2F2;color:#DC2626}
 @media(max-width:700px){.fr{grid-template-columns:1fr}}
+
+.coverage-register {overflow-x:auto}
+.page-content .coverage-register th,.page-content .coverage-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .coverage-register thead th {background:#eef2f7;color:#334155}
+.coverage-register .btn {min-height:40px}
+@media(max-width:850px) {
+    .page-content .coverage-register table,.coverage-register tbody {display:block;min-width:0}
+    .coverage-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .coverage-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .coverage-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .coverage-register td:last-child {grid-column:1/-1}
+    .coverage-register td[data-label]:not(:last-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 @section('content')
@@ -31,21 +44,21 @@ tr:last-child td{border:none}
         <form method="POST" action="{{ route('coverage.store') }}">
             @csrf
             <div class="fr">
-                <div class="fg"><label class="fl">Absent Teacher *</label>
-                    <select name="absent_teacher_id" class="fc" required>
+                <div class="fg"><label class="fl" for="coverage-absent_teacher_id">Absent Teacher *</label>
+                    <select name="absent_teacher_id" id="coverage-absent_teacher_id" class="fc" required>
                         <option value="">Select teacher...</option>
                         @foreach($staff as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach
                     </select>
                 </div>
-                <div class="fg"><label class="fl">Covering Teacher *</label>
-                    <select name="covering_teacher_id" class="fc" required>
+                <div class="fg"><label class="fl" for="coverage-covering_teacher_id">Covering Teacher *</label>
+                    <select name="covering_teacher_id" id="coverage-covering_teacher_id" class="fc" required>
                         <option value="">Select teacher...</option>
                         @foreach($staff as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach
                     </select>
                 </div>
-                <div class="fg"><label class="fl">Date *</label><input type="date" name="coverage_date" class="fc" value="{{ now()->toDateString() }}" required></div>
+                <div class="fg"><label class="fl" for="coverage-coverage_date">Date *</label><input type="date" name="coverage_date" id="coverage-coverage_date" class="fc" value="{{ now()->toDateString() }}" required></div>
             </div>
-            <div class="fg"><label class="fl">Notes</label><textarea name="notes" class="fc" rows="2"></textarea></div>
+            <div class="fg"><label class="fl" for="coverage-notes">Notes</label><textarea name="notes" id="coverage-notes" class="fc" rows="2"></textarea></div>
             <button type="submit" class="btn btn-p">Assign Coverage</button>
         </form>
         <p style="font-size:11.5px;color:#94A3B8;margin-top:10px">This automatically covers every period the absent teacher has on their timetable for that day of the week.</p>
@@ -54,17 +67,17 @@ tr:last-child td{border:none}
 
 <div class="card">
     <div class="ch">Coverage Log</div>
-    <div style="overflow-x:auto"><table>
-        <thead><tr><th>Date</th><th>Class / Subject</th><th>Absent</th><th>Covering</th><th>Status</th><th></th></tr></thead>
-        <tbody>
+    <div class="coverage-register"><table role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Class / Subject</th><th scope="col" role="columnheader">Absent</th><th scope="col" role="columnheader">Covering</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($assignments as $a)
-        <tr>
-            <td>{{ $a->coverage_date->format('d M Y') }}</td>
-            <td>{{ optional(optional($a->classArm)->classLevel)->name }} {{ optional($a->classArm)->name }} @if($a->subject) — {{ $a->subject->name }} @endif</td>
-            <td>{{ optional($a->absentTeacher)->name }}</td>
-            <td>{{ optional($a->coveringTeacher)->name }}</td>
-            <td><span class="badge b-{{ $a->status }}">{{ ucfirst($a->status) }}</span></td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Date">{{ $a->coverage_date->format('d M Y') }}</td>
+            <td role="cell" data-label="Class / subject">{{ optional(optional($a->classArm)->classLevel)->name }} {{ optional($a->classArm)->name }} @if($a->subject) — {{ $a->subject->name }} @endif</td>
+            <td role="cell" data-label="Absent">{{ optional($a->absentTeacher)->name }}</td>
+            <td role="cell" data-label="Covering">{{ optional($a->coveringTeacher)->name }}</td>
+            <td role="cell" data-label="Status"><span class="badge b-{{ $a->status }}">{{ ucfirst($a->status) }}</span></td>
+            <td role="cell" data-label="Actions">
                 @if($a->status === 'scheduled')
                 <div style="display:flex;gap:5px">
                     <form method="POST" action="{{ route('coverage.complete', $a) }}">@csrf @method('PATCH')<button class="btn btn-g">Done</button></form>
@@ -74,7 +87,7 @@ tr:last-child td{border:none}
             </td>
         </tr>
         @empty
-        <tr><td colspan="6" style="text-align:center;padding:30px;color:#94A3B8">No coverage assignments yet.</td></tr>
+        <tr role="row"><td role="cell" colspan="6" style="text-align:center;padding:30px;color:#94A3B8">No coverage assignments yet.</td></tr>
         @endforelse
         </tbody>
     </table></div>

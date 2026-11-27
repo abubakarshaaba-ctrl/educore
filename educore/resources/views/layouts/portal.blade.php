@@ -202,9 +202,12 @@ table { width:100%; border-collapse:collapse; }
 }
     </style>
     {!! \App\Helpers\ThemeHelper::css() !!}
+    @include('layouts.partials.table-styles')
+    @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
 </head>
 <body>
+<a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
 {{-- TOP NAV --}}
 <div class="p-overlay" id="portalOverlay" onclick="closePortalSidebar()"></div>
@@ -232,6 +235,7 @@ table { width:100%; border-collapse:collapse; }
         </div>
     </a>
     <div class="p-spacer"></div>
+    @include('layouts.partials.quick-navigation-trigger')
     <div class="p-user">
         <div class="p-av">{{ strtoupper(substr(auth()->user()->name ?? 'U', 0, 1)) }}</div>
         <div>
@@ -246,7 +250,7 @@ table { width:100%; border-collapse:collapse; }
 </nav>
 
 {{-- SIDEBAR --}}
-<aside class="p-sidebar" id="portalSidebar">
+<aside class="p-sidebar" id="portalSidebar" data-quick-nav-source>
     @if($lanCbtOnly)
         @include('layouts.partials.lan-student-sidebar')
     @elseif(auth()->user()->isStudent())
@@ -259,12 +263,13 @@ table { width:100%; border-collapse:collapse; }
 </aside>
 
 {{-- MAIN --}}
-<main class="p-main">
+<main class="p-main" id="application-content" tabindex="-1">
     <div class="p-content">
         @yield('content')
     </div>
 </main>
 
+@include('layouts.partials.quick-navigation')
 @stack('scripts')
 <script>
 function togglePortalSidebar() {

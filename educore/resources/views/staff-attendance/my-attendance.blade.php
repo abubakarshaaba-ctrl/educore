@@ -34,6 +34,30 @@ tbody tr:last-child td{border-bottom:none}
 .nav-tab{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:600;border:1.5px solid var(--border);background:white;color:var(--slate);text-decoration:none;transition:all 150ms}
 .nav-tab:hover{background:#F1F5F9;color:var(--midnight)}
 .nav-tab.active{background:var(--indigo);border-color:var(--indigo);color:white}
+
+.page-content .personal-attendance th,.page-content .personal-attendance td {text-align:start;overflow-wrap:anywhere}
+.page-content .personal-attendance thead th {background:#eef2f7;color:#334155}
+@media(max-width:800px) {
+    .personal-attendance {overflow:visible}
+    .page-content .personal-attendance table,.personal-attendance tbody {display:block;min-width:0}
+    .personal-attendance thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .personal-attendance tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .personal-attendance tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .personal-attendance td[colspan] {grid-column:1/-1}
+    .personal-attendance td[data-label]:nth-child(n+3)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font:700 11px/1.3 system-ui,sans-serif}
+}
+
+.today-box {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center;text-align:start;padding:22px;background:#102546}
+.page-content .today-box .today-date {margin:0 0 8px;color:#f1f5ff;font-size:15px;font-weight:650;line-height:1.45}
+.page-content .today-box h1.today-status {color:#fff;margin:0 0 6px;font:700 clamp(24px,3vw,34px)/1.15 Georgia,serif}
+.today-time {margin:4px 0;color:#e2eaf7;opacity:1;font-size:13px}
+.today-actions {display:flex;justify-content:flex-end;align-items:stretch;gap:8px;flex-wrap:wrap}
+.page-content .today-box .today-actions > .today-action {display:inline-flex;flex:0 1 auto;justify-content:center;align-items:center;box-sizing:border-box;height:44px!important;min-height:44px!important;max-height:none!important;padding:8px 12px;border:1px solid #a6b7d0;border-radius:8px;background:#193455;color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;text-align:center;cursor:pointer}
+.page-content .today-box .today-actions > .today-primary {background:#fff;color:#102546;border-color:#fff}
+.month-nav {flex-wrap:wrap;gap:6px}
+.month-nav .btn {min-height:40px;justify-content:center}
+@media(max-width:900px) {.today-box {grid-template-columns:1fr}.today-actions {justify-content:flex-start}}
+@media(max-width:520px) {.today-box {padding:16px}.today-actions {display:grid;grid-template-columns:1fr}.month-nav {width:100%}.month-nav .btn {flex:1}}
 </style>
 @endpush
 
@@ -84,49 +108,35 @@ tbody tr:last-child td{border-bottom:none}
     @endif
 </div>
 
-{{-- Today's status box --}}
-<div class="today-box">
-    @if($todayRecord && $todayRecord->clock_in_time)
-        @php $statusIcons = ['early'=>'🔵','present'=>'🟢','late'=>'🟡','absent'=>'🔴','not_scheduled'=>'⚪']; @endphp
-        <div class="today-status">{{ $statusIcons[$todayRecord->status] ?? '—' }}</div>
-        <div style="font-size:18px;font-weight:700">{{ $todayRecord->statusLabel() }}</div>
-        <div class="today-time">
-            Clocked in at <strong>{{ \Carbon\Carbon::parse($todayRecord->clock_in_time)->format('g:i A') }}</strong>
-            @if($todayRecord->clock_out_time)
-                · Out: <strong>{{ \Carbon\Carbon::parse($todayRecord->clock_out_time)->format('g:i A') }}</strong>
-            @endif
-        </div>
-        <div class="today-time" style="margin-top:4px;font-size:12px;opacity:.7">
-            {{ match($todayRecord->clock_in_method) { 'qr'=>'Via QR scan','proxy'=>'Proxy by colleague','manual'=>'Manual entry','offline'=>'Offline upload', default=>'' } }}
-            @if($todayRecord->geo_verified) · 📍 Location verified @endif
-        </div>
-        @if(!$todayRecord->clock_out_time)
-        <button onclick="clockOut()" style="margin-top:14px;padding:9px 20px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:white;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">
-            Clock Out Now
-        </button>
+<section class="today-box" aria-labelledby="attendance-today-title">
+    <div class="today-overview">
+        <p class="today-date">{{ today()->format('l, d M Y') }}</p>
+        @if($todayRecord && $todayRecord->clock_in_time)
+            <h1 id="attendance-today-title" class="today-status">{{ $todayRecord->statusLabel() }}</h1>
+            <p class="today-time">Clocked in at <strong>{{ \Carbon\Carbon::parse($todayRecord->clock_in_time)->format('g:i A') }}</strong>
+                @if($todayRecord->clock_out_time)
+                    · Clocked out at <strong>{{ \Carbon\Carbon::parse($todayRecord->clock_out_time)->format('g:i A') }}</strong>
+                @endif
+            </p>
+            <p class="today-time">{{ match($todayRecord->clock_in_method) { 'qr'=>'Via QR scan','proxy'=>'Proxy by colleague','manual'=>'Manual entry','offline'=>'Offline upload', default=>'' } }}
+                @if($todayRecord->geo_verified) · Location verified @endif
+            </p>
+        @else
+            <h1 id="attendance-today-title" class="today-status">Not clocked in yet</h1>
         @endif
-    @else
-        <div class="today-status">⏳</div>
-        <div style="font-size:18px;font-weight:700">Not Clocked In Yet</div>
-        <div class="today-time">{{ \Carbon\Carbon::now()->format('g:i A') }} · {{ today()->format('D d M Y') }}</div>
-        <div style="display:flex;justify-content:center;gap:10px;margin-top:14px;flex-wrap:wrap">
-            <button onclick="openScanner()" style="padding:10px 18px;background:white;color:#2563EB;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">
-                📱 Scan QR to Clock In
-            </button>
-            <button onclick="openProxyFlow()" style="padding:10px 18px;background:rgba(255,255,255,.15);color:white;border:1.5px solid rgba(255,255,255,.4);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">
-                👥 Clock In for a Friend
-            </button>
-        </div>
-    @endif
-</div>
-
-{{-- My ID Card quick link --}}
-<div style="display:flex;justify-content:flex-end;margin-bottom:14px">
-    <a href="{{ route('staff-attendance.id-card', auth()->id()) }}" target="_blank"
-       class="btn btn-g btn-sm" style="gap:7px">
-        🪪 Print My ID Card
-    </a>
-</div>
+    </div>
+    <div class="today-actions">
+        @if($todayRecord && $todayRecord->clock_in_time)
+            @if(!$todayRecord->clock_out_time)
+                <button type="button" onclick="clockOut()" class="today-action today-primary">Clock out</button>
+            @endif
+        @else
+            <button type="button" onclick="openScanner()" class="today-action today-primary">Scan QR to clock in</button>
+            <button type="button" onclick="openProxyFlow()" class="today-action">Clock in for a friend</button>
+        @endif
+        <a href="{{ route('staff-attendance.id-card', auth()->id()) }}" target="_blank" rel="noopener" class="today-action">Print my ID card</a>
+    </div>
+</section>
 
 {{-- Pending proxy request notification --}}
 @if($pendingProxies->count())
@@ -155,11 +165,11 @@ tbody tr:last-child td{border-bottom:none}
     <div style="font-size:16px;font-weight:700;color:var(--midnight)">
         {{ \Carbon\Carbon::createFromDate($year, $month, 1)->format('F Y') }}
     </div>
-    <div class="month-nav">
+    <div class="month-nav" aria-label="Attendance month">
         @php $prev = \Carbon\Carbon::createFromDate($year,$month,1)->subMonth(); $next = \Carbon\Carbon::createFromDate($year,$month,1)->addMonth(); @endphp
-        <a href="?month={{ $prev->month }}&year={{ $prev->year }}" class="btn btn-g btn-sm">← Prev</a>
+        <a href="?month={{ $prev->month }}&year={{ $prev->year }}" class="btn btn-g btn-sm" aria-label="Previous month">← Prev</a>
         <a href="?month={{ now()->month }}&year={{ now()->year }}" class="btn btn-g btn-sm">This Month</a>
-        @if($next->lte(now()))<a href="?month={{ $next->month }}&year={{ $next->year }}" class="btn btn-g btn-sm">Next →</a>@endif
+        @if($next->lte(now()))<a href="?month={{ $next->month }}&year={{ $next->year }}" class="btn btn-g btn-sm" aria-label="Next month">Next →</a>@endif
     </div>
 </div>
 
@@ -193,29 +203,29 @@ $punctuality = $totalDays > 0 ? round((($counts['early']+$counts['present'])/$to
 {{-- Record table --}}
 <div class="card">
     <div class="ch">Attendance History — {{ \Carbon\Carbon::createFromDate($year,$month,1)->format('F Y') }}</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Date</th><th>Status</th><th>Clock In</th><th>Clock Out</th><th>Duration</th><th>Method</th></tr></thead>
-        <tbody>
+    <div class="tbl personal-attendance"><table role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Clock In</th><th scope="col" role="columnheader">Clock Out</th><th scope="col" role="columnheader">Duration</th><th scope="col" role="columnheader">Method</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($records as $rec)
-        <tr>
-            <td style="font-weight:600">{{ $rec->attendance_date->format('D d M') }}</td>
-            <td><span class="badge b-{{ $rec->status }}">{{ $rec->statusLabel() }}</span></td>
-            <td style="font-family:monospace">{{ $rec->clock_in_time ? \Carbon\Carbon::parse($rec->clock_in_time)->format('H:i') : '—' }}</td>
-            <td style="font-family:monospace;color:var(--slate-light)">{{ $rec->clock_out_time ? \Carbon\Carbon::parse($rec->clock_out_time)->format('H:i') : '—' }}</td>
-            <td style="font-size:12px;color:var(--slate-light)">
+        <tr role="row">
+            <td role="cell" data-label="Date" style="font-weight:600">{{ $rec->attendance_date->format('D d M') }}</td>
+            <td role="cell" data-label="Status"><span class="badge b-{{ $rec->status }}">{{ $rec->statusLabel() }}</span></td>
+            <td role="cell" data-label="Clock in" style="font-family:monospace">{{ $rec->clock_in_time ? \Carbon\Carbon::parse($rec->clock_in_time)->format('H:i') : '—' }}</td>
+            <td role="cell" data-label="Clock out" style="font-family:monospace;color:var(--slate-light)">{{ $rec->clock_out_time ? \Carbon\Carbon::parse($rec->clock_out_time)->format('H:i') : '—' }}</td>
+            <td role="cell" data-label="Duration" style="font-size:12px;color:var(--slate-light)">
                 @if($rec->clock_in_time && $rec->clock_out_time)
                     @php $diff = \Carbon\Carbon::parse($rec->clock_out_time)->diffInMinutes(\Carbon\Carbon::parse($rec->clock_in_time)) @endphp
                     {{ intdiv($diff,60) }}h {{ $diff%60 }}m
                 @else —
                 @endif
             </td>
-            <td style="font-size:11px;color:var(--slate-light)">
+            <td role="cell" data-label="Method" style="font-size:11px;color:var(--slate-light)">
                 {{ match($rec->clock_in_method) { 'qr'=>'📱 QR','proxy'=>'👥 Proxy','manual'=>'✏️ Manual','offline'=>'📡 Offline', default=>'—' } }}
                 @if($rec->geo_verified)<span style="color:var(--emerald)">📍</span>@endif
             </td>
         </tr>
         @empty
-        <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No attendance records for this month.</td></tr>
+        <tr role="row"><td role="cell" colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No attendance records for this month.</td></tr>
         @endforelse
         </tbody>
     </table></div>

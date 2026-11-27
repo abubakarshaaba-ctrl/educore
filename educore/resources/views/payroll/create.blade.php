@@ -17,6 +17,14 @@
 .info-box a{font-weight:700;color:var(--brand-navy)}
 .generate-actions{display:flex;gap:10px;flex-wrap:wrap}
 @media(max-width:640px){.form-row{grid-template-columns:1fr}.generate-body{padding:16px}.generate-actions .btn{flex:1;justify-content:center}}
+
+.generate-head {margin:0}
+.generate-card .form-group,.generate-card .form-control {min-width:0}
+.generate-card .form-control {max-width:100%;box-sizing:border-box}
+.generate-errors {margin-bottom:16px;padding:12px 16px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b}
+.generate-errors ul {margin:6px 0 0;padding-inline-start:20px}
+.generate-actions .btn {min-height:44px;justify-content:center}
+@media(max-width:640px) {.generate-card .form-row {grid-template-columns:minmax(0,1fr)}.generate-actions .btn {flex:1 1 100%}}
 </style>
 @endpush
 
@@ -28,10 +36,17 @@
         Payroll is calculated from each staff member's configured salary and deduction settings. Review <a href="{{ route('payroll.salary') }}">Salary Settings</a> before generating a new period.
     </div>
 
+    @if($errors->any())
+        <div class="generate-errors" role="alert">
+            <strong>Review the payroll period</strong>
+            <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
+    @endif
+
     <form method="POST" action="{{ route('payroll.generate') }}">
         @csrf
         <div class="generate-card">
-            <div class="generate-head">New Payroll Period</div>
+            <h1 class="generate-head">New payroll period</h1>
             <div class="generate-body">
                 <div class="form-group">
                     <label for="payroll-title" class="form-label">Payroll Title *</label>
@@ -40,11 +55,11 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label for="period-start" class="form-label">Period Start *</label>
-                        <input id="period-start" type="date" name="period_start" class="form-control" required value="{{ old('period_start', date('Y-m-01')) }}">
+                        <input id="period-start" type="date" name="period_start" class="form-control" required value="{{ old('period_start', now()->startOfMonth()->toDateString()) }}">
                     </div>
                     <div class="form-group">
                         <label for="period-end" class="form-label">Period End *</label>
-                        <input id="period-end" type="date" name="period_end" class="form-control" required value="{{ old('period_end', date('Y-m-t')) }}">
+                        <input id="period-end" type="date" name="period_end" class="form-control" required value="{{ old('period_end', now()->endOfMonth()->toDateString()) }}">
                     </div>
                 </div>
             </div>

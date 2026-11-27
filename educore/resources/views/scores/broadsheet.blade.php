@@ -20,13 +20,14 @@
 .context-bar{background:white;border:1px solid var(--border);border-radius:10px;padding:12px 20px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .context-bar h2{font-size:14px;font-weight:700;color:var(--midnight)}
 .context-bar p{font-size:12px;color:var(--slate);margin-top:2px}
-.sheet-outer{overflow-x:auto;border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.05)}
-table{width:100%;border-collapse:collapse;white-space:nowrap;background:white}
-thead th{background:var(--midnight);color:#D79A21!important;padding:9px 12px;font-size:11px;font-weight:700;text-align:center;border-right:1px solid rgba(255,255,255,0.1)}
-thead th.left{text-align:left}
+.sheet-outer{overflow-x:auto;border:1px solid var(--border);border-radius:6px}
+.sheet-outer:focus-visible{outline:2px solid var(--indigo);outline-offset:2px}
+table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;background:white}
+thead th{background:#f2f5f9;color:var(--brand-navy);padding:9px 12px;font-size:11px;font-weight:700;text-align:center;border-right:1px solid var(--border)}
+thead th.left{text-align:left;min-width:160px;position:sticky;left:0;z-index:2}
 tbody td{padding:8px 10px;border-bottom:1px solid var(--border);border-right:1px solid #F1F5F9;font-size:12px;text-align:center;color:var(--midnight)}
 tbody td.student-cell{text-align:left;padding-left:12px;min-width:160px;background:#FAFBFF;position:sticky;left:0;z-index:1;border-right:2px solid var(--border)}
-tbody tr:hover td{background:#FAFBFF}
+tbody tr:hover td:not(.avg-high,.avg-mid,.avg-low,.pos-col){background:#FAFBFF}
 tbody tr:hover td.student-cell{background:#EFF6FF}
 .student-name{font-weight:600;color:var(--midnight)}
 .student-adm{font-size:10px;color:var(--slate-light)}
@@ -42,17 +43,25 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
 .empty-state h3{font-size:15px;font-weight:600;color:var(--slate);margin-bottom:6px}
 .num-col{min-width:36px}
 /* Subject header alternating colour */
-.sh-even{background:#1a3a5c}
-.sh-odd{background:var(--midnight)}
+.sh-even{background:#e9eff7}
+.sh-odd{background:#f2f5f9}
+.sheet-scroll-hint{display:none}
+@media(max-width:720px){
+    .sheet-scroll-hint{display:block;color:var(--slate);font-size:12px;margin-bottom:8px}
+    .filter-card{padding:12px;gap:10px}
+    .filter-group{flex:1 1 145px;min-width:0}
+    .filter-control{width:100%;min-width:0}
+    thead th.left,tbody td.student-cell{min-width:116px;max-width:116px;white-space:normal;overflow-wrap:anywhere}
+}
 @media print{
     @page{size:A4 landscape;margin:12mm}
-    .page-tabs,.filter-card,.btn-primary,.btn-ghost,.context-bar .btn{display:none!important}
+    .page-tabs,.filter-card,.btn-primary,.btn-ghost,.context-bar .btn,.sheet-scroll-hint{display:none!important}
     .sheet-outer{border:none;box-shadow:none;overflow:visible}
     body{font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     table{width:100%;table-layout:auto}
     thead th{font-size:8pt;padding:6pt 5pt;background:#071E45!important;color:#D79A21!important;-webkit-print-color-adjust:exact}
     tbody td{font-size:9pt;padding:5pt 5pt}
-    tbody td.student-cell{position:static;font-size:9pt}
+    thead th.left,tbody td.student-cell{position:static;min-width:0;max-width:none;font-size:9pt}
     .grade-pass{color:#047857!important}
     .grade-fail{color:#B91C1C!important}
     .pos-col{color:#D79A21!important}
@@ -79,8 +88,8 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
 <form method="GET">
     <div class="filter-card">
         <div class="filter-group">
-            <span class="filter-label">Class</span>
-            <select name="class_arm_id" class="filter-control" required>
+            <label class="filter-label" for="broadsheet-class">Class</label>
+            <select id="broadsheet-class" name="class_arm_id" class="filter-control" required>
                 <option value="">Select class</option>
                 @foreach($classArms as $arm)
                 <option value="{{ $arm->id }}" {{ request('class_arm_id') == $arm->id ? 'selected' : '' }}>
@@ -90,8 +99,8 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
             </select>
         </div>
         <div class="filter-group">
-            <span class="filter-label">Term</span>
-            <select name="term_id" class="filter-control" required>
+            <label class="filter-label" for="broadsheet-term">Term</label>
+            <select id="broadsheet-term" name="term_id" class="filter-control" required>
                 <option value="">Select term</option>
                 @foreach($terms as $termOpt)
                 <option value="{{ $termOpt->id }}" {{ request('term_id') ? (request('term_id') == $termOpt->id ? 'selected' : '') : ($termOpt->is_current ? 'selected' : '') }}>
@@ -138,12 +147,13 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
         </div>
     </div>
     @endif
-    <div class="sheet-outer">
-        <div class="tbl"><table>
+    <p class="sheet-scroll-hint">Scroll sideways to see all subjects and totals.</p>
+    <div class="sheet-outer responsive-table" tabindex="0" role="region" aria-label="Termly broadsheet table">
+        <table>
             <thead>
                 <tr>
                     {{-- Student column --}}
-                    <th class="left" style="min-width:180px;position:sticky;left:0;z-index:2">#&nbsp; Student</th>
+                    <th class="left" scope="col">#&nbsp; Student</th>
                     {{-- One column per subject (total only) --}}
                     @foreach($subjects as $i => $subject)
                     <th class="{{ $i % 2 === 0 ? 'sh-even':'sh-odd' }}" style="min-width:72px" title="{{ $subject->name }}">
@@ -207,7 +217,7 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
                 </tr>
                 @endif
             </tbody>
-        </table></div>
+        </table>
     </div>
     @endif
 @else

@@ -65,6 +65,13 @@
 @endpush
 
 @section('content')
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 {{-- NOTE: This file is notifications/compose.blade.php --}}
 {{-- Route notifications.index points here --}}
 
@@ -87,18 +94,18 @@
     <div class="card">
         <div class="card-header"><span class="card-title">Compose Message</span></div>
         <div class="card-body">
-            <form method="POST" action="{{ route('notifications.send') }}">
+            <form method="POST" action="{{ route('notifications.send') }}" onsubmit="return confirm('Send this notification to the selected audience?')">
                 @csrf
 
                 <div class="form-group">
                     <label class="form-label">Channel <span>*</span></label>
                     <div class="channel-toggle">
                         <div class="channel-option">
-                            <input type="radio" name="channel" id="ch_sms" value="sms" class="channel-radio" checked>
+                            <input type="radio" name="channel" id="ch_sms" value="sms" class="channel-radio" @checked(old('channel', 'sms') === 'sms')>
                             <label for="ch_sms" class="channel-label">📱 SMS</label>
                         </div>
                         <div class="channel-option">
-                            <input type="radio" name="channel" id="ch_email" value="email" class="channel-radio">
+                            <input type="radio" name="channel" id="ch_email" value="email" class="channel-radio" @checked(old('channel') === 'email')>
                             <label for="ch_email" class="channel-label">✉️ Email</label>
                         </div>
                     </div>
@@ -113,15 +120,15 @@
                     <label class="form-label">Send To <span>*</span></label>
                     <div class="recipient-type">
                         <div class="recipient-option">
-                            <input type="radio" name="recipient_type" id="rt_all" value="all" class="recipient-radio" checked>
+                            <input type="radio" name="recipient_type" id="rt_all" value="all" class="recipient-radio" @checked(old('recipient_type', 'all') === 'all')>
                             <label for="rt_all" class="recipient-label">All Parents</label>
                         </div>
                         <div class="recipient-option">
-                            <input type="radio" name="recipient_type" id="rt_class" value="class" class="recipient-radio">
+                            <input type="radio" name="recipient_type" id="rt_class" value="class" class="recipient-radio" @checked(old('recipient_type') === 'class')>
                             <label for="rt_class" class="recipient-label">By Class</label>
                         </div>
                         <div class="recipient-option">
-                            <input type="radio" name="recipient_type" id="rt_individual" value="individual" class="recipient-radio">
+                            <input type="radio" name="recipient_type" id="rt_individual" value="individual" class="recipient-radio" @checked(old('recipient_type') === 'individual')>
                             <label for="rt_individual" class="recipient-label">Individual</label>
                         </div>
                     </div>
@@ -132,15 +139,19 @@
                     <select name="class_arm_id" class="form-control">
                         <option value="">Select class</option>
                         @foreach($classArms as $arm)
-                            <option value="{{ $arm->id }}">{{ $arm->classLevel->name }} {{ $arm->name }}</option>
+                            <option value="{{ $arm->id }}" @selected((string) old('class_arm_id') === (string) $arm->id)>{{ $arm->classLevel->name }} {{ $arm->name }}</option>
                         @endforeach
                     </select>
                 </div>
 
                 <div class="form-group conditional-field" id="student-field">
                     <label class="form-label">Student Admission No.</label>
-                    <input type="text" name="student_search" class="form-control" placeholder="Search by admission number...">
-                    <input type="hidden" name="student_id">
+                    <select name="student_id" id="notification-student" class="form-control" aria-label="Student">
+                        <option value="">Select a student</option>
+                        @foreach($students as $student)
+                            <option value="{{ $student->id }}" @selected((string) old('student_id') === (string) $student->id)>{{ $student->full_name }} ({{ $student->admission_number }})</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="form-group">
@@ -195,17 +206,24 @@
 
 @push('scripts')
 <script>
-document.querySelectorAll('[name="recipient_type"]').forEach(radio => {
-    radio.addEventListener('change', () => {
-        document.getElementById('class-field').classList.toggle('show', radio.value === 'class' && radio.checked);
-        document.getElementById('student-field').classList.toggle('show', radio.value === 'individual' && radio.checked);
-    });
+function updateNotificationFields() {
+    const form = document.querySelector('[name="recipient_type"]')?.form;
+    if (!form) return;
+    const audience = form.elements.recipient_type.value;
+    const fields = { class: 'class-field', individual: 'student-field' };
+    for (const [type, id] of Object.entries(fields)) {
+        const field = document.getElementById(id);
+        const select = field.querySelector('select');
+        field.classList.toggle('show', audience === type);
+        select.disabled = audience !== type;
+        select.required = audience === type;
+    }
+    document.getElementById('email-subject-field').classList.toggle('show', form.elements.channel.value === 'email');
+}
+document.querySelectorAll('[name="recipient_type"], [name="channel"]').forEach(radio => {
+    radio.addEventListener('change', updateNotificationFields);
 });
-document.querySelectorAll('[name="channel"]').forEach(radio => {
-    radio.addEventListener('change', () => {
-        document.getElementById('email-subject-field').classList.toggle('show', radio.value === 'email' && radio.checked);
-    });
-});
+updateNotificationFields();
 function updateCharCount(textarea) {
     const len = textarea.value.length;
     const units = Math.ceil(len / 160) || 0;
@@ -213,4 +231,5 @@ function updateCharCount(textarea) {
 }
 </script>
 @endpush
+</div>
 @endsection

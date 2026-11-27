@@ -19,6 +19,13 @@ tbody td{padding:6px 10px}
 .alert-s{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--emerald);margin-bottom:14px}
 .alert-w{background:#FFFBEB;border:1px solid #FCD34D;border-radius:8px;padding:14px 16px;font-size:13px;color:#92400E;margin-bottom:16px;line-height:1.6}
 .alert-e{background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;padding:12px 16px;font-size:13px;color:#991B1B;margin-bottom:14px}
+
+.tax-band-table .fc {width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:900px) {
+    .page-content .tax-band-table td:first-child {grid-column:auto}
+    .tax-band-table td:first-child::before {display:block;content:attr(data-label);margin-bottom:4px;color:#475569;font-size:11px;font-weight:700}
+    .tax-band-table .btn {min-height:40px}
+}
 </style>
 @endpush
 @section('content')
@@ -40,15 +47,15 @@ tbody td{padding:6px 10px}
     <div class="cb">
         <form method="POST" action="{{ route('payroll.tax-bands.save') }}">
             @csrf
-            <div class="tbl"><table id="bandsTable">
-                <thead><tr><th style="width:30%">From (₦/year)</th><th style="width:30%">To (₦/year, blank = no limit)</th><th style="width:20%">Rate (%)</th><th></th></tr></thead>
-                <tbody id="bandsBody">
+            <div class="tbl"><table id="bandsTable" class="finance-responsive-table tax-band-table" role="table">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" style="width:30%">From (₦/year)</th><th scope="col" role="columnheader" style="width:30%">To (₦/year, blank = no limit)</th><th scope="col" role="columnheader" style="width:20%">Rate (%)</th><th scope="col" role="columnheader">Action</th></tr></thead>
+                <tbody role="rowgroup" id="bandsBody">
                     @foreach($bands as $i => $b)
-                    <tr>
-                        <td><input type="number" name="bands[{{ $i }}][lower_bound]" class="fc" value="{{ $b->lower_bound }}" step="0.01" min="0" required></td>
-                        <td><input type="number" name="bands[{{ $i }}][upper_bound]" class="fc" value="{{ $b->upper_bound }}" step="0.01" min="0" placeholder="No limit"></td>
-                        <td><input type="number" name="bands[{{ $i }}][rate_percent]" class="fc" value="{{ $b->rate_percent }}" step="0.01" min="0" max="100" required></td>
-                        <td><button type="button" class="btn btn-del" onclick="this.closest('tr').remove()">Remove</button></td>
+                    <tr role="row">
+                        <td role="cell" data-label="From (₦/year)"><input aria-label="From (₦/year)" type="number" name="bands[{{ $i }}][lower_bound]" class="fc" value="{{ $b->lower_bound }}" step="0.01" min="0" required></td>
+                        <td role="cell" data-label="To (₦/year)"><input aria-label="To (₦/year)" type="number" name="bands[{{ $i }}][upper_bound]" class="fc" value="{{ $b->upper_bound }}" step="0.01" min="0" placeholder="No limit"></td>
+                        <td role="cell" data-label="Rate (%)"><input aria-label="Rate (%)" type="number" name="bands[{{ $i }}][rate_percent]" class="fc" value="{{ $b->rate_percent }}" step="0.01" min="0" max="100" required></td>
+                        <td role="cell" data-label="Action"><button type="button" class="btn btn-del" onclick="this.closest('tr').remove()">Remove</button></td>
                     </tr>
                     @endforeach
                 </tbody>
@@ -67,11 +74,12 @@ document.getElementById('addBandBtn').addEventListener('click', function () {
     const body = document.getElementById('bandsBody');
     const i = bandIndex++;
     const tr = document.createElement('tr');
+    tr.setAttribute('role', 'row');
     tr.innerHTML = `
-        <td><input type="number" name="bands[${i}][lower_bound]" class="fc" step="0.01" min="0" required></td>
-        <td><input type="number" name="bands[${i}][upper_bound]" class="fc" step="0.01" min="0" placeholder="No limit"></td>
-        <td><input type="number" name="bands[${i}][rate_percent]" class="fc" step="0.01" min="0" max="100" required></td>
-        <td><button type="button" class="btn btn-del" onclick="this.closest('tr').remove()">Remove</button></td>
+        <td role="cell" data-label="From (₦/year)"><input aria-label="From (₦/year)" type="number" name="bands[${i}][lower_bound]" class="fc" step="0.01" min="0" required></td>
+        <td role="cell" data-label="To (₦/year)"><input aria-label="To (₦/year)" type="number" name="bands[${i}][upper_bound]" class="fc" step="0.01" min="0" placeholder="No limit"></td>
+        <td role="cell" data-label="Rate (%)"><input aria-label="Rate (%)" type="number" name="bands[${i}][rate_percent]" class="fc" step="0.01" min="0" max="100" required></td>
+        <td role="cell" data-label="Action"><button type="button" class="btn btn-del" onclick="this.closest('tr').remove()">Remove</button></td>
     `;
     body.appendChild(tr);
 });

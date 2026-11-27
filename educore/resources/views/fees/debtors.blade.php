@@ -69,18 +69,18 @@
         <a class="btn btn-outline" href="{{ route('fees.debtors.pdf', array_filter($filters)) }}">Download filtered PDF</a>
     </div>
     <div class="table-wrap">
-        <table class="debtor-table">
-            <thead><tr><th>Student</th><th>Admission no.</th><th>Status</th><th class="amount">Billed</th><th class="amount">Paid</th><th class="amount">Balance due</th></tr></thead>
-            <tbody>
+        <table class="debtor-table finance-responsive-table" role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" >Student</th><th scope="col" role="columnheader" >Admission no.</th><th scope="col" role="columnheader" >Status</th><th class="amount" scope="col" role="columnheader" data-numeric>Billed</th><th class="amount" scope="col" role="columnheader" data-numeric>Paid</th><th class="amount" scope="col" role="columnheader" data-numeric>Balance due</th></tr></thead>
+            <tbody role="rowgroup">
             @forelse($rows as $row)
-                <tr>
-                    <td>{{ trim($row->last_name.' '.$row->first_name.' '.$row->middle_name) }}</td><td>{{ $row->admission_number ?: '—' }}</td>
-                    <td>{{ $row->paid > 0 ? 'Partially paid' : 'Unpaid' }}</td>
-                    <td class="amount">₦{{ number_format($row->billed, 2) }}</td><td class="amount">₦{{ number_format($row->paid, 2) }}</td>
-                    <td class="amount balance">₦{{ number_format($row->balance, 2) }}</td>
+                <tr role="row">
+                    <td role="cell" data-label="Student">{{ trim($row->last_name.' '.$row->first_name.' '.$row->middle_name) }}</td><td role="cell" data-label="Admission no.">{{ $row->admission_number ?: '—' }}</td>
+                    <td role="cell" data-label="Status">{{ $row->paid > 0 ? 'Partially paid' : 'Unpaid' }}</td>
+                    <td class="amount" role="cell" data-label="Billed" data-numeric>₦{{ number_format($row->billed, 2) }}</td><td class="amount" role="cell" data-label="Paid" data-numeric>₦{{ number_format($row->paid, 2) }}</td>
+                    <td class="amount balance" role="cell" data-label="Balance due" data-numeric>₦{{ number_format($row->balance, 2) }}</td>
                 </tr>
             @empty
-                <tr><td colspan="6">No outstanding balances match these filters.</td></tr>
+                <tr role="row"><td colspan="6" role="cell">No outstanding balances match these filters.</td></tr>
             @endforelse
             </tbody>
         </table>

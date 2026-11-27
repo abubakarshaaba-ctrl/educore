@@ -36,6 +36,13 @@
     .key,.val{width:100%;max-width:100%;flex:none;text-align:left}
     .card-body{padding:12px}
 }
+
+.archive-person {margin:0 0 6px;font:700 clamp(23px,4vw,34px)/1.15 Georgia,serif;color:var(--midnight);overflow-wrap:anywhere}
+.archive-section {margin:0}
+.archive-state {display:inline-block;margin-inline-start:6px;padding:3px 8px;border-radius:12px;background:#e8eef8;color:#244477;font-size:12px;font-weight:700}
+.archive-state.state-terminated {background:#fee2e2;color:#991b1b}
+.archive-state.state-resigned {background:#fef3c7;color:#854d0e}
+.timeline-item {overflow-wrap:anywhere}
 </style>
 @endpush
 
@@ -45,8 +52,8 @@
         <div style="font-size:13px;color:var(--slate);margin-bottom:4px;overflow-wrap:anywhere">
             <a href="{{ route('staff.archive.index') }}" style="color:var(--indigo);text-decoration:none">Staff Archive</a> / {{ $staff->name }}
         </div>
-        <h1 style="font-size:20px;font-weight:800;color:var(--midnight)">{{ $staff->name }}</h1>
-        <div style="font-size:13px;color:var(--slate);overflow-wrap:anywhere">{{ $staff->roleLabel() }} - {{ $staff->employmentStatusLabel() }}</div>
+        <h1 class="archive-person">{{ $staff->name }}</h1>
+        <div style="font-size:13px;color:var(--slate);overflow-wrap:anywhere">{{ $staff->roleLabel() }} <span class="archive-state state-{{ $staff->employment_status }}">{{ $staff->employmentStatusLabel() }}</span></div>
     </div>
     <div class="head-actions">
         @can('staff.reinstate')
@@ -61,7 +68,7 @@
 <div class="grid">
     <div>
         <div class="card">
-            <div class="card-header">Staff Details</div>
+            <h2 class="card-header archive-section">Staff Details</h2>
             <div class="card-body">
                 <div class="row"><span class="key">Staff ID</span><span class="val">{{ $staff->staff_id ?: '-' }}</span></div>
                 <div class="row"><span class="key">Email</span><span class="val">{{ $staff->email }}</span></div>
@@ -73,7 +80,7 @@
             </div>
         </div>
         <div class="card">
-            <div class="card-header">Historical Summary</div>
+            <h2 class="card-header archive-section">Historical Summary</h2>
             <div class="card-body">
                 <div class="row"><span class="key">Attendance Records</span><span class="val">{{ $attendanceCount }}</span></div>
                 <div class="row"><span class="key">Payslips</span><span class="val">{{ $payrollSummary->payslip_count ?? 0 }}</span></div>
@@ -83,16 +90,17 @@
     </div>
     <div>
         <div class="card">
-            <div class="card-header">Exit Reason</div>
+            <h2 class="card-header archive-section">Exit Reason</h2>
             <div class="card-body">{{ $staff->exit_reason ?: 'No exit reason recorded.' }}</div>
         </div>
         <div class="card">
-            <div class="card-header">Status History</div>
+            <h2 class="card-header archive-section">Status History</h2>
             <div class="card-body">
                 <div class="timeline">
                     @forelse($staff->staffStatusHistories->sortByDesc('created_at') as $history)
                     <div class="timeline-item">
-                        <strong>{{ $history->old_status ?: 'None' }} -> {{ $history->new_status }}</strong>
+                        <strong>{{ \App\Models\User::STAFF_STATUS_LABELS[$history->old_status] ?? ucfirst($history->old_status ?: 'None') }}
+                            <span aria-label="to">→</span> {{ \App\Models\User::STAFF_STATUS_LABELS[$history->new_status] ?? ucfirst($history->new_status) }}</strong>
                         <div style="font-size:12px;color:var(--slate);margin-top:4px">
                             Effective {{ optional($history->effective_date)->format('d M Y') }} by {{ optional($history->changedBy)->name ?? 'Unknown' }}
                         </div>
@@ -108,7 +116,7 @@
             </div>
         </div>
         <div class="card">
-            <div class="card-header">Work History</div>
+            <h2 class="card-header archive-section">Work History</h2>
             <div class="card-body">
                 <div class="timeline">
                     @forelse($staff->workHistories->sortByDesc('start_date') as $history)

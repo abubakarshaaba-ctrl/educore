@@ -94,18 +94,18 @@
         <div class="finance-card">
             <div class="finance-card-head"><span class="finance-card-title">Recent Generation Batches</span><a href="{{ route('fees.generate.batches') }}" class="btn-link-finance">View All</a></div>
             <div class="batch-table-wrap">
-                <table class="batch-table">
-                    <thead><tr><th scope="col">Term</th><th scope="col">Scope</th><th scope="col">Generated</th><th scope="col">Value</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-                    <tbody>
+                <table class="batch-table finance-responsive-table" role="table">
+                    <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" >Term</th><th scope="col" role="columnheader" >Scope</th><th scope="col" role="columnheader" data-numeric>Generated</th><th scope="col" role="columnheader" data-numeric>Value</th><th scope="col" role="columnheader" >By</th><th scope="col" role="columnheader" >Status</th><th scope="col" role="columnheader" >Action</th></tr></thead>
+                    <tbody role="rowgroup">
                     @foreach($batches->take(8) as $batch)
-                        <tr>
-                            <td><strong>{{ optional($batch->term)->name }}</strong><div class="form-help">{{ $batch->created_at->format('d M Y H:i') }}</div></td>
-                            <td>@if($batch->scope === 'class_level') {{ optional($batch->classLevel)->name }} @elseif($batch->scope === 'class_arm') {{ optional($batch->classArm)->name }} @else All Students @endif</td>
-                            <td><strong>{{ $batch->generated_count }}</strong> <span class="form-help">/ {{ $batch->total_students }}</span></td>
-                            <td><strong>₦{{ number_format($batch->total_value) }}</strong></td>
-                            <td>{{ optional($batch->generatedBy)->name }}</td>
-                            <td>@if($batch->status === 'completed')<span class="badge badge-green">Completed</span>@elseif($batch->status === 'partial')<span class="badge badge-amber">Partial</span>@else<span class="badge badge-red">Voided</span>@endif</td>
-                            <td>@if($batch->status === 'completed')<form method="POST" action="{{ route('fees.generate.batch.void', $batch) }}" onsubmit="return confirm('Void this batch? All unpaid invoices in it will be deleted.')">@csrf @method('DELETE')<button type="submit" class="btn-danger-soft">Void</button></form>@endif</td>
+                        <tr role="row">
+                            <td role="cell" data-label="Term"><strong>{{ optional($batch->term)->name }}</strong><div class="form-help">{{ $batch->created_at->format('d M Y H:i') }}</div></td>
+                            <td role="cell" data-label="Scope">@if($batch->scope === 'class_level') {{ optional($batch->classLevel)->name }} @elseif($batch->scope === 'class_arm') {{ optional($batch->classArm)->name }} @else All Students @endif</td>
+                            <td role="cell" data-label="Generated" data-numeric><strong>{{ $batch->generated_count }}</strong> <span class="form-help">/ {{ $batch->total_students }}</span></td>
+                            <td role="cell" data-label="Value" data-numeric><strong>₦{{ number_format($batch->total_value) }}</strong></td>
+                            <td role="cell" data-label="By">{{ optional($batch->generatedBy)->name }}</td>
+                            <td role="cell" data-label="Status">@if($batch->status === 'completed')<span class="badge badge-green">Completed</span>@elseif($batch->status === 'partial')<span class="badge badge-amber">Partial</span>@else<span class="badge badge-red">Voided</span>@endif</td>
+                            <td role="cell" data-label="Action">@if($batch->status === 'completed')<form method="POST" action="{{ route('fees.generate.batch.void', $batch) }}" onsubmit="return confirm('Void this batch? All unpaid invoices in it will be deleted.')">@csrf @method('DELETE')<button type="submit" class="btn-danger-soft">Void</button></form>@endif</td>
                         </tr>
                     @endforeach
                     </tbody>

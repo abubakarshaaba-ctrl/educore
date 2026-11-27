@@ -15,6 +15,7 @@ use App\Models\Term;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class FeeController extends Controller
 {
@@ -96,7 +97,7 @@ class FeeController extends Controller
         ]);
 
         // Prevent duplicate
-        $exists = FeeStructure::where($validated)->exists();
+        $exists = FeeStructure::where(collect($validated)->except('amount')->all())->exists();
         if ($exists) {
             return back()->withErrors(['amount' => 'A fee structure for this category, class and term already exists.']);
         }
@@ -113,7 +114,8 @@ class FeeController extends Controller
     public function invoices(Request $request)
     {
         $query = Invoice::with(['student', 'term'])
-                        ->latest();
+                        ->latest()
+                        ->orderByDesc('id');
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -123,13 +125,24 @@ class FeeController extends Controller
             $query->where('term_id', $request->term_id);
         }
 
-        if ($request->filled('search')) {
-            $s = $request->search;
-            $query->whereHas('student', fn($q) =>
-                $q->where('first_name', 'like', "%$s%")
-                  ->orWhere('last_name', 'like', "%$s%")
-                  ->orWhere('admission_number', 'like', "%$s%")
-            );
+        $search = $request->input('search');
+        if (is_string($search) && trim($search) !== '') {
+            $search = trim($search);
+            $nameParts = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY);
+
+            $query->where(function ($matches) use ($search, $nameParts) {
+                $matches->where('invoice_number', 'like', "%{$search}%")
+                    ->orWhereHas('student', function ($student) use ($search, $nameParts) {
+                        $student->where('admission_number', 'like', "%{$search}%")
+                            ->orWhere(function ($names) use ($nameParts) {
+                                foreach ($nameParts as $part) {
+                                    $names->where(fn ($name) => $name
+                                        ->where('first_name', 'like', "%{$part}%")
+                                        ->orWhere('last_name', 'like', "%{$part}%"));
+                                }
+                            });
+                    });
+            });
         }
 
         $invoices = $query->paginate(20)->withQueryString();
@@ -279,18 +292,23 @@ class FeeController extends Controller
     public function recordPayment(Request $request, Invoice $invoice)
     {
         $validated = $request->validate([
-            'amount_paid'   => ['required', 'numeric', 'min:1', 'max:' . $invoice->balance],
+            'amount_paid'   => ['required', 'numeric', 'min:0.01', 'decimal:0,2'],
             'paid_by_name'  => ['required', 'string', 'max:150'],
             'paid_by_phone' => ['nullable', 'string', 'max:20'],
             'gateway'       => ['required', 'in:cash,paystack,monnify,bank_transfer'],
         ]);
 
         DB::transaction(function () use ($validated, $invoice) {
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ((float) $validated['amount_paid'] > round($invoice->balance, 2)) {
+                throw ValidationException::withMessages(['amount_paid' => 'The payment exceeds the current invoice balance.']);
+            }
+
             // Record transaction
             PaymentTransaction::create([
                 'invoice_id'      => $invoice->id,
                 'student_id'      => $invoice->student_id,
-                'gateway_reference' => 'MAN-' . strtoupper(uniqid()),
+                'gateway_reference' => 'MAN-' . \Illuminate\Support\Str::uuid(),
                 'gateway'         => $validated['gateway'],
                 'amount_paid'     => $validated['amount_paid'],
                 'currency'        => 'NGN',
@@ -301,15 +319,15 @@ class FeeController extends Controller
             ]);
 
             // Update invoice
-            $newAmountPaid = $invoice->amount_paid + $validated['amount_paid'];
+            $newAmountPaid = round($invoice->amount_paid + (float) $validated['amount_paid'], 2);
             $newStatus     = $newAmountPaid >= $invoice->total_amount ? 'paid' : 'partially_paid';
 
-            $invoice->update([
-                'amount_paid' => $newAmountPaid,
-                'status'      => $newStatus,
-            ]);
+            $invoice->allocatePaymentToInstallments((float) $validated['amount_paid'], now());
+            $invoice->amount_paid = $newAmountPaid;
+            $invoice->status = $newStatus;
+            $invoice->save();
         });
 
-        return back()->with('success', 'Payment of ₦' . number_format($validated['amount_paid']) . ' recorded successfully.');
+        return back()->with('success', 'Payment of ₦' . number_format($validated['amount_paid'], 2) . ' recorded successfully.');
     }
 }

@@ -87,6 +87,10 @@
         .section-header > button,.section-header > a { width:100%;text-align:center;justify-content:center; }
         .empty-state { padding:24px 12px; }
     }
+    .guardian-menu {flex-shrink:0;max-width:100%}
+    .guardian-menu > summary {width:fit-content;min-height:40px;padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--indigo);font-size:12px;font-weight:700;cursor:pointer}
+    .guardian-menu-items {display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+    .guardian-menu-items a,.guardian-menu-items button {display:inline-flex;align-items:center;min-height:40px}
 </style>
 @endpush
 
@@ -161,15 +165,18 @@
                         <div class="guardian-meta">{{ ucfirst($guardian->relationship) }} @if($guardian->phone) · {{ $guardian->phone }} @endif @if($guardian->email) · {{ $guardian->email }} @endif @if($guardian->occupation) · {{ $guardian->occupation }} @endif</div>
                         @if($guardian->address)<div class="guardian-meta" style="margin-top:3px">{{ $guardian->address }}</div>@endif
                     </div>
-                    <div style="display:flex;gap:6px;flex-shrink:0;margin-left:10px">
-                        <a href="{{ route('guardians.edit', $guardian) }}" style="background:#F1F5F9;color:#475569;border:1px solid #E2E8F0;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;text-decoration:none">Edit</a>
-                        @if(!$guardian->pivot->is_primary_contact)
-                        <form method="POST" action="{{ route('guardians.set-primary', [$student, $guardian]) }}" style="display:inline">@csrf<button type="submit" style="background:#F0FDF4;color:#166534;border:1px solid #A7F3D0;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">Set Primary</button></form>
-                        @endif
-                        @if($student->guardians->count() > 1)
-                        <form method="POST" action="{{ route('guardians.detach', [$student, $guardian]) }}" onsubmit="return confirm('Remove {{ $guardian->full_name }} from this student?')" style="display:inline">@csrf @method('DELETE')<button type="submit" style="background:#FEF2F2;color:var(--crimson);border:1px solid #FECACA;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">Remove</button></form>
-                        @endif
-                    </div>
+                    <details class="guardian-menu">
+                        <summary>Actions</summary>
+                        <div class="guardian-menu-items">
+                            <a href="{{ route('guardians.edit', $guardian) }}" style="background:#F1F5F9;color:#475569;border:1px solid #E2E8F0;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;text-decoration:none">Edit</a>
+                            @if(!$guardian->pivot->is_primary_contact)
+                            <form method="POST" action="{{ route('guardians.set-primary', [$student, $guardian]) }}" style="display:inline">@csrf<button type="submit" style="background:#F0FDF4;color:#166534;border:1px solid #A7F3D0;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">Set as primary</button></form>
+                            @endif
+                            @if($student->guardians->count() > 1)
+                            <form method="POST" action="{{ route('guardians.detach', [$student, $guardian]) }}" onsubmit="return confirm('Remove this guardian from the student?')" style="display:inline">@csrf @method('DELETE')<button type="submit" style="background:#FEF2F2;color:var(--crimson);border:1px solid #FECACA;border-radius:6px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit">Remove</button></form>
+                            @endif
+                        </div>
+                    </details>
                 </div>
                 @empty
                 <div class="empty-state">No guardian records found.</div>

@@ -28,10 +28,20 @@ tbody tr:last-child td{border-bottom:none}
 .alert-s{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:var(--emerald);margin-bottom:14px}
 @media(max-width:1024px){.sg{grid-template-columns:repeat(2,1fr)}.page-grid{grid-template-columns:1fr}}
 @media(max-width:520px){.sg{grid-template-columns:1fr}.kc,.sc{min-width:0}}
+
+.expense-errors {margin-bottom:14px;padding:10px 14px;border:1px solid #fecaca;border-radius:8px;background:#fef2f2;color:#991b1b}
+.expense-errors ul {margin:0;padding-inline-start:20px}
+.page-grid > * {min-width:0}
+.page-grid .fc {box-sizing:border-box;min-width:0;max-width:100%}
+@media(max-width:900px) {.expense-register td[data-label="Title"] {grid-column:1/-1;order:-1}.expense-register td[data-label="Date"] {grid-column:auto}}
+@media(max-width:520px) {.page-grid {grid-template-columns:minmax(0,1fr)}.page-grid form .btn-p {width:100%;justify-content:center;min-height:44px}}
 </style>
 @endpush
 @section('content')
-@if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
+@if($errors->any())
+    <div class="expense-errors" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+@endif
+@if(session('success'))<div class="alert-s" role="status">{{ session('success') }}</div>@endif
 <div class="sg">
     <div class="sc"><div class="sv" style="color:var(--indigo)">₦{{ number_format($grandTotal) }}</div><div class="sl">Total Expenses</div></div>
     @foreach(array_slice($categories,0,3) as $cat)
@@ -42,16 +52,16 @@ tbody tr:last-child td{border-bottom:none}
   <div>
     <div class="card">
       <div class="ch">Expense Records</div>
-      <div class="tbl"><table>
-        <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th></th></tr></thead>
-        <tbody>
+      <div class="tbl"><table class="finance-responsive-table expense-register" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Date</th><th scope="col" role="columnheader">Title</th><th scope="col" role="columnheader">Category</th><th scope="col" role="columnheader" data-numeric>Amount</th><th scope="col" role="columnheader">Action</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($expenses as $exp)
-        <tr>
-            <td style="font-size:11px">{{ \Carbon\Carbon::parse($exp->expense_date)->format('d M Y') }}</td>
-            <td><strong>{{ $exp->title }}</strong><br><span style="font-size:11px;color:var(--slate-light)">{{ $exp->description }}</span></td>
-            <td><span class="cat-badge">{{ ucfirst($exp->category) }}</span></td>
-            <td><strong style="color:var(--crimson)">₦{{ number_format($exp->amount) }}</strong></td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Date" style="font-size:11px">{{ \Carbon\Carbon::parse($exp->expense_date)->format('d M Y') }}</td>
+            <td role="cell" data-label="Title"><strong>{{ $exp->title }}</strong><br><span style="font-size:11px;color:var(--slate-light)">{{ $exp->description }}</span></td>
+            <td role="cell" data-label="Category"><span class="cat-badge">{{ ucfirst($exp->category) }}</span></td>
+            <td role="cell" data-label="Amount" data-numeric><strong style="color:var(--crimson)">₦{{ number_format($exp->amount, 2) }}</strong></td>
+            <td role="cell" data-label="Action">
                 <form method="POST" action="{{ route('expenses.destroy',$exp) }}" style="display:inline">
                     @csrf @method('DELETE')
                     <button type="submit" class="btn btn-r btn-sm" onclick="return confirm('Delete this expense?')">Delete</button>
@@ -59,7 +69,7 @@ tbody tr:last-child td{border-bottom:none}
             </td>
         </tr>
         @empty
-        <tr><td colspan="5" style="text-align:center;padding:30px;color:var(--slate-light)">No expenses recorded yet</td></tr>
+        <tr role="row"><td role="cell" colspan="5" style="text-align:center;padding:30px;color:var(--slate-light)">No expenses recorded yet</td></tr>
         @endforelse
         </tbody>
       </table></div>
@@ -72,22 +82,22 @@ tbody tr:last-child td{border-bottom:none}
       <div class="cb">
         <form method="POST" action="{{ route('expenses.store') }}">
           @csrf
-          <div class="fg"><label class="fl">Title *</label><input type="text" name="title" class="fc" required placeholder="e.g. Generator fuel"></div>
-          <div class="fg"><label class="fl">Category *</label>
-            <select name="category" class="fc" required>
-                @foreach($categories as $cat)<option value="{{ $cat }}">{{ ucfirst($cat) }}</option>@endforeach
+          <div class="fg"><label class="fl" for="expense-title">Title *</label><input type="text" name="title" id="expense-title" class="fc" required placeholder="e.g. Generator fuel" value="{{ old('title') }}"></div>
+          <div class="fg"><label class="fl" for="expense-category">Category *</label>
+            <select name="category" id="expense-category" class="fc" required>
+                @foreach($categories as $cat)<option value="{{ $cat }}" @selected(old('category') === $cat)>{{ ucfirst($cat) }}</option>@endforeach
             </select>
           </div>
-          <div class="fg"><label class="fl">Amount (₦) *</label><input type="number" name="amount" class="fc" step="0.01" min="0" required></div>
-          <div class="fg"><label class="fl">Date *</label><input type="date" name="expense_date" class="fc" value="{{ date('Y-m-d') }}" required></div>
-          <div class="fg"><label class="fl">Payment Method</label>
-            <select name="payment_method" class="fc">
-                <option value="cash">Cash</option>
-                <option value="bank_transfer">Bank Transfer</option>
-                <option value="cheque">Cheque</option>
+          <div class="fg"><label class="fl" for="expense-amount">Amount (₦) *</label><input type="number" name="amount" id="expense-amount" class="fc" step="0.01" min="1" required value="{{ old('amount') }}"></div>
+          <div class="fg"><label class="fl" for="expense-expense_date">Date *</label><input type="date" name="expense_date" id="expense-expense_date" class="fc" value="{{ old('expense_date', now()->toDateString()) }}" required></div>
+          <div class="fg"><label class="fl" for="expense-payment_method">Payment Method</label>
+            <select name="payment_method" id="expense-payment_method" class="fc">
+                <option value="cash" @selected(old('payment_method') === 'cash')>Cash</option>
+                <option value="bank_transfer" @selected(old('payment_method') === 'bank_transfer')>Bank Transfer</option>
+                <option value="cheque" @selected(old('payment_method') === 'cheque')>Cheque</option>
             </select>
           </div>
-          <div class="fg"><label class="fl">Description</label><textarea name="description" class="fc" rows="2" placeholder="Optional details"></textarea></div>
+          <div class="fg"><label class="fl" for="expense-description">Description</label><textarea name="description" id="expense-description" class="fc" rows="2" placeholder="Optional details">{{ old('description') }}</textarea></div>
           <button type="submit" class="btn btn-p">Record Expense</button>
         </form>
       </div>

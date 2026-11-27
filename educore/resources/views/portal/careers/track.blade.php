@@ -64,6 +64,12 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
     .card{padding:18px 14px}
     .msg{max-width:96%}
 }
+
+.recruitment-feedback {margin:0 0 14px;padding:12px 14px;border:1px solid #a7f3d0;border-radius:8px;background:#ecfdf5;color:#065f46;overflow-wrap:anywhere}
+.recruitment-feedback.is-error {border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.recruitment-feedback ul {margin:6px 0 0;padding-inline-start:20px}
+
+.fc {box-sizing:border-box;max-width:100%} form label {display:block;font-weight:700;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -78,12 +84,18 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
         </div>
         <span class="topnav-name">{{ $tenant->name }}</span>
     </a>
-    <div><a href="{{ route('careers.landing', $tenant->slug) }}" class="nav-link">← All Openings</a></div>
+    <div><a href="{{ url('careers') }}" class="nav-link">← All Openings</a></div>
 </nav>
 
 <div class="wrap">
+    @if($errors->any())
+    <div class="recruitment-feedback is-error" role="alert">
+        <strong>Review the following fields</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
     @if(session('success'))
-        <div class="alert alert-success">✓ {{ session('success') }}</div>
+        <div class="alert alert-success" role="status">✓ {{ session('success') }}</div>
     @endif
 
     <div class="card">
@@ -107,7 +119,8 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
 
         <form method="POST" action="{{ url()->current() . '/reply' }}">
             @csrf
-            <textarea name="body" class="fc" rows="3" placeholder="Write a message to {{ $tenant->name }}..." required></textarea>
+            <label for="career-reply">Message the school</label>
+            <textarea id="career-reply" name="body" class="fc" rows="3" placeholder="Write a message to {{ $tenant->name }}..." required maxlength="2000">{{ old('body') }}</textarea>
             <button type="submit" class="btn-submit">Send Message</button>
         </form>
     </div>

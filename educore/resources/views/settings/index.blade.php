@@ -19,7 +19,7 @@
     $_scheme = config('tenancy.scheme','https');
     $_baseDomain = config('tenancy.base_domain','educoreng.online');
     $_portalBase = $tenant->slug ? $_scheme.'://'.$tenant->slug.'.'.$_baseDomain : null;
-    $initialTab = 'identity';
+    $initialTab = session('settings_tab', 'identity');
     if ($errors->hasAny(['school_state','school_lga','school_senatorial_district','address','phone','email','website'])) $initialTab = 'contact';
     elseif ($errors->hasAny(['logo','authorized_signature'])) $initialTab = 'branding';
     elseif ($errors->hasAny(['school_open_days','school_open_days.*'])) $initialTab = 'week';
@@ -27,7 +27,7 @@
 
 <div class="settings-shell" data-initial-tab="{{ $initialTab }}">
     @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
-    @if($errors->any())<div class="alert-e"><strong>Some settings could not be saved.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+    @if($errors->any())<div class="alert-e" role="alert"><strong>Some settings could not be saved.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
     <div class="settings-hero">
         <div><h2>{{ $tenant->name }}</h2><p>Manage the school's identity, contact details, branding and operating week from one settings workspace.</p></div>
@@ -38,21 +38,22 @@
 
     <div class="settings-tabs-wrap">
         <div class="settings-tabs" role="tablist" aria-label="School settings sections">
-            <button type="button" class="settings-tab" data-settings-tab="identity">Identity</button>
-            <button type="button" class="settings-tab" data-settings-tab="contact">Contact & Location</button>
-            <button type="button" class="settings-tab" data-settings-tab="branding">Branding</button>
-            <button type="button" class="settings-tab" data-settings-tab="week">School Week</button>
+            <button type="button" class="settings-tab" id="settings-tab-identity" role="tab" aria-controls="settings-panel-identity" data-settings-tab="identity">Identity</button>
+            <button type="button" class="settings-tab" id="settings-tab-contact" role="tab" aria-controls="settings-panel-contact" data-settings-tab="contact">Contact & Location</button>
+            <button type="button" class="settings-tab" id="settings-tab-branding" role="tab" aria-controls="settings-panel-branding" data-settings-tab="branding">Branding</button>
+            <button type="button" class="settings-tab" id="settings-tab-week" role="tab" aria-controls="settings-panel-week" data-settings-tab="week">School Week</button>
             @if(config('edu_modules.parallel-curriculum'))
-            <button type="button" class="settings-tab" data-settings-tab="parallel">Parallel Curriculum</button>
+            <button type="button" class="settings-tab" id="settings-tab-parallel" role="tab" aria-controls="settings-panel-parallel" data-settings-tab="parallel">Parallel Curriculum</button>
             @endif
-            @if($_portalBase)<button type="button" class="settings-tab" data-settings-tab="links">Portal Links</button>@endif
+            @if($_portalBase)<button type="button" class="settings-tab" id="settings-tab-links" role="tab" aria-controls="settings-panel-links" data-settings-tab="links">Portal Links</button>@endif
         </div>
     </div>
 
     <form method="POST" action="{{ route('settings.update') }}" enctype="multipart/form-data">
         @csrf
+        <input type="hidden" name="_settings_tab" value="{{ $initialTab }}">
 
-        <div class="settings-panel" data-settings-panel="identity">
+        <div class="settings-panel" id="settings-panel-identity" role="tabpanel" aria-labelledby="settings-tab-identity" data-settings-panel="identity">
             <section class="settings-card">
                 <div class="settings-card-head"><h3>School identity & registration</h3><p>Official information used on reports, documents and school-facing pages.</p></div>
                 <div class="settings-card-body">
@@ -67,7 +68,7 @@
             </section>
         </div>
 
-        <div class="settings-panel" data-settings-panel="contact">
+        <div class="settings-panel" id="settings-panel-contact" role="tabpanel" aria-labelledby="settings-tab-contact" data-settings-panel="contact">
             <section class="settings-card">
                 <div class="settings-card-head"><h3>Contact & location</h3><p>School location and official communication details.</p></div>
                 <div class="settings-card-body">
@@ -90,7 +91,7 @@
             </section>
         </div>
 
-        <div class="settings-panel" data-settings-panel="branding">
+        <div class="settings-panel" id="settings-panel-branding" role="tabpanel" aria-labelledby="settings-tab-branding" data-settings-panel="branding">
             <div class="asset-grid">
                 <section class="settings-card">
                     <div class="settings-card-head"><h3>School logo</h3><p>Used on report cards, ID cards and school-facing pages.</p></div>
@@ -109,7 +110,7 @@
             </div>
         </div>
 
-        <div class="settings-panel" data-settings-panel="week">
+        <div class="settings-panel" id="settings-panel-week" role="tabpanel" aria-labelledby="settings-tab-week" data-settings-panel="week">
             <section class="settings-card">
                 <div class="settings-card-head"><h3>School week</h3><p>Select the normal operating days used by attendance and calendar logic.</p></div>
                 <div class="settings-card-body">
@@ -120,7 +121,7 @@
         </div>
 
         @if(config('edu_modules.parallel-curriculum'))
-        <div class="settings-panel" data-settings-panel="parallel">
+        <div class="settings-panel" id="settings-panel-parallel" role="tabpanel" aria-labelledby="settings-tab-parallel" data-settings-panel="parallel">
             <section class="settings-card">
                 <div class="settings-card-head">
                     <h3>Parallel Curriculum Integration</h3>
@@ -157,7 +158,7 @@
         @endif
 
         @if($_portalBase)
-        <div class="settings-panel" data-settings-panel="links">
+        <div class="settings-panel" id="settings-panel-links" role="tabpanel" aria-labelledby="settings-tab-links" data-settings-panel="links">
             <section class="settings-card">
                 <div class="settings-card-head"><h3>Public school links</h3><p>Quick access to school-facing pages generated from this tenant.</p></div>
                 <div class="settings-card-body"><div class="portal-links">
@@ -183,13 +184,28 @@
     const panels=[...shell.querySelectorAll('[data-settings-panel]')];
     function activate(name,updateHash){
         if(!panels.some(panel=>panel.dataset.settingsPanel===name))name='identity';
-        buttons.forEach(btn=>btn.classList.toggle('active',btn.dataset.settingsTab===name));
+        buttons.forEach(btn=>{
+            const active=btn.dataset.settingsTab===name;
+            btn.classList.toggle('active',active);
+            btn.setAttribute('aria-selected',String(active));
+            btn.tabIndex=active?0:-1;
+        });
+        shell.querySelector('[name="_settings_tab"]').value=name;
         panels.forEach(panel=>panel.classList.toggle('active',panel.dataset.settingsPanel===name));
         if(updateHash&&history.replaceState)history.replaceState(null,'','#'+name);
     }
     buttons.forEach(btn=>btn.addEventListener('click',()=>activate(btn.dataset.settingsTab,true)));
-    const hash=location.hash.replace('#','');
-    activate(hash||shell.dataset.initialTab||'identity',false);
+    shell.querySelector('[role="tablist"]').addEventListener('keydown',event=>{
+        const current=buttons.indexOf(event.target);
+        const movement={ArrowRight:1,ArrowLeft:-1};
+        if(current<0||(!(event.key in movement)&&!['Home','End'].includes(event.key)))return;
+        event.preventDefault();
+        const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(current+movement[event.key]+buttons.length)%buttons.length;
+        activate(buttons[next].dataset.settingsTab,true);
+        buttons[next].focus();
+    });
+    const hash=location.hash.slice(1);
+    activate(shell.querySelector('.alert-e')?shell.dataset.initialTab:hash||shell.dataset.initialTab,false);
 })();
 function previewImage(inputId,imgId,wrapId,placeholderId,mirrorImgId,mirrorPlaceholderId){
     const input=document.getElementById(inputId);if(!input)return;

@@ -883,7 +883,7 @@ class ParallelCurriculumLifecycleTest extends TestCase
         $this->assertStringContainsString('pc-jumpbar', $ui);
 
         $this->assertStringContainsString(
-            'aria-label="Common parallel curriculum tasks"',
+            'aria-labelledby="parallel-workspaces-title"',
             $index
         );
         $this->assertStringContainsString(

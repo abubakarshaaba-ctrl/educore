@@ -3,6 +3,7 @@
 @section('page-title', 'Annual School Census — Section ' . strtoupper($section))
 
 @section('content')
+<div class="reporting-workspace">
 <div class="asc-derived-topbar">
     <div class="asc-derived-heading">
         <div class="asc-derived-title">Section {{ strtoupper($section) }} — {{ $section === 'c' ? 'Enrolment' : 'Teachers Qualification' }}</div>
@@ -25,28 +26,28 @@
 @if($section === 'c')
     <div class="asc-card">
         <div class="asc-head">C.3 / C.5 / C.10 / C.12 — Enrolment by Age and Grade</div>
-        <div class="table-wrap"><table class="asc-table"><thead><tr><th>Grade</th><th>Age</th><th>Male</th><th>Female</th><th>Unknown</th><th>Total</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="asc-table report-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Grade</th><th scope="col" role="columnheader">Age</th><th scope="col" role="columnheader" data-numeric>Male</th><th scope="col" role="columnheader" data-numeric>Female</th><th scope="col" role="columnheader" data-numeric>Unknown</th><th scope="col" role="columnheader" data-numeric>Total</th></tr></thead><tbody role="rowgroup">
         @forelse(data_get($data,'age_by_grade',[]) as $row)
-            <tr><td>{{ $row['level_name'] ?? $row['grade_key'] }}</td><td>{{ $row['age'] }}</td><td>{{ $row['male'] }}</td><td>{{ $row['female'] }}</td><td>{{ $row['unknown_gender'] }}</td><td><strong>{{ $row['total'] }}</strong></td></tr>
-        @empty<tr><td colspan="6">No age-by-grade records available.</td></tr>@endforelse
+            <tr role="row"><td role="cell" data-label="Grade">{{ $row['level_name'] ?? $row['grade_key'] }}</td><td role="cell" data-label="Age">{{ $row['age'] }}</td><td role="cell" data-label="Male" data-numeric>{{ $row['male'] }}</td><td role="cell" data-label="Female" data-numeric>{{ $row['female'] }}</td><td role="cell" data-label="Unknown" data-numeric>{{ $row['unknown_gender'] }}</td><td role="cell" data-label="Total" data-numeric><strong>{{ $row['total'] }}</strong></td></tr>
+        @empty<tr role="row"><td role="cell" colspan="6">No age-by-grade records available.</td></tr>@endforelse
         </tbody></table></div>
     </div>
 
     <div class="asc-card">
         <div class="asc-head">Number of Streams</div>
-        <div class="table-wrap"><table class="asc-table"><thead><tr><th>Grade</th><th>Streams</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="asc-table report-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Grade</th><th scope="col" role="columnheader" data-numeric>Streams</th></tr></thead><tbody role="rowgroup">
         @forelse(data_get($data,'streams_by_grade',[]) as $row)
-            <tr><td>{{ $row['level_name'] }}</td><td><strong>{{ $row['streams'] }}</strong></td></tr>
-        @empty<tr><td colspan="2">No class arms available.</td></tr>@endforelse
+            <tr role="row"><td role="cell" data-label="Grade">{{ $row['level_name'] }}</td><td role="cell" data-label="Streams" data-numeric><strong>{{ $row['streams'] }}</strong></td></tr>
+        @empty<tr role="row"><td role="cell" colspan="2">No class arms available.</td></tr>@endforelse
         </tbody></table></div>
     </div>
 
     <div class="asc-card">
         <div class="asc-head">C.4 / C.9 / C.11 — New Entrants by Age</div>
-        <div class="table-wrap"><table class="asc-table"><thead><tr><th>Entry Grade</th><th>Age</th><th>Male</th><th>Female</th><th>Total</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="asc-table report-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Entry Grade</th><th scope="col" role="columnheader">Age</th><th scope="col" role="columnheader" data-numeric>Male</th><th scope="col" role="columnheader" data-numeric>Female</th><th scope="col" role="columnheader" data-numeric>Total</th></tr></thead><tbody role="rowgroup">
         @forelse(data_get($data,'new_entrants',[]) as $row)
-            <tr><td>{{ strtoupper($row['grade_key']) }}</td><td>{{ $row['age'] ?? 'Unknown' }}</td><td>{{ $row['male'] }}</td><td>{{ $row['female'] }}</td><td><strong>{{ $row['total'] }}</strong></td></tr>
-        @empty<tr><td colspan="5">No first-time entrants into PRY1/JSS1/SS1 were identified for the current session.</td></tr>@endforelse
+            <tr role="row"><td role="cell" data-label="Entry Grade">{{ strtoupper($row['grade_key']) }}</td><td role="cell" data-label="Age">{{ $row['age'] ?? 'Unknown' }}</td><td role="cell" data-label="Male" data-numeric>{{ $row['male'] }}</td><td role="cell" data-label="Female" data-numeric>{{ $row['female'] }}</td><td role="cell" data-label="Total" data-numeric><strong>{{ $row['total'] }}</strong></td></tr>
+        @empty<tr role="row"><td role="cell" colspan="5">No first-time entrants into PRY1/JSS1/SS1 were identified for the current session.</td></tr>@endforelse
         </tbody></table></div>
     </div>
 
@@ -58,10 +59,10 @@
 
     <div class="asc-card">
         <div class="asc-head">C.6 / C.14 — Special Needs by Grade</div>
-        <div class="table-wrap"><table class="asc-table"><thead><tr><th>Grade</th><th>Challenge</th><th>Male</th><th>Female</th><th>Unknown</th><th>Total</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="asc-table report-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Grade</th><th scope="col" role="columnheader">Challenge</th><th scope="col" role="columnheader" data-numeric>Male</th><th scope="col" role="columnheader" data-numeric>Female</th><th scope="col" role="columnheader" data-numeric>Unknown</th><th scope="col" role="columnheader" data-numeric>Total</th></tr></thead><tbody role="rowgroup">
         @forelse(data_get($data,'special_needs_by_grade',[]) as $row)
-            <tr><td>{{ $row['level_name'] }}</td><td>{{ $row['special_needs_type'] }}</td><td>{{ $row['male'] }}</td><td>{{ $row['female'] }}</td><td>{{ $row['unknown_gender'] }}</td><td><strong>{{ $row['total'] }}</strong></td></tr>
-        @empty<tr><td colspan="6">No current special-needs records were found.</td></tr>@endforelse
+            <tr role="row"><td role="cell" data-label="Grade">{{ $row['level_name'] }}</td><td role="cell" data-label="Challenge">{{ $row['special_needs_type'] }}</td><td role="cell" data-label="Male" data-numeric>{{ $row['male'] }}</td><td role="cell" data-label="Female" data-numeric>{{ $row['female'] }}</td><td role="cell" data-label="Unknown" data-numeric>{{ $row['unknown_gender'] }}</td><td role="cell" data-label="Total" data-numeric><strong>{{ $row['total'] }}</strong></td></tr>
+        @empty<tr role="row"><td role="cell" colspan="6">No current special-needs records were found.</td></tr>@endforelse
         </tbody></table></div>
     </div>
 
@@ -69,10 +70,10 @@
         <div class="asc-head">C.8 / C.13 — Pupil/Student Flow</div>
         @foreach(['promoted'=>'Promoted','repeaters'=>'Repeaters','transfer_in'=>'Transfer In','transfer_out'=>'Transfer Out'] as $key=>$label)
             <div class="asc-subhead">{{ $label }}</div>
-            <div class="table-wrap"><table class="asc-table"><thead><tr><th>Grade</th><th>Male</th><th>Female</th><th>Total</th></tr></thead><tbody>
+            <div class="table-wrap"><table class="asc-table report-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Grade</th><th scope="col" role="columnheader" data-numeric>Male</th><th scope="col" role="columnheader" data-numeric>Female</th><th scope="col" role="columnheader" data-numeric>Total</th></tr></thead><tbody role="rowgroup">
             @forelse(data_get($data,'pupil_flow.'.$key,[]) as $row)
-                <tr><td>{{ strtoupper($row['grade_key']) }}</td><td>{{ $row['male'] }}</td><td>{{ $row['female'] }}</td><td><strong>{{ $row['total'] }}</strong></td></tr>
-            @empty<tr><td colspan="4">No evidence-backed records.</td></tr>@endforelse
+                <tr role="row"><td role="cell" data-label="Grade">{{ strtoupper($row['grade_key']) }}</td><td role="cell" data-label="Male" data-numeric>{{ $row['male'] }}</td><td role="cell" data-label="Female" data-numeric>{{ $row['female'] }}</td><td role="cell" data-label="Total" data-numeric><strong>{{ $row['total'] }}</strong></td></tr>
+            @empty<tr role="row"><td role="cell" colspan="4">No evidence-backed records.</td></tr>@endforelse
             </tbody></table></div>
         @endforeach
     </div>
@@ -91,10 +92,10 @@
     <div class="asc-card">
         <div class="asc-head">E — Teachers by Highest Qualification and Main Teaching Input</div>
         <div class="asc-note asc-basis-note">{{ data_get($data,'basis') }}</div>
-        <div class="table-wrap"><table class="asc-table"><thead><tr><th>Highest Qualification</th><th>Main Teaching Level</th><th>Male</th><th>Female</th><th>Unknown</th><th>Total</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="asc-table report-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Highest Qualification</th><th scope="col" role="columnheader">Main Teaching Level</th><th scope="col" role="columnheader" data-numeric>Male</th><th scope="col" role="columnheader" data-numeric>Female</th><th scope="col" role="columnheader" data-numeric>Unknown</th><th scope="col" role="columnheader" data-numeric>Total</th></tr></thead><tbody role="rowgroup">
         @forelse(data_get($data,'qualification_by_main_teaching_level',[]) as $row)
-            <tr><td>{{ $row['qualification'] }}</td><td>{{ str($row['main_teaching_level'])->replace('_',' ')->title() }}</td><td>{{ $row['male'] }}</td><td>{{ $row['female'] }}</td><td>{{ $row['unknown_gender'] }}</td><td><strong>{{ $row['total'] }}</strong></td></tr>
-        @empty<tr><td colspan="6">No teacher allocations were available for derivation.</td></tr>@endforelse
+            <tr role="row"><td role="cell" data-label="Highest Qualification">{{ $row['qualification'] }}</td><td role="cell" data-label="Main Teaching Level">{{ str($row['main_teaching_level'])->replace('_',' ')->title() }}</td><td role="cell" data-label="Male" data-numeric>{{ $row['male'] }}</td><td role="cell" data-label="Female" data-numeric>{{ $row['female'] }}</td><td role="cell" data-label="Unknown" data-numeric>{{ $row['unknown_gender'] }}</td><td role="cell" data-label="Total" data-numeric><strong>{{ $row['total'] }}</strong></td></tr>
+        @empty<tr role="row"><td role="cell" colspan="6">No teacher allocations were available for derivation.</td></tr>@endforelse
         </tbody></table></div>
     </div>
 
@@ -159,4 +160,5 @@
 }
 </style>
 @endpush
+</div>
 @endsection

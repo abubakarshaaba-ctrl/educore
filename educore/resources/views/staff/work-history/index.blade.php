@@ -43,6 +43,12 @@ input[type=file].control{overflow:hidden}
     .timeline-top{grid-template-columns:1fr}
     .timeline-top .btn{width:100%}
 }
+
+.work-section {margin:0}
+.work-title {font-family:Georgia,serif;font-size:clamp(23px,4vw,34px)}
+.timeline-item {overflow-wrap:anywhere}
+.work-current {display:inline-block;margin-inline-start:6px;padding:3px 7px;border-radius:8px;background:#dcfce7;color:#166534;font-weight:700}
+.alert-error ul {padding-inline-start:20px;margin:6px 0 0}
 </style>
 @endpush
 
@@ -55,22 +61,23 @@ input[type=file].control{overflow:hidden}
     </div>
 </div>
 
-@if($errors->any())<div class="alert-error">{{ $errors->first() }}</div>@endif
-@if(session('success'))<div class="alert-success">{{ session('success') }}</div>@endif
+@if($errors->any())<div class="alert-error" role="alert"><strong>Review the fields below</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+@if(session('success'))<div class="alert-success" role="status">{{ session('success') }}</div>@endif
 
 <div class="grid">
     <div class="card">
-        <div class="card-header">Employment Timeline</div>
+        <h2 class="card-header work-section">Employment Timeline</h2>
         <div class="card-body">
             <div class="timeline">
                 @forelse($histories as $history)
                 <div class="timeline-item">
                     <div class="timeline-top">
                         <strong class="timeline-title">{{ $history->position_title ?: ucfirst(str_replace('_', ' ', $history->change_type)) }}</strong>
-                        <a href="{{ route('staff.work-history.show', $history) }}" class="btn btn-ghost">View</a>
+                        <a href="{{ route('staff.work-history.show', $history) }}" class="btn btn-ghost">View period</a>
                     </div>
                     <div class="timeline-meta">
-                        {{ optional($history->start_date)->format('d M Y') }} - {{ optional($history->end_date)->format('d M Y') ?: 'Current' }}
+                        {{ optional($history->start_date)->format('d M Y') }} - {{ optional($history->end_date)->format('d M Y') ?: 'Present' }}
+                        @if(!$history->end_date)<span class="work-current">Current period</span>@endif
                     </div>
                     <div class="timeline-dept">{{ $history->department_name ?: 'No department recorded' }}</div>
                 </div>
@@ -81,15 +88,15 @@ input[type=file].control{overflow:hidden}
         </div>
     </div>
 
-    @can('staff.work-history.manage')
+    @if(auth()->user()->can('staff.work-history.manage') && auth()->user()->can('staff.work-history.approve'))
     <div class="card">
-        <div class="card-header">Record Work-History Change</div>
+        <h2 class="card-header work-section">Record Work-History Change</h2>
         <div class="card-body">
             <form method="POST" action="{{ route('staff.work-history.store', $staff) }}" enctype="multipart/form-data">
                 @csrf
                 <div class="field">
-                    <label class="label">Change Type</label>
-                    <select name="change_type" class="control" required>
+                    <label class="label" for="work-change_type">Change Type</label>
+                    <select name="change_type" id="work-change_type" class="control" required>
                         <option value="">Select...</option>
                         @foreach($changeTypes as $type)
                             <option value="{{ $type }}" @selected(old('change_type') === $type)>{{ ucfirst(str_replace('_', ' ', $type)) }}</option>
@@ -97,24 +104,24 @@ input[type=file].control{overflow:hidden}
                     </select>
                 </div>
                 <div class="field">
-                    <label class="label">Start Date</label>
-                    <input type="date" name="start_date" class="control" value="{{ old('start_date', now()->toDateString()) }}" required>
+                    <label class="label" for="work-start_date">Start Date</label>
+                    <input type="date" name="start_date" id="work-start_date" class="control" value="{{ old('start_date', now()->toDateString()) }}" required>
                 </div>
                 <div class="field">
-                    <label class="label">Position Title</label>
-                    <input type="text" name="position_title" class="control" value="{{ old('position_title') }}" required>
+                    <label class="label" for="work-position_title">Position Title</label>
+                    <input type="text" name="position_title" id="work-position_title" class="control" value="{{ old('position_title') }}" required>
                 </div>
-                <div class="field"><label class="label">Department</label><input type="text" name="department_name" class="control" value="{{ old('department_name') }}"></div>
-                <div class="field"><label class="label">Employment Type</label><input type="text" name="employment_type" class="control" value="{{ old('employment_type') }}"></div>
-                <div class="field"><label class="label">Functional Role</label><input type="text" name="functional_role" class="control" value="{{ old('functional_role') }}"></div>
-                <div class="field"><label class="label">Grade Level</label><input type="text" name="grade_level" class="control" value="{{ old('grade_level') }}"></div>
-                <div class="field"><label class="label">Appointment Type</label><input type="text" name="appointment_type" class="control" value="{{ old('appointment_type') }}"></div>
-                <div class="field"><label class="label">Reason</label><textarea name="reason" class="control" rows="3">{{ old('reason') }}</textarea></div>
-                <div class="field"><label class="label">Document</label><input type="file" name="document" class="control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></div>
+                <div class="field"><label class="label" for="work-department_name">Department</label><input type="text" name="department_name" id="work-department_name" class="control" value="{{ old('department_name') }}"></div>
+                <div class="field"><label class="label" for="work-employment_type">Employment Type</label><input type="text" name="employment_type" id="work-employment_type" class="control" value="{{ old('employment_type') }}"></div>
+                <div class="field"><label class="label" for="work-functional_role">Functional Role</label><input type="text" name="functional_role" id="work-functional_role" class="control" value="{{ old('functional_role') }}"></div>
+                <div class="field"><label class="label" for="work-grade_level">Grade Level</label><input type="text" name="grade_level" id="work-grade_level" class="control" value="{{ old('grade_level') }}"></div>
+                <div class="field"><label class="label" for="work-appointment_type">Appointment Type</label><input type="text" name="appointment_type" id="work-appointment_type" class="control" value="{{ old('appointment_type') }}"></div>
+                <div class="field"><label class="label" for="work-reason">Reason</label><textarea name="reason" id="work-reason" class="control" rows="3">{{ old('reason') }}</textarea></div>
+                <div class="field"><label class="label" for="work-document">Document</label><input type="file" name="document" id="work-document" class="control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"></div>
                 <button type="submit" class="btn btn-primary">Record Change</button>
             </form>
         </div>
     </div>
-    @endcan
+    @endif
 </div>
 @endsection

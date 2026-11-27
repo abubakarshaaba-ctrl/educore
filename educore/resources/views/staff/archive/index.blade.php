@@ -8,6 +8,20 @@
 @media(max-width:1000px){.filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.page-head{flex-direction:column}.page-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.page-actions .btn{width:100%}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.filters{grid-template-columns:1fr}.filter-actions{grid-column:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.filter-actions .btn{width:100%}table{min-width:610px}th,td{padding:9px 11px;font-size:11px}}
 @media(max-width:380px){.page-actions,.summary,.filter-actions{grid-template-columns:1fr}}
+
+.page-content .staff-archive th,.page-content .staff-archive td {text-align:start;overflow-wrap:anywhere}
+.page-content .staff-archive thead th {background:#eef2f7;color:#334155}
+.staff-archive .btn {min-height:40px}
+@media(max-width:800px) {
+    .staff-archive {overflow:visible}
+    .page-content .staff-archive table,.staff-archive tbody {display:block;min-width:0}
+    .staff-archive thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .staff-archive tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .staff-archive tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .staff-archive td:first-child,.staff-archive td[colspan] {grid-column:1/-1}
+    .staff-archive td[data-label]:not(:first-child):not(:last-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+    .staff-archive td:last-child {align-self:end}
+}
 </style>
 @endpush
 
@@ -57,21 +71,21 @@
 </form>
 
 <div class="card">
-    <div class="tbl"><table>
-        <thead>
-            <tr><th>Staff</th><th>Role</th><th>Status</th><th>Employment Ended</th><th></th></tr>
+    <div class="tbl staff-archive"><table role="table">
+        <thead role="rowgroup">
+            <tr role="row"><th scope="col" role="columnheader">Staff</th><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Employment Ended</th><th scope="col" role="columnheader">Record</th></tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
             @forelse($staff as $member)
-            <tr>
-                <td><strong>{{ $member->name }}</strong><br><span style="font-size:12px;color:var(--slate)">{{ $member->staff_id ?: $member->email }}</span></td>
-                <td>{{ $member->roleLabel() }}</td>
-                <td><span class="badge">{{ $member->employmentStatusLabel() }}</span></td>
-                <td>{{ optional($member->employment_ended_at)->format('d M Y') ?: '-' }}</td>
-                <td><a href="{{ route('staff.archive.show', $member) }}" class="btn btn-ghost">View</a></td>
+            <tr role="row">
+                <td role="cell" data-label="Staff"><strong>{{ $member->name }}</strong><br><span style="font-size:12px;color:var(--slate)">{{ $member->staff_id ?: $member->email }}</span></td>
+                <td role="cell" data-label="Role">{{ $member->roleLabel() }}</td>
+                <td role="cell" data-label="Status"><span class="badge">{{ $member->employmentStatusLabel() }}</span></td>
+                <td role="cell" data-label="Employment ended">{{ optional($member->employment_ended_at)->format('d M Y') ?: '-' }}</td>
+                <td role="cell" data-label="Record"><a href="{{ route('staff.archive.show', $member) }}" class="btn btn-ghost">View record</a></td>
             </tr>
             @empty
-            <tr><td colspan="5" style="text-align:center;color:var(--slate);padding:32px">No archived staff found.</td></tr>
+            <tr role="row"><td role="cell" colspan="5" style="text-align:center;color:var(--slate);padding:32px">No archived staff found.</td></tr>
             @endforelse
         </tbody>
     </table></div>

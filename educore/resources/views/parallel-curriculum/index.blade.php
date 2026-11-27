@@ -18,10 +18,54 @@
 
 @push('styles')
 @include('parallel-curriculum.partials.global-ui')
+<style>
+    .pc-overview .pc-overview-heading {
+        display:flex;align-items:center;justify-content:space-between;gap:12px;
+        flex-wrap:wrap;padding-block:4px 16px;margin-bottom:16px;border-bottom:1px solid var(--border);
+    }
+    .pc-overview-heading h1 {
+        margin:0;color:var(--brand-navy);font-family:Georgia,"Times New Roman",serif;
+        font-size:clamp(24px,3vw,32px)!important;font-weight:600;
+    }
+    .pc-overview-heading p { color:var(--slate);font-size:13px;margin:4px 0 0; }
+    .pc-period {
+        padding:6px 10px;border:1px solid var(--border);border-radius:5px;
+        background:#fff;color:var(--brand-navy);font-size:12px;font-weight:700;
+    }
+    .pc-overview .pc-card { border-radius:6px;box-shadow:none; }
+    .pc-overview .pc-head h2 { margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:600; }
+    .pc-overview .pc-feature-link,.pc-overview .workspace { border-radius:6px; }
+    .pc-overview .pc-feature-link { gap:6px; }
+    .pc-overview .pc-workspace-filter input { min-width:0; }
+    .pc-overview .workspaces { grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); }
+    .pc-overview .workspace h3 { margin:0;color:var(--brand-navy); }
+    .pc-overview .workspace-class { font-weight:700; }
+    .pc-overview .workspace-actions a { min-height:44px; }
+    .pc-overview .workspace-open { background:#0b1f3a!important;color:#fff!important;gap:8px; }
+    .pc-overview .workspace-open span { margin:0;color:inherit;font-size:inherit; }
+    .pc-overview .workspace-open:focus-visible,.pc-picker summary:focus-visible {
+        outline:3px solid var(--brand-gold);outline-offset:-3px;
+    }
+    .pc-picker { margin-bottom:14px; }
+    .pc-picker summary { cursor:pointer;font-size:13px; }
+    .pc-picker:not([open]) summary { border-bottom:0; }
+    .pc-overview .pc-module-nav-panel { flex-wrap:wrap; }
+    .pc-overview .pc-module-nav-group { min-width:0;max-width:100%; }
+    .pc-overview .pc-module-nav-items { flex-wrap:wrap; }
+    .pc-overview .pc-module-nav-items a { white-space:normal; }
+    @media(max-width:640px) {
+        .pc-overview .pc-workspace-filter { grid-template-columns:minmax(0,1fr) auto; }
+        .pc-overview .pc-workspace-filter .pc-filter-actions { display:flex; }
+        .pc-overview .pc-workspace-filter .pc-filter-actions .btn { width:auto; }
+        .pc-overview .pc-workspace-filter:has(.pc-filter-actions a) input,
+        .pc-overview .pc-filter-count { grid-column:1/-1; }
+    }
+    .pc-overview :is(#parallel-score-entry,#parallel-workspaces) { scroll-margin-top:72px; }
+</style>
 @endpush
 
 @section('content')
-<div class="pc-shell">
+<div class="pc-shell pc-overview">
     @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert-e" data-parallel-validation-error><strong>Could not save.</strong> {{ $errors->first() }}</div>@endif
     @if($canManage && $schemaReconciliationPending)
@@ -31,36 +75,91 @@
         </div>
     @endif
 
-    @include('parallel-curriculum.partials.module-navigation')
+    <header class="pc-overview-heading">
+        <div>
+            <h1>Parallel Curriculum</h1>
+            <p>Open a score sheet for the current term, or choose another term.</p>
+        </div>
+        @if($currentSession && $currentTerm)
+            <span class="pc-period">{{ $currentTerm->name }} · {{ $currentSession->name }}</span>
+        @endif
+    </header>
 
-    <div class="pc-hero">
-        <h2>Parallel Curriculum Integration</h2>
-        <p>Run a second curriculum independently from conventional classes, then calculate each learner's programme average and distribute it into a locked conventional destination subject according to that class level's Assessment Template.</p>
-    </div>
+    @if(!$currentSession || !$currentTerm)
+        <div class="alert-e">Set a current academic session and term before entering or synchronizing parallel-curriculum results.</div>
+    @endif
 
-    <div class="pc-jumpbar" aria-label="Common parallel curriculum tasks">
-        <span class="pc-jumpbar-label">Common tasks</span>
-        <a href="#parallel-score-entry">Enter Scores</a>
-        @if($canManage)
-            <a href="{{ route('parallel-curriculum.setup') }}">Configure Programme</a>
-            <a href="{{ route('parallel-curriculum.student-assignments') }}">Assign Students</a>
-            <a href="{{ route('parallel-curriculum.lifecycle.index') }}#teaching-assignment-model">Assign Teachers</a>
-            <a href="{{ route('parallel-curriculum.results.index') }}">View Results</a>
-            <a href="{{ route('parallel-curriculum.results.broadsheet') }}">Broadsheets</a>
-        @endif
-        @if(auth()->user()->canAccessRoute('parallel-curriculum.attendance.index'))
-            <a href="{{ route('parallel-curriculum.attendance.index') }}">Mark Attendance</a>
-        @endif
-        @if(auth()->user()->canAccessRoute('parallel-curriculum.skills.index'))
-            <a href="{{ route('parallel-curriculum.skills.index') }}">Rate Skills</a>
-        @endif
-        @if($canViewOperations && $canManage)
-            <a href="{{ route('parallel-curriculum.operations.index') }}">Timetable & Staff</a>
-        @endif
-    </div>
+    <section class="pc-card full" style="margin-bottom:14px" id="parallel-workspaces" aria-labelledby="parallel-workspaces-title">
+        <div class="pc-head"><h2 id="parallel-workspaces-title">{{ $canManage ? 'Score Workspaces' : 'My Score Workspaces' }}</h2></div>
+        <div class="pc-body">
+            @if($workspaces->isEmpty())
+                <div class="empty">{{ $canManage ? 'No parallel score workspace is configured yet.' : 'No parallel score workspace is assigned to this account yet.' }}</div>
+            @else
+                <form method="GET" action="{{ route('parallel-curriculum.index') }}" class="pc-workspace-filter" id="parallel-workspace-filter-form">
+                    <input
+                        type="search"
+                        name="workspace_q"
+                        aria-label="Filter score workspaces"
+                        id="parallel-workspace-filter"
+                        value="{{ $workspaceSearch }}"
+                        placeholder="Search score sheets"
+                        autocomplete="off"
+                    >
+                    <div class="pc-filter-actions">
+                        <button class="btn btn-s" type="submit">Search</button>
+                        @if($workspaceSearch !== '')
+                            <a class="btn btn-s" href="{{ route('parallel-curriculum.index') }}">Clear</a>
+                        @endif
+                    </div>
+                    <span class="pc-filter-count">
+                        {{ $workspaceSearch !== '' ? ($workspacePaginator?->total() ?? 0).' matching' : trans_choice(':count score sheet|:count score sheets', $workspaces->count()) }}
+                    </span>
+                </form>
 
-    <section class="pc-card full" style="margin-bottom:14px" id="parallel-score-entry">
-        <div class="pc-head">Open Parallel Score Entry Sheet</div>
+                @if(($workspacePaginator?->count() ?? 0) === 0)
+                    <div class="empty">No score workspace matches “{{ $workspaceSearch }}”.</div>
+                @else
+                    <div class="workspaces" id="parallel-workspace-list">
+                        @foreach($workspacePaginator as $workspace)
+                            <article class="workspace" data-workspace-card>
+                                <h3>{{ $workspace['subject_name'] }}</h3>
+                                <span class="workspace-class">{{ $workspace['class_label'] }} · {{ $workspace['curriculum_name'] }}</span>
+                                <span>
+                                    @if(!empty($workspace['effective_teacher_name']))
+                                        {{ $workspace['effective_teacher_name'] }}
+                                    @else
+                                        No teacher assigned
+                                    @endif
+                                </span>
+                                @if(!empty($workspace['is_form_teacher']))
+                                    <span class="workspace-badge">Form Teacher · All Subjects</span>
+                                @endif
+                                <div class="workspace-actions">
+                                    <a class="workspace-open" href="{{ $workspace['score_sheet_url'] }}"
+                                        aria-label="Open {{ $workspace['subject_name'] }} score sheet for {{ $workspace['class_label'] }}">Open Score Sheet <span aria-hidden="true">→</span></a>
+                                    @if(!empty($workspace['attendance_url']))
+                                        <a class="workspace-secondary" href="{{ $workspace['attendance_url'] }}">Mark Attendance</a>
+                                    @endif
+                                    @if(!empty($workspace['form_teacher_comments_url']))
+                                        <a class="workspace-secondary" href="{{ $workspace['form_teacher_comments_url'] }}">Form Teacher Comments</a>
+                                    @endif
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
+
+                    @if($workspacePaginator?->hasPages())
+                        <div class="pagination-wrap" style="margin-top:14px">
+                            {{ $workspacePaginator->links() }}
+                        </div>
+                    @endif
+                @endif
+            @endif
+        </div>
+    </section>
+
+    <details class="pc-card pc-picker" id="parallel-score-entry">
+        <summary class="pc-head">Choose a class, subject and term</summary>
         <div class="pc-body">
             @if($showQuickWorkspaceSelector)
             <form method="GET" action="{{ route('parallel-curriculum.score-sheet') }}" id="parallel-score-entry-form">
@@ -134,7 +233,7 @@
                     @endif
                 @else
                     <div class="score-entry-help">
-                        Only parallel class arms and subjects assigned to this account are listed here. Conventional score-entry classes and subjects remain separate.
+                        {{ $canManage ? 'Choose a class arm to see its parallel subjects.' : 'Choose from the parallel classes and subjects assigned to you.' }}
                     </div>
                 @endif
 
@@ -151,11 +250,13 @@
                 <a class="btn btn-p" href="#parallel-workspaces" style="margin-top:10px">Find a Score Workspace</a>
             @endif
         </div>
-    </section>
+    </details>
+
+    @include('parallel-curriculum.partials.module-navigation')
 
     @if($canManage || $canViewOperations)
     <section class="pc-card full" style="margin-bottom:14px">
-        <div class="pc-head">Parallel curriculum operations</div>
+        <div class="pc-head"><h2>Parallel curriculum operations</h2></div>
         <div class="pc-body">
             <div class="pc-feature-grid">
                 @if($canManage)
@@ -180,13 +281,8 @@
                     <small>Teacher List</small>
                 </a>
                 <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#working-week">
-                    <strong>Days of the week</strong>
-                    <span>Set an independent Monday–Sunday working week for the parallel curriculum. Each day can be enabled or disabled without changing the conventional curriculum.</span>
-                    <small>Timetable & Attendance</small>
-                </a>
-                <a class="pc-feature-link" href="{{ route('parallel-curriculum.operations.index') }}#working-week">
-                    <strong>Daily work hours</strong>
-                    <span>Configure a different resumption time, closing time and late grace period for every enabled parallel-curriculum working day.</span>
+                    <strong>Working week and hours</strong>
+                    <span>Set teaching days, start and closing times, and late grace periods.</span>
                     <small>Timetable & Attendance</small>
                 </a>
                 @endif
@@ -207,98 +303,21 @@
     </section>
     @endif
 
-    @if(!$currentSession || !$currentTerm)
-        <div class="alert-e">Set a current academic session and term before entering or synchronizing parallel-curriculum results.</div>
-    @endif
-
-    <div class="pc-card full" style="margin-bottom:14px" id="parallel-workspaces">
-        <div class="pc-head">{{ $canManage ? 'Available' : 'Assigned' }} parallel score workspaces @if($currentTerm) · {{ $currentTerm->name }}@endif</div>
-        <div class="pc-body">
-            @if($workspaces->isEmpty())
-                <div class="empty">{{ $canManage ? 'No parallel score workspace is configured yet.' : 'No parallel score workspace is assigned to this account yet.' }}</div>
-            @else
-                <form method="GET" action="{{ route('parallel-curriculum.index') }}" class="pc-workspace-filter" id="parallel-workspace-filter-form">
-                    <input
-                        type="search"
-                        name="workspace_q"
-                        id="parallel-workspace-filter"
-                        value="{{ $workspaceSearch }}"
-                        placeholder="Filter by programme, class, arm, subject or teacher"
-                        autocomplete="off"
-                    >
-                    <div class="pc-filter-actions">
-                        <button class="btn btn-s" type="submit">Filter</button>
-                        @if($workspaceSearch !== '')
-                            <a class="btn btn-s" href="{{ route('parallel-curriculum.index') }}">Clear</a>
-                        @endif
-                    </div>
-                    <span class="pc-filter-count">
-                        {{ $workspacePaginator?->total() ?? 0 }} matching · {{ $workspaces->count() }} total
-                    </span>
-                </form>
-
-                @if(($workspacePaginator?->count() ?? 0) === 0)
-                    <div class="empty">No score workspace matches “{{ $workspaceSearch }}”.</div>
-                @else
-                    <div class="workspaces" id="parallel-workspace-list">
-                        @foreach($workspacePaginator as $workspace)
-                            <article class="workspace" data-workspace-card>
-                                <strong>{{ $workspace['subject_name'] }} · {{ $workspace['class_label'] }}</strong>
-                                <span>
-                                    {{ $workspace['curriculum_name'] }}
-                                    @if(!empty($workspace['effective_teacher_name']))
-                                        · {{ $workspace['effective_teacher_name'] }}
-                                    @else
-                                        · Admin / unassigned
-                                    @endif
-                                    @if(!empty($workspace['arm']))
-                                        · Arm-specific roster
-                                    @endif
-                                </span>
-                                @if(!empty($workspace['is_form_teacher']))
-                                    <span class="workspace-badge">Form Teacher · All Subjects</span>
-                                @endif
-                                <div class="workspace-actions">
-                                    <a class="workspace-open" href="{{ $workspace['score_sheet_url'] }}">Open Score Sheet</a>
-                                    @if(!empty($workspace['attendance_url']))
-                                        <a class="workspace-secondary" href="{{ $workspace['attendance_url'] }}">Mark Attendance</a>
-                                    @endif
-                                    @if(!empty($workspace['form_teacher_comments_url']))
-                                        <a class="workspace-secondary" href="{{ $workspace['form_teacher_comments_url'] }}">Form Teacher Comments</a>
-                                    @endif
-                                </div>
-                            </article>
-                        @endforeach
-                    </div>
-
-                    @if($workspacePaginator?->hasPages())
-                        <div class="pagination-wrap" style="margin-top:14px">
-                            {{ $workspacePaginator->links() }}
-                        </div>
-                    @endif
-                @endif
-            @endif
-        </div>
-    </div>
-
-    @if($canManage)
-    <section class="pc-card full" style="margin-bottom:14px">
-        <div class="pc-head">Administration</div>
-        <div class="pc-body">
-            <div class="score-entry-help" style="margin-top:0">
-                Programme structure, grading, conventional-result mapping and configuration controls now live in the dedicated
-                <a href="{{ route('parallel-curriculum.setup') }}"><strong>Programme Setup</strong></a> workspace.
-                This page remains focused on score entry, assigned workspaces and operational navigation.
-            </div>
-        </div>
-    </section>
-    @endif
 </div>
 @endsection
 
 @push('scripts')
 <script>
 (function(){
+    const picker = document.getElementById('parallel-score-entry');
+    function openLinkedPicker() {
+        if (window.location.hash === '#parallel-score-entry') {
+            picker.open = true;
+        }
+    }
+    window.addEventListener('hashchange', openLinkedPicker);
+    openLinkedPicker();
+
     const form = document.getElementById('parallel-score-entry-form');
     if (!form) return;
 

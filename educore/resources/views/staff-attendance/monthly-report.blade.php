@@ -61,6 +61,19 @@
     .summary-cards{gap:7px}
     .legend{grid-template-columns:1fr}
 }
+
+.monthly-mobile {display:none}
+.report-table thead th {background:#edf1f6}
+.monthly-person {padding:14px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.monthly-person h3,.monthly-person p {margin:0 0 4px}
+.monthly-person p {color:var(--slate);font-size:12px}
+.monthly-totals {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.monthly-totals > div {background:#f1f5f9;border-radius:7px;padding:7px;font-size:11px}
+.monthly-totals dd {margin:3px 0 0;font-size:15px;font-weight:700}
+.monthly-person summary {cursor:pointer;font-weight:700;color:var(--indigo);padding:8px 0}
+.monthly-days {margin:0;padding:0;list-style:none}
+.monthly-days li {display:grid;grid-template-columns:1fr 1fr auto;align-items:center;gap:5px;padding:6px 0;border-top:1px solid var(--border);font-size:12px}
+@media(max-width:768px) {.monthly-matrix {display:none}.monthly-mobile {display:block}}
 </style>
 @endpush
 
@@ -130,7 +143,7 @@ $avgPunctuality = $report->count() ? round($report->avg('punctuality')) : 0;
         <span>{{ $startDate->format('F Y') }} — {{ count($workingDays) }} working days</span>
         <span style="font-size:12px;color:var(--slate-light)">Avg punctuality: <strong style="color:{{ $avgPunctuality>=80?'var(--emerald)':($avgPunctuality>=60?'var(--amber)':'var(--crimson)') }}">{{ $avgPunctuality }}%</strong></span>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap monthly-matrix">
     <div class="tbl"><table class="report-table">
         <thead>
             <tr>
@@ -174,6 +187,41 @@ $avgPunctuality = $report->count() ? round($report->avg('punctuality')) : 0;
         @endforeach
         </tbody>
     </table></div>
+    </div>
+    <div class="monthly-mobile">
+        @forelse($report as $row)
+            <article class="monthly-person">
+                <h3>{{ $row['staff']->name }}</h3>
+                <p>{{ $row['staff']->roleLabel() }}</p>
+                <dl class="monthly-totals">
+                    @foreach(['early' => 'Early', 'present' => 'Present', 'late' => 'Late', 'absent' => 'Absent'] as $status => $label)
+                        <div><dt>{{ $label }}</dt><dd>{{ $row['counts'][$status] }}</dd></div>
+                    @endforeach
+                    <div><dt>Punctuality</dt><dd>{{ $row['punctuality'] }}%</dd></div>
+                </dl>
+                @if(count($workingDays))
+                    <details>
+                        <summary>Daily attendance</summary>
+                        <ul class="monthly-days">
+                            @foreach($workingDays as $day)
+                                @php
+                                    $record = $row['detail'][$day] ?? [];
+                                    $status = $record['status'] ?? 'absent';
+                                    $tone = ['early'=>'E', 'present'=>'P', 'late'=>'L', 'absent'=>'A'][$status] ?? '';
+                                @endphp
+                                <li>
+                                    <span>{{ \Carbon\Carbon::parse($day)->format('D, d M') }}</span>
+                                    <span class="d-{{ $tone }}">{{ ucfirst(str_replace('_', ' ', $status)) }}</span>
+                                    <span>{{ !empty($record['clock_in']) ? \Carbon\Carbon::parse($record['clock_in'])->format('H:i') : '—' }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </details>
+                @endif
+            </article>
+        @empty
+            <p class="monthly-person">No staff records for this period.</p>
+        @endforelse
     </div>
     <div class="legend">
         <div class="leg-item"><div class="leg-dot d-E">E</div> Early (before resumption)</div>

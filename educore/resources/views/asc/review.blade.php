@@ -3,6 +3,7 @@
 @section('page-title','Annual School Census — Review & Validation')
 
 @section('content')
+<div class="reporting-workspace">
 @php
     $locked = $ascReturn?->isLocked() ?? false;
     $syncScore = (int) ($ascReturn?->completeness['score'] ?? 0);
@@ -183,6 +184,7 @@
         </div>
         <a href="{{ route('asc.infrastructure', ['year' => $year]) }}" class="asc-btn {{ $ready && !$locked ? 'primary' : 'secondary' }}">{{ $locked ? 'Open Workspace' : 'Return to Workspace' }}</a>
     </div>
+</div>
 </div>
 @endsection
 

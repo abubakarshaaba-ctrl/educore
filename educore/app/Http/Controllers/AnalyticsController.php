@@ -25,14 +25,14 @@ class AnalyticsController extends Controller
             ->join('class_levels','class_levels.id','=','class_arms.class_level_id')
             ->select(
                 'class_levels.name as level',
-                DB::raw('CONCAT(class_levels.name," ",class_arms.name) as class_name'),
+                'class_arms.name as arm',
                 DB::raw('AVG(final_average) as avg_score'),
                 DB::raw('COUNT(*) as student_count'),
                 DB::raw('SUM(CASE WHEN subjects_failed=0 THEN 1 ELSE 0 END) as passed_all')
             )
             ->groupBy('class_arms.id','class_levels.name','class_arms.name')
             ->orderByDesc('avg_score')
-            ->get();
+            ->get()->each(fn ($row) => $row->class_name = trim($row->level.' '.$row->arm));
 
         // Subject performance
         $subjectPerformance = Score::when($terms->count(), fn($q) => $q->whereIn('term_id', $terms->pluck('id')))
@@ -49,8 +49,8 @@ class AnalyticsController extends Controller
 
         // Monthly enrollment trend
         $enrollmentTrend = Student::select(
-                DB::raw('MONTH(created_at) as month'),
-                DB::raw('YEAR(created_at) as year'),
+                DB::raw('CAST(SUBSTR(created_at, 6, 2) AS UNSIGNED) as month'),
+                DB::raw('SUBSTR(created_at, 1, 4) as year'),
                 DB::raw('COUNT(*) as count')
             )
             ->whereYear('created_at', date('Y'))
@@ -161,10 +161,11 @@ class AnalyticsController extends Controller
     {
         $tenantId  = auth()->user()?->tenant_id;
         $sessions  = \App\Models\AcademicSession::latest()->get();
-        $sessionId = request('session_id', optional($sessions->first())->id);
-        $termId    = request('term_id');
+        $sessionId = $sessions->firstWhere('id', request()->integer('session_id'))?->id ?? $sessions->first()?->id;
+        $termId = request()->integer('term_id');
         $terms     = \App\Models\Term::where('session_id', $sessionId)->with('session')->orderBy('start_date')->get();
-        $selectedTerm = $termId ? $terms->firstWhere('id', (int) $termId) : null;
+        $selectedTerm = $terms->firstWhere('id', $termId);
+        $termId = $selectedTerm?->id;
         $reportStart  = $selectedTerm?->start_date ?? optional($terms->sortBy('start_date')->first())->start_date;
         $reportEnd    = $selectedTerm?->end_date ?? optional($terms->sortByDesc('end_date')->first())->end_date;
 
@@ -177,9 +178,9 @@ class AnalyticsController extends Controller
                 COUNT(*) as invoice_count,
                 SUM(total_amount) as billed,
                 SUM(amount_paid) as collected,
-                SUM(CASE WHEN status="waived" THEN 0 ELSE GREATEST(total_amount - amount_paid, 0) END) as outstanding,
+                SUM(CASE WHEN status="waived" THEN 0 ELSE (CASE WHEN total_amount - amount_paid > 0 THEN total_amount - amount_paid ELSE 0 END) END) as outstanding,
                 SUM(discount_amount) as generation_discount_total,
-                SUM(CASE WHEN status="waived" THEN GREATEST(total_amount - amount_paid, 0) ELSE 0 END) as waived_amount,
+                SUM(CASE WHEN status="waived" THEN (CASE WHEN total_amount - amount_paid > 0 THEN total_amount - amount_paid ELSE 0 END) ELSE 0 END) as waived_amount,
                 SUM(CASE WHEN status="paid" THEN 1 ELSE 0 END) as fully_paid_count,
                 SUM(CASE WHEN status="partially_paid" THEN 1 ELSE 0 END) as partial_count,
                 SUM(CASE WHEN status="unpaid" OR (status!="waived" AND amount_paid=0) THEN 1 ELSE 0 END) as unpaid_count,
@@ -196,7 +197,7 @@ class AnalyticsController extends Controller
                 ->where('invoices.tenant_id', $tenantId))
             ->when($sessionId, fn($q) => $q->where('invoices.session_id', $sessionId))
             ->when($termId, fn($q) => $q->where('invoices.term_id', $termId))
-            ->selectRaw('DATE_FORMAT(COALESCE(payment_transactions.paid_at, payment_transactions.created_at), "%Y-%m") as month, SUM(payment_transactions.amount_paid) as amount')
+            ->selectRaw('SUBSTR(COALESCE(payment_transactions.paid_at, payment_transactions.created_at), 1, 7) as month, SUM(payment_transactions.amount_paid) as amount')
             ->groupBy('month')->orderBy('month')
             ->get()
             ->keyBy('month');
@@ -205,7 +206,7 @@ class AnalyticsController extends Controller
         if ($monthlyCollection->isEmpty()) {
             $monthlyCollection = (clone $feeQuery)
                 ->where('amount_paid', '>', 0)
-                ->selectRaw('DATE_FORMAT(updated_at, "%Y-%m") as month, SUM(amount_paid) as amount')
+                ->selectRaw('SUBSTR(updated_at, 1, 7) as month, SUM(amount_paid) as amount')
                 ->groupBy('month')->orderBy('month')
                 ->get()->keyBy('month');
         }
@@ -216,15 +217,16 @@ class AnalyticsController extends Controller
             ->join('class_arms','class_arms.id','=','students.current_class_arm_id')
             ->join('class_levels','class_levels.id','=','class_arms.class_level_id')
             ->selectRaw('
-                CONCAT(class_levels.name," ",class_arms.name) as class_name,
+                class_levels.name as level,
+                class_arms.name as arm,
                 COUNT(*) as invoices,
                 SUM(invoices.total_amount) as billed,
                 SUM(invoices.amount_paid) as collected,
-                SUM(CASE WHEN invoices.status="waived" THEN 0 ELSE GREATEST(invoices.total_amount - invoices.amount_paid, 0) END) as outstanding
+                SUM(CASE WHEN invoices.status="waived" THEN 0 ELSE (CASE WHEN invoices.total_amount - invoices.amount_paid > 0 THEN invoices.total_amount - invoices.amount_paid ELSE 0 END) END) as outstanding
             ')
             ->groupBy('class_arms.id','class_levels.name','class_arms.name')
             ->orderBy('class_levels.name')
-            ->get();
+            ->get()->each(fn ($row) => $row->class_name = trim($row->level.' '.$row->arm));
 
         // ── By fee category breakdown ──────────────────────────────
         $byCategory = \Illuminate\Support\Facades\DB::table('invoice_items')

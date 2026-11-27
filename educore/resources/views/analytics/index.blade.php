@@ -28,12 +28,18 @@ tbody tr:hover td{background:#F8FAFC}
 </style>
 @endpush
 @section('content')
-<div class="quick-links">
-    <a href="{{ route('analytics.class-report') }}" class="ql">📊 Class Report</a>
-    <a href="{{ route('analytics.subjects') }}" class="ql">📚 Subject Analysis</a>
-    @if(Route::has('exports.index'))<a href="{{ Route::has('exports.index') ? route('exports.index') : '#' }}" class="ql">⬇ Students CSV</a>
-    @if(Route::has('exports.index'))<a href="{{ Route::has('exports.index') ? route('exports.index') : '#' }}" class="ql">⬇ Fees CSV</a>
-</div>
+<div class="reporting-workspace">
+<header class="report-heading"><h1>School analytics</h1><p>{{ $session?->name ?? 'All sessions' }} · Academic performance, attendance, and fee collection</p></header>
+<nav class="quick-links" aria-label="Analytics reports">
+    <a href="{{ route('analytics.class-report') }}" class="ql">Class report</a>
+    <a href="{{ route('analytics.subjects') }}" class="ql">Subject analysis</a>
+    <a href="{{ route('analytics.teachers') }}" class="ql">Teacher report</a>
+    <a href="{{ route('analytics.comparative') }}" class="ql">Term comparison</a>
+    <a href="{{ route('analytics.outcomes') }}" class="ql">Student outcomes</a>
+    @if(auth()->user()->canAccessModule('exports'))
+        <a href="{{ route('exports.index') }}" class="ql">Export data</a>
+    @endif
+</nav>
 <div class="sg">
     <div class="sc">
         <div class="sv" style="color:var(--indigo)">{{ $classPerformance->avg('avg_score') ? number_format($classPerformance->avg('avg_score'),1) : '—' }}</div>
@@ -57,19 +63,19 @@ tbody tr:hover td{background:#F8FAFC}
 <div>
 <div class="card">
     <div class="ch">Class Performance Rankings</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Class</th><th>Students</th><th>Average</th><th>Bar</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="report-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Class</th><th scope="col" role="columnheader" data-numeric>Students</th><th scope="col" role="columnheader" data-numeric>Average</th><th scope="col" role="columnheader">Bar</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($classPerformance as $cls)
         @php $a = round($cls->avg_score,1); @endphp
-        <tr>
-            <td><strong>{{ $cls->class_name }}</strong></td>
-            <td>{{ $cls->student_count }}</td>
-            <td><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
-            <td><div class="bar"><div class="bar-fill" style="width:{{ min($a,100) }}%"></div></div></td>
+        <tr role="row">
+            <td role="cell" data-label="Class"><strong>{{ $cls->class_name }}</strong></td>
+            <td role="cell" data-label="Students" data-numeric>{{ $cls->student_count }}</td>
+            <td role="cell" data-label="Average" data-numeric><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
+            <td role="cell" data-label="Bar"><div class="bar"><div class="bar-fill" style="width:{{ min($a,100) }}%"></div></div></td>
         </tr>
         @empty
-        <tr><td colspan="4" style="text-align:center;padding:30px;color:var(--slate-light)">No data. Compute report cards first.</td></tr>
+        <tr role="row"><td role="cell" colspan="4" style="text-align:center;padding:30px;color:var(--slate-light)">No data. Compute report cards first.</td></tr>
         @endforelse
         </tbody>
     </table></div>
@@ -78,26 +84,25 @@ tbody tr:hover td{background:#F8FAFC}
 <div>
 <div class="card">
     <div class="ch">Subject Performance</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Subject</th><th>Average</th><th>Min</th><th>Max</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="report-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Subject</th><th scope="col" role="columnheader" data-numeric>Average</th><th scope="col" role="columnheader" data-numeric>Min</th><th scope="col" role="columnheader" data-numeric>Max</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($subjectPerformance as $sub)
         @php $a = round($sub->avg_score,1); @endphp
-        <tr>
-            <td><strong>{{ $sub->subject }}</strong></td>
-            <td><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
-            <td style="color:var(--crimson)">{{ round($sub->min_score) }}</td>
-            <td style="color:var(--emerald)">{{ round($sub->max_score) }}</td>
+        <tr role="row">
+            <td role="cell" data-label="Subject"><strong>{{ $sub->subject }}</strong></td>
+            <td role="cell" data-label="Average" data-numeric><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
+            <td role="cell" data-label="Min" data-numeric style="color:var(--crimson)">{{ round($sub->min_score) }}</td>
+            <td role="cell" data-label="Max" data-numeric style="color:var(--emerald)">{{ round($sub->max_score) }}</td>
         </tr>
         @empty
-        <tr><td colspan="4" style="text-align:center;padding:30px;color:var(--slate-light)">No score data yet.</td></tr>
+        <tr role="row"><td role="cell" colspan="4" style="text-align:center;padding:30px;color:var(--slate-light)">No score data yet.</td></tr>
         @endforelse
         </tbody>
     </table></div>
 </div>
 </div>
 </div>
-@endif
-@endif
 
+</div>
 @endsection

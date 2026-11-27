@@ -6,6 +6,8 @@ use App\Models\Student;
 use App\Models\ClassArm;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class SmsCampaignController extends Controller
 {
@@ -28,13 +30,18 @@ class SmsCampaignController extends Controller
             'title'       => ['required', 'string', 'max:120'],
             'message'     => ['required', 'string', 'max:1600'],
             'audience'    => ['required', 'in:all_parents,all_staff,class_parents,custom'],
-            'class_arm_id'=> ['nullable', 'exists:class_arms,id'],
-            'phones'      => ['nullable', 'string'],      // comma-separated for custom
-            'schedule_at' => ['nullable', 'date'],
+            'class_arm_id'=> ['required_if:audience,class_parents', 'nullable', Rule::exists('class_arms', 'id')->where('tenant_id', $request->user()->tenant_id)],
+            'phones'      => ['required_if:audience,custom', 'nullable', 'string'],
+            'schedule_at' => ['prohibited_if:audience,custom', 'nullable', 'date', 'after:now'],
         ]);
 
         // Resolve recipient phone numbers
         $phones = $this->resolvePhones($data);
+        if ($phones === []) {
+            throw ValidationException::withMessages(['audience' => 'No eligible phone numbers were found for this audience.']);
+        }
+
+        $scheduleAt = $data['schedule_at'] ?? null;
 
         $campaign = \App\Models\SmsCampaign::create([
             'title'        => $data['title'],
@@ -42,16 +49,15 @@ class SmsCampaignController extends Controller
             'audience'     => $data['audience'],
             'class_arm_id' => $data['class_arm_id'] ?? null,
             'recipient_count' => count($phones),
-            'status'       => $data['schedule_at'] ? 'scheduled' : 'draft',
-            'schedule_at'  => $data['schedule_at'] ?? null,
+            'status'       => $scheduleAt ? 'scheduled' : 'draft',
+            'schedule_at'  => $scheduleAt,
         ]);
 
-        if (!$data['schedule_at']) {
-            // Immediate send — dispatch job (stub: log for now)
+        if (!$scheduleAt) {
             $this->sendCampaign($campaign, $phones);
         }
 
-        return redirect()->route('sms.index')->with('success', "Campaign '{$data['title']}' created for {$campaign->recipient_count} recipients.");
+        return redirect()->route('sms.show', $campaign);
     }
 
     public function show(\App\Models\SmsCampaign $campaign)
@@ -62,9 +68,18 @@ class SmsCampaignController extends Controller
 
     public function send(\App\Models\SmsCampaign $campaign)
     {
+        abort_unless((int) $campaign->tenant_id === (int) auth()->user()->tenant_id, 404);
+        abort_unless(in_array($campaign->status, ['draft', 'scheduled'], true)
+            && $campaign->audience !== 'custom'
+            && (!$campaign->schedule_at || !$campaign->schedule_at->isFuture()), 422, 'This campaign is not ready to send.');
+
         $phones = $this->resolvePhones(['audience' => $campaign->audience, 'class_arm_id' => $campaign->class_arm_id]);
+        if ($phones === []) {
+            throw ValidationException::withMessages(['audience' => 'No eligible phone numbers were found for this audience.']);
+        }
+
         $this->sendCampaign($campaign, $phones);
-        return back()->with('success', "Campaign sent to {$campaign->recipient_count} recipients.");
+        return redirect()->route('sms.show', $campaign);
     }
 
     public function destroy(\App\Models\SmsCampaign $campaign)
@@ -100,6 +115,7 @@ class SmsCampaignController extends Controller
                 ->pluck('id');
             $phones = DB::table('guardian_student')
                 ->join('guardians','guardians.id','=','guardian_student.guardian_id')
+                ->where('guardians.tenant_id', $tid)
                 ->whereIn('guardian_student.student_id', $studentIds)
                 ->whereNotNull('guardians.phone')
                 ->pluck('guardians.phone')->unique()->toArray();
@@ -112,6 +128,11 @@ class SmsCampaignController extends Controller
 
     private function sendCampaign(\App\Models\SmsCampaign $campaign, array $phones): void
     {
+        $claimed = \App\Models\SmsCampaign::whereKey($campaign->id)
+            ->whereIn('status', ['draft', 'scheduled'])->whereNull('sent_at')
+            ->update(['status' => 'failed', 'sent_at' => now()]);
+        abort_unless($claimed, 422, 'This campaign has already been processed.');
+
         $gateway = \App\Models\PlatformSetting::valueFor('default_sms_gateway', 'termii');
         $notifier = new NotificationController();
         $sent = 0;

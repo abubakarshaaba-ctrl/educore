@@ -45,6 +45,17 @@
     .ec-empty strong{display:block;color:var(--midnight);font-size:15px;margin-bottom:6px}
     @media(max-width:980px){.fee-grid{grid-template-columns:1fr}}
     @media(max-width:640px){.fee-tab{flex:1;justify-content:center;min-width:130px}.ec-card-head,.ec-card-body{padding-left:16px;padding-right:16px}}
+
+.page-content .fee-setup-register th,.page-content .fee-setup-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .fee-setup-register thead th {background:#eef2f7;color:#334155}
+@media(max-width:1100px) {
+    .page-content .fee-setup-register,.page-content .fee-setup-register tbody {display:block;min-width:0!important}
+    .fee-setup-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .fee-setup-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .fee-setup-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .fee-setup-register td:first-child {grid-column:1/-1}
+    .fee-setup-register td[data-label]:not(:first-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 
@@ -72,27 +83,27 @@
 
         @if($subaccounts->count())
             <div class="ec-table-wrap">
-                <table class="ec-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Purpose</th>
-                            <th scope="col">Bank</th>
-                            <th scope="col">Account No.</th>
-                            <th scope="col">Gateway</th>
-                            <th scope="col">Status</th>
+                <table class="ec-table fee-setup-register" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Purpose</th>
+                            <th scope="col" role="columnheader">Bank</th>
+                            <th scope="col" role="columnheader">Account No.</th>
+                            <th scope="col" role="columnheader">Gateway</th>
+                            <th scope="col" role="columnheader">Status</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                         @foreach($subaccounts as $sub)
-                            <tr>
-                                <td>
+                            <tr role="row">
+                                <td role="cell" data-label="Purpose">
                                     <strong>{{ $sub->purpose_name }}</strong>
                                     <div class="ec-meta">{{ $sub->account_name }}</div>
                                 </td>
-                                <td>{{ $sub->bank_name }}</td>
-                                <td class="ec-code">{{ $sub->account_number }}</td>
-                                <td><span class="ec-badge ec-badge-info">{{ ucfirst($sub->gateway) }}</span></td>
-                                <td><span class="ec-badge ec-badge-success">Active</span></td>
+                                <td role="cell" data-label="Bank">{{ $sub->bank_name }}</td>
+                                <td role="cell" data-label="Account number" class="ec-code">{{ $sub->account_number }}</td>
+                                <td role="cell" data-label="Gateway"><span class="ec-badge ec-badge-info">{{ ucfirst($sub->gateway) }}</span></td>
+                                <td role="cell" data-label="Status"><span class="ec-badge ec-badge-success">Active</span></td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -55,7 +55,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     overflow-y: auto;
     overflow-x: hidden;
     z-index: 100;
-    transition: width 280ms cubic-bezier(0.4,0,0.2,1);
     scrollbar-width: thin;
     scrollbar-color: rgba(255,255,255,0.15) transparent;
 }
@@ -82,7 +81,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 }
 .sidebar.collapsed .nav-item svg { width: 20px; height: 20px; opacity: 0.85; }
 .sidebar.collapsed .nav-section { padding: 8px 6px 2px; }
-.sidebar.collapsed .sidebar-logo { justify-content: center; padding: 14px 8px; }
+.sidebar.collapsed .sidebar-logo { justify-content: center; flex-wrap: wrap; padding: 14px 8px; }
 .sidebar.collapsed .logo-icon { margin: 0; }
 .sidebar.collapsed .user-av { margin: auto; }
 
@@ -106,7 +105,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 
 /* Collapse toggle button */
 .collapse-btn {
-    position: absolute; right: -12px; top: 50%; transform: translateY(-50%);
+    flex: 0 0 24px;
     width: 24px; height: 24px; border-radius: 50%;
     background: #334155; border: 2px solid #0F172A;
     display: flex; align-items: center; justify-content: center;
@@ -115,7 +114,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 }
 .collapse-btn:hover { background: var(--brand-gold); color: var(--brand-navy); }
 .collapse-btn svg { width: 12px; height: 12px; transition: transform 280ms; }
-.sidebar.collapsed .collapse-btn { right: -12px; }
 .sidebar.collapsed .collapse-btn svg { transform: rotate(180deg); }
 
 /* Nav sections */
@@ -149,12 +147,12 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 }
 .nav-item:hover svg, .nav-item.active svg { opacity: 1; }
 .nav-item:hover { background:rgba(255,255,255,0.06); color:#E2E8F0; }
-.nav-item.active { background: rgba(215,154,33,0.2); color: #F2C35B; }
+.sidebar .nav-item.active { background: rgba(255,255,255,0.10) !important; color: #fff !important; }
 .nav-item.active svg { color: var(--brand-gold-l); }
 .nav-item.active::before {
     content: '';
     position: absolute; left: 0; top: 4px; bottom: 4px;
-    width: 3px; background: #3B82F6; border-radius: 0 3px 3px 0;
+    width: 3px; background: var(--brand-gold); border-radius: 0 3px 3px 0;
 }
 .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
@@ -199,7 +197,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 ═══════════════════════════════════════════════ */
 .main {
     margin-left:var(--nav-w); min-height:100vh; min-width:0; display:flex; flex-direction:column;
-    transition: margin-left 280ms cubic-bezier(0.4,0,0.2,1);
 }
 .main.sidebar-collapsed { margin-left: var(--nav-w-collapsed); }
 
@@ -209,15 +206,15 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     border-bottom:1px solid var(--border);
     display:flex; align-items:center; justify-content:space-between;
     padding:0 24px; position:sticky; top:0; z-index:50;
-    box-shadow:var(--shadow);
+    box-shadow:none;
 }
 .topbar-left { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
-.mobile-toggle {
-    display:none; background:none; border:none; cursor:pointer;
+#mobileMenuToggle {
+    display:none !important; background:none; border:none; cursor:pointer;
     padding:6px; border-radius:7px; color:var(--slate); transition:background 150ms;
 }
-.mobile-toggle:hover { background:#F1F5F9; }
-.mobile-toggle svg { width:20px; height:20px; display:block; }
+#mobileMenuToggle:hover { background:#F1F5F9; }
+#mobileMenuToggle svg { width:20px; height:20px; display:block; }
 .topbar-title { font-size:16px; font-weight:700; color:var(--midnight); letter-spacing:-0.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 
 .topbar-right { display:flex; align-items:center; gap:10px; flex-shrink:0; }
@@ -281,14 +278,15 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     .sidebar {
         width: 260px !important;
         transform: translateX(-100%);
-        transition: transform 250ms cubic-bezier(0.4,0,0.2,1);
+        visibility: hidden;
+        transition: transform 250ms cubic-bezier(0.4,0,0.2,1), visibility 250ms;
         box-shadow: 4px 0 24px rgba(0,0,0,0.35);
         z-index: 200;
     }
-    .sidebar.open { transform: translateX(0); }
+    .sidebar.open { transform: translateX(0); visibility: visible; }
     .sidebar-overlay.open { display: block; }
     .main { margin-left: 0 !important; }
-    .mobile-toggle { display: flex; }
+    #mobileMenuToggle { display: flex !important; }
     .topbar { padding: 0 16px; }
     .page-content { padding: 14px; }
     .tenant-access-banner { align-items:flex-start; flex-direction:column; }
@@ -572,13 +570,16 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
         body { background: white !important; }
     }
     </style>
+    @include('layouts.partials.table-styles')
+    @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
 </head>
 <body>
+<a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 
-<aside class="sidebar" id="sidebar">
+<aside class="sidebar" id="sidebar" data-quick-nav-source>
     {{-- Logo & Collapse button --}}
     <div class="sidebar-logo">
         @php $tenant = auth()->user()?->tenant; @endphp
@@ -629,12 +630,13 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 <div class="main" id="mainContent">
     <header class="topbar">
         <div class="topbar-left">
-            <button class="mobile-toggle" onclick="toggleSidebar()" aria-label="Menu">
+            <button id="mobileMenuToggle" onclick="toggleSidebar()" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
             </button>
             <div class="topbar-title">@yield('page-title', 'Dashboard')</div>
         </div>
         <div class="topbar-right">
+            @include('layouts.partials.quick-navigation-trigger')
             @if(session('impersonating_tenant_id'))
                 <form method="POST" action="{{ route('super.stop-impersonating') }}" style="margin:0">
                     @csrf
@@ -649,7 +651,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
         </div>
     </header>
 
-    <div class="page-content">
+    <div class="page-content" id="application-content" tabindex="-1" role="main">
         @include('layouts.partials.subscription-payment-prompt')
         @if(isset($tenantAccessDecision) && $tenantAccessDecision->isWarning() && $tenantAccessDecision->state !== 'trial')
             <div class="tenant-access-banner">
@@ -665,43 +667,65 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     </div>
 </div>
 
+@include('layouts.partials.quick-navigation')
 @stack('scripts')
 <script>
 // ── Sidebar collapse (desktop) ──────────────────────────────────────
 const COLLAPSE_KEY = 'sms_sidebar_collapsed';
 
-function toggleCollapse() {
-    const sidebar = document.getElementById('sidebar');
-    const main    = document.getElementById('mainContent');
-    const isNowCollapsed = !sidebar.classList.contains('collapsed');
-    sidebar.classList.toggle('collapsed');
-    main.classList.toggle('sidebar-collapsed');
-    localStorage.setItem(COLLAPSE_KEY, isNowCollapsed ? '1' : '0');
+const mobileSidebar = window.matchMedia('(max-width: 768px)');
+
+function syncDesktopSidebar() {
+    const collapsed = !mobileSidebar.matches && localStorage.getItem(COLLAPSE_KEY) === '1';
+    document.getElementById('sidebar').classList.toggle('collapsed', collapsed);
+    document.getElementById('mainContent').classList.toggle('sidebar-collapsed', collapsed);
 }
 
-// Restore collapsed state on load
-(function() {
-    if (window.innerWidth > 768 && localStorage.getItem(COLLAPSE_KEY) === '1') {
-        document.getElementById('sidebar').classList.add('collapsed');
-        document.getElementById('mainContent').classList.add('sidebar-collapsed');
-    }
-})();
+function toggleCollapse() {
+    const collapsed = document.getElementById('sidebar').classList.contains('collapsed');
+    localStorage.setItem(COLLAPSE_KEY, collapsed ? '0' : '1');
+    syncDesktopSidebar();
+}
+
+syncDesktopSidebar();
 
 // ── Sidebar toggle (mobile) ─────────────────────────────────────────
+const menuToggle = document.getElementById('mobileMenuToggle');
+
+function setSidebarOpen(open) {
+    document.getElementById('sidebar').classList.toggle('open', open);
+    document.getElementById('sidebarOverlay').classList.toggle('open', open);
+    menuToggle.setAttribute('aria-expanded', String(open));
+    document.body.style.overflow = open ? 'hidden' : '';
+}
+
 function toggleSidebar() {
-    document.getElementById('sidebar').classList.toggle('open');
-    document.getElementById('sidebarOverlay').classList.toggle('open');
-    document.body.style.overflow =
-        document.getElementById('sidebar').classList.contains('open') ? 'hidden' : '';
+    const open = menuToggle.getAttribute('aria-expanded') === 'false';
+    setSidebarOpen(open);
+
+    if (open) {
+        document.querySelector('#sidebar .nav-item.active, #sidebar .nav-item')?.focus();
+    }
 }
+
 function closeSidebar() {
-    document.getElementById('sidebar').classList.remove('open');
-    document.getElementById('sidebarOverlay').classList.remove('open');
-    document.body.style.overflow = '';
+    setSidebarOpen(false);
 }
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
+        closeSidebar();
+        menuToggle.focus();
+    }
+});
+
+mobileSidebar.addEventListener('change', () => {
+    closeSidebar();
+    syncDesktopSidebar();
+});
 document.querySelectorAll('.nav-item').forEach(link => {
     link.addEventListener('click', () => {
-        if (window.innerWidth <= 768) closeSidebar();
+        if (mobileSidebar.matches) closeSidebar();
     });
 });
 

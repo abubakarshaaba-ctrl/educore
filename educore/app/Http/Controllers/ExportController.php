@@ -3,11 +3,10 @@ namespace App\Http\Controllers;
 
 use App\Models\ClassArm;
 use App\Models\Term;
-use App\Models\Score;
 use App\Models\Student;
 use App\Models\TermlySummary;
-use App\Models\AttendanceRecord;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ExportController extends Controller
 {
@@ -23,8 +22,8 @@ class ExportController extends Controller
     public function broadsheetCsv(Request $request)
     {
         $request->validate([
-            'class_arm_id' => ['required','exists:class_arms,id'],
-            'term_id'      => ['required','exists:terms,id'],
+            'class_arm_id' => ['required',Rule::exists('class_arms', 'id')->where('tenant_id', $request->user()->tenant_id)],
+            'term_id'      => ['required',Rule::exists('terms', 'id')->where('tenant_id', $request->user()->tenant_id)],
         ]);
         $classArm = ClassArm::with('classLevel')->findOrFail($request->class_arm_id);
         $term     = Term::findOrFail($request->term_id);
@@ -46,8 +45,8 @@ class ExportController extends Controller
                 $status = $avg>=75?'Distinction':($avg>=60?'Merit':($avg>=50?'Credit':'Below Average'));
                 fputcsv($file, [
                     $s->position_in_class,
-                    $s->student->full_name,
-                    $s->student->admission_number,
+                    $s->student?->full_name,
+                    $s->student?->admission_number,
                     $s->total_score,
                     $avg,
                     $s->subjects_offered,
@@ -63,6 +62,8 @@ class ExportController extends Controller
     // Export student list to CSV
     public function studentsCsv(Request $request)
     {
+        $request->validate(['class_arm_id' => ['nullable', Rule::exists('class_arms', 'id')->where('tenant_id', $request->user()->tenant_id)]]);
+
         $students = Student::with(['currentClassArm.classLevel'])
             ->when($request->class_arm_id, fn($q) => $q->where('current_class_arm_id',$request->class_arm_id))
             ->where('status', Student::STATUS_ACTIVE)
@@ -89,6 +90,8 @@ class ExportController extends Controller
     // Export fee report to CSV
     public function feesCsv(Request $request)
     {
+        $request->validate(['session_id' => ['nullable', Rule::exists('academic_sessions', 'id')->where('tenant_id', $request->user()->tenant_id)]]);
+
         $invoices = \App\Models\Invoice::with('student')
             ->when($request->session_id, fn($q) => $q->where('session_id',$request->session_id))
             ->get();
@@ -103,7 +106,7 @@ class ExportController extends Controller
                     $inv->student?->full_name,
                     $inv->total_amount,
                     $inv->amount_paid,
-                    $inv->total_amount - $inv->amount_paid,
+                    $inv->status === 'waived' ? 0 : $inv->balance,
                     $inv->status,
                 ]);
             }

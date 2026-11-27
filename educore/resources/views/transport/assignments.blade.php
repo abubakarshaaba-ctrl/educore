@@ -13,9 +13,22 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{padding:9px 14px;bac
 .alert-success{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:10px 14px;font-size:13px;color:#059669;margin-bottom:14px}
 .badge{display:inline-flex;font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;background:#EFF6FF;color:var(--indigo)}
 @media(max-width:640px){.tab{min-height:44px;padding:0 13px}}
+.transport-workspace :is(.fc,select,input){max-width:100%;min-width:0;box-sizing:border-box}
+.transport-workspace :is(.btn,summary){min-height:44px}
+.transport-workspace summary{cursor:pointer;color:var(--brand-navy);font-weight:700;padding:8px 0}
+.transport-workspace details form{margin-top:6px}
+@media(max-width:900px){
+    .page-content .transport-workspace .finance-responsive-table tbody tr{gap:8px 12px}
+}
 </style>
 @endpush
 @section('content')
+<div class="transport-workspace">
+@if($errors->any())
+    <div class="card" role="alert" style="padding:16px;margin-bottom:14px"><strong>Review the transport information</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <div class="tabs" role="tablist" aria-label="Transport sections">
     <a href="{{ route('transport.routes') }}" class="tab">🛣 Routes</a>
     <a href="{{ route('transport.buses') }}" class="tab">🚌 Buses</a>
@@ -24,17 +37,17 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{padding:9px 14px;bac
 @if(session('success'))<div class="alert-success">✓ {{ session('success') }}</div>@endif
 <div style="display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start">
 <div class="card"><div class="card-head"><span style="font-size:13px;font-weight:700">👦 Student Assignments</span><span style="font-size:12px;color:var(--slate-light)">{{ $students->whereNotNull('transportAssignment')->count() }} assigned / {{ $students->count() }} total</span></div>
-<div style="overflow-x:auto"><table><thead><tr><th>Student</th><th>Class</th><th>Route</th><th>Stop</th><th>Direction</th><th></th></tr></thead>
-<tbody>
+<div style="overflow-x:auto"><table class="finance-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Student</th><th scope="col" role="columnheader">Class</th><th scope="col" role="columnheader">Route</th><th scope="col" role="columnheader">Pickup stop</th><th scope="col" role="columnheader">Direction</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+<tbody role="rowgroup">
 @foreach($students as $s)
 @php $a = $s->transportAssignment; @endphp
-<tr>
-    <td style="font-weight:600">{{ $s->full_name }}<div style="font-size:11px;color:var(--slate-light)">{{ $s->admission_number }}</div></td>
-    <td style="font-size:12px">{{ optional(optional($s->currentClassArm)->classLevel)->name }} {{ optional($s->currentClassArm)->name }}</td>
-    <td>{{ $a ? optional($a->route)->name : '—' }}</td>
-    <td style="font-size:12px">{{ optional($a)->pickup_stop ?? '—' }}</td>
-    <td>{{ $a ? ucfirst($a->direction) : '—' }}</td>
-    <td>
+<tr role="row">
+    <td role="cell" data-label="Student" style="font-weight:600">{{ $s->full_name }}<div style="font-size:11px;color:var(--slate-light)">{{ $s->admission_number }}</div></td>
+    <td role="cell" data-label="Class" style="font-size:12px">{{ optional(optional($s->currentClassArm)->classLevel)->name }} {{ optional($s->currentClassArm)->name }}</td>
+    <td role="cell" data-label="Route">{{ $a ? optional($a->route)->name : '—' }}</td>
+    <td role="cell" data-label="Pickup stop" style="font-size:12px">{{ optional($a)->pickup_stop ?? '—' }}</td>
+    <td role="cell" data-label="Direction">{{ $a ? ucfirst($a->direction) : '—' }}</td>
+    <td role="cell" data-label="Action">
         @if($a)
         <form method="POST" action="{{ route('transport.unassign',$s) }}">@csrf @method('DELETE')<button class="btn btn-danger" style="padding:4px 8px;font-size:11px">Unassign</button></form>
         @endif
@@ -45,11 +58,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{padding:9px 14px;bac
 
 <div class="card"><div class="card-head"><span style="font-size:13px;font-weight:700">➕ Assign Student</span></div>
 <div style="padding:18px"><form method="POST" action="{{ route('transport.assign') }}">@csrf
-    <div class="fg"><label class="fl">Student *</label><select name="student_id" class="fc" required><option value="">Select student...</option>@foreach($students as $s)<option value="{{ $s->id }}">{{ $s->full_name }} ({{ $s->admission_number }})</option>@endforeach</select></div>
-    <div class="fg"><label class="fl">Route *</label><select name="route_id" class="fc" required><option value="">Select route...</option>@foreach($routes as $r)<option value="{{ $r->id }}">{{ $r->name }}</option>@endforeach</select></div>
-    <div class="fg"><label class="fl">Pickup Stop</label><input name="pickup_stop" class="fc" placeholder="e.g. Junction, before market"></div>
-    <div class="fg"><label class="fl">Direction *</label><select name="direction" class="fc"><option value="both">Both (Morning & Evening)</option><option value="morning">Morning Only</option><option value="evening">Evening Only</option></select></div>
+    <div class="fg"><label class="fl" for="transport-student_id">Student *</label><select id="transport-student_id" name="student_id" class="fc" required><option value="">Select student...</option>@foreach($students as $s)<option value="{{ $s->id }}">{{ $s->full_name }} ({{ $s->admission_number }})</option>@endforeach</select></div>
+    <div class="fg"><label class="fl" for="transport-route_id">Route *</label><select id="transport-route_id" name="route_id" class="fc" required><option value="">Select route...</option>@foreach($routes as $r)<option value="{{ $r->id }}">{{ $r->name }}</option>@endforeach</select></div>
+    <div class="fg"><label class="fl" for="transport-pickup_stop">Pickup Stop</label><input id="transport-pickup_stop" name="pickup_stop" class="fc" placeholder="e.g. Junction, before market"></div>
+    <div class="fg"><label class="fl" for="transport-direction">Direction *</label><select id="transport-direction" name="direction" class="fc"><option value="both">Both (Morning & Evening)</option><option value="morning">Morning Only</option><option value="evening">Evening Only</option></select></div>
     <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:4px">Assign to Route</button>
 </form></div></div>
+</div>
 </div>
 @endsection

@@ -31,6 +31,13 @@ jobs:
           extensions: mbstring, dom, fileinfo, mysql, pdo_mysql, pdo_sqlite, gd, zip
           coverage: none
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: educore/package-lock.json
+
       - name: Validate Composer configuration
         run: composer validate --strict
 
@@ -40,25 +47,21 @@ jobs:
       - name: Prepare test environment
         run: |
           cp .env.example .env
+          printf '\nAPP_ENV=testing\nAPP_KEY=\nSESSION_DRIVER=array\nCACHE_STORE=array\nQUEUE_CONNECTION=sync\n' >> .env
           php artisan key:generate
           touch database/database.sqlite
 
-      - name: Configure SQLite for tests
-        run: |
-          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
-          sed -i 's|^DB_DATABASE=.*|DB_DATABASE=database/database.sqlite|' .env
-          sed -i 's/^SESSION_DRIVER=.*/SESSION_DRIVER=array/' .env
-          sed -i 's/^CACHE_STORE=.*/CACHE_STORE=array/' .env
-          sed -i 's/^QUEUE_CONNECTION=.*/QUEUE_CONNECTION=sync/' .env
-
       - name: Run migrations
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ github.workspace }}/educore/database/database.sqlite
         run: php artisan migrate --force
-
-      - name: Run tests
-        run: php artisan test
 
       - name: Install frontend dependencies
         run: npm ci
 
       - name: Build frontend assets
         run: npm run build
+
+      - name: Run tests
+        run: php artisan test

@@ -171,13 +171,16 @@ table { width:100%; border-collapse:collapse; }
 .alert-s{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:#065F46;margin-bottom:16px}
 .alert-e{background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;padding:12px 16px;font-size:13px;color:#991B1B;margin-bottom:16px}
     </style>
+    @include('layouts.partials.table-styles')
+    @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
 </head>
 <body>
+<a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
 <div class="super-overlay" id="superOverlay" onclick="closeSuperSidebar()"></div>
 
-<aside class="sidebar" id="superSidebar">
+<aside class="sidebar" id="superSidebar" data-quick-nav-source>
     <div class="sidebar-logo">
         <div class="logo-badge">
             <div class="logo-icon" style="background:transparent"><img src="/brand/educore-icon.svg" alt="EduCore" style="width:36px;height:36px;border-radius:8px"></div>
@@ -309,6 +312,7 @@ table { width:100%; border-collapse:collapse; }
         </button>
         <div class="topbar-title">@yield('page-title', 'Platform Dashboard')</div>
         <div class="topbar-right">
+            @include('layouts.partials.quick-navigation-trigger')
             @if(session('impersonating_tenant_id'))
                 <form method="POST" action="{{ route('super.stop-impersonating') }}" style="margin:0">
                     @csrf
@@ -318,11 +322,12 @@ table { width:100%; border-collapse:collapse; }
             <span class="super-pill">⚡ Super Admin</span>
         </div>
     </header>
-    <div class="page-content">
+    <div class="page-content" id="application-content" tabindex="-1" role="main">
         @yield('content')
     </div>
 </div>
 
+@include('layouts.partials.quick-navigation')
 @stack('scripts')
 <script>
 function toggleSuperSidebar() {

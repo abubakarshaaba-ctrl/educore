@@ -33,6 +33,7 @@
 </style>
 @endpush
 @section('content')
+<div class="communication-workspace">
 <a href="{{ route('notifications.index') }}" class="back">← Back to Notifications</a>
 <div class="info-box">
   💡 Placeholders like {guardian_name}, {student_name}, {balance} are replaced automatically when sending. Use these templates as starting points.
@@ -88,4 +89,5 @@ function useTemplate(subject, body) {
     document.getElementById('msg-subject').scrollIntoView({behavior:'smooth'});
 }
 </script>
+</div>
 @endsection

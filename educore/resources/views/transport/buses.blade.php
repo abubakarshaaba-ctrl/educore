@@ -13,9 +13,22 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{padding:9px 14px;bac
 .fg{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.fl{font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.05em}.fc{padding:9px 12px;font-size:13px;font-family:inherit;border:1.5px solid var(--border);border-radius:8px;background:#F8FAFC;outline:none}
 .alert-success{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:10px 14px;font-size:13px;color:#059669;margin-bottom:14px}
 @media(max-width:640px){.tab{min-height:44px;padding:0 13px}}
+.transport-workspace :is(.fc,select,input){max-width:100%;min-width:0;box-sizing:border-box}
+.transport-workspace :is(.btn,summary){min-height:44px}
+.transport-workspace summary{cursor:pointer;color:var(--brand-navy);font-weight:700;padding:8px 0}
+.transport-workspace details form{margin-top:6px}
+@media(max-width:900px){
+    .page-content .transport-workspace .finance-responsive-table tbody tr{gap:8px 12px}
+}
 </style>
 @endpush
 @section('content')
+<div class="transport-workspace">
+@if($errors->any())
+    <div class="card" role="alert" style="padding:16px;margin-bottom:14px"><strong>Review the transport information</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <div class="tabs" role="tablist" aria-label="Transport sections">
     <a href="{{ route('transport.routes') }}" class="tab">🛣 Routes</a>
     <a href="{{ route('transport.buses') }}" class="tab active" aria-current="page">🚌 Buses</a>
@@ -24,31 +37,32 @@ table{width:100%;border-collapse:collapse;font-size:13px}th{padding:9px 14px;bac
 @if(session('success'))<div class="alert-success">✓ {{ session('success') }}</div>@endif
 <div style="display:grid;grid-template-columns:1fr 340px;gap:16px;align-items:start">
 <div class="card"><div class="card-head"><span class="card-title">🚌 Fleet</span></div>
-<div class="tbl"><table><thead><tr><th>Plate No.</th><th>Model</th><th>Capacity</th><th>Year</th><th>Routes</th><th></th></tr></thead>
-<tbody>
+<div class="tbl"><table class="finance-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Plate number</th><th scope="col" role="columnheader">Model</th><th scope="col" role="columnheader">Capacity</th><th scope="col" role="columnheader">Year</th><th scope="col" role="columnheader" data-numeric>Routes</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+<tbody role="rowgroup">
 @forelse($buses as $bus)
-<tr>
-    <td style="font-weight:700">{{ $bus->plate_number }}</td>
-    <td>{{ $bus->model ?? '—' }}</td>
-    <td>{{ $bus->capacity }} seats</td>
-    <td>{{ $bus->year ?? '—' }}</td>
-    <td>{{ $bus->routes->count() ?? 0 }}</td>
-    <td><form method="POST" action="{{ route('transport.buses.destroy', $bus) }}">@csrf @method('DELETE')<button class="btn btn-danger" style="padding:5px 10px;font-size:11px" onclick="return confirm('Remove bus?')">✕</button></form></td>
+<tr role="row">
+    <td role="cell" data-label="Plate number" style="font-weight:700">{{ $bus->plate_number }}</td>
+    <td role="cell" data-label="Model">{{ $bus->model ?? '—' }}</td>
+    <td role="cell" data-label="Capacity">{{ $bus->capacity }} seats</td>
+    <td role="cell" data-label="Year">{{ $bus->year ?? '—' }}</td>
+    <td role="cell" data-label="Routes" data-numeric>{{ $bus->routes_count }}</td>
+    <td role="cell" data-label="Action"><details><summary>Actions</summary><form method="POST" action="{{ route('transport.buses.destroy', $bus) }}">@csrf @method('DELETE')<button class="btn btn-danger" style="padding:5px 10px;font-size:11px" onclick="return confirm('Remove bus?')">Remove bus</button></form></details></td>
 </tr>
 @empty
-<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No buses registered.</td></tr>
+<tr role="row"><td role="cell" colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No buses registered.</td></tr>
 @endforelse
 </tbody></table></div></div>
 <div class="card"><div class="card-head"><span class="card-title">➕ Add Bus</span></div>
 <div style="padding:18px">
 <form method="POST" action="{{ route('transport.buses.store') }}">@csrf
-    <div class="fg"><label class="fl">Plate Number *</label><input name="plate_number" class="fc" required placeholder="ABC-123-XY"></div>
-    <div class="fg"><label class="fl">Model</label><input name="model" class="fc" placeholder="Toyota Coaster"></div>
+    <div class="fg"><label class="fl" for="transport-plate_number">Plate Number *</label><input id="transport-plate_number" name="plate_number" class="fc" required placeholder="ABC-123-XY"></div>
+    <div class="fg"><label class="fl" for="transport-model">Model</label><input id="transport-model" name="model" class="fc" placeholder="Toyota Coaster"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="fg"><label class="fl">Capacity *</label><input name="capacity" type="number" class="fc" required min="1" value="30"></div>
-        <div class="fg"><label class="fl">Year</label><input name="year" type="number" class="fc" min="1990" placeholder="{{ date('Y') }}"></div>
+        <div class="fg"><label class="fl" for="transport-capacity">Capacity *</label><input id="transport-capacity" name="capacity" type="number" class="fc" required min="1" value="30"></div>
+        <div class="fg"><label class="fl" for="transport-year">Year</label><input id="transport-year" name="year" type="number" class="fc" min="1990" placeholder="{{ date('Y') }}"></div>
     </div>
     <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:4px">+ Add Bus</button>
 </form></div></div>
+</div>
 </div>
 @endsection

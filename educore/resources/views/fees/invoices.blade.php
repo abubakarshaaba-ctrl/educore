@@ -26,6 +26,32 @@
     @media(max-width:1100px){.invoice-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.invoice-filters{grid-template-columns:1fr 1fr 1fr}.invoice-filters .btn{justify-content:center}}
     @media(max-width:640px){.invoice-toolbar{flex-wrap:nowrap;padding-bottom:2px}.invoice-toolbar .page-tab{flex:0 0 auto}.invoice-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;margin-bottom:14px}.invoice-kpi{padding:10px 11px;border-radius:10px}.invoice-kpi-label{font-size:8.5px;line-height:1.25;margin-bottom:4px}.invoice-kpi-value{font-size:17px}.invoice-kpi-sub{font-size:9px}.invoice-filters{grid-template-columns:1fr;gap:9px}.invoice-filters .btn{width:100%;min-height:40px;justify-content:center}.invoice-progress{width:72px}.invoice-table-wrap table,.tbl table{min-width:760px!important}.invoice-table-wrap th,.invoice-table-wrap td,.tbl th,.tbl td{font-size:10.5px;padding:8px 10px}}
     @media(max-width:360px){.invoice-kpi{padding:9px}.invoice-kpi-label{font-size:8px}.invoice-kpi-value{font-size:16px}.invoice-kpi-sub{font-size:8.5px}}
+    .invoice-summary-label{margin:0 0 8px;color:var(--midnight)}
+    .ch .invoice-result-count{font-size:12px;color:#dbe5f4;margin:4px 0 0}
+    .invoice-pagination{border-top:1px solid var(--border);padding:14px}
+    .invoice-mobile-label{display:none}
+    @media screen and (min-width:641px){
+        .invoice-table-wrap .invoice-amount{text-align:end;font-variant-numeric:tabular-nums}
+    }
+    @media screen and (max-width:640px){
+        .invoice-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+        .invoice-filter.search,.invoice-filters:not(:has(> a))>button{grid-column:1/-1}
+        .invoice-table-wrap table{display:block;min-width:0!important}
+        .invoice-table-wrap thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+        .invoice-table-wrap tbody{display:block}
+        .invoice-table-wrap tbody tr{
+            display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;
+            padding:12px;border-bottom:1px solid var(--border);
+        }
+        .invoice-table-wrap tbody td{display:block;padding:0;border:0;white-space:normal;min-width:0;overflow-wrap:anywhere}
+        .invoice-table-wrap .invoice-student,.invoice-table-wrap .invoice-number,.invoice-table-wrap .invoice-open{grid-column:1/-1}
+        .invoice-table-wrap .invoice-student{grid-row:1}
+        .invoice-table-wrap .invoice-number{grid-row:2}
+        .invoice-table-wrap .invoice-student strong{font-size:14px}
+        .invoice-table-wrap .invoice-progress{width:100%}
+        .invoice-mobile-label{display:block;color:var(--slate);font-size:11px;margin-bottom:2px}
+        .invoice-open .btn{width:100%;min-height:44px;justify-content:center}
+    }
 </style>
 @endpush
 
@@ -35,13 +61,53 @@
     <a href="{{ route('fees.categories') }}" class="page-tab">Fee Categories</a>
     <a href="{{ route('fees.structures') }}" class="page-tab">Fee Structures</a>
     <a href="{{ route('fees.invoices') }}" class="page-tab active" aria-current="page">Invoices</a>
+    <a href="{{ route('fees.generate.index') }}" class="page-tab">Generate invoices</a>
     <a href="{{ route('fees.debtors') }}" class="page-tab">Fee Debtors</a>
+    <a href="{{ route('fees.plans.index') }}" class="page-tab">Payment plans</a>
+    <a href="{{ route('fees.reminders.index') }}" class="page-tab">Fee reminders</a>
+    <a href="{{ route('fees.gateway.settings') }}" class="page-tab">Online payments</a>
 </div>
 
 @if(session('success'))
     <div class="alert alert-success" role="status">{{ session('success') }}</div>
 @endif
 
+<div class="card" style="margin-bottom:16px">
+    <div class="cb">
+        <form method="GET" class="invoice-filters" aria-label="Filter invoices">
+            <div class="invoice-filter search">
+                <label class="form-label" for="invoice-search">Search</label>
+                <input id="invoice-search" type="search" name="search" class="form-control" placeholder="Name, admission no. or invoice no." value="{{ request('search') }}">
+            </div>
+            <div class="invoice-filter">
+                <label class="form-label" for="invoice-term">Term</label>
+                <select id="invoice-term" name="term_id" class="form-control">
+                    <option value="">All terms</option>
+                    @foreach($terms as $term)
+                        <option value="{{ $term->id }}" {{ request('term_id') == $term->id ? 'selected' : '' }}>
+                            {{ $term->name }} — {{ $term->session->name ?? '' }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="invoice-filter">
+                <label class="form-label" for="invoice-status">Status</label>
+                <select id="invoice-status" name="status" class="form-control">
+                    <option value="">All statuses</option>
+                    <option value="unpaid" {{ request('status') === 'unpaid' ? 'selected' : '' }}>Unpaid</option>
+                    <option value="partially_paid" {{ request('status') === 'partially_paid' ? 'selected' : '' }}>Partial</option>
+                    <option value="paid" {{ request('status') === 'paid' ? 'selected' : '' }}>Paid</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Filter</button>
+            @if(request()->anyFilled(['search','term_id','status']))
+                <a href="{{ route('fees.invoices') }}" class="btn btn-ghost">Clear</a>
+            @endif
+        </form>
+    </div>
+</div>
+
+<h2 class="invoice-summary-label">School billing totals</h2>
 <div class="invoice-summary" aria-label="Invoice summary">
     <div class="invoice-kpi">
         <div class="invoice-kpi-label">Total billed</div>
@@ -65,82 +131,48 @@
     </div>
 </div>
 
-<div class="card" style="margin-bottom:16px">
-    <div class="cb">
-        <form method="GET" class="invoice-filters" aria-label="Filter invoices">
-            <div class="invoice-filter search">
-                <label class="form-label" for="invoice-search">Search</label>
-                <input id="invoice-search" type="search" name="search" class="form-control" placeholder="Student name or admission no..." value="{{ request('search') }}">
-            </div>
-            <div class="invoice-filter">
-                <label class="form-label" for="invoice-term">Term</label>
-                <select id="invoice-term" name="term_id" class="form-control">
-                    <option value="">All terms</option>
-                    @foreach($terms as $term)
-                        <option value="{{ $term->id }}" {{ request('term_id') == $term->id ? 'selected' : '' }}>
-                            {{ $term->name }} — {{ $term->session->name ?? '' }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="invoice-filter">
-                <label class="form-label" for="invoice-status">Status</label>
-                <select id="invoice-status" name="status" class="form-control">
-                    <option value="">All statuses</option>
-                    <option value="unpaid" {{ request('status') === 'unpaid' ? 'selected' : '' }}>Unpaid</option>
-                    <option value="partially_paid" {{ request('status') === 'partially_paid' ? 'selected' : '' }}>Partial</option>
-                    <option value="paid" {{ request('status') === 'paid' ? 'selected' : '' }}>Paid</option>
-                </select>
-            </div>
-            <button type="submit" class="btn btn-primary">Filter</button>
-            @if(request()->hasAny(['search','term_id','status']))
-                <a href="{{ route('fees.invoices') }}" class="btn btn-ghost">Clear</a>
-            @endif
-        </form>
-    </div>
-</div>
-
 <div class="card">
     <div class="ch">
         <div>
             <strong>Invoice register</strong>
-            <div style="font-size:12px;color:var(--slate);margin-top:2px">Review billing, collection progress and outstanding balances.</div>
+            <div class="invoice-result-count">{{ $invoices->total() ? $invoices->firstItem().'–'.$invoices->lastItem().' of '.number_format($invoices->total()).' invoices' : '0 invoices' }}</div>
         </div>
     </div>
 
     @if($invoices->count())
-        <div class="tbl invoice-table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">Invoice no.</th>
-                        <th scope="col">Student</th>
-                        <th scope="col">Total</th>
-                        <th scope="col">Paid</th>
-                        <th scope="col">Balance</th>
-                        <th scope="col">Progress</th>
-                        <th scope="col">Status</th>
-                        <th scope="col"><span class="sr-only">Actions</span></th>
+        <div class="responsive-table invoice-table-wrap">
+            <table role="table" aria-label="Invoice register">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">Invoice no.</th>
+                        <th scope="col" role="columnheader">Student</th>
+                        <th scope="col" role="columnheader" class="invoice-amount">Total</th>
+                        <th scope="col" role="columnheader" class="invoice-amount">Paid</th>
+                        <th scope="col" role="columnheader" class="invoice-amount">Balance</th>
+                        <th scope="col" role="columnheader">Progress</th>
+                        <th scope="col" role="columnheader">Status</th>
+                        <th scope="col" role="columnheader"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                     @foreach($invoices as $invoice)
                         @php $pct = $invoice->total_amount > 0 ? ($invoice->amount_paid / $invoice->total_amount) * 100 : 0; @endphp
-                        <tr>
-                            <td class="invoice-number">{{ $invoice->invoice_number }}</td>
-                            <td class="invoice-student">
+                        <tr role="row">
+                            <td role="cell" class="invoice-number">{{ $invoice->invoice_number }}</td>
+                            <td role="cell" class="invoice-student">
                                 <strong>{{ optional($invoice->student)->full_name }}</strong>
                                 <small>{{ optional($invoice->term)->name }}</small>
                             </td>
-                            <td>&#8358;{{ number_format($invoice->total_amount) }}</td>
-                            <td class="invoice-money-paid">&#8358;{{ number_format($invoice->amount_paid) }}</td>
-                            <td class="invoice-money-balance">&#8358;{{ number_format($invoice->balance) }}</td>
-                            <td>
+                            <td role="cell" class="invoice-amount"><span class="invoice-mobile-label" aria-hidden="true">Total</span>&#8358;{{ number_format($invoice->total_amount) }}</td>
+                            <td role="cell" class="invoice-money-paid invoice-amount"><span class="invoice-mobile-label" aria-hidden="true">Paid</span>&#8358;{{ number_format($invoice->amount_paid) }}</td>
+                            <td role="cell" class="invoice-money-balance invoice-amount"><span class="invoice-mobile-label" aria-hidden="true">Balance</span>&#8358;{{ number_format($invoice->balance) }}</td>
+                            <td role="cell">
+                                <span class="invoice-mobile-label" aria-hidden="true">Payment progress</span>
                                 <div class="invoice-progress" role="progressbar" aria-label="Payment progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(round($pct),100) }}">
                                     <span style="width:{{ min($pct,100) }}%"></span>
                                 </div>
                             </td>
-                            <td>
+                            <td role="cell">
                                 @if($invoice->status === 'paid')
                                     <span class="badge badge-success">Paid</span>
                                 @elseif($invoice->status === 'partially_paid')
@@ -149,17 +181,20 @@
                                     <span class="badge badge-error">Unpaid</span>
                                 @endif
                             </td>
-                            <td><a href="{{ route('fees.invoices.show', $invoice) }}" class="btn btn-ghost">View</a></td>
+                            <td role="cell" class="invoice-open"><a href="{{ route('fees.invoices.show', $invoice) }}" class="btn btn-ghost" aria-label="Open invoice {{ $invoice->invoice_number }}">Open invoice</a></td>
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
+        @if($invoices->hasPages())
+            <div class="invoice-pagination">{{ $invoices->links() }}</div>
+        @endif
     @else
         <div class="empty-state">
             <h3>No invoices found</h3>
-            <p>{{ request()->hasAny(['search','term_id','status']) ? 'Try adjusting your filters.' : 'Generate invoices from Fee Structures to begin billing students.' }}</p>
-            @if(request()->hasAny(['search','term_id','status']))
+            <p>{{ request()->anyFilled(['search','term_id','status']) ? 'Try adjusting your filters.' : 'Open the invoice generator to begin billing students.' }}</p>
+            @if(request()->anyFilled(['search','term_id','status']))
                 <a href="{{ route('fees.invoices') }}" class="btn btn-ghost">Clear filters</a>
             @endif
         </div>

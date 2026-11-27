@@ -47,6 +47,17 @@ td{padding:10px 12px;border-bottom:1px solid #F8FAFC;color:var(--midnight);verti
     table{min-width:520px;font-size:11px}
     th,td{padding:8px 9px}
 }
+
+.page-content .archive-history th,.page-content .archive-history td {text-align:start;overflow-wrap:anywhere}
+.page-content .archive-history thead th {background:#eef2f7;color:#334155}
+@media(max-width:1180px) {
+    .page-content .archive-history,.archive-history tbody {display:block;min-width:0}
+    .archive-history thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .archive-history tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .archive-history tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .archive-history td[colspan],.archive-history td[data-label="Reason"] {grid-column:1/-1}
+    .archive-history td[data-label]::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 
@@ -124,19 +135,19 @@ td{padding:10px 12px;border-bottom:1px solid #F8FAFC;color:var(--midnight);verti
         <div class="card">
             <div class="ch">📋 Status History</div>
             <div class="tbl-wrap">
-            <table>
-                <thead><tr><th>From</th><th>To</th><th>Effective Date</th><th>Changed By</th><th>Reason</th></tr></thead>
-                <tbody>
+            <table class="archive-history" role="table">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">From</th><th scope="col" role="columnheader">To</th><th scope="col" role="columnheader">Effective Date</th><th scope="col" role="columnheader">Changed By</th><th scope="col" role="columnheader">Reason</th></tr></thead>
+                <tbody role="rowgroup">
                 @forelse($student->statusHistories->sortByDesc('effective_date') as $history)
-                <tr>
-                    <td>{{ $statusLabels[$history->old_status] ?? $history->old_status ?? '-' }}</td>
-                    <td style="font-weight:700;color:var(--indigo)">{{ $statusLabels[$history->new_status] ?? $history->new_status }}</td>
-                    <td>{{ optional($history->effective_date)->format('d M Y') ?? '-' }}</td>
-                    <td>{{ optional($history->changedBy)->name ?? '-' }}</td>
-                    <td style="font-size:12px;color:var(--slate)">{{ $history->reason }}</td>
+                <tr role="row">
+                    <td role="cell" data-label="From">{{ $statusLabels[$history->old_status] ?? $history->old_status ?? '-' }}</td>
+                    <td role="cell" data-label="To" style="font-weight:700;color:var(--indigo)">{{ $statusLabels[$history->new_status] ?? $history->new_status }}</td>
+                    <td role="cell" data-label="Effective date">{{ optional($history->effective_date)->format('d M Y') ?? '-' }}</td>
+                    <td role="cell" data-label="Changed by">{{ optional($history->changedBy)->name ?? '-' }}</td>
+                    <td role="cell" data-label="Reason" style="font-size:12px;color:var(--slate)">{{ $history->reason }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="5" style="text-align:center;padding:20px;color:var(--slate-light)">No status history.</td></tr>
+                <tr role="row"><td role="cell" colspan="5" style="text-align:center;padding:20px;color:var(--slate-light)">No status history.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -147,20 +158,20 @@ td{padding:10px 12px;border-bottom:1px solid #F8FAFC;color:var(--midnight);verti
         <div class="card">
             <div class="ch">🏫 Enrolment History</div>
             <div class="tbl-wrap">
-            <table>
-                <thead><tr><th>Class</th><th>Session</th><th>Term</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
-                <tbody>
+            <table class="archive-history" role="table">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Class</th><th scope="col" role="columnheader">Session</th><th scope="col" role="columnheader">Term</th><th scope="col" role="columnheader">Start</th><th scope="col" role="columnheader">End</th><th scope="col" role="columnheader">Status</th></tr></thead>
+                <tbody role="rowgroup">
                 @forelse($student->enrolmentHistory as $enrolment)
-                <tr>
-                    <td>{{ optional(optional($enrolment->classArm)->classLevel)->name }} {{ optional($enrolment->classArm)->name ?? '-' }}</td>
-                    <td>{{ optional($enrolment->session)->name ?? '-' }}</td>
-                    <td>{{ optional($enrolment->term)->name ?? '-' }}</td>
-                    <td>{{ optional($enrolment->start_date)->format('d M Y') ?? '-' }}</td>
-                    <td>{{ optional($enrolment->end_date)->format('d M Y') ?? '-' }}</td>
-                    <td>{{ ucfirst(str_replace('_',' ',$enrolment->status ?? '-')) }}</td>
+                <tr role="row">
+                    <td role="cell" data-label="Class">{{ optional(optional($enrolment->classArm)->classLevel)->name }} {{ optional($enrolment->classArm)->name ?? '-' }}</td>
+                    <td role="cell" data-label="Session">{{ optional($enrolment->session)->name ?? '-' }}</td>
+                    <td role="cell" data-label="Term">{{ optional($enrolment->term)->name ?? '-' }}</td>
+                    <td role="cell" data-label="Start">{{ optional($enrolment->start_date)->format('d M Y') ?? '-' }}</td>
+                    <td role="cell" data-label="End">{{ optional($enrolment->end_date)->format('d M Y') ?? '-' }}</td>
+                    <td role="cell" data-label="Status">{{ ucfirst(str_replace('_',' ',$enrolment->status ?? '-')) }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--slate-light)">No enrolment history.</td></tr>
+                <tr role="row"><td role="cell" colspan="6" style="text-align:center;padding:20px;color:var(--slate-light)">No enrolment history.</td></tr>
                 @endforelse
                 </tbody>
             </table>

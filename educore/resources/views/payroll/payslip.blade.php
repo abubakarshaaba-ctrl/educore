@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title','Payslips — '.$period->label)
+@section('title','Payslips — '.$period->title)
 @section('page-title','Payslips')
 
 @push('styles')
@@ -34,6 +34,13 @@
 .badge-warning{background:#FFF7E1;color:var(--brand-gold-dark)}
 .badge-slate{background:#F1F5F9;color:#64748B}
 .empty-state{text-align:center;padding:42px 20px;color:var(--slate-light)}
+@media(max-width:900px){
+    .page-content .ps-table :is(th:first-child, td[data-label="#"]) {display:none}
+    .page-content .ps-table td[data-label="Net Pay"],
+    .page-content .ps-table td[data-label="Status"] {text-align:start}
+    .page-content .ps-table td[data-label="Action"] {grid-column:1/-1}
+    .ps-table td[data-label="Action"] .btn {min-height:44px}
+}
 @media(max-width:1024px){.payroll-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.payslip-toolbar{align-items:flex-start;margin-bottom:14px}.payslip-toolbar .btn{flex:0 0 auto}.payslip-toolbar h2{width:100%;order:3;font-size:15px}.payslip-count{margin-left:auto;font-size:11px}.payroll-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px;margin-bottom:14px}.payroll-stat{padding:10px 11px;border-radius:10px}.payroll-stat-label{font-size:8.5px;line-height:1.25}.payroll-stat-value{font-size:17px}.payroll-card{border-radius:10px}.payroll-card-head{padding:11px 12px;align-items:flex-start}.payroll-card-title{font-size:12px}.payroll-card-hint{font-size:10px;line-height:1.4}.ps-table{min-width:860px}.ps-table th{font-size:8.8px;padding:8px}.ps-table td{font-size:10.5px;padding:8px}.badge{font-size:9px;padding:3px 7px}}
 @media(max-width:360px){.payroll-stat{padding:9px}.payroll-stat-label{font-size:8px}.payroll-stat-value{font-size:16px}.ps-table{min-width:820px}}
@@ -43,8 +50,8 @@
 @section('content')
 <div class="payslip-toolbar">
     <a href="{{ route('payroll.show',$period) }}" class="btn btn-ghost">← Back to Period</a>
-    <h2>Payslips — {{ $period->label }}</h2>
-    <span class="payslip-count">{{ $items->count() }} staff members</span>
+    <h2>Payslips — {{ $period->title }}</h2>
+    <span class="payslip-count">{{ $items->count() }} {{ Str::plural('staff member', $items->count()) }}</span>
 </div>
 
 <div class="payroll-stats">
@@ -73,51 +80,51 @@
 <div class="payroll-card">
     <div class="payroll-card-head">
         <span class="payroll-card-title">Staff Payslips</span>
-        <span class="payroll-card-hint">Open the portable PDF for an individual staff member</span>
+        <span class="payroll-card-hint">View an individual payslip as a PDF</span>
     </div>
     <div class="payroll-table-wrap">
-        <table class="ps-table">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Staff</th>
-                    <th>Role</th>
-                    <th>Basic</th>
-                    <th>Allowances</th>
-                    <th>Gross</th>
-                    <th>Deductions</th>
-                    <th>Net Pay</th>
-                    <th>Status</th>
-                    <th>Action</th>
+        <table class="ps-table finance-responsive-table" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">#</th>
+                    <th scope="col" role="columnheader">Staff</th>
+                    <th scope="col" role="columnheader">Role</th>
+                    <th scope="col" role="columnheader" data-numeric>Basic</th>
+                    <th scope="col" role="columnheader" data-numeric>Allowances</th>
+                    <th scope="col" role="columnheader" data-numeric>Gross</th>
+                    <th scope="col" role="columnheader" data-numeric>Deductions</th>
+                    <th scope="col" role="columnheader" data-numeric>Net Pay</th>
+                    <th scope="col" role="columnheader">Status</th>
+                    <th scope="col" role="columnheader">Action</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
             @forelse($items as $i => $item)
-            <tr>
-                <td style="color:var(--slate-light)">{{ $i+1 }}</td>
-                <td>
+            <tr role="row">
+                <td role="cell" data-label="#" style="color:var(--slate-light)">{{ $i+1 }}</td>
+                <td role="cell" data-label="Staff">
                     <div class="staff-name">{{ optional($item->staff)->name }}</div>
                     <div class="staff-email">{{ optional($item->staff)->email }}</div>
                 </td>
-                <td style="text-transform:capitalize">{{ str_replace('_',' ', optional($item->staff)->role ?? '—') }}</td>
-                <td>₦{{ number_format($item->basic_salary ?? 0, 2) }}</td>
-                <td>₦{{ number_format(($item->housing_allowance ?? 0) + ($item->transport_allowance ?? 0) + ($item->other_allowances ?? 0), 2) }}</td>
-                <td class="money-gross">₦{{ number_format($item->gross_pay ?? 0, 2) }}</td>
-                <td class="money-deduction">₦{{ number_format($item->total_deductions ?? 0, 2) }}</td>
-                <td class="money-net">₦{{ number_format($item->net_pay ?? 0, 2) }}</td>
-                <td>
+                <td role="cell" data-label="Role" style="text-transform:capitalize">{{ str_replace('_',' ', optional($item->staff)->role ?? '—') }}</td>
+                <td role="cell" data-label="Basic" data-numeric>₦{{ number_format($item->basic_salary ?? 0, 2) }}</td>
+                <td role="cell" data-label="Allowances" data-numeric>₦{{ number_format(($item->housing_allowance ?? 0) + ($item->transport_allowance ?? 0) + ($item->other_allowances ?? 0), 2) }}</td>
+                <td role="cell" data-label="Gross" data-numeric class="money-gross">₦{{ number_format($item->gross_pay ?? 0, 2) }}</td>
+                <td role="cell" data-label="Deductions" data-numeric class="money-deduction">₦{{ number_format($item->total_deductions ?? 0, 2) }}</td>
+                <td role="cell" data-label="Net Pay" data-numeric class="money-net">₦{{ number_format($item->net_pay ?? 0, 2) }}</td>
+                <td role="cell" data-label="Status">
                     <span class="badge {{ $item->payment_status === 'paid' ? 'badge-success' : 'badge-warning' }}">
                         {{ ucfirst($item->payment_status ?? 'pending') }}
                     </span>
                 </td>
-                <td>
-                    <a href="{{ route('payroll.payslip.pdf', [$period, $item]) }}" target="_blank" rel="noopener" class="btn btn-primary">
+                <td role="cell" data-label="Action">
+                    <a href="{{ route('payroll.payslip.pdf', [$period, $item]) }}" target="_blank" rel="noopener" class="btn btn-primary" aria-label="View PDF for {{ $item->staff?->name ?? 'staff member' }}">
                         View PDF
                     </a>
                 </td>
             </tr>
             @empty
-            <tr><td colspan="10"><div class="empty-state">No payroll items found for this period.</div></td></tr>
+            <tr role="row"><td role="cell" colspan="10"><div class="empty-state">No payroll items found for this period.</div></td></tr>
             @endforelse
             </tbody>
         </table>

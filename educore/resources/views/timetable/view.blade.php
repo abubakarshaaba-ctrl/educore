@@ -3,6 +3,7 @@
 @section('page-title', 'Timetable')
 
 @push('styles')
+@include('timetable.partials.day-agenda-styles')
 <style>
     .page-tabs { display:flex;gap:4px;background:white;border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:20px;width:fit-content;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none; }
     .page-tabs::-webkit-scrollbar{display:none}
@@ -101,7 +102,7 @@
 @endpush
 
 @section('content')
-<div class="page-tabs">
+<div class="page-tabs timetable-nav">
     @if(auth()->user()->canManage('timetable'))
     <a href="{{ route('timetable.configure') }}" class="page-tab">1. School Hours</a>
     <a href="{{ route('timetable.frequency') }}" class="page-tab">2. Subject Frequency</a>
@@ -136,7 +137,7 @@
             @if($config)
                 Up to {{ $config->periods_per_day }} periods/day · {{ $config->period_duration }} mins each
                 @if(count($config->breaks ?? []))· {{ count($config->breaks) }} break(s)@endif
-                @if(count($config->day_start_times ?? []) || count($config->day_end_times ?? []))· variable weekday school hours@endif
+                @if(count($config->day_start_times ?? []) || count($config->day_end_times ?? []))· variable weekday school hours @endif
             @else
                 No school hours configured
             @endif
@@ -158,13 +159,20 @@
     </div>
 </div>
 
+<section class="timetable-display" data-timetable data-display="auto" aria-label="Timetable">
+    @include('timetable.partials.day-agenda', ['agendaType' => 'class'])
+    <div class="timetable-week">
 <div class="tt-outer">
     <div class="tbl"><table class="tt-table">
+        <colgroup>
+            <col class="timetable-time-column">
+            @foreach($days as $day)<col>@endforeach
+        </colgroup>
         <thead>
             <tr>
-                <th>Time</th>
+                <th scope="col">Time</th>
                 @foreach($days as $day)
-                <th>{{ ucfirst($day) }}@if($config)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $config->startingTimeFor($day) }}–{{ $config->closingTimeFor($day) }}</span>@endif</th>
+                <th scope="col">{{ ucfirst($day) }}@if($config)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $config->startingTimeFor($day) }}–{{ $config->closingTimeFor($day) }}</span>@endif</th>
                 @endforeach
             </tr>
         </thead>
@@ -244,6 +252,8 @@
         </tbody>
     </table></div>
 </div>
+    </div>
+</section>
 
 @if(auth()->user()->canManage('timetable'))
 <div class="add-card" id="addPeriodCard" style="max-width:480px;display:none">

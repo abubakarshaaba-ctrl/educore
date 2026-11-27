@@ -7,6 +7,13 @@
 </style>
 @endpush
 @section('content')
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <a href="{{ route('messages.inbox') }}" style="font-size:13px;color:var(--indigo);text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-bottom:16px">← Inbox</a>
 <div class="card"><div class="ch">New School Message</div><div style="padding:18px">
 <form method="POST" action="{{ route('messages.internal.store') }}">@csrf
@@ -17,4 +24,5 @@
 <input type="hidden" name="recipient_id" id="recipientId" value="{{ old('recipient_id') }}"><div class="fg"><label>Subject</label><input type="text" name="subject" class="fc" maxlength="150" required value="{{ old('subject') }}"></div><div class="fg"><label>Message</label><x-rich-text-toolbar target="internalMessageBody" /><textarea id="internalMessageBody" name="body" class="fc edu-rich-target" rows="7" maxlength="10000" required>{{ old('body') }}</textarea></div><div style="display:flex;gap:10px"><button type="submit" class="btn btn-p">Send Message</button><a href="{{ route('messages.inbox') }}" class="btn btn-ghost">Cancel</a></div>
 </form></div></div>
 <script>const type=document.getElementById('targetType'),hidden=document.getElementById('recipientId'),staff=document.querySelector('[name="recipient_id_staff"]'),parent=document.querySelector('[name="recipient_id_parent"]');function sync(){const v=type.value;document.getElementById('staffRecipient')?.classList.toggle('active',v==='staff');document.getElementById('parentRecipient')?.classList.toggle('active',v==='parent');hidden.value=v==='staff'?(staff?.value||''):v==='parent'?(parent?.value||''):''}type?.addEventListener('change',sync);staff?.addEventListener('change',sync);parent?.addEventListener('change',sync);sync();</script>
+</div>
 @endsection

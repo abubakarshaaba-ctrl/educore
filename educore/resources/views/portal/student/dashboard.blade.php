@@ -1,13 +1,17 @@
 @extends('layouts.portal')
 @section('title','My Dashboard')
 
+@push('styles')
+@include('portal.partials.dashboard-styles')
+@endpush
+
 @section('content')
 {{-- Welcome strip --}}
-<div style="background:linear-gradient(135deg,#1E3A5F,#2563EB);border-radius:14px;padding:22px 24px;color:white;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+<header class="family-heading">
     <div>
-        <div style="font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Welcome back</div>
-        <div style="font-size:20px;font-weight:800">{{ $student->first_name }} {{ $student->last_name }}</div>
-        <div style="font-size:13px;opacity:.8;margin-top:3px">
+        <div class="family-kicker">Welcome back</div>
+        <h1>{{ $student->first_name }} {{ $student->last_name }}</h1>
+        <div class="family-context">
             {{ optional(optional($student->currentClassArm)->classLevel)->name }}
             {{ optional($student->currentClassArm)->name }}
             @if($student->currentClassArm?->academicTrack)
@@ -15,68 +19,73 @@
             @endif
         </div>
     </div>
-    <div style="text-align:right">
+    <div class="family-period">
         <div style="font-size:11px;opacity:.7">Admission No.</div>
         <div style="font-size:15px;font-weight:700;letter-spacing:.06em">{{ $student->admission_number }}</div>
         @if($currentTerm)
         <div style="font-size:11px;opacity:.7;margin-top:4px">{{ $currentTerm->name }}</div>
         @endif
     </div>
-</div>
+</header>
+
+{{-- Priority student tasks --}}
+<section class="family-actions" aria-label="Quick actions">
+    <h2>Quick actions</h2>
+    <div class="family-task-grid">
+    <a href="{{ route('student.portal.timetable') }}" class="family-task">
+        <span class="family-icon" aria-hidden="true">📅</span>My Timetable
+    </a>
+    <a href="{{ route('student.portal.attendance') }}" class="family-task">
+        <span class="family-icon" aria-hidden="true">✅</span>My Attendance
+    </a>
+    <a href="{{ route('student.portal.results') }}" class="family-task">
+        <span class="family-icon" aria-hidden="true">📊</span>My Results
+    </a>
+    <a href="{{ route('student.portal.subjects') }}" class="family-task">
+        <span class="family-icon" aria-hidden="true">📚</span>My Subjects
+    </a>
+    <a href="{{ route('student.portal.exams') }}" class="family-task"><span class="family-icon" aria-hidden="true">📝</span>My Exams</a>
+    </div>
+</section>
 
 {{-- KPIs --}}
-<div class="kpi-row">
-    <div class="kpi">
+<div class="family-metrics">
+    <div class="family-metric">
         @php $avg = $summary?->final_average ?? 0; @endphp
         <div class="kv" style="color:{{ $avg>=70?'#059669':($avg>=50?'#D97706':'#DC2626') }}">
             {{ $summary ? number_format($avg,1).'%' : '—' }}
         </div>
         <div class="kl">{{ optional($currentTerm)->name ?? 'Current' }} Average</div>
     </div>
-    <div class="kpi">
+    <div class="family-metric">
         <div class="kv" style="color:#2563EB">
             {{ $summary ? $summary->position_in_class.'/'.$summary->total_students_in_class : '—' }}
         </div>
         <div class="kl">Class Position</div>
     </div>
-    <div class="kpi">
+    <div class="family-metric">
         @php
-            $attPct = ($attendance && $attendance->total > 0)
+            $hasAttendance = ($attendance?->total ?? 0) > 0;
+            $attPct = $hasAttendance
                 ? round(($attendance->present / $attendance->total) * 100) : 0;
         @endphp
         <div class="kv" style="color:{{ $attPct>=80?'#059669':($attPct>=60?'#D97706':'#DC2626') }}">
-            {{ $attendance ? $attPct.'%' : '—' }}
+            {{ $hasAttendance ? $attPct.'%' : '—' }}
         </div>
         <div class="kl">Attendance Rate</div>
-        @if($attendance)
+        @if($hasAttendance)
         <div class="att-bar">
             <div class="att-fill" style="width:{{ $attPct }}%;background:{{ $attPct>=80?'#059669':($attPct>=60?'#D97706':'#DC2626') }}"></div>
         </div>
         @endif
     </div>
-    <div class="kpi">
+    <div class="family-metric">
         <div class="kv" style="color:#8B5CF6">{{ $upcomingExams->count() }}</div>
         <div class="kl">Upcoming CBT Exams</div>
     </div>
 </div>
 
-{{-- Priority student tasks --}}
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px">
-    <a href="{{ route('student.portal.timetable') }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;text-decoration:none;color:#2563EB;font-size:13px;font-weight:700;text-align:center">
-        <span style="font-size:24px">📅</span>My Timetable
-    </a>
-    <a href="{{ route('student.portal.attendance') }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;text-decoration:none;color:#B45309;font-size:13px;font-weight:700;text-align:center">
-        <span style="font-size:24px">✅</span>My Attendance
-    </a>
-    <a href="{{ route('student.portal.results') }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:12px;text-decoration:none;color:#047857;font-size:13px;font-weight:700;text-align:center">
-        <span style="font-size:24px">📊</span>My Results
-    </a>
-    <a href="{{ route('student.portal.subjects') }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px;background:#F5F3FF;border:1px solid #DDD6FE;border-radius:12px;text-decoration:none;color:#7C3AED;font-size:13px;font-weight:700;text-align:center">
-        <span style="font-size:24px">📚</span>My Subjects
-    </a>
-</div>
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div class="family-panels">
     {{-- Upcoming exams --}}
     <div class="card">
         <div class="ch">📝 Upcoming CBT Exams
@@ -128,7 +137,7 @@
     </div>
 
     {{-- Announcements --}}
-    <div class="card" style="grid-column:span 2">
+    <div class="card family-panel-wide">
         <div class="ch">📢 School Announcements</div>
         @forelse($announcements as $ann)
         <div style="padding:12px 16px;border-bottom:1px solid var(--border)">

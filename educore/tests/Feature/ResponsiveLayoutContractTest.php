@@ -86,15 +86,18 @@ class ResponsiveLayoutContractTest extends TestCase
         $detail = file_get_contents(resource_path('views/admissions/show.blade.php'));
         $portal = file_get_contents(resource_path('views/admissions/portal-list.blade.php'));
 
-        $this->assertStringContainsString('.stats-row{grid-template-columns:repeat(2,minmax(0,1fr))', $admissions);
+        $this->assertMatchesRegularExpression('/\.admission-stats\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/', $admissions);
+        $this->assertStringContainsString('class="admission-stats" aria-label="Application totals"', $admissions);
         $this->assertStringContainsString('.ph-actions{width:100%;display:grid;grid-template-columns:1fr 1fr', $admissions);
         $this->assertStringContainsString('-webkit-overflow-scrolling:touch', $admissions);
-        $this->assertStringContainsString('.tbl table{min-width:820px}', $admissions);
+        $this->assertStringContainsString('.page-content .admission-list table,.admission-list tbody {display:block;min-width:0}', $admissions);
+        $this->assertStringContainsString('data-label="Applicant"', $admissions);
+        $this->assertStringContainsString('data-label="Review"', $admissions);
 
-        $this->assertStringContainsString('@media(max-width:900px){.page-grid{grid-template-columns:1fr}', $detail);
+        $this->assertStringContainsString('.admission-review-grid{grid-template-columns:1fr}', $detail);
         $this->assertStringContainsString('@media(max-width:380px){.info-row{flex-direction:column', $detail);
 
-        $this->assertStringContainsString('.sg{grid-template-columns:repeat(2,minmax(0,1fr))', $portal);
+        $this->assertStringContainsString('.portal-actions,.ch-actions{grid-template-columns:1fr}', $portal);
         $this->assertStringContainsString('.portal-actions{width:100%;display:grid;grid-template-columns:1fr 1fr', $portal);
         $this->assertStringContainsString('-webkit-overflow-scrolling:touch', $portal);
     }

@@ -38,6 +38,17 @@
     .ec-empty strong{display:block;color:var(--midnight);font-size:15px;margin-bottom:6px}
     @media(max-width:980px){.fee-grid{grid-template-columns:1fr}}
     @media(max-width:640px){.fee-tabs{width:100%}.fee-tab{flex:1;justify-content:center;min-width:130px}.ec-card-head,.ec-card-body{padding-left:16px;padding-right:16px}}
+
+.page-content .fee-setup-register th,.page-content .fee-setup-register td {text-align:start;overflow-wrap:anywhere}
+.page-content .fee-setup-register thead th {background:#eef2f7;color:#334155}
+@media(max-width:1100px) {
+    .page-content .fee-setup-register,.page-content .fee-setup-register tbody {display:block;min-width:0!important}
+    .fee-setup-register thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .page-content .fee-setup-register tbody tr {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:14px;height:auto!important;min-height:0!important;border-bottom:1px solid var(--border)}
+    .page-content .fee-setup-register tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+    .fee-setup-register td:first-child {grid-column:1/-1}
+    .fee-setup-register td[data-label]:not(:first-child)::before {display:block;content:attr(data-label);margin-bottom:4px;color:var(--slate);font-size:11px;font-weight:700}
+}
 </style>
 @endpush
 
@@ -65,22 +76,22 @@
 
         @if($structures->count())
             <div class="ec-table-wrap">
-                <table class="ec-table">
-                    <thead>
-                        <tr>
-                            <th scope="col">Category</th>
-                            <th scope="col">Class</th>
-                            <th scope="col">Term</th>
-                            <th scope="col">Amount</th>
+                <table class="ec-table fee-setup-register" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Category</th>
+                            <th scope="col" role="columnheader">Class</th>
+                            <th scope="col" role="columnheader">Term</th>
+                            <th scope="col" role="columnheader">Amount</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                         @foreach($structures as $s)
-                            <tr>
-                                <td><strong>{{ $s->feeCategory->name }}</strong></td>
-                                <td>{{ $s->classLevel->name }}</td>
-                                <td>{{ $s->term->name }} — {{ $s->term->session->name ?? '' }}</td>
-                                <td class="amount">&#8358;{{ number_format($s->amount) }}</td>
+                            <tr role="row">
+                                <td role="cell" data-label="Category"><strong>{{ $s->feeCategory->name }}</strong></td>
+                                <td role="cell" data-label="Class">{{ $s->classLevel->name }}</td>
+                                <td role="cell" data-label="Term">{{ $s->term->name }} — {{ $s->term->session->name ?? '' }}</td>
+                                <td role="cell" data-label="Amount" class="amount">&#8358;{{ number_format($s->amount) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -141,29 +152,8 @@
         <section class="ec-card" aria-labelledby="generate-invoices-heading">
             <div class="ec-card-head"><span class="ec-card-title" id="generate-invoices-heading">Generate Invoices</span></div>
             <div class="ec-card-body">
-                <div class="ec-note" style="margin-bottom:16px">Generate invoices for all active students in the selected class level and term. Existing server-side duplicate protections remain authoritative.</div>
-                <form method="POST" action="{{ route('fees.invoices.generate') }}" class="ec-stack">
-                    @csrf
-                    <div class="ec-field">
-                        <label class="ec-label" for="generate_term_id">Term <span class="ec-required">*</span></label>
-                        <select id="generate_term_id" name="term_id" class="ec-control" required>
-                            <option value="">Select term</option>
-                            @foreach($terms as $term)
-                                <option value="{{ $term->id }}">{{ $term->name }} — {{ $term->session->name ?? '' }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="ec-field">
-                        <label class="ec-label" for="generate_class_level_id">Class Level <span class="ec-required">*</span></label>
-                        <select id="generate_class_level_id" name="class_level_id" class="ec-control" required>
-                            <option value="">Select class</option>
-                            @foreach($classLevels as $level)
-                                <option value="{{ $level->id }}">{{ $level->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <button type="submit" class="ec-btn ec-btn-primary ec-btn-block">Generate Invoices</button>
-                </form>
+                <p class="ec-note" style="margin-bottom:12px">Open the invoice generator to preview student charges and review previous batches.</p>
+                <a href="{{ route('fees.generate.index') }}" class="ec-btn ec-btn-primary ec-btn-block">Open invoice generator</a>
             </div>
         </section>
     </div>

@@ -3,6 +3,7 @@
 @section('page-title', 'Timetable')
 
 @push('styles')
+@include('timetable.partials.day-agenda-styles')
 <style>
     .page-tabs { display:flex;gap:4px;background:white;border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:20px;width:fit-content;max-width:100%;flex-wrap:wrap; }
     .page-tab { padding:7px 16px;border-radius:7px;font-size:13px;font-weight:500;color:var(--slate);text-decoration:none;transition:all 150ms; }
@@ -47,7 +48,7 @@
 @endpush
 
 @section('content')
-<div class="page-tabs">
+<div class="page-tabs timetable-nav">
     @if(auth()->user()->canManage('timetable'))
     <a href="{{ route('timetable.configure') }}" class="page-tab">1. School Hours</a>
     <a href="{{ route('timetable.frequency') }}" class="page-tab">2. Subject Frequency</a>
@@ -107,9 +108,16 @@
     $teacherTimetableConfig = \App\Models\TimetableConfig::where('tenant_id', auth()->user()->tenant_id)
         ->where('session_id', $session->id)->first();
 @endphp
-<div class="tt-outer">
+<section class="timetable-display" data-timetable data-display="auto" aria-label="Timetable">
+    @include('timetable.partials.day-agenda', ['agendaType' => 'teacher'])
+    <div class="timetable-week">
+<div class="tt-outer responsive-table">
     <table class="tt-table">
-        <thead><tr><th>Time</th>@foreach($days as $day)<th>{{ ucfirst($day) }}@if($teacherTimetableConfig)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $teacherTimetableConfig->startingTimeFor($day) }}–{{ $teacherTimetableConfig->closingTimeFor($day) }}</span>@endif</th>@endforeach</tr></thead>
+        <colgroup>
+            <col class="timetable-time-column">
+            @foreach($days as $day)<col>@endforeach
+        </colgroup>
+        <thead><tr><th scope="col">Time</th>@foreach($days as $day)<th scope="col">{{ ucfirst($day) }}@if($teacherTimetableConfig)<br><span style="font-size:9px;font-weight:400;opacity:.75">{{ $teacherTimetableConfig->startingTimeFor($day) }}–{{ $teacherTimetableConfig->closingTimeFor($day) }}</span>@endif</th>@endforeach</tr></thead>
         <tbody>
             @foreach($allSlots as $slot)
                 @if($slot['is_break'])
@@ -129,7 +137,7 @@
                                 && substr((string) $p->end_time, 0, 5) === substr((string) $slot['end'], 0, 5)
                         );
                     @endphp
-                    <td class="{{ $openForPeriod ? '' : 'closed-cell' }}">@if(!$openForPeriod)Closed@elseif($match)<div class="period-item"><div class="period-subject">{{ optional($match->subject)->name ?? 'Unassigned subject' }}</div><div class="period-class">{{ optional(optional($match->classArm)->classLevel)->name ?? 'Unassigned level' }} {{ optional($match->classArm)->name ?? '' }}</div></div>@endif</td>
+                    <td class="{{ $openForPeriod ? '' : 'closed-cell' }}">@if(!$openForPeriod)Closed @elseif($match)<div class="period-item"><div class="period-subject">{{ optional($match->subject)->name ?? 'Unassigned subject' }}</div><div class="period-class">{{ optional(optional($match->classArm)->classLevel)->name ?? 'Unassigned level' }} {{ optional($match->classArm)->name ?? '' }}</div></div>@endif</td>
                     @endforeach
                 </tr>
                 @endif
@@ -137,6 +145,9 @@
         </tbody>
     </table>
 </div>
+    </div>
+</section>
+
 @else
 <div class="empty-state"><h3>Select a teacher and session</h3><p>The teacher's full weekly schedule will appear here.</p></div>
 @endif

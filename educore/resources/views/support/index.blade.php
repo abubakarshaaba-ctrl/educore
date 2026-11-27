@@ -26,6 +26,15 @@ label{font-size:12px;font-weight:600;color:var(--midnight)}
 </style>
 @endpush
 @section('content')
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
+<header class="communication-heading"><div><h1>Platform support</h1><p>Send a request and follow replies from the platform team.</p></div>
+<a href="{{ route('platform.notices') }}" class="btn">Platform notices</a></header>
 @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
 
 <div class="card">
@@ -34,13 +43,13 @@ label{font-size:12px;font-weight:600;color:var(--midnight)}
         <form method="POST" action="{{ route('support.store') }}">
             @csrf
             <div class="fg">
-                <label>Subject</label>
-                <input type="text" name="subject" class="fc" placeholder="Brief description of your issue" required value="{{ old('subject') }}">
+                <label for="support-subject">Subject</label>
+                <input type="text" id="support-subject" name="subject" class="fc" placeholder="Brief description of your issue" required value="{{ old('subject') }}">
                 @error('subject')<span style="font-size:11px;color:#DC2626">{{ $message }}</span>@enderror
             </div>
             <div class="fg">
-                <label>Message</label>
-                <textarea name="body" class="fc" rows="5" placeholder="Describe your issue or question in detail..." required>{{ old('body') }}</textarea>
+                <label for="support-message">Message</label>
+                <textarea id="support-message" name="body" class="fc" rows="5" placeholder="Describe your issue or question in detail..." required>{{ old('body') }}</textarea>
                 @error('body')<span style="font-size:11px;color:#DC2626">{{ $message }}</span>@enderror
             </div>
             <button type="submit" class="btn btn-p">Send Support Request</button>
@@ -48,12 +57,12 @@ label{font-size:12px;font-weight:600;color:var(--midnight)}
     </div>
 </div>
 
-@if($tickets->count())
+
 <div class="card">
     <div class="ch">My Support Tickets <span style="font-size:11px;font-weight:400;color:#64748B">{{ $tickets->count() }} ticket{{ $tickets->count() == 1 ? '' : 's' }}</span></div>
-    @foreach($tickets as $ticket)
+    @forelse($tickets as $ticket)
     <div class="ticket">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
             <div class="t-subject">{{ $ticket->subject }}</div>
             <span class="badge b-{{ $ticket->status }}">{{ ucfirst($ticket->status) }}</span>
         </div>
@@ -66,7 +75,9 @@ label{font-size:12px;font-weight:600;color:var(--midnight)}
         @endif
         <div class="t-meta">Submitted {{ \Carbon\Carbon::parse($ticket->created_at)->diffForHumans() }}</div>
     </div>
-    @endforeach
+    @empty
+        <p style="padding:16px">Your support requests will appear here.</p>
+    @endforelse
 </div>
-@endif
+</div>
 @endsection

@@ -18,38 +18,41 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 </style>
 @endpush
 @section('content')
+<div class="communication-workspace">
 @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
 <a href="{{ route('announcements.index') }}" class="back">← Back to Board</a>
 <div class="card">
     <div class="ch">All Announcements</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Title</th><th>Audience</th><th>Priority</th><th>Published</th><th>Expires</th><th>Status</th><th></th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="finance-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Title</th><th scope="col" role="columnheader">Audience</th><th scope="col" role="columnheader">Priority</th><th scope="col" role="columnheader">Published</th><th scope="col" role="columnheader">Expires</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($announcements as $ann)
-        <tr>
-            <td><strong>{{ $ann->title }}</strong><br><span style="font-size:11px;color:var(--slate-light)">{{ Str::limit(\App\Support\EduCoreRichText::plainText($ann->body),60) }}</span></td>
-            <td style="font-size:11px;text-transform:capitalize">{{ $ann->audience }}</td>
-            <td><span class="pri pri-{{ $ann->priority }}">{{ ucfirst($ann->priority) }}</span></td>
-            <td style="font-size:11px">{{ \Carbon\Carbon::parse($ann->publish_date)->format('d M Y') }}</td>
-            <td style="font-size:11px">{{ $ann->expire_date ? \Carbon\Carbon::parse($ann->expire_date)->format('d M Y') : 'No expiry' }}</td>
-            <td>
-                <form method="POST" action="{{ route('announcements.toggle',$ann) }}" style="display:inline">
-                    @csrf @method('PATCH')
-                    <button type="submit" class="btn {{ $ann->is_published?'btn-g':'btn-p' }}">{{ $ann->is_published?'Published':'Draft' }}</button>
-                </form>
-            </td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Title"><strong>{{ $ann->title }}</strong><br><span style="font-size:11px;color:var(--slate-light)">{{ Str::limit(\App\Support\EduCoreRichText::plainText($ann->body),60) }}</span></td>
+            <td role="cell" data-label="Audience" style="font-size:11px;text-transform:capitalize">{{ $ann->audience }}</td>
+            <td role="cell" data-label="Priority"><span class="pri pri-{{ $ann->priority }}">{{ ucfirst($ann->priority) }}</span></td>
+            <td role="cell" data-label="Published" style="font-size:11px">{{ \Carbon\Carbon::parse($ann->publish_date)->format('d M Y') }}</td>
+            <td role="cell" data-label="Expires" style="font-size:11px">{{ $ann->expire_date ? \Carbon\Carbon::parse($ann->expire_date)->format('d M Y') : 'No expiry' }}</td>
+            <td role="cell" data-label="Status"><strong>{{ $ann->is_published ? 'Published' : 'Draft' }}</strong></td>
+            <td role="cell" data-label="Action">
+                <details><summary>Actions</summary>
+                    <form method="POST" action="{{ route('announcements.toggle', $ann) }}">
+                        @csrf @method('PATCH')
+                        <button type="submit" class="btn btn-p">{{ $ann->is_published ? 'Unpublish' : 'Publish' }}</button>
+                    </form>
                 <form method="POST" action="{{ route('announcements.destroy',$ann) }}" style="display:inline" onsubmit="return confirm('Delete?')">
                     @csrf @method('DELETE')
-                    <button type="submit" class="btn btn-r">Delete</button>
+                    <button type="submit" class="btn btn-r">Delete announcement</button>
                 </form>
+                </details>
             </td>
         </tr>
         @empty
-        <tr><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-light)">No announcements</td></tr>
+        <tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:30px;color:var(--slate-light)">No announcements</td></tr>
         @endforelse
         </tbody>
     </table></div>
     {{ $announcements->links() }}
+</div>
 </div>
 @endsection

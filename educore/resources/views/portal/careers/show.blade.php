@@ -59,6 +59,8 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
     .wrap{padding-left:10px;padding-right:10px}
     .card{padding:18px 14px}
 }
+
+.fg {min-width:0}.fc {box-sizing:border-box;max-width:100%;min-width:0}
 </style>
 </head>
 <body>
@@ -73,17 +75,17 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
         </div>
         <span class="topnav-name">{{ $tenant->name }}</span>
     </a>
-    <div><a href="{{ route('careers.landing', $tenant->slug) }}" class="nav-link">← All Openings</a></div>
+    <div><a href="{{ url('careers') }}" class="nav-link">← All Openings</a></div>
 </nav>
 
 <div class="wrap">
-    <a href="{{ route('careers.landing', $tenant->slug) }}" class="back">← Back to all openings</a>
+    <a href="{{ url('careers') }}" class="back">← Back to all openings</a>
 
     @if(session('success'))
-        <div class="alert alert-success">✓ {{ session('success') }}</div>
+        <div class="alert alert-success" role="status">✓ {{ session('success') }}</div>
     @endif
     @if($errors->any())
-        <div class="alert alert-error">{{ $errors->first() }}</div>
+        <div class="alert alert-error" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif
 
     <div class="card">
@@ -107,18 +109,18 @@ body { font-family:'Inter',-apple-system,sans-serif; background:var(--bg); color
         <form method="POST" action="{{ url()->current() . '/apply' }}" enctype="multipart/form-data">
             @csrf
             <div class="fr">
-                <div class="fg"><label class="fl">Full Name *</label><input type="text" name="name" class="fc" value="{{ old('name') }}" required></div>
-                <div class="fg"><label class="fl">Email</label><input type="email" name="email" class="fc" value="{{ old('email') }}"></div>
+                <div class="fg"><label class="fl" for="career-name">Full Name *</label><input type="text" name="name" id="career-name" class="fc" value="{{ old('name') }}" required></div>
+                <div class="fg"><label class="fl" for="career-email">Email</label><input type="email" name="email" id="career-email" class="fc" value="{{ old('email') }}"></div>
             </div>
             <div class="fr">
-                <div class="fg"><label class="fl">Phone</label><input type="text" name="phone" class="fc" value="{{ old('phone') }}"></div>
-                <div class="fg"><label class="fl">Resume (PDF or Word) *</label><input type="file" name="resume" class="fc" required></div>
+                <div class="fg"><label class="fl" for="career-phone">Phone</label><input type="text" name="phone" id="career-phone" class="fc" value="{{ old('phone') }}"></div>
+                <div class="fg"><label class="fl" for="career-resume">Resume (PDF or Word) *</label><input type="file" name="resume" id="career-resume" class="fc" required></div>
             </div>
             <div class="fg">
-                <label class="fl">Certificates (PDF or image, select all that apply) *</label>
-                <input type="file" name="certificates[]" class="fc" multiple required>
+                <label class="fl" for="career-certificates">Certificates (PDF or image, select all that apply) *</label>
+                <input type="file" name="certificates[]" id="career-certificates" class="fc" multiple required>
             </div>
-            <div class="fg"><label class="fl">Cover Letter</label><textarea name="cover_letter" class="fc" rows="4">{{ old('cover_letter') }}</textarea></div>
+            <div class="fg"><label class="fl" for="career-cover_letter">Cover Letter</label><textarea name="cover_letter" id="career-cover_letter" class="fc" rows="4">{{ old('cover_letter') }}</textarea></div>
             <button type="submit" class="btn-submit">Submit Application</button>
         </form>
     </div>

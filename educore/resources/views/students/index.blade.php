@@ -168,6 +168,43 @@
         .student-page-actions .btn:last-child:nth-child(odd) { grid-column:auto; }
         .student-filter-actions { grid-template-columns:1fr; }
     }
+    .student-actions-menu > summary {
+        width: fit-content;
+        min-height: 40px;
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--midnight);
+        font-weight: 700;
+        cursor: pointer;
+    }
+    .student-actions-menu .student-row-actions {justify-content:flex-start;flex-wrap:wrap;margin-top:8px}
+    .student-actions-menu .student-action {min-height:36px}
+    @media screen and (max-width: 800px) {
+        .student-table-card .ec-table-wrap {overflow:visible}
+        .student-table-card table,.student-table-card tbody {display:block;min-width:0}
+        .student-table-card thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+        .page-content .student-table-card tbody tr {
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:12px;
+            padding:14px;
+            height:auto!important;
+            min-height:0!important;
+            border-top:1px solid var(--border);
+        }
+        .page-content .student-table-card tbody td {display:block;padding:0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:start}
+        .student-table-card tbody td:first-child,.student-table-card tbody td:last-child {grid-column:1/-1}
+        .student-table-card td:not(:first-child):not(:last-child)::before {
+            display:block;
+            content:attr(data-label);
+            margin-bottom:4px;
+            color:var(--slate);
+            font-size:11px;
+            font-weight:700;
+        }
+    }
 </style>
 @endpush
 
@@ -253,21 +290,21 @@
 
     @if($students->count())
         <div class="ec-table-wrap">
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">Student</th>
-                        <th scope="col">Class</th>
-                        <th scope="col">Gender</th>
-                        <th scope="col">Admission Date</th>
-                        <th scope="col">Status</th>
-                        <th scope="col"><span class="sr-only">Actions</span></th>
+            <table role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">Student</th>
+                        <th scope="col" role="columnheader">Class</th>
+                        <th scope="col" role="columnheader">Gender</th>
+                        <th scope="col" role="columnheader">Admission Date</th>
+                        <th scope="col" role="columnheader">Status</th>
+                        <th scope="col" role="columnheader">Actions</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                     @foreach($students as $student)
-                        <tr>
-                            <td>
+                        <tr role="row">
+                            <td role="cell" data-label="Student">
                                 <div class="student-name-cell">
                                     <div class="student-avatar" aria-hidden="true">{{ strtoupper(substr($student->first_name, 0, 1)) }}</div>
                                     <div>
@@ -276,10 +313,10 @@
                                     </div>
                                 </div>
                             </td>
-                            <td>{{ $student->currentClassArm?->classLevel?->name ?? '—' }} {{ optional($student->currentClassArm)->name ?? '—' }}</td>
-                            <td>{{ ucfirst($student->gender ?? '—') }}</td>
-                            <td>{{ optional($student->admission_date)->format('d M Y') ?? '—' }}</td>
-                            <td>
+                            <td role="cell" data-label="Class">{{ $student->currentClassArm?->classLevel?->name ?? '—' }} {{ optional($student->currentClassArm)->name ?? '—' }}</td>
+                            <td role="cell" data-label="Gender">{{ ucfirst($student->gender ?? '—') }}</td>
+                            <td role="cell" data-label="Admission date">{{ optional($student->admission_date)->format('d M Y') ?? '—' }}</td>
+                            <td role="cell" data-label="Status">
                                 @if($student->status === $studentStatuses['active'])
                                     <span class="badge badge-success">Active</span>
                                 @elseif($student->status === $studentStatuses['suspended'])
@@ -290,14 +327,17 @@
                                     <span class="badge badge-info">{{ $student->status_label }}</span>
                                 @endif
                             </td>
-                            <td>
-                                <div class="student-row-actions">
+                            <td role="cell" data-label="Actions">
+                                <details class="student-actions-menu">
+                                    <summary>Actions</summary>
+                                    <div class="student-row-actions">
                                     <a href="{{ route('students.show', $student) }}" class="student-action">View</a>
                                     @can('student.status.view')
                                         <a href="{{ route('students.status.show', $student) }}" class="student-action">Status</a>
                                     @endcan
                                     <a href="{{ route('reports.index', ['class_arm_id' => $student->current_class_arm_id]) }}" class="student-action student-action--report">Report</a>
-                                </div>
+                                    </div>
+                                </details>
                             </td>
                         </tr>
                     @endforeach

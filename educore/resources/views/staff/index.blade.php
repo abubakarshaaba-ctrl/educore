@@ -67,6 +67,36 @@
         .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
         table{min-width:720px}
     }
+
+    .page-content .staff-directory th,.page-content .staff-directory td {text-align:start}
+    .page-content .staff-directory th {background:#eef2f7;color:#334155}
+    .staff-directory .staff-email,.staff-directory .staff-name {overflow-wrap:anywhere;white-space:normal}
+    .staff-directory .btn {min-height:40px}
+    @media screen and (max-width:800px) {
+        .page-content .staff-directory {overflow:visible}
+        .page-content .staff-directory table,.staff-directory tbody {display:block;min-width:0}
+        .staff-directory thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+        .page-content .staff-directory tbody tr {
+            display:grid;
+            grid-template-columns:repeat(2,minmax(0,1fr));
+            gap:12px;
+            padding:14px;
+            height:auto!important;
+            min-height:0!important;
+            border-bottom:1px solid var(--border);
+        }
+        .page-content .staff-directory tbody td {display:block;min-width:0;padding:0;border:0;white-space:normal}
+        .staff-directory tbody td:first-child {grid-column:1/-1}
+        .staff-directory td:not(:first-child):not(:last-child)::before {
+            display:block;
+            content:attr(data-label);
+            margin-bottom:4px;
+            color:var(--slate);
+            font-size:11px;
+            font-weight:700;
+        }
+        .staff-directory tbody td:last-child {align-self:end}
+    }
 </style>
 @endpush
 
@@ -104,15 +134,15 @@
     </div>
 </div>
 
-<form method="GET">
+<form method="GET" action="{{ route('staff.index') }}" aria-label="Staff filters">
     <div class="filters">
         <div class="filter-group">
-            <span class="filter-label">Search</span>
-            <input type="text" name="search" class="filter-control" placeholder="Name or email..." value="{{ request('search') }}">
+            <label class="filter-label" for="staff-search">Search</label>
+            <input id="staff-search" type="search" name="search" class="filter-control" placeholder="Name or email..." value="{{ request('search') }}">
         </div>
         <div class="filter-group">
-            <span class="filter-label">Role</span>
-            <select name="role" class="filter-control">
+            <label class="filter-label" for="staff-role">Role</label>
+            <select id="staff-role" name="role" class="filter-control">
                 <option value="">All Roles</option>
                 <optgroup label="Administration">
                     <option value="admin"             {{ request('role')==='admin'             ?'selected':'' }}>Admin</option>
@@ -148,38 +178,38 @@
 
 <div class="card">
     @if($staff->count())
-    <div class="tbl"><table>
-        <thead>
-            <tr>
-                <th>Staff Member</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Joined</th>
-                <th></th>
+    <div class="tbl staff-directory"><table role="table">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Staff Member</th>
+                <th scope="col" role="columnheader">Role</th>
+                <th scope="col" role="columnheader">Status</th>
+                <th scope="col" role="columnheader">Joined</th>
+                <th scope="col" role="columnheader">Profile</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
             @foreach($staff as $member)
-            <tr>
-                <td>
+            <tr role="row">
+                <td role="cell" data-label="Staff member">
                     <div class="staff-cell">
-                        <div class="staff-avatar">{{ strtoupper(substr($member->name, 0, 1)) }}</div>
+                        <div class="staff-avatar" aria-hidden="true">{{ strtoupper(substr($member->name, 0, 1)) }}</div>
                         <div>
                             <div class="staff-name">{{ $member->name }}</div>
                             <div class="staff-email">{{ $member->email }}</div>
                         </div>
                     </div>
                 </td>
-                <td>
+                <td role="cell" data-label="Role">
                     <span class="role-badge role-{{ $member->role }}">{{ $member->roleLabel() }}</span>
                 </td>
-                <td>
+                <td role="cell" data-label="Status">
                     <span class="status-dot {{ $member->is_active ? 'dot-active' : 'dot-inactive' }}"></span>
                     {{ $member->employmentStatusLabel() }}
                 </td>
-                <td style="font-size:12px;color:var(--slate)">{{ $member->created_at->format('d M Y') }}</td>
-                <td>
-                    <a href="{{ route('staff.show', $member) }}" class="btn btn-sm btn-indigo">View</a>
+                <td role="cell" data-label="Joined" style="font-size:12px;color:var(--slate)">{{ $member->created_at->format('d M Y') }}</td>
+                <td role="cell" data-label="Profile">
+                    <a href="{{ route('staff.show', $member) }}" class="btn btn-sm btn-indigo">View profile</a>
                 </td>
             </tr>
             @endforeach
@@ -188,60 +218,8 @@
     @else
     <div class="empty-state">
         <h3>No staff found</h3>
-        <p>Add your first staff member to get started.</p>
+        <p>{{ request()->anyFilled(['search', 'role']) ? 'Try another name, email, or role.' : 'Add your first staff member to get started.' }}</p>
     </div>
     @endif
 </div>
-
-{{-- ── Role Access Matrix ─────────────────────────────────────────── --}}
-@if(auth()->user()->isAdmin() || auth()->user()->isPrincipal())
-<div style="margin-top:28px;padding-bottom:10px">
-    <div style="font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px">
-        🔐 Staff Role Access Matrix
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
-    @foreach($roleLabels as $role => $label)
-    @if(!in_array($role, ['student','parent']))
-    @php
-        $access = $roleAccess[$role] ?? [];
-        $isFull = in_array('*', $access);
-        $modules = $isFull ? ['Full system access'] : array_slice($access, 0, 5);
-        $colorMap = [
-            'admin'                 => ['#2563EB','#EFF6FF'],
-            'admission_officer'     => ['#7C3AED','#F5F3FF'],
-            'principal'             => ['#059669','#F0FDF4'],
-            'vice_principal'        => ['#059669','#F0FDF4'],
-            'form_teacher'          => ['#7C3AED','#F5F3FF'],
-            'asst_form_teacher'     => ['#7C3AED','#F5F3FF'],
-            'subject_teacher'       => ['#7C3AED','#F5F3FF'],
-            'form_subject_teacher'  => ['#6D28D9','#F5F3FF'],
-            'accountant'            => ['#D97706','#FFFBEB'],
-            'health_officer'        => ['#DC2626','#FEF2F2'],
-            'librarian'             => ['#0891B2','#ECFEFF'],
-            'transport_officer'     => ['#65A30D','#F7FEE7'],
-            'communication_officer' => ['#DB2777','#FDF2F8'],
-            'driver'                => ['#78716C','#F5F5F4'],
-            'bus_assistant'         => ['#78716C','#F5F5F4'],
-        ];
-        [$clr,$bg] = $colorMap[$role] ?? ['#64748B','#F1F5F9'];
-    @endphp
-    <div style="background:white;border:1px solid var(--border);border-radius:10px;overflow:hidden">
-        <div style="background:{{ $bg }};padding:9px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
-            <div style="width:8px;height:8px;border-radius:50%;background:{{ $clr }};flex-shrink:0"></div>
-            <span style="font-size:12px;font-weight:700;color:{{ $clr }}">{{ $label }}</span>
-        </div>
-        <div style="padding:8px 12px">
-            @foreach($modules as $mod)
-            <div style="font-size:11px;color:var(--slate);padding:2px 0;text-transform:capitalize">• {{ $isFull ? $mod : str_replace('_',' ',$mod) }}</div>
-            @endforeach
-            @if(!$isFull && count($access) > 5)
-            <div style="font-size:10px;color:var(--slate-light);margin-top:2px">+{{ count($access)-5 }} more</div>
-            @endif
-        </div>
-    </div>
-    @endif
-    @endforeach
-    </div>
-</div>
-@endif
 @endsection

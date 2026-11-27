@@ -8,7 +8,7 @@ use App\Models\StaffProxyRequest;
 use App\Models\User;
 use App\Services\ParallelCurriculumOperationsService;
 use App\Services\StaffAttendanceScheduleService;
-use Carbon\Carbon;
+use Illuminate\Support\Carbon;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;

@@ -41,6 +41,13 @@ td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--midnight)}
 @endpush
 
 @section('content')
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 @if(!auth()->user()->canManage('notifications'))
 <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:40px;text-align:center;margin-top:20px">
     <div style="font-size:28px;margin-bottom:12px">🔒</div>
@@ -48,6 +55,7 @@ td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--midnight)}
     <div style="font-size:13px;color:#64748B;margin-top:6px">Auto Triggers management is for Administrators only.</div>
 </div>
 @else
+<header class="communication-heading"><div><h1>Auto Triggers</h1><p>Configure which events generate notifications and review recent activity.</p></div></header>
 <div class="tabs">
     <a href="{{ route('notifications.index') }}"  class="tab">📨 Send</a>
     <a href="{{ route('notifications.logs') }}"   class="tab">📋 Logs</a>
@@ -163,24 +171,25 @@ $defaultTemplates = [
 {{-- Recent trigger logs --}}
 <div class="card" style="margin-top:18px">
     <div class="ch">📋 Recent Trigger Activity</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Event</th><th>Channel</th><th>Recipient</th><th>Status</th><th>Time</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="finance-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Event</th><th scope="col" role="columnheader">Channel</th><th scope="col" role="columnheader">Recipient</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Time</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($logs as $log)
-        <tr>
-            <td style="font-weight:600">{{ str_replace('_',' ',ucfirst($log->event)) }}</td>
-            <td>{{ ucfirst($log->channel) }}</td>
-            <td>{{ $log->recipient }}</td>
-            <td><span class="badge b-{{ substr($log->status,0,1) === 'q' ? 'q':($log->status==='sent'?'s':'f') }}">{{ ucfirst($log->status) }}</span></td>
-            <td style="font-size:11px;color:var(--slate-light)">{{ \Carbon\Carbon::parse($log->created_at)->diffForHumans() }}</td>
+        <tr role="row">
+            <td role="cell" data-label="Event" style="font-weight:600">{{ str_replace('_',' ',ucfirst($log->event)) }}</td>
+            <td role="cell" data-label="Channel">{{ ucfirst($log->channel) }}</td>
+            <td role="cell" data-label="Recipient">{{ $log->recipient }}</td>
+            <td role="cell" data-label="Status"><span class="badge b-{{ substr($log->status,0,1) === 'q' ? 'q':($log->status==='sent'?'s':'f') }}">{{ ucfirst($log->status) }}</span></td>
+            <td role="cell" data-label="Time" style="font-size:11px;color:var(--slate-light)">{{ \Carbon\Carbon::parse($log->created_at)->diffForHumans() }}</td>
         </tr>
         @empty
-        <tr><td colspan="5" style="text-align:center;padding:30px;color:var(--slate-light)">No trigger activity yet.</td></tr>
+        <tr role="row"><td role="cell" colspan="5" style="text-align:center;padding:30px;color:var(--slate-light)">No trigger activity yet.</td></tr>
         @endforelse
         </tbody>
     </table></div>
 </div>
 @endif
+</div>
 @endsection
 
 @push('scripts')

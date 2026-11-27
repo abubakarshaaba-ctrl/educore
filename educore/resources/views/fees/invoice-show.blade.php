@@ -36,6 +36,16 @@
     .hidden{display:none!important}
     @media(max-width:1024px){.invoice-grid{grid-template-columns:1fr}}
     @media(max-width:720px){.invoice-meta{grid-template-columns:1fr}.finance-card-head{align-items:flex-start;flex-direction:column}.installment-row{grid-template-columns:1fr}.installment-money{text-align:left}.installment-action{align-items:flex-start}.installment-form{justify-content:flex-start}.assign-plan-form{grid-template-columns:1fr}.assign-plan-form .btn-primary-finance{width:100%}.txn-row{align-items:flex-start}}
+
+.page-content .invoice-table {min-width:0!important}
+.page-content .invoice-table th,.page-content .invoice-table td {text-align:start;overflow-wrap:anywhere}
+.page-content .invoice-table .amount-right {text-align:end;font-variant-numeric:tabular-nums}
+@media(max-width:720px) {
+    .invoice-table th,.invoice-table td {padding-inline:10px}
+    .invoice-table th:first-child,.invoice-table td:first-child {white-space:normal}
+    .invoice-grid > *, .installment-row > *, .txn-row > * {min-width:0;overflow-wrap:anywhere}
+    .installment-form .form-control {min-width:0;max-width:100%;box-sizing:border-box}
+}
 </style>
 @endpush
 
@@ -77,10 +87,10 @@
                         <thead><tr><th scope="col">Description</th><th scope="col" class="amount-right">Amount</th></tr></thead>
                         <tbody>
                         @foreach($invoice->items as $item)
-                            <tr><td>{{ $item->description }}</td><td class="amount-right">&#8358;{{ number_format($item->amount) }}</td></tr>
+                            <tr><td>{{ $item->description }}</td><td class="amount-right">&#8358;{{ number_format($item->amount, 2) }}</td></tr>
                         @endforeach
                         </tbody>
-                        <tfoot><tr><td>Total</td><td class="amount-right">&#8358;{{ number_format($invoice->total_amount) }}</td></tr></tfoot>
+                        <tfoot><tr><td>Total</td><td class="amount-right">&#8358;{{ number_format($invoice->total_amount, 2) }}</td></tr></tfoot>
                     </table>
                 </div>
             </div>
@@ -92,7 +102,7 @@
                 @forelse($invoice->transactions as $txn)
                     <div class="txn-row">
                         <div><div class="txn-name">{{ $txn->paid_by_name }}</div><div class="txn-meta">{{ optional($txn->paid_at)->format('d M Y, g:ia') }} · {{ ucfirst(str_replace('_',' ',$txn->gateway)) }} · {{ $txn->gateway_reference }}</div></div>
-                        <div class="txn-amount">&#8358;{{ number_format($txn->amount_paid) }}</div>
+                        <div class="txn-amount">&#8358;{{ number_format($txn->amount_paid, 2) }}</div>
                     </div>
                 @empty
                     <div class="paid-state" style="color:var(--slate-light);font-weight:600">No payments recorded yet.</div>
@@ -106,15 +116,15 @@
             <div class="finance-card-head"><span class="finance-card-title">Balance Summary</span></div>
             <div class="finance-card-body">
                 <div class="balance-display">
-                    <div class="balance-row"><span>Total Billed</span><strong>&#8358;{{ number_format($invoice->total_amount) }}</strong></div>
-                    <div class="balance-row"><span>Amount Paid</span><strong style="color:var(--emerald)">&#8358;{{ number_format($invoice->amount_paid) }}</strong></div>
-                    <div class="balance-row balance"><span>Balance Due</span><span>&#8358;{{ number_format($invoice->balance) }}</span></div>
+                    <div class="balance-row"><span>Total Billed</span><strong>&#8358;{{ number_format($invoice->total_amount, 2) }}</strong></div>
+                    <div class="balance-row"><span>Amount Paid</span><strong style="color:var(--emerald)">&#8358;{{ number_format($invoice->amount_paid, 2) }}</strong></div>
+                    <div class="balance-row balance"><span>Balance Due</span><span>&#8358;{{ number_format($invoice->balance, 2) }}</span></div>
                 </div>
 
                 @if(!$invoice->isPaid())
                     <form method="POST" action="{{ route('fees.payment.record', $invoice) }}">
                         @csrf
-                        <div class="form-group"><label class="form-label" for="amount_paid">Amount Paying (&#8358;) <span>*</span></label><input id="amount_paid" type="number" name="amount_paid" class="form-control" value="{{ $invoice->balance }}" min="1" max="{{ $invoice->balance }}" required></div>
+                        <div class="form-group"><label class="form-label" for="amount_paid">Amount Paying (&#8358;) <span>*</span></label><input id="amount_paid" type="number" name="amount_paid" class="form-control" value="{{ round($invoice->balance, 2) }}" min="0.01" step="0.01" max="{{ round($invoice->balance, 2) }}" required></div>
                         <div class="form-group"><label class="form-label" for="paid_by_name">Paid By (Name) <span>*</span></label><input id="paid_by_name" type="text" name="paid_by_name" class="form-control" placeholder="Guardian name" required></div>
                         <div class="form-group"><label class="form-label" for="paid_by_phone">Phone Number</label><input id="paid_by_phone" type="tel" name="paid_by_phone" class="form-control" placeholder="08012345678" inputmode="tel"></div>
                         <div class="form-group"><label class="form-label" for="gateway">Payment Method <span>*</span></label><select id="gateway" name="gateway" class="form-control" required><option value="cash">Cash</option><option value="bank_transfer">Bank Transfer</option><option value="paystack">Paystack</option><option value="monnify">Monnify</option></select></div>
@@ -137,20 +147,20 @@
             <div class="installment-row">
                 <div><div class="installment-title">Installment {{ $inst->installment_number }}</div><div class="installment-due">Due: {{ \Carbon\Carbon::parse($inst->due_date)->format('d M Y') }}</div></div>
                 <div class="installment-money">
-                    <div>₦{{ number_format($inst->amount_due) }} due · ₦{{ number_format($inst->amount_paid) }} paid</div>
+                    <div>₦{{ number_format($inst->amount_due, 2) }} due · ₦{{ number_format($inst->amount_paid, 2) }} paid</div>
                     <div class="installment-status {{ $inst->status==='paid' ? 'status-text-paid' : ($inst->status==='overdue' ? 'status-text-overdue' : 'status-text-pending') }}">{{ ucfirst($inst->status) }}</div>
                 </div>
-                @if($inst->status !== 'paid')
+                @if($inst->status !== 'paid' && $invoice->balance > 0)
                     <div class="installment-action">
                         <button type="button" onclick="document.getElementById('pay-inst-{{ $inst->id }}').classList.toggle('hidden')" class="btn-success-finance">Pay</button>
                         <form id="pay-inst-{{ $inst->id }}" method="POST" action="{{ route('fees.plans.installment.pay',$inst) }}" class="installment-form hidden">
                             @csrf
-                            <input type="number" name="amount" class="form-control" value="{{ $inst->balance }}" min="1" max="{{ $inst->balance }}" aria-label="Installment payment amount" required>
+                            <input type="number" name="amount" class="form-control" value="{{ round(min($inst->balance, $invoice->balance), 2) }}" min="0.01" step="0.01" max="{{ round(min($inst->balance, $invoice->balance), 2) }}" aria-label="Installment payment amount" required>
                             <select name="payment_method" class="form-control" aria-label="Installment payment method" required><option value="cash">Cash</option><option value="bank_transfer">Bank Transfer</option><option value="pos">POS</option></select>
                             <button type="submit" class="btn-secondary-finance">Confirm</button>
                         </form>
                     </div>
-                @else
+                @elseif($inst->status === 'paid')
                     <div class="installment-check" aria-label="Paid">✓</div>
                 @endif
             </div>

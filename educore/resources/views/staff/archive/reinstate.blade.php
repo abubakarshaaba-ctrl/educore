@@ -31,63 +31,77 @@ input[type="file"].control{padding:8px}
     .form-actions .btn{width:100%}
 }
 @media(max-width:420px){.card-body{padding:12px}.field{margin-bottom:12px}}
+
+.reinstate-title {margin:6px 0;font:700 clamp(24px,4vw,34px)/1.15 Georgia,serif;color:var(--midnight)}
+.reinstate-error {color:#991b1b;font-size:12px}
+.control[aria-invalid="true"] {border-color:#b91c1c}
+.alert-error ul {padding-inline-start:20px;margin:6px 0 0}
 </style>
 @endpush
 
 @section('content')
 <div class="page-intro">
     <a href="{{ route('staff.archive.show', $staff) }}" style="font-size:13px;color:var(--indigo);text-decoration:none">Back to archived profile</a>
-    <h1 style="font-size:20px;font-weight:800;color:var(--midnight);margin-top:6px">Reinstate {{ $staff->name }}</h1>
+    <h1 class="reinstate-title">Reinstate {{ $staff->name }}</h1>
     <div style="font-size:13px;color:var(--slate)">Current status: {{ $staff->employmentStatusLabel() }}</div>
 </div>
 
-@if($errors->any())<div class="alert alert-error">{{ $errors->first() }}</div>@endif
+@if($errors->any())<div class="alert alert-error" role="alert"><strong>Review the fields below</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
 <div class="card">
     <div class="card-header">New Employment Period</div>
     <div class="card-body">
         <div class="alert alert-info">
-            Reinstatement takes effect immediately. It enables login and creates a new work-history period. Old work-history rows are not reopened.
+            Reinstatement enables login immediately and starts a new employment period.
         </div>
         <form method="POST" action="{{ route('staff.reinstate', $staff) }}" enctype="multipart/form-data">
             @csrf
             <div class="grid">
                 <div class="field">
-                    <label class="label">Effective Date</label>
-                    <input type="date" name="effective_date" class="control" value="{{ old('effective_date', now()->toDateString()) }}" required>
+                    <label class="label" for="reinstate-effective_date">Effective Date</label>
+                    <input type="date" name="effective_date" id="reinstate-effective_date" @error('effective_date') aria-invalid="true" aria-describedby="reinstate-effective_date-error" @enderror class="control" value="{{ old('effective_date', now()->toDateString()) }}" required>
+                    @error('effective_date')<small class="reinstate-error" id="reinstate-effective_date-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
-                    <label class="label">Position Title</label>
-                    <input type="text" name="position_title" class="control" value="{{ old('position_title') }}" required>
+                    <label class="label" for="reinstate-position_title">Position Title</label>
+                    <input type="text" name="position_title" id="reinstate-position_title" @error('position_title') aria-invalid="true" aria-describedby="reinstate-position_title-error" @enderror class="control" value="{{ old('position_title') }}" required>
+                    @error('position_title')<small class="reinstate-error" id="reinstate-position_title-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
-                    <label class="label">Department</label>
-                    <input type="text" name="department_name" class="control" value="{{ old('department_name') }}">
+                    <label class="label" for="reinstate-department_name">Department</label>
+                    <input type="text" name="department_name" id="reinstate-department_name" @error('department_name') aria-invalid="true" aria-describedby="reinstate-department_name-error" @enderror class="control" value="{{ old('department_name') }}">
+                    @error('department_name')<small class="reinstate-error" id="reinstate-department_name-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
-                    <label class="label">Employment Type</label>
-                    <input type="text" name="employment_type" class="control" value="{{ old('employment_type') }}">
+                    <label class="label" for="reinstate-employment_type">Employment Type</label>
+                    <input type="text" name="employment_type" id="reinstate-employment_type" @error('employment_type') aria-invalid="true" aria-describedby="reinstate-employment_type-error" @enderror class="control" value="{{ old('employment_type') }}">
+                    @error('employment_type')<small class="reinstate-error" id="reinstate-employment_type-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
-                    <label class="label">Functional Role</label>
-                    <input type="text" name="functional_role" class="control" value="{{ old('functional_role') }}">
+                    <label class="label" for="reinstate-functional_role">Functional Role</label>
+                    <input type="text" name="functional_role" id="reinstate-functional_role" @error('functional_role') aria-invalid="true" aria-describedby="reinstate-functional_role-error" @enderror class="control" value="{{ old('functional_role') }}">
+                    @error('functional_role')<small class="reinstate-error" id="reinstate-functional_role-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
-                    <label class="label">Grade Level</label>
-                    <input type="text" name="grade_level" class="control" value="{{ old('grade_level') }}">
+                    <label class="label" for="reinstate-grade_level">Grade Level</label>
+                    <input type="text" name="grade_level" id="reinstate-grade_level" @error('grade_level') aria-invalid="true" aria-describedby="reinstate-grade_level-error" @enderror class="control" value="{{ old('grade_level') }}">
+                    @error('grade_level')<small class="reinstate-error" id="reinstate-grade_level-error">{{ $message }}</small>@enderror
                 </div>
             </div>
             <div class="field">
-                <label class="label">Appointment Type</label>
-                <input type="text" name="appointment_type" class="control" value="{{ old('appointment_type') }}">
+                <label class="label" for="reinstate-appointment_type">Appointment Type</label>
+                <input type="text" name="appointment_type" id="reinstate-appointment_type" @error('appointment_type') aria-invalid="true" aria-describedby="reinstate-appointment_type-error" @enderror class="control" value="{{ old('appointment_type') }}">
+                    @error('appointment_type')<small class="reinstate-error" id="reinstate-appointment_type-error">{{ $message }}</small>@enderror
             </div>
             <div class="field">
-                <label class="label">Reason</label>
-                <textarea name="reason" class="control" rows="4" required>{{ old('reason') }}</textarea>
+                <label class="label" for="reinstate-reason">Reason</label>
+                <textarea name="reason" id="reinstate-reason" @error('reason') aria-invalid="true" aria-describedby="reinstate-reason-error" @enderror class="control" rows="4" required>{{ old('reason') }}</textarea>
+                    @error('reason')<small class="reinstate-error" id="reinstate-reason-error">{{ $message }}</small>@enderror
             </div>
             <div class="field">
-                <label class="label">Supporting Document</label>
-                <input type="file" name="document" class="control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                <label class="label" for="reinstate-document">Supporting document (optional)</label>
+                <input type="file" name="document" id="reinstate-document" @error('document') aria-invalid="true" aria-describedby="reinstate-document-error" @enderror class="control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                    @error('document')<small class="reinstate-error" id="reinstate-document-error">{{ $message }}</small>@enderror
             </div>
             <label class="confirm-row">
                 <input type="checkbox" name="confirmation" value="1" required>

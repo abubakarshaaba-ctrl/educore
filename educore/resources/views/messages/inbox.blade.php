@@ -7,7 +7,8 @@
 </style>
 @endpush
 @section('content')
-<div class="ph"><div><h2 style="font-size:18px;font-weight:700">Inbox @if($unreadCount > 0)<span class="badge-count" style="margin-left:8px">{{ $unreadCount }}</span>@endif</h2><div style="font-size:12px;color:var(--slate);margin-top:3px">Private and school-wide communication stays inside your school account.</div></div><div class="actions"><a href="{{ route('messages.internal.compose') }}" class="btn btn-p">+ School Message</a><a href="{{ route('messages.compose') }}" class="btn btn-s">Student-linked Message</a></div></div>
+<div class="communication-workspace">
+<div class="ph"><div><h1 style="font-size:20px;font-weight:700">Inbox @if($unreadCount > 0)<span class="badge-count" style="margin-left:8px">{{ $unreadCount }}</span>@endif</h1><div style="font-size:12px;color:var(--slate);margin-top:3px">Private and school-wide communication stays inside your school account.</div></div><div class="actions"><a href="{{ route('messages.internal.compose') }}" class="btn btn-p">+ School Message</a><a href="{{ route('messages.compose') }}" class="btn btn-s">Student-linked Message</a></div></div>
 <div class="card"><div class="ch">Conversations</div>
 @forelse($threads as $thread)
 @php
@@ -18,4 +19,5 @@ $label=match($thread->conversation_type ?? 'student'){'all_staff'=>'All Staff','
 <a href="{{ route('messages.thread',$thread) }}" class="thread-item {{ $hasUnread?'unread':'' }}"><div class="th-av">{{ strtoupper(substr($label,0,1)) }}</div><div style="flex:1;min-width:0"><div class="th-subject">{{ $thread->subject }}</div><div class="th-preview">{{ $lastReply ? \App\Support\EduCoreRichText::plainText($lastReply->body) : 'No messages yet' }}</div><div class="th-meta">{{ $label }} · {{ ucfirst($thread->status) }} @if($thread->audience)· Broadcast @endif</div></div>@if($hasUnread)<div class="unread-dot"></div>@endif<div class="th-time">{{ $thread->updated_at->diffForHumans(null,true) }}</div></a>
 @empty<div class="empty"><div style="font-size:32px;margin-bottom:10px">💬</div><div style="font-size:14px;font-weight:600;color:var(--midnight)">No messages yet</div><div style="font-size:13px;margin-top:4px">Start a school message or a student-linked conversation.</div></div>@endforelse
 </div>{{ $threads->links() }}
+</div>
 @endsection
