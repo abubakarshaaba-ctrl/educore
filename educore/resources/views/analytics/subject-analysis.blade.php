@@ -22,6 +22,7 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 </style>
 @endpush
 @section('content')
+<div class="reporting-workspace">
 <form method="GET">
 <div class="filter-card">
     <div class="fg"><span class="fl">Term</span>
@@ -36,19 +37,19 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 @if($analysis)
 <div class="card">
     <div class="ch">Subject Performance — {{ $terms->firstWhere('id', request('term_id'))?->name }}</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Subject</th><th>Students</th><th>Average</th><th>Min Score</th><th>Max Score</th><th>Failing</th><th>Performance</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="report-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Subject</th><th scope="col" role="columnheader" data-numeric>Students</th><th scope="col" role="columnheader" data-numeric>Average</th><th scope="col" role="columnheader" data-numeric>Min Score</th><th scope="col" role="columnheader" data-numeric>Max Score</th><th scope="col" role="columnheader" data-numeric>Failing</th><th scope="col" role="columnheader">Performance</th></tr></thead>
+        <tbody role="rowgroup">
         @foreach($analysis as $sub)
         @php $a=round($sub->avg,1); $failPct=$sub->students>0?round(($sub->failing/$sub->students)*100):0; @endphp
-        <tr>
-            <td><strong>{{ $sub->subject }}</strong></td>
-            <td>{{ $sub->students }}</td>
-            <td><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
-            <td style="color:var(--crimson)">{{ round($sub->min,1) }}</td>
-            <td style="color:var(--emerald)">{{ round($sub->max,1) }}</td>
-            <td style="color:{{ $failPct>20?'var(--crimson)':'' }}">{{ $sub->failing }} ({{ $failPct }}%)</td>
-            <td><div class="bar-wrap"><div class="bar-fill" style="width:{{ min($a,100) }}%"></div></div></td>
+        <tr role="row">
+            <td role="cell" data-label="Subject"><strong>{{ $sub->subject }}</strong></td>
+            <td role="cell" data-label="Students" data-numeric>{{ $sub->students }}</td>
+            <td role="cell" data-label="Average" data-numeric><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
+            <td role="cell" data-label="Min Score" data-numeric style="color:var(--crimson)">{{ round($sub->min,1) }}</td>
+            <td role="cell" data-label="Max Score" data-numeric style="color:var(--emerald)">{{ round($sub->max,1) }}</td>
+            <td role="cell" data-label="Failing" data-numeric style="color:{{ $failPct>20?'var(--crimson)':'' }}">{{ $sub->failing }} ({{ $failPct }}%)</td>
+            <td role="cell" data-label="Performance"><div class="bar-wrap"><div class="bar-fill" style="width:{{ min($a,100) }}%"></div></div></td>
         </tr>
         @endforeach
         </tbody>
@@ -57,4 +58,5 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 @else
 <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:50px;text-align:center;color:var(--slate-light)">Select a term above to generate analysis</div>
 @endif
+</div>
 @endsection
