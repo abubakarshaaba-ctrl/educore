@@ -9,7 +9,9 @@
 @include('parent.partials.responsive')
 {!! \App\Helpers\ThemeHelper::css() !!}
 </head><body>
-<nav class="nav"><span class="nav-title">Parent Portal</span><div class="portal-nav-links"><a href="{{ route('portal.parent.dashboard') }}">← Home</a><a href="{{ route('portal.parent.results') }}">Results</a><a href="{{ route('portal.parent.fees') }}">Fees</a><a href="{{ route('portal.parent.messages') }}">Messages</a></div></nav>
+<nav class="nav"><span class="nav-title">Parent Portal</span><div class="portal-nav-links"><a href="{{ route('portal.parent.dashboard') }}">← Home</a><a href="{{ route('portal.parent.results') }}">Results</a><a href="{{ route('portal.parent.fees') }}">Fees</a><a href="{{ route('portal.parent.messages') }}">Messages</a></div>
+    @include('layouts.partials.topbar-sign-out', ['signOutRoute' => 'portal.parent.logout'])
+</nav>
 <div class="content">
     <h2 class="fees-title">Fee Statements — {{ optional($student)->full_name }}</h2>
     <div class="card"><div class="card-head">Invoice History</div>
