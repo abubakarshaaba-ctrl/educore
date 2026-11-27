@@ -103,6 +103,8 @@ class SchoolSettingController extends Controller
 
         $schoolWeek->save((int) $tenant->id, $data['school_open_days']);
 
-        return back()->with('success', 'School settings saved successfully.');
+        return back()
+            ->with('settings_tab', $request->string('_settings_tab')->toString())
+            ->with('success', 'School settings saved successfully.');
     }
 }
