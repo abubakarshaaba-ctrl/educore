@@ -19,6 +19,7 @@
 </style>
 @endpush
 @section('content')
+<div class="reporting-workspace">
 @if($teacherStats->isEmpty())
 <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:50px;text-align:center;color:var(--slate-light)">No teacher/class data available. Assign form tutors to classes first.</div>
 @else
@@ -38,4 +39,5 @@
 @endforeach
 </div>
 @endif
+</div>
 @endsection
