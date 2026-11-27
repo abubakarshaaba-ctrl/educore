@@ -75,12 +75,28 @@ class StaffPortalController extends Controller
     {
         $user = Auth::user();
 
-        $items = PayrollItem::where('staff_id', $user->id)
-            ->with('period')
-            ->latest()
-            ->paginate(20);
+        $payroll = PayrollItem::where('tenant_id', $user->tenant_id)->where('staff_id', $user->id);
 
-        $totals = PayrollItem::where('staff_id', $user->id)
+        if ($request->query('format') === 'csv') {
+            return response()->streamDownload(function () use ($payroll) {
+                $output = fopen('php://output', 'w');
+                fputcsv($output, ['Period', 'Start date', 'End date', 'Gross pay (NGN)', 'Deductions (NGN)', 'Net pay (NGN)', 'Status'], escape: '');
+                foreach ($payroll->with('period')->latest('id')->lazy(200) as $item) {
+                    $title = $item->period?->title ?? '';
+                    if (preg_match('/^\s*[=+@-]|^[\t\r\n]/', $title)) {
+                        $title = "'".$title;
+                    }
+                    fputcsv($output, [
+                        $title, $item->period?->period_start, $item->period?->period_end,
+                        $item->gross_pay, $item->total_deductions, $item->net_pay, $item->payment_status,
+                    ], escape: '');
+                }
+                fclose($output);
+            }, 'My-Pay-History.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
+        }
+
+        $items = (clone $payroll)->with('period')->latest()->paginate(20);
+        $totals = (clone $payroll)
             ->selectRaw('SUM(gross_pay) as total_gross, SUM(total_deductions) as total_deductions, SUM(net_pay) as total_net, COUNT(*) as count')
             ->first();
 
@@ -88,19 +104,28 @@ class StaffPortalController extends Controller
     }
 
     // ── Payslip Print / PDF ───────────────────────────────────────────
-    public function payslipPrint(PayrollPeriod $period)
+    public function payslipPrint(Request $request, PayrollPeriod $period)
     {
         $user = Auth::user();
 
-        $item = PayrollItem::where('staff_id', $user->id)
+        $item = PayrollItem::where('tenant_id', $user->tenant_id)->where('staff_id', $user->id)
             ->where('payroll_period_id', $period->id)
             ->firstOrFail();
 
-        abort_unless($item->tenant_id === $user->tenant_id, 403);
+        abort_unless((int) $period->tenant_id === (int) $user->tenant_id, 404);
 
         $tenant = $user->tenant;
 
-        return view('payroll.payslip-pdf', compact('period', 'item', 'tenant'));
+        $data = compact('period', 'item', 'tenant');
+        if ($request->query('format') === 'pdf') {
+            $response = app('dompdf.wrapper')->loadView('payroll.payslip-pdf', $data)
+                ->setPaper('a4')->download("Payslip-{$period->id}.pdf");
+            $response->headers->set('Cache-Control', 'private, no-store');
+
+            return $response;
+        }
+
+        return response()->view('payroll.payslip-pdf', $data)->header('Cache-Control', 'private, no-store');
     }
 
     // ── Messages (student-linked threads this staff member is party to) ──
