@@ -479,3 +479,32 @@ img,svg,video,canvas { max-width:100%; }
 .communication-workspace .communication-detail-grid>div:last-child{grid-column:1/-1}
 .communication-workspace .event-item>div{min-width:0}
 .communication-workspace .communication-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.reporting-workspace{min-width:0;overflow-wrap:anywhere}
+.report-heading{margin-bottom:16px}
+.report-heading h1{font-size:22px;margin:0}
+.report-heading p{margin:4px 0 0;color:#475569}
+.reporting-workspace :is(select,input,textarea,canvas){max-width:100%;box-sizing:border-box}
+.reporting-workspace :is(.filter-bar,.top-bar,.ph){flex-wrap:wrap}
+.reporting-workspace :is(.two,.two-col,.three-col,.risk-grid,.detail-grid,.export-grid)>*{min-width:0}
+.reporting-workspace .btn{min-height:40px}
+.reporting-workspace .export-card form{margin-top:auto}
+.reporting-workspace .report-wide-table{overflow-x:auto}
+.page-content .reporting-workspace table.report-responsive-table{width:100%;margin:0;min-width:0!important;border-collapse:collapse}
+.page-content .reporting-workspace .report-responsive-table thead th{background:#e8eef6;color:#24364d}
+.page-content .reporting-workspace .report-responsive-table :is(th,td){text-align:start;vertical-align:middle}
+.page-content .reporting-workspace .report-responsive-table [data-numeric]{text-align:end;font-variant-numeric:tabular-nums}
+@media screen and (max-width:900px){
+ .page-content .reporting-workspace .report-responsive-table :is(tbody,tfoot),.page-content .reporting-workspace table.report-responsive-table{display:block}
+ .page-content .reporting-workspace .report-responsive-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .page-content .reporting-workspace .report-responsive-table :is(tbody,tfoot) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px 14px;border-bottom:1px solid var(--border);height:auto!important}
+ .page-content .reporting-workspace .report-responsive-table :is(tbody,tfoot) td{display:block;min-width:0;border:0;padding:0;text-align:start;white-space:normal!important}
+ .page-content .reporting-workspace .report-responsive-table td:is(:first-child,[colspan],[data-label="Action"]){grid-column:1/-1}
+ .page-content .reporting-workspace .report-responsive-table td[data-label]:not(:first-child,[data-label="Action"])::before{display:block;content:attr(data-label);font-size:11px;color:#475569;font-weight:700;margin-bottom:4px}
+ .page-content .reporting-workspace :is(.risk-grid,.detail-grid){grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width:600px){
+ .reporting-workspace .filter-bar .fg{flex:1 1 100%;min-width:0}
+ .reporting-workspace .filter-bar .fc{width:100%}
+ .reporting-workspace .export-card{padding:16px}
+}
