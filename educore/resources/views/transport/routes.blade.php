@@ -32,10 +32,23 @@ tr:hover td{background:#FAFBFF}
 .tbl-wrap{overflow-x:auto;width:100%}
 @media(max-width:960px) { .pg-2col-lg { grid-template-columns:1fr !important; } }
 @media(max-width:640px) { .form-row { grid-template-columns:1fr; } .tab{min-height:44px;padding:0 13px} }
+.transport-workspace :is(.fc,select,input){max-width:100%;min-width:0;box-sizing:border-box}
+.transport-workspace :is(.btn,summary){min-height:44px}
+.transport-workspace summary{cursor:pointer;color:var(--brand-navy);font-weight:700;padding:8px 0}
+.transport-workspace details form{margin-top:6px}
+@media(max-width:900px){
+    .page-content .transport-workspace .finance-responsive-table tbody tr{gap:8px 12px}
+}
 </style>
 @endpush
 
 @section('content')
+<div class="transport-workspace">
+@if($errors->any())
+    <div class="card" role="alert" style="padding:16px;margin-bottom:14px"><strong>Review the transport information</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 <div class="tabs" role="tablist" aria-label="Transport sections">
     <a href="{{ route('transport.routes') }}" class="tab active" aria-current="page">🛣 Routes</a>
     <a href="{{ route('transport.buses') }}" class="tab">🚌 Buses</a>
@@ -52,26 +65,26 @@ tr:hover td{background:#FAFBFF}
             <span class="card-title">🛣 Transport Routes ({{ $routes->count() }})</span>
         </div>
         <div class="tbl-wrap">
-        <div class="tbl"><table>
-            <thead>
-                <tr>
-                    <th>Route</th>
-                    <th>Bus</th>
-                    <th>Driver</th>
-                    <th>Bus Assistant</th>
-                    <th>Fare</th>
-                    <th>Times</th>
-                    <th>Students</th>
-                    <th>Status</th>
-                    <th></th>
+        <div class="tbl"><table class="finance-responsive-table" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader">Route</th>
+                    <th scope="col" role="columnheader">Bus</th>
+                    <th scope="col" role="columnheader">Driver</th>
+                    <th scope="col" role="columnheader">Bus assistant</th>
+                    <th scope="col" role="columnheader" data-numeric>Fare</th>
+                    <th scope="col" role="columnheader">Times</th>
+                    <th scope="col" role="columnheader" data-numeric>Students</th>
+                    <th scope="col" role="columnheader">Status</th>
+                    <th scope="col" role="columnheader">Actions</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
             @forelse($routes as $route)
-            <tr>
-                <td style="font-weight:600">{{ $route->name }}</td>
-                <td style="font-size:12px">{{ optional($route->bus)->plate_number ?? '—' }}</td>
-                <td>
+            <tr role="row">
+                <td role="cell" data-label="Route" style="font-weight:600">{{ $route->name }}</td>
+                <td role="cell" data-label="Bus" style="font-size:12px">{{ optional($route->bus)->plate_number ?? '—' }}</td>
+                <td role="cell" data-label="Driver">
                     @if($route->driver)
                     <div class="staff-chip">
                         <div class="staff-dot" style="background:#2563EB"></div>
@@ -79,7 +92,7 @@ tr:hover td{background:#FAFBFF}
                     </div>
                     @else <span style="color:var(--slate-light);font-size:12px">Unassigned</span> @endif
                 </td>
-                <td>
+                <td role="cell" data-label="Bus assistant">
                     @if($route->assistant)
                     <div class="staff-chip">
                         <div class="staff-dot" style="background:#059669"></div>
@@ -87,29 +100,31 @@ tr:hover td{background:#FAFBFF}
                     </div>
                     @else <span style="color:var(--slate-light);font-size:12px">—</span> @endif
                 </td>
-                <td>₦{{ number_format($route->fare) }}</td>
-                <td style="font-size:11px;color:var(--slate)">
+                <td role="cell" data-label="Fare" data-numeric>₦{{ number_format($route->fare, 2) }}</td>
+                <td role="cell" data-label="Times" style="font-size:11px;color:var(--slate)">
                     @if($route->morning_time)<div>🌅 {{ $route->morning_time }}</div>@endif
                     @if($route->evening_time)<div>🌇 {{ $route->evening_time }}</div>@endif
                     @if(!$route->morning_time && !$route->evening_time)—@endif
                 </td>
-                <td style="font-weight:600">{{ $route->assignments->count() }}</td>
-                <td><span class="badge {{ $route->is_active ? 'b-active':'b-inactive' }}">{{ $route->is_active ? 'Active':'Inactive' }}</span></td>
-                <td>
-                    <div style="display:flex;gap:5px">
-                        <a href="{{ route('transport.manifest', $route) }}" class="btn btn-ghost" style="padding:4px 8px;font-size:11px">📋 Manifest</a>
+                <td role="cell" data-label="Students" data-numeric style="font-weight:600">{{ $route->assignments_count }}</td>
+                <td role="cell" data-label="Status"><span class="badge {{ $route->is_active ? 'b-active':'b-inactive' }}">{{ $route->is_active ? 'Active':'Inactive' }}</span></td>
+                <td role="cell" data-label="Action">
+                    <details class="transport-actions"><summary>Actions</summary>
+                        <a href="{{ route('transport.manifest', $route) }}" class="btn btn-ghost" style="padding:4px 8px;font-size:11px">Manifest</a>
                         <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px"
-                                onclick="editRoute({{ json_encode($route) }})">Edit</button>
+                                data-route="{{ json_encode($route->only(['name', 'morning_time', 'evening_time', 'fare', 'bus_id', 'driver_id', 'assistant_id', 'is_active'])) }}"
+                                data-update-url="{{ route('transport.routes.update', $route) }}"
+                                onclick="editRoute(this)">Edit</button>
                         <form method="POST" action="{{ route('transport.routes.destroy', $route) }}">
                             @csrf @method('DELETE')
                             <button class="btn btn-danger" style="padding:4px 8px;font-size:11px"
-                                    onclick="return confirm('Remove route?')">✕</button>
+                                    onclick="return confirm('Remove route?')">Remove route</button>
                         </form>
-                    </div>
+                    </details>
                 </td>
             </tr>
             @empty
-            <tr><td colspan="9" style="text-align:center;padding:50px;color:var(--slate-light)">No routes added yet.</td></tr>
+            <tr role="row"><td role="cell" colspan="9" style="text-align:center;padding:50px;color:var(--slate-light)">No routes added yet.</td></tr>
             @endforelse
             </tbody>
         </table></div>
@@ -125,18 +140,18 @@ tr:hover td{background:#FAFBFF}
                 @csrf
                 <input type="hidden" name="_method" id="formMethod" value="POST">
 
-                <div class="fg"><label class="fl">Route Name *</label>
+                <div class="fg"><label class="fl" for="fName">Route Name *</label>
                     <input name="name" id="fName" class="fc" required placeholder="e.g. Maitama – School"></div>
                 <div class="form-row">
-                    <div class="fg"><label class="fl">Morning Time</label>
+                    <div class="fg"><label class="fl" for="fMorning">Morning Time</label>
                         <input name="morning_time" id="fMorning" type="time" class="fc"></div>
-                    <div class="fg"><label class="fl">Evening Time</label>
+                    <div class="fg"><label class="fl" for="fEvening">Evening Time</label>
                         <input name="evening_time" id="fEvening" type="time" class="fc"></div>
                 </div>
                 <div class="form-row">
-                    <div class="fg"><label class="fl">Fare (₦) *</label>
-                        <input name="fare" id="fFare" type="number" class="fc" min="0" required value="0"></div>
-                    <div class="fg"><label class="fl">Bus</label>
+                    <div class="fg"><label class="fl" for="fFare">Fare (₦) *</label>
+                        <input name="fare" id="fFare" type="number" class="fc" min="0" step="0.01" required value="0"></div>
+                    <div class="fg"><label class="fl" for="fBus">Bus</label>
                         <select name="bus_id" id="fBus" class="fc">
                             <option value="">— None —</option>
                             @foreach($buses as $bus)
@@ -147,7 +162,7 @@ tr:hover td{background:#FAFBFF}
                 </div>
 
                 {{-- Driver --}}
-                <div class="fg"><label class="fl">🚗 Driver</label>
+                <div class="fg"><label class="fl" for="fDriver">Driver</label>
                     <select name="driver_id" id="fDriver" class="fc">
                         <option value="">— Unassigned —</option>
                         @foreach($drivers as $d)
@@ -157,7 +172,7 @@ tr:hover td{background:#FAFBFF}
                 </div>
 
                 {{-- Bus Assistant --}}
-                <div class="fg"><label class="fl">👤 Bus Assistant / Conductor</label>
+                <div class="fg"><label class="fl" for="fAssistant">Bus Assistant / Conductor</label>
                     <select name="assistant_id" id="fAssistant" class="fc">
                         <option value="">— Unassigned —</option>
                         @foreach($assistants as $a)
@@ -166,6 +181,13 @@ tr:hover td{background:#FAFBFF}
                     </select>
                 </div>
 
+                <div id="routeStatus" hidden>
+                    <div class="fg"><label class="fl" for="fActive">Status</label>
+                        <select class="fc" id="fActive" name="is_active">
+                            <option value="1">Active</option><option value="0">Inactive</option>
+                        </select>
+                    </div>
+                </div>
                 <div style="display:flex;gap:8px;margin-top:4px">
                     <button type="submit" class="btn btn-primary" style="flex:1;justify-content:center" id="submitBtn">+ Add Route</button>
                     <button type="button" class="btn btn-ghost" onclick="resetForm()" id="cancelBtn" style="display:none">Cancel</button>
@@ -207,14 +229,16 @@ tr:hover td{background:#FAFBFF}
         @endif
     </div>
 </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
-function editRoute(route) {
+function editRoute(button) {
+    const route = JSON.parse(button.dataset.route);
     document.getElementById('formTitle').textContent = '✏️ Edit Route: ' + route.name;
-    document.getElementById('routeForm').action = '/transport/routes/' + route.id;
-    document.getElementById('formMethod').value = 'PUT';
+    document.getElementById('routeForm').action = button.dataset.updateUrl;
+    document.getElementById('formMethod').value = 'PATCH';
     document.getElementById('fName').value    = route.name || '';
     document.getElementById('fMorning').value = route.morning_time || '';
     document.getElementById('fEvening').value = route.evening_time || '';
@@ -222,7 +246,9 @@ function editRoute(route) {
     document.getElementById('fBus').value       = route.bus_id || '';
     document.getElementById('fDriver').value    = route.driver_id || '';
     document.getElementById('fAssistant').value = route.assistant_id || '';
-    document.getElementById('submitBtn').textContent = '✓ Save Changes';
+    document.getElementById('fActive').value = route.is_active ? '1' : '0';
+    document.getElementById('routeStatus').hidden = false;
+    document.getElementById('submitBtn').textContent = 'Save changes';
     document.getElementById('cancelBtn').style.display = '';
     document.getElementById('routeForm').scrollIntoView({behavior:'smooth'});
 }
@@ -231,6 +257,7 @@ function resetForm() {
     document.getElementById('routeForm').action = '{{ route('transport.routes.store') }}';
     document.getElementById('formMethod').value = 'POST';
     document.getElementById('routeForm').reset();
+    document.getElementById('routeStatus').hidden = true;
     document.getElementById('submitBtn').textContent = '+ Add Route';
     document.getElementById('cancelBtn').style.display = 'none';
 }
