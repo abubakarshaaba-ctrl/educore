@@ -91,6 +91,7 @@
 @endpush
 
 @section('content')
+<div class="reporting-workspace">
 
 @if(session('success'))<div class="alert-success">&#10003; {{ session('success') }}</div>@endif
 @if($errors->any())<div class="alert-error">{{ $errors->first() }}</div>@endif
@@ -194,23 +195,23 @@
         <div class="card">
             @if($flags->count())
             <div style="overflow-x:auto">
-                <table class="risk-table">
-                    <thead>
-                        <tr>
-                            <th>Student</th>
-                            <th>Class</th>
-                            <th>Risk</th>
-                            <th>Academic</th>
-                            <th>Attendance</th>
-                            <th>Flags</th>
-                            <th>Status</th>
-                            <th></th>
+                <table class="risk-table report-responsive-table" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">Student</th>
+                            <th scope="col" role="columnheader">Class</th>
+                            <th scope="col" role="columnheader">Risk</th>
+                            <th scope="col" role="columnheader">Academic</th>
+                            <th scope="col" role="columnheader">Attendance</th>
+                            <th scope="col" role="columnheader">Flags</th>
+                            <th scope="col" role="columnheader">Status</th>
+                            <th scope="col" role="columnheader">Actions</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                     @foreach($flags as $flag)
-                    <tr>
-                        <td>
+                    <tr role="row">
+                        <td role="cell" data-label="Student">
                             <a href="{{ route('risk.show', $flag) }}" style="text-decoration:none">
                                 <div style="font-weight:600;color:var(--midnight)">
                                     {{ optional($flag->student)->full_name ?? '—' }}
@@ -220,16 +221,16 @@
                                 </div>
                             </a>
                         </td>
-                        <td style="font-size:12px">
+                        <td role="cell" data-label="Class" style="font-size:12px">
                             {{ optional(optional(optional($flag->student)->currentClassArm)->classLevel)->name }}
                             {{ optional(optional($flag->student)->currentClassArm)->name }}
                         </td>
-                        <td>
+                        <td role="cell" data-label="Risk">
                             <span class="risk-badge risk-{{ $flag->risk_level }}">
                                 {{ $flag->composite_risk }}% {{ ucfirst($flag->risk_level) }}
                             </span>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Academic">
                             <div class="risk-bar-wrap">
                                 <div class="risk-bar">
                                     <div class="risk-bar-fill" style="width:{{ $flag->academic_risk }}%;background:{{ $flag->academic_risk >= 70 ? '#DC2626' : ($flag->academic_risk >= 40 ? '#D97706' : '#16A34A') }}"></div>
@@ -237,7 +238,7 @@
                                 <span class="risk-num">{{ $flag->academic_risk }}</span>
                             </div>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Attendance">
                             <div class="risk-bar-wrap">
                                 <div class="risk-bar">
                                     <div class="risk-bar-fill" style="width:{{ $flag->attendance_risk }}%;background:{{ $flag->attendance_risk >= 70 ? '#DC2626' : ($flag->attendance_risk >= 40 ? '#D97706' : '#16A34A') }}"></div>
@@ -245,7 +246,7 @@
                                 <span class="risk-num">{{ $flag->attendance_risk }}</span>
                             </div>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Flags">
                             <div class="flag-chips">
                                 @foreach(array_slice($flag->flags ?? [], 0, 2) as $f)
                                 <span class="flag-chip">{{ ucwords(str_replace('_',' ',$f)) }}</span>
@@ -255,12 +256,12 @@
                                 @endif
                             </div>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Status">
                             <span class="risk-badge status-{{ $flag->status }}">
                                 {{ ucfirst($flag->status) }}
                             </span>
                         </td>
-                        <td>
+                        <td role="cell" data-label="Action">
                             <a href="{{ route('risk.show', $flag) }}"
                                style="font-size:12px;color:var(--indigo);text-decoration:none;font-weight:600">
                                 View →
@@ -368,6 +369,7 @@
         </div>
     </div>
 
+</div>
 </div>
 @endsection
 
