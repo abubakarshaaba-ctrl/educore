@@ -3,6 +3,7 @@
 @section('page-title','Annual School Census — Section '.$section)
 
 @section('content')
+<div class="reporting-workspace">
 @if(session('success'))
 <div style="background:#D1FAE5;color:#065F46;border:1px solid #A7F3D0;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;font-weight:600">✓ {{ session('success') }}</div>
 @endif
@@ -74,18 +75,18 @@
                             @endforeach
                         </div>
                     @elseif($type === 'matrix')
-                        <div style="overflow:auto">
-                            <table style="width:100%;border-collapse:collapse;font-size:12px;min-width:760px">
-                                <thead><tr><th style="text-align:left;padding:8px;border:1px solid #E2E8F0;background:#F8FAFC">Item</th>
-                                @foreach($field['columns'] as $colKey=>$colLabel)<th style="padding:8px;border:1px solid #E2E8F0;background:#F8FAFC">{{ $colLabel }}</th>@endforeach
+                        <div class="census-matrix" tabindex="0" role="region" aria-label="{{ $field['label'] ?? 'Census entry table' }}" style="overflow:auto">
+                            <table class="census-entry-table" style="width:100%;border-collapse:collapse;font-size:12px;min-width:760px">
+                                <thead><tr><th scope="col" style="text-align:left;padding:8px;border:1px solid #E2E8F0;background:#F8FAFC">Item</th>
+                                @foreach($field['columns'] as $colKey=>$colLabel)<th scope="col" style="padding:8px;border:1px solid #E2E8F0;background:#F8FAFC">{{ $colLabel }}</th>@endforeach
                                 </tr></thead>
                                 <tbody>
                                 @foreach($field['rows'] as $rowKey=>$rowLabel)
                                     <tr>
-                                        <td style="padding:8px;border:1px solid #E2E8F0;font-weight:700">{{ $rowLabel }}</td>
+                                        <th scope="row" style="padding:8px;border:1px solid #E2E8F0;font-weight:700;text-align:start">{{ $rowLabel }}</th>
                                         @foreach($field['columns'] as $colKey=>$colLabel)
                                             <td style="padding:5px;border:1px solid #E2E8F0;text-align:center">
-                                                <input type="number" min="0" name="fields[{{ $key }}][{{ $rowKey }}][{{ $colKey }}]" value="{{ data_get($data, $key.'.'.$rowKey.'.'.$colKey, 0) }}" @disabled($locked)
+                                                <input type="number" min="0" aria-label="{{ $rowLabel }} — {{ $colLabel }}" name="fields[{{ $key }}][{{ $rowKey }}][{{ $colKey }}]" value="{{ data_get($data, $key.'.'.$rowKey.'.'.$colKey, 0) }}" @disabled($locked)
                                                        style="width:72px;border:1px solid #CBD5E1;border-radius:6px;padding:6px;text-align:center">
                                             </td>
                                         @endforeach
@@ -118,4 +119,5 @@
 .asc-link{display:inline-flex;align-items:center;padding:8px 13px;border-radius:9px;background:var(--indigo);color:white;text-decoration:none;font-size:12px;font-weight:800}.asc-link.secondary{background:#F1F5F9;color:#475569}
 </style>
 @endpush
+</div>
 @endsection
