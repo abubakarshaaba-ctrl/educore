@@ -19,6 +19,13 @@
 </style>
 @endpush
 @section('content')
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 @if($errors->any())<div class="alert-e">{{ $errors->first() }}</div>@endif
 <a href="{{ route('messages.inbox') }}" class="back">← Inbox</a>
 <div class="card">
@@ -52,5 +59,6 @@
         </div>
         </form>
     </div>
+</div>
 </div>
 @endsection
