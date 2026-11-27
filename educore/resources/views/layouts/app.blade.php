@@ -8,6 +8,8 @@
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 {!! \App\Helpers\ThemeHelper::css() !!}
     <link rel="stylesheet" href="/brand/educore-brand.css">
+    <link rel="stylesheet" href="/brand/row-actions.css">
+    <script src="/brand/row-actions.js" defer></script>
     <style>
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
 
