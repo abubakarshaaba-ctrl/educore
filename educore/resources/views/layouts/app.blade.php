@@ -575,6 +575,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     @include('layouts.partials.table-styles')
     @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
+    @include('layouts.partials.typography')
 </head>
 <body>
 <a class="quick-nav-skip" href="#application-content">Skip to content</a>

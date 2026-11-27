@@ -311,6 +311,23 @@ class DashboardController extends Controller
             ];
         }
 
+        $upcomingEvents = auth()->user()->canAccessModule('calendar')
+            ? \App\Models\CalendarEvent::where('tenant_id', auth()->user()->tenant_id)
+                ->whereDate('start_date', '>=', today())->orderBy('start_date')->orderBy('id')->limit(4)->get()
+            : null;
+
+        $recentActivity = collect();
+        $dashboardUser = auth()->user();
+        if ($dashboardUser->canManage('students')) {
+            $createdAt = Student::where('tenant_id', $tenantId)->latest('created_at')->value('created_at');
+            if ($createdAt) $recentActivity->push(['label' => 'Student record created', 'at' => $createdAt, 'url' => route('students.index')]);
+        }
+        if ($dashboardUser->canManage('attendance')) {
+            $updatedAt = AttendanceRecord::where('tenant_id', $tenantId)->latest('updated_at')->value('updated_at');
+            if ($updatedAt) $recentActivity->push(['label' => 'Attendance register updated', 'at' => $updatedAt, 'url' => route('attendance.index')]);
+        }
+        $recentActivity = $recentActivity->sortByDesc('at');
+
         return view('dashboard.index', compact(
             'staffAttendance',
             'scoreEntryProgress', 'todayLessons',
@@ -320,7 +337,7 @@ class DashboardController extends Controller
             'attendanceTrend', 'feesTrend', 'studentsByClass',
             'openRiskFlags', 'pendingAdmissions', 'announcements', 'genderBreakdown',
             'isOnTrial', 'trialDaysLeft', 'broadcasts',
-            'enrollmentGrowth', 'enrollmentGrowthPct', 'newAdmissionsThisMonth', 'newStaffThisTerm'
+            'enrollmentGrowth', 'enrollmentGrowthPct', 'newAdmissionsThisMonth', 'newStaffThisTerm', 'upcomingEvents', 'recentActivity'
         ));
     }
 
