@@ -73,6 +73,7 @@ tr:hover td{background:#FAFBFF}
 @endpush
 
 @section('content')
+<div class="settings-workspace">
 @if(session('success'))<div class="alert-s">✓ {{ session('success') }}</div>@endif
 @if($errors->any())<div class="alert-e">{{ $errors->first() }}</div>@endif
 
@@ -99,9 +100,14 @@ tr:hover td{background:#FAFBFF}
 </div>
 
 {{-- Tabs --}}
+<div class="settings-account-search">
+    <label for="portal-search">Search this account list</label>
+    <input type="search" id="portal-search" placeholder="Search by name, account email, or admission number">
+    <p id="portal-search-results" role="status" hidden></p>
+</div>
 <div class="tabs" id="portalTabs">
-    <button class="tab active" onclick="showTab('students')">🎓 Students ({{ $students->count() }})</button>
-    <button class="tab" onclick="showTab('parents')">👪 Parents / Guardians ({{ $guardians->count() }})</button>
+    <button class="tab active" type="button" aria-controls="tab-students" aria-pressed="true" onclick="showTab('students')">🎓 Students ({{ $students->count() }})</button>
+    <button class="tab" type="button" aria-controls="tab-parents" aria-pressed="false" onclick="showTab('parents')">👪 Parents / Guardians ({{ $guardians->count() }})</button>
 </div>
 
 {{-- Students tab --}}
@@ -152,7 +158,7 @@ tr:hover td{background:#FAFBFF}
                         </button>
                     </form>
                     <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px"
-                            onclick="showReset({{ $account->id }}, '{{ addslashes($s->full_name) }}')">Reset Password</button>
+                            data-reset-url="{{ route('portal-accounts.reset', $account) }}" data-reset-name="{{ $s->full_name }}" onclick="showReset(this)">Reset Password</button>
                 </div>
                 @else
                 <form method="POST" action="{{ route('portal-accounts.students.create', $s->id) }}" class="inline-form">
@@ -226,7 +232,7 @@ tr:hover td{background:#FAFBFF}
                         </button>
                     </form>
                     <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px"
-                            onclick="showReset({{ $account->id }}, '{{ addslashes($g->full_name) }}')">Reset Password</button>
+                            data-reset-url="{{ route('portal-accounts.reset', $account) }}" data-reset-name="{{ $g->full_name }}" onclick="showReset(this)">Reset Password</button>
                 </div>
                 @else
                 <form method="POST" action="{{ route('portal-accounts.guardians.create', $g->id) }}" class="inline-form">
@@ -248,40 +254,74 @@ tr:hover td{background:#FAFBFF}
 </div>
 
 {{-- Reset password modal --}}
-<div id="resetModal" class="reset-modal">
+<div id="resetModal" class="reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-title">
     <div class="reset-dialog">
-        <h3 style="font-size:15px;font-weight:700;margin-bottom:14px">🔑 Reset Password — <span id="resetName"></span></h3>
+        <h3 id="reset-title" style="font-size:15px;font-weight:700;margin-bottom:14px">🔑 Reset Password — <span id="resetName"></span></h3>
         <form method="POST" id="resetForm" action="">
             @csrf
             <div style="margin-bottom:12px">
-                <label style="font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;display:block;margin-bottom:5px">New Password</label>
-                <input type="text" name="password" class="fc-sm" style="width:100%;padding:9px 12px"
+                <label style="font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;display:block;margin-bottom:5px" for="portal-reset-password">New Password</label>
+                <input type="password" id="portal-reset-password" autocomplete="new-password" name="password" class="fc-sm" style="width:100%;padding:9px 12px"
                        placeholder="Min 6 characters" required minlength="6">
             </div>
             <div class="reset-buttons">
                 <button type="submit" class="btn btn-p">Reset Password</button>
-                <button type="button" class="btn btn-ghost" onclick="document.getElementById('resetModal').style.display='none'">Cancel</button>
+                <button type="button" class="btn btn-ghost" onclick="closePortalReset()">Cancel</button>
             </div>
         </form>
     </div>
+</div>
 </div>
 @endsection
 
 @push('scripts')
 <script>
+let currentPortalTab='students';
+const portalSearch=document.getElementById('portal-search');
+function filterPortalAccounts() {
+    const query=portalSearch.value.trim().toLowerCase();
+    const rows=[...document.querySelectorAll('#tab-'+currentPortalTab+' tbody tr')].filter(row=>row.cells.length>1);
+    let visible=0;
+    rows.forEach(row=>{
+        const text=[...row.cells].slice(0,-1).map(cell=>cell.textContent).join(' ').toLowerCase();
+        row.hidden=Boolean(query&&!text.includes(query));
+        if(!row.hidden)visible++;
+    });
+    const results=document.getElementById('portal-search-results');
+    results.hidden=!query;
+    results.textContent=visible===1?'1 matching account':visible+' matching accounts';
+}
+portalSearch.addEventListener('input',filterPortalAccounts);
 function showTab(tab) {
-    document.querySelectorAll('.tabs .tab').forEach((t,i) => t.classList.toggle('active', (tab==='students' ? i===0 : i===1)));
+    currentPortalTab=tab;
+    document.querySelectorAll('#portalTabs .tab').forEach(button=>{
+        const active=button.getAttribute('aria-controls')==='tab-'+tab;
+        button.classList.toggle('active',active);
+        button.setAttribute('aria-pressed',String(active));
+    });
     document.getElementById('tab-students').style.display = tab === 'students' ? '' : 'none';
     document.getElementById('tab-parents').style.display  = tab === 'parents'  ? '' : 'none';
+    filterPortalAccounts();
 }
-function showReset(userId, name) {
-    document.getElementById('resetName').textContent = name;
-    document.getElementById('resetForm').action = '/portal-accounts/reset/' + userId;
+let resetInvoker;
+function showReset(button) {
+    resetInvoker=button;
+    document.getElementById('resetName').textContent=button.dataset.resetName;
+    document.getElementById('resetForm').action=button.dataset.resetUrl;
     const modal = document.getElementById('resetModal');
     modal.style.display = 'flex';
+    document.getElementById('portal-reset-password').focus();
+}
+function closePortalReset() {
+    document.getElementById('resetModal').style.display='none';
+    document.getElementById('resetForm').reset();
+    resetInvoker?.focus();
 }
 document.getElementById('resetModal').addEventListener('click', function(e) {
-    if (e.target === this) this.style.display = 'none';
+    if (e.target === this) closePortalReset();
+});
+document.getElementById('resetModal').addEventListener('keydown', event=>{
+    if(event.key==='Escape')closePortalReset();
 });
 </script>
 @endpush
