@@ -45,7 +45,7 @@ class RiskFlagController extends Controller
         if ($selectedStatus) $query->where('status', $selectedStatus);
         if ($selectedLevel_) $query->where('risk_level', $selectedLevel_);
 
-        $flags = $query->orderByRaw("FIELD(risk_level,'critical','high','medium','low')")
+        $flags = $query->orderByRaw("CASE risk_level WHEN 'critical' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 WHEN 'low' THEN 4 ELSE 5 END")
                        ->orderByDesc('composite_risk')
                        ->paginate(30)->withQueryString();
 
@@ -179,16 +179,18 @@ class RiskFlagController extends Controller
     // ── Acknowledge a flag ────────────────────────────────────────────
     public function acknowledge(Request $request, StudentRiskFlag $flag)
     {
+        abort_unless((int) $flag->tenant_id === (int) $request->user()->tenant_id, 404);
         $data = $request->validate([
             'intervention_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $flag->update([
+        $updated = StudentRiskFlag::whereKey($flag->id)->whereIn('status', ['open'])->update([
             'status'             => 'acknowledged',
-            'intervention_note'  => $data['intervention_note'],
+            'intervention_note'  => $data['intervention_note'] ?? $flag->intervention_note,
             'acknowledged_by'    => auth()->id(),
             'acknowledged_at'    => now(),
         ]);
+        abort_unless($updated, 422, 'This risk flag has already changed status.');
 
         return back()->with('success', 'Flag acknowledged. Intervention note saved.');
     }
@@ -196,16 +198,18 @@ class RiskFlagController extends Controller
     // ── Resolve a flag ────────────────────────────────────────────────
     public function resolve(Request $request, StudentRiskFlag $flag)
     {
+        abort_unless((int) $flag->tenant_id === (int) $request->user()->tenant_id, 404);
         $data = $request->validate([
             'intervention_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $flag->update([
+        $updated = StudentRiskFlag::whereKey($flag->id)->whereIn('status', ['open', 'acknowledged'])->update([
             'status'            => 'resolved',
             'intervention_note' => $data['intervention_note'] ?? $flag->intervention_note,
             'resolved_by'       => auth()->id(),
             'resolved_at'       => now(),
         ]);
+        abort_unless($updated, 422, 'This risk flag has already changed status.');
 
         return back()->with('success', 'Flag marked as resolved.');
     }
