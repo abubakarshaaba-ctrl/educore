@@ -18,64 +18,90 @@
 </style>
 @endpush
 @section('content')
-<div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
+<div class="communication-heading">
     <a href="{{ route('sms.index') }}" class="btn btn-ghost">← Back</a>
     <h2 style="font-size:15px;font-weight:700">New SMS Campaign</h2>
 </div>
 <div class="card">
     <div class="card-head"><span class="card-title">📱 Compose Message</span></div>
     <div class="card-body">
-    <form method="POST" action="{{ route('sms.store') }}">@csrf
-        <div class="fg"><label class="fl">Campaign Title <span>*</span></label><input name="title" class="fc" required placeholder="e.g. End of Term Fee Reminder"></div>
+    <form method="POST" action="{{ route('sms.store') }}" onsubmit="return this.elements.schedule_at.value || confirm('Send this SMS campaign now?')">@csrf
+        <div class="fg"><label class="fl" for="sms-title">Campaign Title <span>*</span></label><input id="sms-title" name="title" value="{{ old('title') }}" class="fc" required placeholder="e.g. End of Term Fee Reminder"></div>
         <div class="fg">
-            <label class="fl">Audience <span>*</span></label>
+            <label class="fl" for="audienceSel">Audience <span>*</span></label>
             <select name="audience" class="fc" id="audienceSel" required>
-                <option value="all_parents">All Parents / Guardians</option>
-                <option value="all_staff">All Staff</option>
-                <option value="class_parents">Parents of a Specific Class</option>
-                <option value="custom">Custom Phone Numbers</option>
+                <option value="all_parents" @selected(old('audience', 'all_parents') === 'all_parents')>All Parents / Guardians</option>
+                <option value="all_staff" @selected(old('audience', 'all_parents') === 'all_staff')>All Staff</option>
+                <option value="class_parents" @selected(old('audience', 'all_parents') === 'class_parents')>Parents of a Specific Class</option>
+                <option value="custom" @selected(old('audience', 'all_parents') === 'custom')>Custom Phone Numbers</option>
             </select>
         </div>
         <div id="classRow" class="fg" style="display:none">
-            <label class="fl">Class</label>
-            <select name="class_arm_id" class="fc">
+            <label class="fl" for="sms-class">Class</label>
+            <select id="sms-class" name="class_arm_id" class="fc">
                 <option value="">Select class...</option>
-                @foreach($classArms as $arm)<option value="{{ $arm->id }}">{{ optional($arm->classLevel)->name }} {{ $arm->name }}</option>@endforeach
+                @foreach($classArms as $arm)<option value="{{ $arm->id }}" @selected((string) old('class_arm_id') === (string) $arm->id)>{{ optional($arm->classLevel)->name }} {{ $arm->name }}</option>@endforeach
             </select>
         </div>
         <div id="customRow" class="fg" style="display:none">
-            <label class="fl">Phone Numbers (comma-separated)</label>
-            <textarea name="phones" class="fc" rows="3" placeholder="08012345678, 07098765432, ..."></textarea>
+            <label class="fl" for="sms-phones">Phone Numbers (comma-separated)</label>
+            <textarea id="sms-phones" name="phones" class="fc" rows="3" placeholder="08012345678, 07098765432, ...">{{ old('phones') }}</textarea>
         </div>
         <div class="fg">
-            <label class="fl">Message <span>*</span></label>
-            <textarea name="message" class="fc" id="msgArea" rows="5" required maxlength="1600" placeholder="Type your message here..."></textarea>
+            <label class="fl" for="msgArea">Message <span>*</span></label>
+            <textarea name="message" class="fc" id="msgArea" rows="5" required maxlength="1600" placeholder="Type your message here...">{{ old('message') }}</textarea>
             <div class="char-count"><span id="charCount">0</span> / 160 chars · <span id="smsCount">1</span> SMS</div>
         </div>
         <div class="fg">
-            <label class="fl">Schedule (leave blank to save as draft)</label>
-            <input type="datetime-local" name="schedule_at" class="fc">
+            <label class="fl" for="sms-schedule">Schedule date (optional)</label>
+            <input type="datetime-local" id="sms-schedule" name="schedule_at" value="{{ old('schedule_at') }}" class="fc" aria-describedby="sms-schedule-help">
+            <small id="sms-schedule-help">A scheduled campaign can be sent manually once its date arrives. Custom recipients are available for immediate sends.</small>
         </div>
         <div style="display:flex;gap:10px;margin-top:6px">
-            <button type="submit" class="btn btn-primary">📱 Save Campaign</button>
+            <button type="submit" class="btn btn-primary" id="sms-submit">Send now</button>
             <a href="{{ route('sms.index') }}" class="btn btn-ghost">Cancel</a>
         </div>
     </form>
     </div>
 </div>
+</div>
 @endsection
 @push('scripts')
 <script>
 const sel = document.getElementById('audienceSel');
-sel.addEventListener('change', () => {
+function updateAudience() {
     document.getElementById('classRow').style.display = sel.value === 'class_parents' ? '' : 'none';
     document.getElementById('customRow').style.display = sel.value === 'custom' ? '' : 'none';
+    document.getElementById('sms-class').required = sel.value === 'class_parents';
+    document.getElementById('sms-phones').required = sel.value === 'custom';
+}
+const schedule = document.querySelector('[name=schedule_at]');
+sel.addEventListener('change', () => {
+    updateAudience();
+    updateSubmit();
 });
+updateAudience();
+function updateSubmit() {
+    schedule.disabled = sel.value === 'custom';
+    if (schedule.disabled) schedule.value = '';
+    document.getElementById('sms-submit').textContent = schedule.value ? 'Save scheduled campaign' : 'Send now';
+}
+schedule.addEventListener('input', updateSubmit);
+updateSubmit();
 const msg = document.getElementById('msgArea');
-msg.addEventListener('input', () => {
+function updateCount() {
     const l = msg.value.length;
     document.getElementById('charCount').textContent = l;
     document.getElementById('smsCount').textContent = Math.max(1, Math.ceil(l/160));
-});
+}
+msg.addEventListener('input', updateCount);
+updateCount();
 </script>
 @endpush
