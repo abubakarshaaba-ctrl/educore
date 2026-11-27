@@ -33,6 +33,7 @@
 @endpush
 
 @section('content')
+<div class="communication-workspace">
 <div class="page-tabs">
     <a href="{{ route('notifications.index') }}" class="page-tab">Compose</a>
     <a href="{{ route('notifications.logs') }}" class="page-tab active">Message Logs</a>
@@ -64,27 +65,27 @@
 
 <div class="card">
     @if($logs->count())
-    <div class="tbl"><table>
-        <thead>
-            <tr>
-                <th>Recipient</th>
-                <th>Channel</th>
-                <th>Message</th>
-                <th>Status</th>
-                <th>Cost</th>
-                <th>Sent At</th>
+    <div class="tbl"><table class="finance-responsive-table" role="table">
+        <thead role="rowgroup">
+            <tr role="row">
+                <th scope="col" role="columnheader">Recipient</th>
+                <th scope="col" role="columnheader">Channel</th>
+                <th scope="col" role="columnheader">Message</th>
+                <th scope="col" role="columnheader">Status</th>
+                <th scope="col" role="columnheader" data-numeric>Cost</th>
+                <th scope="col" role="columnheader">Sent at</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
             @foreach($logs as $log)
-            <tr>
-                <td>
+            <tr role="row">
+                <td role="cell" data-label="Recipient">
                     <strong>{{ $log->recipient }}</strong>
                     @if($log->student)<div style="font-size:11px;color:var(--slate-light)">{{ $log->student->full_name }}</div>@endif
                 </td>
-                <td><span class="badge badge-info">{{ strtoupper($log->channel) }}</span></td>
-                <td class="message-cell" title="{{ $log->message }}">{{ $log->message }}</td>
-                <td>
+                <td role="cell" data-label="Channel"><span class="badge badge-info">{{ strtoupper($log->channel) }}</span></td>
+                <td role="cell" data-label="Message" class="message-cell" title="{{ $log->message }}">{{ $log->message }}</td>
+                <td role="cell" data-label="Status">
                     @if(in_array($log->status, ['sent','delivered']))
                         <span class="badge badge-success">{{ ucfirst($log->status) }}</span>
                     @elseif($log->status === 'queued')
@@ -93,10 +94,10 @@
                         <span class="badge badge-error">Failed</span>
                     @endif
                 </td>
-                <td style="font-size:12px;color:var(--slate)">
+                <td role="cell" data-label="Cost" data-numeric style="font-size:12px;color:var(--slate)">
                     {{ $log->unit_cost > 0 ? '₦' . number_format($log->unit_cost, 2) : '—' }}
                 </td>
-                <td style="font-size:12px;color:var(--slate)">{{ optional($log->sent_at)->format('d M Y, g:ia') ?? '—' }}</td>
+                <td role="cell" data-label="Sent at" style="font-size:12px;color:var(--slate)">{{ optional($log->sent_at)->format('d M Y, g:ia') ?? '—' }}</td>
             </tr>
             @endforeach
         </tbody>
@@ -107,5 +108,6 @@
         <p>Messages will appear here after you send them.</p>
     </div>
     @endif
+</div>
 </div>
 @endsection
