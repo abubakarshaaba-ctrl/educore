@@ -65,6 +65,13 @@
 @endpush
 
 @section('content')
+<div class="communication-workspace">
+@if($errors->any())
+    <div class="communication-error" role="alert">
+        <strong>Review the information below</strong>
+        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
 {{-- NOTE: This file is notifications/compose.blade.php --}}
 {{-- Route notifications.index points here --}}
 
@@ -213,4 +220,5 @@ function updateCharCount(textarea) {
 }
 </script>
 @endpush
+</div>
 @endsection
