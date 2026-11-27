@@ -242,7 +242,7 @@
 @media(max-width:600px){.dashboard-main{display:flex;flex-direction:column}.dashboard-main .overview-operations{order:-1}.dashboard-insights{grid-template-columns:minmax(0,1fr)}.page-content .admin-dashboard .dashboard-insights .fee-layout{flex-direction:row}}
 
 
-.page-content .admin-dashboard .dash-welcome{border:0;border-radius:12px;padding:15px 18px;min-height:100px;background:linear-gradient(120deg,#fff 10%,#edf3fc 67%,#dfe9f8 67%,#17365f 76%,#d79a21 76%,#f4e7c9 78%,#f6f8fd 78%);margin-bottom:10px}
+.page-content .admin-dashboard .dash-welcome{border:1px solid #dae5f1;border-radius:12px;padding:15px 18px;min-height:100px;background:#fff;margin-bottom:10px}
 .page-content .admin-dashboard h1.dash-greeting{font-family:inherit!important;font-size:clamp(24px,2.7vw,35px)!important;font-weight:800!important;color:#17142c!important}
 .dash-greeting span{color:#92600c}
 .page-content .admin-dashboard .term-pill{background:#fff;border-color:#e0d9ec;color:#352451}
@@ -281,7 +281,7 @@
 .sample-fees dl div+div{background:#fff3e7;color:#834c1f}
 .sample-fees dd{margin:0;font-weight:700}
 @media(min-width:901px){.page-content .admin-dashboard .dashboard-insights{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:700px){.dashboard-feature-row{grid-template-columns:1fr}.page-content .admin-dashboard .dashboard-main .overview-operations{order:0}.page-content .admin-dashboard .dashboard-main .dashboard-insights{grid-template-columns:1fr}.page-content .admin-dashboard .dash-welcome{background:linear-gradient(125deg,#fff,#edf3fc)}}
+@media(max-width:700px){.dashboard-feature-row{grid-template-columns:1fr}.page-content .admin-dashboard .dashboard-main .overview-operations{order:0}.page-content .admin-dashboard .dashboard-main .dashboard-insights{grid-template-columns:1fr}}
 @media(max-width:380px){.dashboard-kpi-symbol{width:26px;height:26px}.page-content .admin-dashboard .overview-metrics > .dashboard-kpi{padding-inline-start:39px}}
 
 .sample-enrolment-line{display:block;width:100%;height:88px}
