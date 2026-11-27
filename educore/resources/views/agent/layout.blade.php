@@ -32,7 +32,9 @@ body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;backgrou
 .logout-btn:hover{background:#DC2626;color:white;}
 .main{margin-left:var(--nav-w);min-height:100vh;display:flex;flex-direction:column;}
 .topbar{height:52px;background:white;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:50;box-shadow:0 1px 3px rgba(0,0,0,0.05);}
-.topbar-title{font-size:15px;font-weight:800;color:var(--navy);}
+.topbar-title{font-size:15px;font-weight:800;color:var(--navy);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.agent-topbar-actions{display:flex;align-items:center;gap:12px;margin-inline-start:auto;flex-shrink:0;}
+@media(max-width:520px){.agent-topbar-reference{display:none;}}
 .btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;font-size:12px;font-weight:600;font-family:inherit;border-radius:8px;border:none;cursor:pointer;text-decoration:none;transition:all 150ms;}
 .btn-primary{background:var(--gold);color:white;}
 .btn-primary:hover{background:var(--gold-dk);}
@@ -135,10 +137,11 @@ body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;backgrou
             <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
         </button>
         <div class="topbar-title">@yield('title','Dashboard')</div>
-        <div style="display:flex;align-items:center;gap:12px">
+        <div class="agent-topbar-actions">
             @if($currentAgent)
-            <div style="font-size:12px;color:#64748B">Ref code: <strong style="font-family:monospace;color:#2563EB">{{ $currentAgent->referral_code }}</strong></div>
+            <div class="agent-topbar-reference" style="font-size:12px;color:#64748B">Ref code: <strong style="font-family:monospace;color:#2563EB">{{ $currentAgent->referral_code }}</strong></div>
             @endif
+            @include('layouts.partials.topbar-sign-out', ['signOutRoute' => 'agent.portal.logout'])
         </div>
     </header>
     <div class="page-body">
