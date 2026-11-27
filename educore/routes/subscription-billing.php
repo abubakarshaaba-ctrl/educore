@@ -8,6 +8,7 @@ Route::middleware(['web','auth','active.account'])->prefix('billing/manage')->na
     Route::get('/', [BillingWorkspaceController::class, 'index'])->name('workspace');
     Route::post('quote', [BillingWorkspaceController::class, 'quote'])->name('quote');
     Route::post('invoices', [BillingWorkspaceController::class, 'generateInvoice'])->name('invoices');
+    Route::get('invoices/{invoice}/pdf', [BillingWorkspaceController::class, 'downloadInvoice'])->whereNumber('invoice')->name('invoice.pdf');
     Route::post('invoices/{invoice}/checkout', [BillingWorkspaceController::class, 'checkout'])->name('checkout');
     Route::post('invoices/{invoice}/transfer', [BillingWorkspaceController::class, 'transfer'])->name('transfer');
     Route::post('invoices/{invoice}/cancel', [BillingWorkspaceController::class, 'cancel'])->name('cancel');
