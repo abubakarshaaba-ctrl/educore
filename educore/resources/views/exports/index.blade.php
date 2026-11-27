@@ -17,6 +17,8 @@
 </style>
 @endpush
 @section('content')
+<div class="reporting-workspace">
+<header class="report-heading"><h1>Export data</h1><p>Choose a report and download a CSV for the selected class, term, or session.</p></header>
 <div class="export-grid">
     <div class="export-card">
         <div class="export-icon" style="background:#EFF6FF">📊</div>
@@ -24,8 +26,8 @@
         <div class="export-desc">Export full class broadsheet with all students, scores, averages and positions.</div>
         <form method="GET" action="{{ route('exports.broadsheet') }}">
             <div class="fg" style="margin-bottom:10px">
-                <label class="fl">Class</label>
-                <select name="class_arm_id" class="fc" required>
+                <label for="broadsheet-class" class="fl">Class</label>
+                <select id="broadsheet-class" name="class_arm_id" class="fc" required>
                     <option value="">Select class</option>
                     @foreach($classArms as $arm)
                         <option value="{{ $arm->id }}">{{ $arm->classLevel->name }} {{ $arm->name }}</option>
@@ -33,8 +35,8 @@
                 </select>
             </div>
             <div class="fg" style="margin-bottom:12px">
-                <label class="fl">Term</label>
-                <select name="term_id" class="fc" required>
+                <label for="broadsheet-term" class="fl">Term</label>
+                <select id="broadsheet-term" name="term_id" class="fc" required>
                     <option value="">Select term</option>
                     @foreach($terms as $t)
                         <option value="{{ $t->id }}">{{ $t->name }} — {{ $t->session->name }}</option>
@@ -48,33 +50,36 @@
         <div class="export-icon" style="background:#ECFDF5">👥</div>
         <div class="export-title">Student List CSV</div>
         <div class="export-desc">Export all active students with class assignments and personal details.</div>
+        <form method="GET" action="{{ route('exports.students') }}">
         <div class="fg" style="margin-bottom:12px">
-            <label class="fl">Filter by Class (optional)</label>
-            <select id="scls" class="fc">
+            <label class="fl" for="scls">Filter by Class (optional)</label>
+            <select id="scls" name="class_arm_id" class="fc">
                 <option value="">All Classes</option>
                 @foreach($classArms as $arm)
                     <option value="{{ $arm->id }}">{{ $arm->classLevel->name }} {{ $arm->name }}</option>
                 @endforeach
             </select>
         </div>
-        <a href="{{ route('exports.students') }}" id="sbtn" class="btn btn-g">⬇ Download Students</a>
-        <script>document.getElementById('scls').addEventListener('change',function(){document.getElementById('sbtn').href='{{ route("exports.students") }}'+(this.value?'?class_arm_id='+this.value:'');});</script>
+        <button class="btn btn-p" type="submit">Download Students</button>
+        </form>
     </div>
     <div class="export-card">
         <div class="export-icon" style="background:#FFFBEB">💰</div>
         <div class="export-title">Fee Report CSV</div>
         <div class="export-desc">Export fee collection data with billed, paid and outstanding balances.</div>
+        <form method="GET" action="{{ route('exports.fees') }}">
         <div class="fg" style="margin-bottom:12px">
-            <label class="fl">Session</label>
-            <select id="fsess" class="fc">
+            <label class="fl" for="fsess">Session</label>
+            <select id="fsess" name="session_id" class="fc">
                 <option value="">All Sessions</option>
                 @foreach($sessions as $s)
                     <option value="{{ $s->id }}">{{ $s->name }}</option>
                 @endforeach
             </select>
         </div>
-        <a href="{{ route('exports.fees') }}" id="fbtn" class="btn" style="background:#D97706;color:white;border-color:#D97706">⬇ Download Fee Report</a>
-        <script>document.getElementById('fsess').addEventListener('change',function(){document.getElementById('fbtn').href='{{ route("exports.fees") }}'+(this.value?'?session_id='+this.value:'');});</script>
+        <button class="btn btn-p" type="submit">Download Fee Report</button>
+        </form>
     </div>
+</div>
 </div>
 @endsection
