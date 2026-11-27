@@ -197,6 +197,9 @@ table { width:100%; border-collapse:collapse; }
         .super-console .super-close { display: none; width: 40px; font-size: 20px; }
         .super-console .topbar { justify-content: flex-start; gap: 12px; height: 64px; box-shadow: none; }
         .super-console .topbar-right { margin-inline-start: auto; }
+        .super-console .super-top-sign-out { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 10px; background: white; border: 1px solid #b8c7d9; border-radius: 8px; color: #162d49; font-weight: 700; white-space: nowrap; cursor: pointer; }
+        .super-console .super-top-sign-out:hover { background: #edf3fa; }
+        .super-console .super-top-sign-out:focus-visible { outline: 2px solid #295887; outline-offset: 2px; }
         .super-console .super-pill { background: #fff4db; color: #684606; border-color: #f2d899; white-space: nowrap; }
         .super-console .page-content { padding: clamp(14px, 2.5vw, 34px); }
         .super-console .page-content .btn-primary { background: #132946; color: #fff; }
@@ -356,6 +359,10 @@ table { width:100%; border-collapse:collapse; }
                 </form>
             @endif
             <span class="super-pill">Super administrator</span>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="super-top-sign-out">Sign Out</button>
+            </form>
         </div>
     </header>
     <div class="page-content" id="application-content" tabindex="-1" role="main">
