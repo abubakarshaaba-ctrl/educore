@@ -55,7 +55,7 @@ class AnnouncementController extends Controller
             app(PushNotificationService::class)->notifyAnnouncementPublished($announcement);
             app(ActivityEmailService::class)->notifyAnnouncementPublished($announcement);
         }
-        return back()->with('success', 'Announcement published.');
+        return back()->with('success', $announcement->is_published ? 'Announcement published.' : 'Announcement saved as a draft.');
     }
 
     public function destroy(Announcement $announcement)
