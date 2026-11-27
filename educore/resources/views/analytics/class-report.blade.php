@@ -20,6 +20,7 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 </style>
 @endpush
 @section('content')
+<div class="reporting-workspace">
 <form method="GET">
 <div class="filter-card">
     <div class="fg"><span class="fl">Class</span>
@@ -46,25 +47,26 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
         {{ $classArm->classLevel->name }} {{ $classArm->name }} — {{ $term->name }}
         <span style="font-size:12px;font-weight:400;color:var(--slate)">{{ $summaries->count() }} students</span>
     </div>
-    <div class="tbl"><table>
-        <thead><tr><th>Pos</th><th>Student</th><th>Adm No</th><th>Total</th><th>Average</th><th>Failed</th><th>Status</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="report-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" data-numeric>Pos</th><th scope="col" role="columnheader">Student</th><th scope="col" role="columnheader">Adm No</th><th scope="col" role="columnheader" data-numeric>Total</th><th scope="col" role="columnheader" data-numeric>Average</th><th scope="col" role="columnheader" data-numeric>Failed</th><th scope="col" role="columnheader">Status</th></tr></thead>
+        <tbody role="rowgroup">
         @forelse($summaries as $s)
         @php $avg=$s->final_average;$st=$avg>=75?'Distinction':($avg>=60?'Merit':($avg>=50?'Credit':'Below Avg')); @endphp
-        <tr>
-            <td style="font-weight:700;color:var(--indigo)">{{ $s->position_in_class }}<sup>{{ [1=>'st',2=>'nd',3=>'rd'][$s->position_in_class%10]??'th' }}</sup></td>
-            <td><strong>{{ $s->student->full_name }}</strong></td>
-            <td style="font-size:11px;color:var(--slate-light)">{{ $s->student->admission_number }}</td>
-            <td>{{ $s->total_score }}</td>
-            <td><span class="badge {{ $avg>=70?'bg':($avg>=50?'ba':'br') }}">{{ $avg }}</span></td>
-            <td style="color:{{ $s->subjects_failed>0?'var(--crimson)':'' }}">{{ $s->subjects_failed }}</td>
-            <td style="font-size:11px;text-transform:capitalize">{{ $st }}</td>
+        <tr role="row">
+            <td role="cell" data-label="Pos" data-numeric style="font-weight:700;color:var(--indigo)">{{ $s->position_in_class }}<sup>{{ [1=>'st',2=>'nd',3=>'rd'][$s->position_in_class%10]??'th' }}</sup></td>
+            <td role="cell" data-label="Student"><strong>{{ $s->student->full_name }}</strong></td>
+            <td role="cell" data-label="Adm No" style="font-size:11px;color:var(--slate-light)">{{ $s->student->admission_number }}</td>
+            <td role="cell" data-label="Total" data-numeric>{{ $s->total_score }}</td>
+            <td role="cell" data-label="Average" data-numeric><span class="badge {{ $avg>=70?'bg':($avg>=50?'ba':'br') }}">{{ $avg }}</span></td>
+            <td role="cell" data-label="Failed" data-numeric style="color:{{ $s->subjects_failed>0?'var(--crimson)':'' }}">{{ $s->subjects_failed }}</td>
+            <td role="cell" data-label="Status" style="font-size:11px;text-transform:capitalize">{{ $st }}</td>
         </tr>
         @empty
-        <tr><td colspan="7" style="text-align:center;padding:30px;color:var(--slate-light)">No data. Compute report cards first.</td></tr>
+        <tr role="row"><td role="cell" colspan="7" style="text-align:center;padding:30px;color:var(--slate-light)">No data. Compute report cards first.</td></tr>
         @endforelse
         </tbody>
     </table></div>
 </div>
 @endif
+</div>
 @endsection
