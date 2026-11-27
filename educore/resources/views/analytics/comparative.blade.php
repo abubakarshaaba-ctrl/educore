@@ -21,6 +21,7 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 </style>
 @endpush
 @section('content')
+<div class="reporting-workspace">
 <form method="GET">
 <div class="filter-card">
     <div class="fg"><span class="fl">Class</span>
@@ -35,20 +36,20 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 @if($data)
 <div class="card">
     <div class="ch">Term-by-Term Performance — {{ request('class_arm_id') ? $optional(classArms->find(request('class_arm_id')))->optional(classLevel)->name.' '.$optional(classArms->find(request('class_arm_id')))->name : 'All Classes' }}</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Term</th><th>Session</th><th>Students</th><th>Class Average</th><th>Highest</th><th>Lowest</th><th>Trend</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="report-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Term</th><th scope="col" role="columnheader">Session</th><th scope="col" role="columnheader" data-numeric>Students</th><th scope="col" role="columnheader" data-numeric>Class Average</th><th scope="col" role="columnheader" data-numeric>Highest</th><th scope="col" role="columnheader" data-numeric>Lowest</th><th scope="col" role="columnheader">Trend</th></tr></thead>
+        <tbody role="rowgroup">
         @php $prev = null; @endphp
         @foreach($data as $row)
         @php $a=round($row->avg,1); $trend = $prev ? ($a > $prev ? '↑' : ($a < $prev ? '↓' : '→')) : '—'; $tclass = $prev ? ($a > $prev ? 'trend-up' : ($a < $prev ? 'trend-down' : 'trend-flat')) : 'trend-flat'; $prev=$a; @endphp
-        <tr>
-            <td><strong>{{ $row->term_name }}</strong></td>
-            <td style="font-size:11px;color:var(--slate-light)">{{ $row->session_name }}</td>
-            <td>{{ $row->students }}</td>
-            <td><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
-            <td style="color:var(--emerald)">{{ round($row->highest,1) }}</td>
-            <td style="color:var(--crimson)">{{ round($row->lowest,1) }}</td>
-            <td class="{{ $tclass }}" style="font-size:20px">{{ $trend }}</td>
+        <tr role="row">
+            <td role="cell" data-label="Term"><strong>{{ $row->term_name }}</strong></td>
+            <td role="cell" data-label="Session" style="font-size:11px;color:var(--slate-light)">{{ $row->session_name }}</td>
+            <td role="cell" data-label="Students" data-numeric>{{ $row->students }}</td>
+            <td role="cell" data-label="Class Average" data-numeric><span class="badge {{ $a>=70?'bg':($a>=50?'ba':'br') }}">{{ $a }}</span></td>
+            <td role="cell" data-label="Highest" data-numeric style="color:var(--emerald)">{{ round($row->highest,1) }}</td>
+            <td role="cell" data-label="Lowest" data-numeric style="color:var(--crimson)">{{ round($row->lowest,1) }}</td>
+            <td role="cell" data-label="Trend" class="{{ $tclass }}" style="font-size:20px">{{ $trend }}</td>
         </tr>
         @endforeach
         </tbody>
@@ -57,4 +58,5 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 @else
 <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:50px;text-align:center;color:var(--slate-light)">Select a class to compare performance across terms.</div>
 @endif
+</div>
 @endsection
