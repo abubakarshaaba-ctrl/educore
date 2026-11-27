@@ -31,6 +31,7 @@ select{padding:8px 12px;font-size:13px;font-family:inherit;border:1.5px solid va
 <nav class="nav">
     <span class="nav-title">Parent Portal</span>
     <div class="portal-nav-links"><a href="{{ route('portal.parent.dashboard') }}">← Home</a><a href="{{ route('portal.parent.results') }}">Results</a><a href="{{ route('portal.parent.fees') }}">Fees</a><a href="{{ route('portal.parent.messages') }}">Messages</a></div>
+    @include('layouts.partials.topbar-sign-out', ['signOutRoute' => 'portal.parent.logout'])
 </nav>
 <div class="content">
     <div class="portal-toolbar">
