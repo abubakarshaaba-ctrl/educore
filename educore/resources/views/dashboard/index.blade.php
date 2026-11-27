@@ -183,6 +183,37 @@
     .page-content .admin-dashboard .overview-table td a{min-height:36px}
 }
 
+
+.page-content .admin-dashboard .dash-welcome{padding:20px 23px;background:#fff;color:#183557;border:1px solid #dae5f1;border-inline-start:5px solid #bd8a38;border-radius:13px}
+.page-content .admin-dashboard h1.dash-greeting{color:#102b4e!important;font-size:clamp(27px,3vw,40px)!important}
+.page-content .admin-dashboard .dash-intro{color:#516481}
+.page-content .admin-dashboard .term-pill{background:#edf3fb;border-color:#dbe6f3;color:#233e60}
+.page-content .admin-dashboard .overview-quick > summary{background:#102d52;color:#fff}
+.page-content .admin-dashboard .overview-metrics > div{background:linear-gradient(160deg,#fff,#f3f7fc);min-height:108px}
+.page-content .admin-dashboard .overview-metrics > div:nth-child(2){background:linear-gradient(160deg,#fff,#f1f8f4)}
+.page-content .admin-dashboard .overview-metrics > div:nth-child(3){background:linear-gradient(160deg,#fff,#f6f2fc)}
+.page-content .admin-dashboard .overview-metrics > div:nth-child(4){background:linear-gradient(160deg,#fff,#fbf6ed)}
+.page-content .admin-dashboard .dash-card h2.card-title{font-size:clamp(19px,2vw,24px)!important}
+.dashboard-rail{display:grid;gap:14px;min-width:0}
+.page-content .admin-dashboard .dashboard-attendance-grid{grid-template-columns:minmax(0,1fr)}
+.dashboard-task-list{list-style:none;margin:0;padding:0}
+.dashboard-task{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(155px,.61fr);gap:12px;padding:11px 16px;border-top:1px solid #e4ebf4}
+.dashboard-task strong{font-size:14px;color:#193758}
+.dashboard-task p{margin:4px 0 0;line-height:1.35;color:#4b617b;font-size:12px}
+.dashboard-task-control{display:flex;align-items:flex-start;flex-direction:column;gap:4px;min-width:0}
+.dashboard-task-control a{display:inline-flex;align-items:center;min-height:28px;font-size:12px;color:#174e87;font-weight:700;text-decoration:none}
+.dashboard-task-control a::after{content:'→';margin-inline-start:6px}
+.dashboard-task-control a:hover{text-decoration:underline}
+.page-content .admin-dashboard .dashboard-rail .fee-layout{min-height:0;justify-content:flex-start;gap:16px}
+.page-content .admin-dashboard .dashboard-rail .donut-shell{width:105px;height:105px}
+.page-content .admin-dashboard .dashboard-rail .fee-legend{min-width:0;flex:1}
+@media(max-width:600px){
+    .page-content .admin-dashboard .dash-welcome{padding:15px 13px}
+    .dashboard-task{grid-template-columns:minmax(0,1fr) minmax(94px,.62fr);padding:10px 12px;gap:8px}
+    .page-content .admin-dashboard .dashboard-rail .fee-layout{flex-direction:row}
+    .page-content .admin-dashboard .dashboard-rail .donut-shell{width:88px;height:88px}
+}
+
 </style>
 @endpush
 
@@ -291,42 +322,47 @@
         @endforeach
     </dl>
     <div class="overview-glance" aria-label="School at a glance">
-        <span><strong>{{ number_format($totalClasses) }}</strong> class arms</span>
         @if($dashboardUser->canAccessModule('admissions'))<a href="{{ route('admissions.index', ['status' => 'pending']) }}"><strong>{{ number_format($pendingAdmissions) }}</strong> pending admissions</a>@endif
         @if(isset($openRiskFlags) && $dashboardUser->canAccessModule('risk'))<a href="{{ route('risk.index') }}"><strong>{{ number_format($openRiskFlags->sum()) }}</strong> open risk flags</a>@endif
     </div>
     <div class="dash-grid overview-operations">
         <section class="dash-card">
-            <div class="card-head"><div><h2 class="card-title">Action centre</h2><p class="card-meta">Items that need follow-up</p></div></div>
-            <div class="overview-table">
-                <table>
-                    <thead><tr><th scope="col">Task</th><th scope="col">Details</th><th scope="col">State</th><th scope="col">Action</th></tr></thead>
-                    <tbody>
+            <div class="card-head"><div><h2 class="card-title">Action centre</h2><p class="card-meta">Attendance, assessment and admissions follow-ups</p></div></div>
+            <ul class="dashboard-task-list">
                         @if($dashboardUser->canAccessModule('attendance'))
                             @php $unmarkedClasses = $studentsByClass->whereNull('rate')->count(); @endphp
-                            <tr><th scope="row">Class attendance</th><td data-label="Details">{{ number_format($unmarkedClasses) }} classes without records today</td><td data-label="State"><span class="overview-state {{ $unmarkedClasses ? 'is-alert' : '' }}">{{ $unmarkedClasses ? 'Pending' : 'Up to date' }}</span></td><td><a href="{{ route('attendance.index') }}">Open attendance</a></td></tr>
+                            <li class="dashboard-task">
+                                <div><strong>Class attendance</strong><p>{{ number_format($unmarkedClasses) }} {{ Str::plural('class', $unmarkedClasses) }} without records today</p></div>
+                                <div class="dashboard-task-control"><span class="overview-state {{ $unmarkedClasses ? 'is-alert' : '' }}">{{ $unmarkedClasses ? 'Pending' : 'Up to date' }}</span><a href="{{ route('attendance.index') }}">Open attendance</a></div>
+                            </li>
                         @endif
                         @if($dashboardUser->canAccessModule('staff-attendance') && isset($staffAttendance))
-                            <tr>
-                                <th scope="row">Staff attendance</th>
-                                <td data-label="Details">{{ number_format($staffAttendance['recorded']) }} clock-ins today · {{ number_format($staffAttendance['pending']) }} requests awaiting review</td>
-                                <td data-label="State"><span class="overview-state {{ $staffAttendance['pending'] ? 'is-review' : ($staffAttendance['recorded'] ? 'is-info' : 'is-neutral') }}">{{ $staffAttendance['pending'] ? 'Needs review' : ($staffAttendance['recorded'] ? 'Clock-ins recorded' : 'No clock-ins yet') }}</span></td>
-                                <td><a href="{{ route('staff-attendance.index') }}">Open staff attendance</a></td>
-                            </tr>
+                            <li class="dashboard-task">
+                                <div><strong>Staff attendance</strong><p>{{ number_format($staffAttendance['recorded']) }} clock-ins today · {{ number_format($staffAttendance['pending']) }} {{ Str::plural('request', $staffAttendance['pending']) }} awaiting review</p></div>
+                                <div class="dashboard-task-control"><span class="overview-state {{ $staffAttendance['pending'] ? 'is-review' : ($staffAttendance['recorded'] ? 'is-info' : 'is-neutral') }}">{{ $staffAttendance['pending'] ? 'Needs review' : ($staffAttendance['recorded'] ? 'Clock-ins recorded' : 'No clock-ins yet') }}</span><a href="{{ route('staff-attendance.index') }}">Open staff attendance</a></div>
+                            </li>
                         @endif
                         @if($dashboardUser->canAccessModule('scores') && isset($scoreEntryProgress))
-                            <tr><th scope="row">Score entry</th><td data-label="Details">{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</td><td data-label="State"><span class="overview-state {{ is_null($pendingScores) ? 'is-info' : ($pendingScores ? 'is-pending' : '') }}">{{ is_null($pendingScores) ? 'Setup needed' : ($pendingScores ? 'Pending' : 'Complete') }}</span></td><td><a href="{{ route('scores.index') }}">Review scores</a></td></tr>
+                            <li class="dashboard-task">
+                                <div><strong>Score entry</strong><p>{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</p></div>
+                                <div class="dashboard-task-control"><span class="overview-state {{ is_null($pendingScores) ? 'is-info' : ($pendingScores ? 'is-pending' : '') }}">{{ is_null($pendingScores) ? 'Setup needed' : ($pendingScores ? 'Pending' : 'Complete') }}</span><a href="{{ route('scores.index') }}">Review scores</a></div>
+                            </li>
                         @endif
                         @if($dashboardUser->canAccessModule('admissions'))
-                            <tr><th scope="row">Admissions</th><td data-label="Details">{{ number_format($pendingAdmissions) }} pending applications</td><td data-label="State"><span class="overview-state {{ $pendingAdmissions ? 'is-review' : '' }}">{{ $pendingAdmissions ? 'Needs review' : 'Up to date' }}</span></td><td><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></td></tr>
+                            <li class="dashboard-task">
+                                <div><strong>Admissions</strong><p>{{ number_format($pendingAdmissions) }} pending applications</p></div>
+                                <div class="dashboard-task-control"><span class="overview-state {{ $pendingAdmissions ? 'is-review' : '' }}">{{ $pendingAdmissions ? 'Needs review' : 'Up to date' }}</span><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></div>
+                            </li>
                         @endif
                         @if($dashboardUser->canAccessModule('reports'))
-                            <tr><th scope="row">Report cards</th><td data-label="Details">Current term reports</td><td data-label="State"><span class="overview-state is-neutral">Status by class</span></td><td><a href="{{ route('reports.index') }}">Open reports</a></td></tr>
+                            <li class="dashboard-task">
+                                <div><strong>Report cards</strong><p>Current term reports</p></div>
+                                <div class="dashboard-task-control"><span class="overview-state is-neutral">Status by class</span><a href="{{ route('reports.index') }}">Open reports</a></div>
+                            </li>
                         @endif
-                    </tbody>
-                </table>
-            </div>
+            </ul>
         </section>
+        <div class="dashboard-rail">
         @isset($todayLessons)
             <section class="dash-card">
                 <div class="card-head"><div><h2 class="card-title">Today&rsquo;s timetable</h2><p class="card-meta">{{ now()->format('l, d M Y') }}</p></div><a class="card-link" href="{{ route('timetable.index') }}">Full timetable →</a></div>
@@ -351,9 +387,19 @@
                 @endif
             </section>
         @endisset
+        <section class="dash-card">
+            <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-card"/></svg></span><div><h2 class="card-title">Fee collection</h2><div class="card-meta">Term collection progress and outstanding balance</div></div></div><span class="chart-filter">This Term</span></div>
+            <div class="card-body">
+                <div class="fee-layout">
+                    <div class="donut-shell"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#edf1f6" stroke-width="13"/><circle cx="50" cy="50" r="40" fill="none" stroke="#16794b" stroke-width="13" stroke-dasharray="{{ $paidCircumference }} 251.33" stroke-linecap="round"/></svg><div class="donut-center"><strong>{{ $collectionRate }}%</strong><span>collected</span></div></div>
+                    <div class="fee-legend"><div class="fee-line" style="--dot:#64748b;--tone:var(--dash-navy)"><small>Total due</small><strong>₦{{ number_format($totalInvoiced) }}</strong></div><div class="fee-line" style="--dot:#16794b;--tone:#12663f"><small>Collected</small><strong>₦{{ number_format($totalCollected) }}</strong></div><div class="fee-line" style="--dot:#d79a21;--tone:#aa6a05"><small>Outstanding</small><strong>₦{{ number_format($totalOutstanding) }}</strong></div></div>
+                </div>
+            </div>
+        </section>
+        </div>
     </div>
 
-    <div class="dash-grid">
+    <div class="dash-grid dashboard-attendance-grid">
         <section class="dash-card">
             <div class="card-head">
                 <div><h2 class="card-title">Attendance by class</h2><p class="card-meta">Today&rsquo;s recorded attendance</p></div>
@@ -388,15 +434,7 @@
             </div>
         </section>
 
-        <section class="dash-card">
-            <div class="card-head"><div class="card-title-wrap"><span class="card-icon"><svg class="icon icon-sm"><use href="#i-card"/></svg></span><div><div class="card-title">Fee Collection</div><div class="card-meta">Term collection progress and outstanding balance</div></div></div><span class="chart-filter">This Term</span></div>
-            <div class="card-body">
-                <div class="fee-layout">
-                    <div class="donut-shell"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#edf1f6" stroke-width="13"/><circle cx="50" cy="50" r="40" fill="none" stroke="#16794b" stroke-width="13" stroke-dasharray="{{ $paidCircumference }} 251.33" stroke-linecap="round"/></svg><div class="donut-center"><strong>{{ $collectionRate }}%</strong><span>collected</span></div></div>
-                    <div class="fee-legend"><div class="fee-line" style="--dot:#64748b;--tone:var(--dash-navy)"><small>Total due</small><strong>₦{{ number_format($totalInvoiced) }}</strong></div><div class="fee-line" style="--dot:#16794b;--tone:#12663f"><small>Collected</small><strong>₦{{ number_format($totalCollected) }}</strong></div><div class="fee-line" style="--dot:#d79a21;--tone:#aa6a05"><small>Outstanding</small><strong>₦{{ number_format($totalOutstanding) }}</strong></div></div>
-                </div>
-            </div>
-        </section>
+
     </div>
 
     <div class="dash-lower">
