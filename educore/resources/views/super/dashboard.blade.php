@@ -48,11 +48,39 @@
 
     @media(max-width:1200px) { .stats-grid,.platform-actions { grid-template-columns:repeat(2,1fr); } }
     @media(max-width:768px)  { .row-2,.row-3 { grid-template-columns:1fr; } }
-    @media(max-width:520px)  { .stats-grid,.platform-actions { grid-template-columns:1fr; } }
+    .super-hero { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; margin-bottom:18px;
+        padding:clamp(20px,4vw,34px); border-radius:16px; color:#fff; background:linear-gradient(115deg,#102342,#214679); border-bottom:3px solid #efba56; }
+    .super-console .super-hero h1 { color:#fff; font-size:clamp(1.5rem,3vw,2rem) !important; margin:0 0 5px; }
+    .super-hero p { color:#e0e9f7; }
+    .super-hero-action { display:inline-flex; min-height:42px; align-items:center; padding:0 15px; background:#f7c66d; color:#142741;
+        border-radius:9px; font-weight:800; text-decoration:none; }
+    .super-hero-action:hover { background:#ffe09a; }
+    .stats-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .stat-card, .stat-card.highlight { display:flex; flex-direction:column; min-width:0; border:1px solid #d7e0ed; border-top:3px solid #3d76ad;
+        background:white; color:#152e4c; padding:14px; }
+    .stat-card.highlight { border-top-color:#c18a21; }
+    .stat-card:nth-child(2) { border-top-color:#178761; }
+    .stat-card:nth-child(4) { border-top-color:#be5151; }
+    .stat-lbl { order:-1; margin:0 0 4px; opacity:1; color:#465b75; text-transform:none; letter-spacing:0; font-size:12px; }
+    .stat-val { font-size:clamp(1.125rem,2vw,1.6rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .stat-sub { opacity:1; color:#4d6079; }
+    .row-3 { grid-template-columns:minmax(0,1.85fr) minmax(0,1fr); }
+    .card-h { min-height:54px; gap:8px; flex-wrap:wrap; background:white; }
+    @media(max-width:1200px) { .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media(max-width:1000px) { .row-3 { grid-template-columns:minmax(0,1fr); } }
+    @media(max-width:520px) { .platform-actions { grid-template-columns:repeat(2,minmax(0,1fr)); } .platform-action { gap:6px; padding:8px; } .platform-action-icon { width:25px; height:25px; font-size:14px; } }
 </style>
 @endpush
 
 @section('content')
+<div class="super-hero">
+    <div>
+        <h1>Platform overview</h1>
+        <p>Monitor schools, subscriptions and platform activity.</p>
+    </div>
+    <a href="{{ route('super.tenants.create') }}" class="super-hero-action">+ Provision school</a>
+</div>
+
 @if(session('success'))<div class="alert-success">{{ session('success') }}</div>@endif
 
 {{-- Expiring soon warning --}}
@@ -73,7 +101,7 @@
 <div class="stats-grid">
     <div class="stat-card highlight">
         <div class="stat-val">₦{{ number_format($stats['revenue_total']) }}</div>
-        <div class="stat-lbl" style="color:rgba(255,255,255,0.7)">Total Revenue</div>
+        <div class="stat-lbl">Total Revenue</div>
         <div class="stat-sub">₦{{ number_format($stats['revenue_this_month']) }} this month</div>
     </div>
     <div class="stat-card">
@@ -88,7 +116,7 @@
     </div>
     <div class="stat-card">
         <div class="stat-val bad-val">{{ $stats['expired'] }}</div>
-        <div class="stat-lbl">Expired / Suspended</div>
+        <div class="stat-lbl">Expired subscriptions</div>
         <div class="stat-sub">{{ $stats['suspended'] }} suspended · {{ $stats['expiring_soon'] }} expiring soon</div>
     </div>
 </div>
@@ -119,12 +147,11 @@
         <div class="card-h">
             <span class="card-title">Recent Schools</span>
             <div style="display:flex;gap:8px">
-                <a href="{{ route('super.tenants.create') }}" class="btn btn-primary btn-sm">+ Add School</a>
                 <a href="{{ route('super.tenants') }}" class="btn btn-sm" style="background:#F1F5F9;color:#0F172A">View All</a>
             </div>
         </div>
         <div class="tbl"><table>
-            <thead><tr><th>School</th><th>Capacity</th><th>Status</th><th>Expires</th><th></th></tr></thead>
+            <thead><tr><th>School</th><th>Capacity</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
             <tbody>
                 @foreach($recentTenants as $t)
                 <tr>
@@ -144,7 +171,7 @@
                     <td>
                         <form method="POST" action="{{ route('super.impersonate', $t) }}" style="display:inline">
                             @csrf
-                            <button type="submit" class="btn btn-primary btn-sm">Login</button>
+                            <button type="submit" class="btn btn-primary btn-sm">Open school</button>
                         </form>
                     </td>
                 </tr>
