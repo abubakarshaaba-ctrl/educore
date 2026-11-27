@@ -7,6 +7,7 @@ use App\Models\AcademicSession;
 use App\Services\Notifications\PushNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class CalendarController extends Controller
 {
@@ -22,6 +23,7 @@ class CalendarController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(auth()->user()->canManage('calendar'), 403);
         $data = $request->validate([
             'title'       => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string'],
@@ -29,7 +31,7 @@ class CalendarController extends Controller
             'end_date'    => ['nullable', 'date', 'after_or_equal:start_date'],
             'type'        => ['required', 'in:holiday,exam,pta,event,resumption,closing,other'],
             'color'       => ['nullable', 'string', 'max:20'],
-            'session_id'  => ['nullable', 'exists:academic_sessions,id'],
+            'session_id'  => ['nullable', Rule::exists('academic_sessions', 'id')->where('tenant_id', $request->user()->tenant_id)],
             'is_public'   => ['boolean'],
         ]);
         $data['created_by'] = auth()->id();
@@ -58,11 +60,14 @@ class CalendarController extends Controller
             app(PushNotificationService::class)->notifyAnnouncementPublished($notice);
         }
 
-        return back()->with('success', 'Event added to calendar and published as a notice.');
+        return back()->with('success', $notice
+            ? 'Event added to calendar and published as a notice.'
+            : 'Event added to calendar.');
     }
 
     public function update(Request $request, CalendarEvent $event)
     {
+        abort_unless(auth()->user()->canManage('calendar'), 403);
         abort_unless((int) $event->tenant_id === (int) auth()->user()->tenant_id, 404);
         $data = $request->validate([
             'title' => ['required','string','max:150'],
@@ -80,6 +85,7 @@ class CalendarController extends Controller
 
     public function destroy(CalendarEvent $event)
     {
+        abort_unless(auth()->user()->canManage('calendar'), 403);
         abort_unless((int) $event->tenant_id === (int) auth()->user()->tenant_id, 404);
         $event->delete();
         return back()->with('success', 'Event removed.');
