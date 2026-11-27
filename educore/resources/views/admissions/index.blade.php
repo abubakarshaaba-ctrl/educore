@@ -75,8 +75,8 @@
 <form method="GET">
 <div class="filter-bar">
     <div class="fg"><label class="fl" for="admission-search">Search</label><input type="search" id="admission-search" name="search" class="fc" value="{{ request('search') }}" placeholder="Name or App. No."></div>
-    <div class="fg"><span class="fl">Status</span>
-        <select name="status" class="fc"><option value="">All</option>@foreach(['pending','shortlisted','admitted','rejected','withdrawn'] as $s)<option value="{{ $s }}" {{ request('status')===$s?'selected':'' }}>{{ ucfirst($s) }}</option>@endforeach</select>
+    <div class="fg"><label class="fl" for="admission-status">Status</label>
+        <select id="admission-status" name="status" class="fc"><option value="">All</option>@foreach(['pending','shortlisted','admitted','rejected','withdrawn'] as $s)<option value="{{ $s }}" {{ request('status')===$s?'selected':'' }}>{{ ucfirst($s) }}</option>@endforeach</select>
     </div>
     <button type="submit" class="btn btn-p">Filter</button>
 </div>
