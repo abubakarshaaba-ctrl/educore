@@ -1429,6 +1429,7 @@
         }
     </style>
     @stack('auth-styles')
+    @include('layouts.partials.typography')
 </head>
 <body class="ec-auth">
     @yield('auth-body')
