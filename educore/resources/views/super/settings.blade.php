@@ -104,7 +104,7 @@
 
         <div class="settings-section">
             <div class="section-title">Billing access</div>
-            <div class="form-hint" style="margin-bottom:12px">Schools with up to 50 active students have all features with no expiry. From 51 students, billing is &#8358;300 per active student per term.</div>
+            <div class="form-hint" style="margin-bottom:12px">Schools with up to 50 active students have all features with no expiry. From 51 students, billing is &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per active student per term.</div>
             <div class="form-group">
                 <label class="form-label">Grace Period (days)</label>
                 <input class="form-control" type="number" name="settings[grace_period_days]" min="0" max="90" value="{{ old('settings.grace_period_days', $val('grace_period_days', 7)) }}" required>
@@ -173,7 +173,7 @@
                 <div class="section-title">Current Commercial Model</div>
                 <div class="pricing-summary">
                     <div class="pricing-metric"><strong>50</strong><span>Students included free</span></div>
-                    <div class="pricing-metric"><strong>&#8358;300</strong><span>Per active student / term</span></div>
+                    <div class="pricing-metric"><strong>&#8358;{{ number_format(\App\Services\PricingService::paidRate()) }}</strong><span>Per active student / term</span></div>
                 </div>
                 <div class="form-hint" style="margin-top:12px">All features are included. There are no percentage discounts and no legacy feature tiers.</div>
             </div>

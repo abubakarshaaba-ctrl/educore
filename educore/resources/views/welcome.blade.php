@@ -55,7 +55,7 @@
                 <div><p class="kicker">Pricing</p><h2>Start free. Pay as you grow.</h2><p class="section-description">Pricing follows your school’s active enrolment.</p></div>
                 <div class="plans">
                     <article class="plan"><h3>Up to {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>Free</strong><p>Get started with EduCore.</p></article>
-                    <article class="plan"><h3>Over {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>₦{{ number_format(\App\Services\PricingService::PAID_RATE) }}</strong><p>Per active student, per term.</p></article>
+                    <article class="plan"><h3>Over {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>₦{{ number_format(\App\Services\PricingService::paidRate()) }}</strong><p>Per active student, per term.</p></article>
                 </div>
             </div>
         </section>

@@ -1,45 +1,55 @@
 @extends('layouts.super')
-@section('title','Pricing')
-@section('page-title','Pricing')
+@section('title', 'Pricing')
+@section('page-title', 'Pricing')
+
 @push('styles')
 <style>
-.alert-s{background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px 16px;font-size:13px;color:#065F46;margin-bottom:16px}
-.alert-e{background:#FEF2F2;border:1px solid #FCA5A5;border-radius:8px;padding:12px 16px;font-size:13px;color:#991B1B;margin-bottom:16px}
-.card{background:white;border:1.5px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:24px}
-.card-head{padding:16px 20px;border-bottom:1px solid var(--border);background:linear-gradient(135deg,var(--midnight),#1a3a6b);color:white;font-size:15px;font-weight:800}
-.tier-row{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border)}
-.tier-row:last-child{border-bottom:none}
-.tier-row.free{background:#F0FDF4}
-.tier-range{font-size:14px;font-weight:700;color:var(--midnight)}
-.tier-rate{font-size:15px;font-weight:800;color:var(--midnight)}
-.tier-cycle{font-size:11px;color:var(--slate-light)}
-.note{padding:14px 20px;font-size:12px;color:var(--slate-light);background:#F8FAFC;border-top:1px solid var(--border)}
+.pricing-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; align-items:start; }
+.pricing-heading { margin-bottom:18px; }
+.pricing-heading p,.pricing-card p,.pricing-card small { color:#465b75; }
+.pricing-card { background:#fff; border:1px solid var(--border); padding:clamp(14px,3vw,24px); }
+.pricing-card h2,.pricing-card p { margin-bottom:10px; }
+.pricing-card label { display:block; font-weight:700; margin-bottom:6px; }
+.pricing-card input { display:block; width:100%; padding:10px; border:1px solid #9eafc5; border-radius:8px; font:inherit; }
+.pricing-card button { margin-top:14px; min-height:40px; }
+.pricing-card .field-error { display:block; color:#a22525; margin-top:6px; }
+.pricing-summary { display:grid; gap:8px; }
+.pricing-summary div { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; padding:10px; border-radius:8px; background:#edf4ff; }
+.pricing-summary div:first-child { background:#e7f7ef; }
+.pricing-summary div:last-child { background:#fff4df; }
+.pricing-summary dd { font-weight:800; }
 </style>
 @endpush
-@section('content')
-@if(session('success'))<div class="alert-s">&#10003; {{ session('success') }}</div>@endif
-@if($errors->any())<div class="alert-e"><strong>Could not save:</strong>@foreach($errors->all() as $e)<div>&bull; {{ $e }}</div>@endforeach</div>@endif
 
-{{-- ══ Active pricing model — what's actually enforced ══════════════ --}}
-<div class="card">
-    <div class="card-head">💳 Active Pricing — Pay Per Student</div>
-    @foreach(\App\Services\PricingService::tiers() as $tier)
-    <div class="tier-row {{ $loop->first ? 'free' : '' }}">
-        <span class="tier-range">{{ $tier['range'] }}</span>
-        <span>
-            <span class="tier-rate">{{ $tier['rate'] }}</span>
-            <span class="tier-cycle">{{ $tier['cycle'] }}</span>
-        </span>
-    </div>
-    @endforeach
-    <div class="note">
-        Every tenant gets every EduCore feature regardless of enrollment size — there are no
-        feature-gated tiers. Pricing and enforcement are defined in <code>App\Services\PricingService</code>
-        and applied automatically per school based on their active student count
-        (see each school's Subscription &amp; Billing page for their current capacity).
-        These tiers aren't editable from this screen — they're a fixed constant in code, changed
-        via a code deployment rather than a database record, so pricing can't drift out of sync
-        with what's actually enforced.
-    </div>
+@section('content')
+<div class="pricing-heading">
+    <h1>Subscription pricing</h1>
+    <p>Set the rate schools pay for each active student per term.</p>
+</div>
+@if(session('success'))
+    <div class="alert-s" role="status">{{ session('success') }}</div>
+@endif
+<div class="pricing-grid">
+    <section class="pricing-card card">
+        <h2>Edit termly rate</h2>
+        <p>New quotes use the saved rate. Issued invoices keep their original totals.</p>
+        <form method="POST" action="{{ route('super.plans.save') }}">
+            @csrf
+            <label for="term-rate">Price per student per term (₦)</label>
+            <input id="term-rate" name="term_rate" type="number" min="1" max="{{ \App\Services\PricingService::MAX_TERM_RATE }}" step="1"
+                value="{{ old('term_rate', $rate) }}" required aria-describedby="term-rate-help @error('term_rate') term-rate-error @enderror" @error('term_rate') aria-invalid="true" @enderror>
+            <small id="term-rate-help">Enter a whole-naira amount. The annual rate is three times the termly rate.</small>
+            @error('term_rate') <span class="field-error" id="term-rate-error" role="alert">{{ $message }}</span> @enderror
+            <button class="btn btn-primary" type="submit">Save pricing</button>
+        </form>
+    </section>
+    <section class="pricing-card card">
+        <h2>Current pricing</h2>
+        <dl class="pricing-summary">
+            <div><dt>Up to {{ \App\Services\PricingService::FREE_THRESHOLD }} active students</dt><dd>Free</dd></div>
+            <div><dt>112-day term per student</dt><dd>₦{{ number_format($rate) }}</dd></div>
+            <div><dt>365-day annual plan per student</dt><dd>₦{{ number_format($rate * 3) }}</dd></div>
+        </dl>
+    </section>
 </div>
 @endsection

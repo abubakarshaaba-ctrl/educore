@@ -84,7 +84,7 @@
                         <div class="form-group">
                             <label class="form-label">Starting Plan</label>
                             <div class="form-control" style="background:#ECFDF5;color:#047857">Free · up to 50 active students · no expiry</div>
-                            <small style="color:var(--slate-light)">Every feature is included. Billing starts at 51 students at &#8358;300 per active student per term.</small>
+                            <small style="color:var(--slate-light)">Every feature is included. Billing starts at 51 students at &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per active student per term.</small>
                         </div>
                     </div>
                 </div>

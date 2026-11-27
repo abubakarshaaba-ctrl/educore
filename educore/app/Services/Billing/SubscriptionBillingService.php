@@ -3,6 +3,7 @@
 namespace App\Services\Billing;
 
 use App\Models\Tenant;
+use App\Services\PricingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,7 +39,7 @@ class SubscriptionBillingService
             $end = CarbonImmutable::parse($current->ends_at);
             $remaining = max(1, (int) ceil(now()->diffInSeconds($end, false) / 86400));
             $remaining = min(self::CYCLES[$cycle]['days'], $remaining);
-            $amount = (int) ceil(($capacity - $current->capacity) * self::CYCLES[$cycle]['rate_minor'] * $remaining / self::CYCLES[$cycle]['days']);
+            $amount = (int) ceil(($capacity - $current->capacity) * PricingService::cycleRateMinor($cycle) * $remaining / self::CYCLES[$cycle]['days']);
             $before = (int) $current->capacity;
             $periodId = (int) $current->id;
         } elseif (in_array($operation, ['initial', 'renewal'], true)) {
@@ -47,7 +48,7 @@ class SubscriptionBillingService
                 ? CarbonImmutable::parse($latest->ends_at) : CarbonImmutable::now()->startOfDay();
             $startOnConfirmation = !$latest || CarbonImmutable::parse($latest->ends_at)->lessThanOrEqualTo(now());
             $end = $start->addDays(self::CYCLES[$cycle]['days']);
-            $amount = $capacity * self::CYCLES[$cycle]['rate_minor'];
+            $amount = $capacity * PricingService::cycleRateMinor($cycle);
             $before = $current ? (int) $current->capacity : 50;
             $periodId = null;
             $operation = $current || $latest ? 'renewal' : 'initial';

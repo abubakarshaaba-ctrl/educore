@@ -1253,6 +1253,7 @@ Route::middleware(['auth', 'active.account', 'super.admin'])->prefix('super')->n
     Route::delete('tenants/{tenant}',        [SuperAdminController::class, 'destroyTenant'])->name('tenant.destroy');
     Route::post('impersonate/{tenant}',      [SuperAdminController::class, 'impersonate'])->name('impersonate');
     Route::get('plans',          [SuperAdminController::class, 'plans'])->name('plans');
+    Route::post('plans', [SuperAdminController::class, 'savePricing'])->name('plans.save');
     Route::get('payments',       [SuperAdminController::class, 'payments'])->name('payments');
     Route::get('settings',               [SuperAdminController::class, 'settings'])->name('settings');
     Route::post('settings',              [SuperAdminController::class, 'saveSettings'])->name('settings.save');

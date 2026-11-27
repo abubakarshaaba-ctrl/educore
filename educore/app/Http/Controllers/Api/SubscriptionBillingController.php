@@ -21,7 +21,7 @@ class SubscriptionBillingController extends Controller
         $invoices = DB::table('platform_invoices')->where('tenant_id', $account->id)->latest('id')->limit(50)->get()->map(fn ($invoice) => $this->invoicePayload($invoice));
         return response()->json([
             'contract_version' => 3, 'tenant' => ['id' => $account->id, 'name' => $account->name, 'status' => $account->status] + $summary,
-            'subscription' => $summary, 'pricing' => ['free_threshold' => 50, 'rate_per_student_per_term' => 300, 'termly_days' => 112, 'annual_days' => 365, 'top_up_prorated' => true],
+            'subscription' => $summary, 'pricing' => ['free_threshold' => 50, 'rate_per_student_per_term' => \App\Services\PricingService::paidRate(), 'termly_days' => 112, 'annual_days' => 365, 'top_up_prorated' => true],
             'gateways' => $this->gateways->available(), 'invoices' => $invoices,
             'outstanding_invoice' => $invoices->first(fn ($invoice) => in_array($invoice['status'], ['pending','overdue'], true)),
             'payments' => DB::table('platform_payments')->where('tenant_id', $account->id)->latest('id')->limit(50)->get(),

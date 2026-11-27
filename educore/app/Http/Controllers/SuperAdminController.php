@@ -398,7 +398,28 @@ class SuperAdminController extends Controller
     public function plans()
     {
         $this->guard();
-        return view('super.plans');
+        $rate = \App\Services\PricingService::paidRate();
+
+        return view('super.plans', compact('rate'));
+    }
+
+    public function savePricing(Request $request)
+    {
+        $this->guard();
+
+        $validated = $request->validate([
+            'term_rate' => ['required', 'integer', 'min:1', 'max:'.\App\Services\PricingService::MAX_TERM_RATE],
+        ]);
+
+        PlatformSetting::setValue(
+            \App\Services\PricingService::TERM_RATE_KEY,
+            $validated['term_rate'],
+            'integer',
+            'billing',
+            'Subscription rate per student per term (NGN)'
+        );
+
+        return redirect()->route('super.plans')->with('success', 'Subscription pricing saved.');
     }
 
     // ═══════════════════════════════════════════════════════════════
