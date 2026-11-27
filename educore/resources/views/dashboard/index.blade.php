@@ -143,6 +143,46 @@
 .overview-glance > * {padding:7px 10px;border-radius:6px;background:#eaf1fc;color:#174897;font-size:12px;text-decoration:none}
 .overview-glance > a:hover {text-decoration:underline}
 .overview-glance > a:last-child {background:#f8eddf;color:#774300}
+
+/* School overview */
+.page-content .admin-dashboard .dash-welcome{position:relative;align-items:center;gap:22px;margin:0 0 18px;padding:clamp(18px,2.5vw,34px);border-radius:18px;background:linear-gradient(115deg,#0a1d3d,#163d68);color:#fff}
+.page-content .admin-dashboard .dash-greeting{margin:0;color:#fff;font:700 clamp(28px,3vw,46px)/1.08 Georgia,serif;letter-spacing:-.025em}
+.page-content .admin-dashboard .dash-intro{margin:8px 0 0;color:#d9e6f8;font-size:13px}
+.page-content .admin-dashboard .term-pill{background:#ffffff12;border-color:#ffffff45;color:#fff;box-shadow:none}
+.page-content .admin-dashboard .overview-quick{position:relative}
+.page-content .admin-dashboard .overview-quick > summary{background:#f6c561;color:#1a2638;min-height:42px}
+.page-content .admin-dashboard .overview-quick .quick-actions{position:absolute;z-index:20;right:0;top:100%;width:min(280px,calc(100vw - 36px));padding:8px;background:white;border:1px solid #d8e3ef;border-radius:12px;box-shadow:0 12px 30px #071e4533;grid-template-columns:1fr}
+.page-content .admin-dashboard .overview-metrics{gap:12px;margin:0 0 15px}
+.page-content .admin-dashboard .overview-metrics > div{padding:14px 15px;min-height:126px;border:1px solid #dce6f2;border-top:3px solid #527db4;border-radius:13px;background:#fff;box-shadow:0 2px 7px #0b2d5310}
+.page-content .admin-dashboard .overview-metrics > div:nth-child(2){border-top-color:#379467}
+.page-content .admin-dashboard .overview-metrics > div:nth-child(3){border-top-color:#8264b3}
+.page-content .admin-dashboard .overview-metrics > div:nth-child(4){border-top-color:#c28b37}
+.page-content .admin-dashboard .overview-metrics .metric-value{font-family:inherit;font-size:clamp(21px,2.25vw,34px);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.page-content .admin-dashboard .overview-metrics dt{color:#314963}
+.page-content .admin-dashboard .overview-metrics .metric-note{color:#51627a}
+.page-content .admin-dashboard .overview-glance{margin:0 0 17px}
+.page-content .admin-dashboard .overview-operations{align-items:start;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+.page-content .admin-dashboard .dash-card{border-radius:14px;border-color:#dce6f2;box-shadow:0 3px 12px #102a4a0c}
+.page-content .admin-dashboard .dash-card .card-head{padding:15px 16px;gap:8px}
+.page-content .admin-dashboard .dash-card .card-title{font:700 clamp(19px,1.8vw,26px)/1.12 Georgia,serif;color:#112c50}
+.page-content .admin-dashboard .overview-table{padding:0;overflow:auto}
+.page-content .admin-dashboard .overview-table thead th{background:#e8f0fa;color:#274261}
+.page-content .admin-dashboard .overview-operations .overview-table td a{border:0;color:#174e87;padding:3px 0;text-underline-offset:3px}
+.page-content .admin-dashboard .overview-operations .overview-table td a:hover{text-decoration:underline}
+.page-content .admin-dashboard .dashboard-empty-schedule{margin:0;padding:15px 16px 18px;color:#51627a;border-top:1px solid #e4ebf4;background:#f7faff;font-size:13px}
+@media(max-width:950px){
+    .page-content .admin-dashboard .overview-operations{grid-template-columns:1fr}
+    .page-content .admin-dashboard .overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+    .page-content .admin-dashboard .dash-welcome{align-items:flex-start;gap:14px}
+    .page-content .admin-dashboard .dashboard-meta{justify-content:flex-start!important;gap:6px!important}
+    .page-content .admin-dashboard .overview-quick .quick-actions{left:0;right:auto}
+    .page-content .admin-dashboard .overview-metrics > div{padding:10px;min-height:104px}
+    .page-content .admin-dashboard .overview-metrics .metric-trend{flex-wrap:wrap}
+    .page-content .admin-dashboard .overview-table td a{min-height:36px}
+}
+
 </style>
 @endpush
 
@@ -167,7 +207,7 @@
             <h1 class="dash-greeting">School overview</h1>
             <p class="dash-intro">A daily view of attendance, assessment and school operations.</p>
         </div>
-        <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+        <div class="dashboard-meta" style="display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap">
             @if($currentTerm)
             <div class="term-pill">
                 <svg class="icon icon-sm"><use href="#i-calendar"/></svg>
@@ -206,7 +246,7 @@
         $metrics = [
             ['label' => 'Active students', 'tone' => 'blue', 'value' => number_format($totalStudents), 'note' => number_format($totalClasses).' class arms',
                 'history' => $enrollmentGrowth->pluck('count'), 'historyLabel' => 'Current roster by admission date', 'change' => $enrollmentGrowthPct, 'unit' => '%'],
-            ['label' => 'Attendance today', 'tone' => is_null($attendanceRate) ? 'neutral' : ($attendanceRate >= 75 ? 'green' : 'red'), 'value' => is_null($attendanceRate) ? '—' : $attendanceRate.'%', 'note' => number_format($presentToday).' present · '.number_format($absentToday).' absent',
+            ['label' => 'Attendance today', 'tone' => is_null($attendanceRate) ? 'neutral' : ($attendanceRate >= 75 ? 'green' : 'red'), 'value' => is_null($attendanceRate) ? '—' : $attendanceRate.'%', 'note' => is_null($attendanceRate) ? 'Attendance not recorded yet' : number_format($presentToday).' present · '.number_format($absentToday).' absent',
                 'history' => $attendanceTrend->pluck('rate'), 'historyLabel' => 'Recorded days in the past week', 'unit' => ' pp'],
             ['label' => 'Active staff', 'tone' => 'violet', 'value' => number_format($totalStaff), 'note' => $currentTerm ? number_format($newStaffThisTerm).' new this term' : 'Current headcount'],
             ['label' => 'Outstanding fees', 'tone' => $totalOutstanding > 0 ? 'amber' : 'green', 'value' => '₦'.number_format($totalOutstanding), 'note' => $collectionRate.'% collected'],
@@ -290,23 +330,25 @@
         @isset($todayLessons)
             <section class="dash-card">
                 <div class="card-head"><div><h2 class="card-title">Today&rsquo;s timetable</h2><p class="card-meta">{{ now()->format('l, d M Y') }}</p></div><a class="card-link" href="{{ route('timetable.index') }}">Full timetable →</a></div>
+                @if($todayLessons->isEmpty())
+                    <p class="dashboard-empty-schedule">No lessons scheduled today.</p>
+                @else
                 <div class="overview-table">
                     <table>
                         <thead><tr><th scope="col">Time</th><th scope="col">Lesson</th><th scope="col">Class</th><th scope="col">Teacher</th></tr></thead>
                         <tbody>
-                            @forelse($todayLessons as $lesson)
+                            @foreach($todayLessons as $lesson)
                                 <tr>
                                     <td data-label="Time" class="lesson-time">{{ substr($lesson->start_time, 0, 5) }}–{{ substr($lesson->end_time, 0, 5) }}</td>
                                     <th scope="row">{{ $lesson->subject?->name ?? 'Subject unavailable' }}</th>
                                     <td data-label="Class">{{ $lesson->classArm?->classLevel?->name }} {{ $lesson->classArm?->name }}</td>
                                     <td data-label="Teacher">{{ $lesson->teacher?->name ?? '—' }}</td>
                                 </tr>
-                            @empty
-                                <tr><td colspan="4">No lessons scheduled today.</td></tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
+                @endif
             </section>
         @endisset
     </div>
