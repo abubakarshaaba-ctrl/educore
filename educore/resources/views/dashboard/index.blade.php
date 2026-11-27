@@ -266,17 +266,17 @@
                             @php $unmarkedClasses = $studentsByClass->whereNull('rate')->count(); @endphp
                             <tr><th scope="row">Class attendance</th><td data-label="Details">{{ number_format($unmarkedClasses) }} classes without records today</td><td data-label="State"><span class="overview-state {{ $unmarkedClasses ? 'is-alert' : '' }}">{{ $unmarkedClasses ? 'Pending' : 'Up to date' }}</span></td><td><a href="{{ route('attendance.index') }}">Open attendance</a></td></tr>
                         @endif
-                        @isset($staffAttendance)
+                        @if($dashboardUser->canAccessModule('staff-attendance') && isset($staffAttendance))
                             <tr>
                                 <th scope="row">Staff attendance</th>
                                 <td data-label="Details">{{ number_format($staffAttendance['recorded']) }} clock-ins today · {{ number_format($staffAttendance['pending']) }} requests awaiting review</td>
                                 <td data-label="State"><span class="overview-state {{ $staffAttendance['pending'] ? 'is-review' : ($staffAttendance['recorded'] ? 'is-info' : 'is-neutral') }}">{{ $staffAttendance['pending'] ? 'Needs review' : ($staffAttendance['recorded'] ? 'Clock-ins recorded' : 'No clock-ins yet') }}</span></td>
                                 <td><a href="{{ route('staff-attendance.index') }}">Open staff attendance</a></td>
                             </tr>
-                        @endisset
-                        @isset($scoreEntryProgress)
+                        @endif
+                        @if($dashboardUser->canAccessModule('scores') && isset($scoreEntryProgress))
                             <tr><th scope="row">Score entry</th><td data-label="Details">{{ is_null($pendingScores) ? 'Check assessment setup' : number_format($pendingScores).' entries remaining' }}</td><td data-label="State"><span class="overview-state {{ is_null($pendingScores) ? 'is-info' : ($pendingScores ? 'is-pending' : '') }}">{{ is_null($pendingScores) ? 'Setup needed' : ($pendingScores ? 'Pending' : 'Complete') }}</span></td><td><a href="{{ route('scores.index') }}">Review scores</a></td></tr>
-                        @endisset
+                        @endif
                         @if($dashboardUser->canAccessModule('admissions'))
                             <tr><th scope="row">Admissions</th><td data-label="Details">{{ number_format($pendingAdmissions) }} pending applications</td><td data-label="State"><span class="overview-state {{ $pendingAdmissions ? 'is-review' : '' }}">{{ $pendingAdmissions ? 'Needs review' : 'Up to date' }}</span></td><td><a href="{{ route('admissions.index', ['status' => 'pending']) }}">Review applications</a></td></tr>
                         @endif
