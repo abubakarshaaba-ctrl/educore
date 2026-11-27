@@ -42,7 +42,7 @@
                 <form method="POST" action="{{ route('logout') }}" style="display:inline">
                     @csrf
                     <button type="submit" style="background:none;border:none;color:var(--indigo);cursor:pointer;font-size:13px">
-                        Sign out and use a different account
+                        Sign Out
                     </button>
                 </form>
             </div>

@@ -603,14 +603,14 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 
     {{-- User footer --}}
     <div class="sidebar-footer">
-        {{-- Logout button — full width, above user block --}}
+        {{-- Sign Out button — full width, above user block --}}
         <form method="POST" action="{{ route('logout') }}" style="margin:0 0 8px 0">
             @csrf
             <button type="submit" class="logout-btn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
                 </svg>
-                <span class="nav-label">Logout</span>
+                <span class="nav-label">Sign Out</span>
             </button>
         </form>
         {{-- User profile link --}}
@@ -640,6 +640,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
         </div>
         <div class="topbar-right">
             @include('layouts.partials.quick-navigation-trigger')
+            @include('layouts.partials.topbar-sign-out', ['signOutRoute' => 'logout'])
             @if(session('impersonating_tenant_id'))
                 <form method="POST" action="{{ route('super.stop-impersonating') }}" style="margin:0">
                     @csrf

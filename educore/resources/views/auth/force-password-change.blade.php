@@ -53,7 +53,7 @@
 
             <form method="POST" action="{{ url('/logout') }}" style="margin-top:14px;text-align:center">
                 @csrf
-                <button type="submit" style="background:none;border:0;color:#64748B;font:inherit;font-size:12px;cursor:pointer">Sign out instead</button>
+                <button type="submit" style="background:none;border:0;color:#64748B;font:inherit;font-size:12px;cursor:pointer">Sign Out</button>
             </form>
         </section>
     </main>

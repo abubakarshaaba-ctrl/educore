@@ -42,6 +42,7 @@
         <a href="{{ route('portal.parent.fees') }}">Fees</a>
         <a href="{{ route('portal.parent.messages') }}">Messages</a>
     </div>
+    @include('layouts.partials.topbar-sign-out', ['signOutRoute' => 'portal.parent.logout'])
 </nav>
 <div class="content">
     <div class="card">
