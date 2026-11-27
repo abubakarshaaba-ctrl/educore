@@ -36,6 +36,7 @@ tr:hover td{background:#FAFBFF}
 .transport-workspace :is(.btn,summary){min-height:44px}
 .transport-workspace summary{cursor:pointer;color:var(--brand-navy);font-weight:700;padding:8px 0}
 .transport-workspace details form{margin-top:6px}
+.transport-workspace #cancelBtn[hidden]{display:none!important}
 @media(max-width:900px){
     .page-content .transport-workspace .finance-responsive-table tbody tr{gap:8px 12px}
 }
@@ -190,7 +191,7 @@ tr:hover td{background:#FAFBFF}
                 </div>
                 <div style="display:flex;gap:8px;margin-top:4px">
                     <button type="submit" class="btn btn-primary" style="flex:1;justify-content:center" id="submitBtn">+ Add Route</button>
-                    <button type="button" class="btn btn-ghost" onclick="resetForm()" id="cancelBtn" style="display:none">Cancel</button>
+                    <button type="button" class="btn btn-ghost" onclick="resetForm()" id="cancelBtn" hidden>Cancel</button>
                 </div>
             </form>
             </div>
@@ -249,7 +250,7 @@ function editRoute(button) {
     document.getElementById('fActive').value = route.is_active ? '1' : '0';
     document.getElementById('routeStatus').hidden = false;
     document.getElementById('submitBtn').textContent = 'Save changes';
-    document.getElementById('cancelBtn').style.display = '';
+    document.getElementById('cancelBtn').hidden = false;
     document.getElementById('routeForm').scrollIntoView({behavior:'smooth'});
 }
 function resetForm() {
@@ -259,7 +260,7 @@ function resetForm() {
     document.getElementById('routeForm').reset();
     document.getElementById('routeStatus').hidden = true;
     document.getElementById('submitBtn').textContent = '+ Add Route';
-    document.getElementById('cancelBtn').style.display = 'none';
+    document.getElementById('cancelBtn').hidden = true;
 }
 </script>
 @endpush
