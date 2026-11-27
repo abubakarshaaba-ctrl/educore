@@ -63,20 +63,22 @@ tr:hover td{background:#F8FAFC}
 @endpush
 
 @section('content')
+<div class="reporting-workspace">
 {{-- ── Filters ───────────────────────────────────────────────────── --}}
+<header class="report-heading"><h1>Financial report</h1><p>Review fee collections, payroll, and expenses for the selected period.</p></header>
 <form method="GET">
 <div class="filter-bar">
     <div class="fg">
-        <label class="fl">Academic Session</label>
-        <select name="session_id" class="fc" onchange="this.form.submit()">
+        <label class="fl" for="financial-session">Academic session</label>
+        <select id="financial-session" name="session_id" class="fc" onchange="this.form.elements.term_id.value = ''; this.form.submit()">
             @foreach($sessions as $s)
             <option value="{{ $s->id }}" {{ $s->id == $sessionId ? 'selected':'' }}>{{ $s->name }}</option>
             @endforeach
         </select>
     </div>
     <div class="fg">
-        <label class="fl">Term (optional)</label>
-        <select name="term_id" class="fc" onchange="this.form.submit()">
+        <label class="fl" for="financial-term">Term (optional)</label>
+        <select id="financial-term" name="term_id" class="fc" onchange="this.form.submit()">
             <option value="">All Terms</option>
             @foreach($terms as $t)
             <option value="{{ $t->id }}" {{ $t->id == $termId ? 'selected':'' }}>{{ $t->name }}</option>
@@ -227,15 +229,15 @@ tr:hover td{background:#F8FAFC}
             @endforeach
         </div>
         <div style="overflow-x:auto">
-        <table>
-            <thead><tr><th>Class</th><th>Billed</th><th>Collected</th><th>Outstanding</th></tr></thead>
-            <tbody>
+        <table class="report-responsive-table" role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Class</th><th scope="col" role="columnheader" data-numeric>Billed</th><th scope="col" role="columnheader" data-numeric>Collected</th><th scope="col" role="columnheader" data-numeric>Outstanding</th></tr></thead>
+            <tbody role="rowgroup">
             @foreach($byClass as $row)
-            <tr>
-                <td style="font-weight:600">{{ $row->class_name }}</td>
-                <td>₦{{ number_format($row->billed) }}</td>
-                <td style="color:var(--emerald);font-weight:600">₦{{ number_format($row->collected) }}</td>
-                <td style="color:var(--crimson);font-weight:600">₦{{ number_format($row->outstanding) }}</td>
+            <tr role="row">
+                <td role="cell" data-label="Class" style="font-weight:600">{{ $row->class_name }}</td>
+                <td role="cell" data-label="Billed" data-numeric>₦{{ number_format($row->billed) }}</td>
+                <td role="cell" data-label="Collected" data-numeric style="color:var(--emerald);font-weight:600">₦{{ number_format($row->collected) }}</td>
+                <td role="cell" data-label="Outstanding" data-numeric style="color:var(--crimson);font-weight:600">₦{{ number_format($row->outstanding) }}</td>
             </tr>
             @endforeach
             </tbody>
@@ -274,28 +276,28 @@ tr:hover td{background:#F8FAFC}
 <div class="two-col">
     <div class="card">
         <div class="ch">Revenue Deductions & Adjustments</div>
-        <div class="tbl"><table>
-            <thead><tr><th>Deduction Type</th><th style="text-align:right">Amount</th></tr></thead>
-            <tbody>
-            <tr>
-                <td>Generation discounts</td>
-                <td style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($generationDiscountTotal ?? 0) }}</td>
+        <div class="tbl"><table class="report-responsive-table" role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Deduction Type</th><th style="text-align:right" scope="col" role="columnheader" data-numeric>Amount</th></tr></thead>
+            <tbody role="rowgroup">
+            <tr role="row">
+                <td role="cell" data-label="Deduction Type">Generation discounts</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($generationDiscountTotal ?? 0) }}</td>
             </tr>
-            <tr>
-                <td>Approved invoice discounts</td>
-                <td style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($approvedDiscountTotal ?? 0) }}</td>
+            <tr role="row">
+                <td role="cell" data-label="Deduction Type">Approved invoice discounts</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($approvedDiscountTotal ?? 0) }}</td>
             </tr>
-            <tr>
-                <td>Waived invoice balances <span style="font-size:11px;color:var(--slate-light)">({{ number_format($waivedInvoiceCount ?? 0) }} invoices)</span></td>
-                <td style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($waivedInvoiceTotal ?? 0) }}</td>
+            <tr role="row">
+                <td role="cell" data-label="Deduction Type">Waived invoice balances <span style="font-size:11px;color:var(--slate-light)">({{ number_format($waivedInvoiceCount ?? 0) }} invoices)</span></td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($waivedInvoiceTotal ?? 0) }}</td>
             </tr>
-            <tr>
-                <td>Reversed payment transactions</td>
-                <td style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($reversedPaymentTotal ?? 0) }}</td>
+            <tr role="row">
+                <td role="cell" data-label="Deduction Type">Reversed payment transactions</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;color:var(--crimson);font-weight:600">₦{{ number_format($reversedPaymentTotal ?? 0) }}</td>
             </tr>
-            <tr style="background:#FEF2F2;border-top:2px solid var(--border)">
-                <td style="font-weight:800;color:var(--crimson)">Total Revenue Deductions</td>
-                <td style="text-align:right;font-weight:800;color:var(--crimson)">₦{{ number_format($totalRevenueDeductions ?? 0) }}</td>
+            <tr style="background:#FEF2F2;border-top:2px solid var(--border)" role="row">
+                <td role="cell" data-label="Deduction Type" style="font-weight:800;color:var(--crimson)">Total Revenue Deductions</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;font-weight:800;color:var(--crimson)">₦{{ number_format($totalRevenueDeductions ?? 0) }}</td>
             </tr>
             </tbody>
         </table></div>
@@ -303,27 +305,27 @@ tr:hover td{background:#F8FAFC}
 
     <div class="card">
         <div class="ch">Payroll Deduction Summary</div>
-        <div class="tbl"><table>
-            <thead><tr><th>Deduction Type</th><th style="text-align:right">Amount</th></tr></thead>
-            <tbody>
-            <tr>
-                <td>Tax deductions</td>
-                <td style="text-align:right">₦{{ number_format($payrollDeductions['tax'] ?? 0) }}</td>
+        <div class="tbl"><table class="report-responsive-table" role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Deduction Type</th><th style="text-align:right" scope="col" role="columnheader" data-numeric>Amount</th></tr></thead>
+            <tbody role="rowgroup">
+            <tr role="row">
+                <td role="cell" data-label="Deduction Type">Tax deductions</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right">₦{{ number_format($payrollDeductions['tax'] ?? 0) }}</td>
             </tr>
-            <tr>
-                <td>Pension deductions</td>
-                <td style="text-align:right">₦{{ number_format($payrollDeductions['pension'] ?? 0) }}</td>
+            <tr role="row">
+                <td role="cell" data-label="Deduction Type">Pension deductions</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right">₦{{ number_format($payrollDeductions['pension'] ?? 0) }}</td>
             </tr>
-            <tr>
-                <td>Other payroll deductions</td>
-                <td style="text-align:right">₦{{ number_format($payrollDeductions['other'] ?? 0) }}</td>
+            <tr role="row">
+                <td role="cell" data-label="Deduction Type">Other payroll deductions</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right">₦{{ number_format($payrollDeductions['other'] ?? 0) }}</td>
             </tr>
-            <tr style="background:#F8FAFC;border-top:2px solid var(--border)">
-                <td style="font-weight:800">Total Withheld Deductions</td>
-                <td style="text-align:right;font-weight:800">₦{{ number_format($payrollDeductions['total'] ?? 0) }}</td>
+            <tr style="background:#F8FAFC;border-top:2px solid var(--border)" role="row">
+                <td role="cell" data-label="Deduction Type" style="font-weight:800">Total Withheld Deductions</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;font-weight:800">₦{{ number_format($payrollDeductions['total'] ?? 0) }}</td>
             </tr>
-            <tr>
-                <td style="font-size:11px;color:var(--slate-light)" colspan="2">
+            <tr role="row">
+                <td role="cell" style="font-size:11px;color:var(--slate-light)" colspan="2">
                     Payroll deductions are shown separately. They are not subtracted again because paid payroll net pay already excludes them.
                 </td>
             </tr>
@@ -335,30 +337,30 @@ tr:hover td{background:#F8FAFC}
 <div class="two-col">
     <div class="card">
         <div class="ch">💸 Expenditure Breakdown</div>
-        <div class="tbl"><table>
-            <thead><tr><th>Category</th><th style="text-align:right">Amount</th><th style="text-align:right">% of Total</th></tr></thead>
-            <tbody>
+        <div class="tbl"><table class="report-responsive-table" role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Category</th><th style="text-align:right" scope="col" role="columnheader" data-numeric>Amount</th><th style="text-align:right" scope="col" role="columnheader" data-numeric>% of Total</th></tr></thead>
+            <tbody role="rowgroup">
             @foreach($expenses as $exp)
             @php $pct = $totalExp > 0 ? round(($exp->total/$totalExp)*100,1) : 0; @endphp
-            <tr>
-                <td style="text-transform:capitalize">{{ str_replace('_',' ',$exp->category) }}</td>
-                <td style="text-align:right;font-weight:600">₦{{ number_format($exp->total) }}</td>
-                <td style="text-align:right;color:var(--slate)">{{ $pct }}%</td>
+            <tr role="row">
+                <td role="cell" data-label="Category" style="text-transform:capitalize">{{ str_replace('_',' ',$exp->category) }}</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;font-weight:600">₦{{ number_format($exp->total) }}</td>
+                <td role="cell" data-label="% of Total" data-numeric style="text-align:right;color:var(--slate)">{{ $pct }}%</td>
             </tr>
             @endforeach
             @if($payrollCost > 0)
-            <tr style="background:#FAFBFF">
-                <td style="font-weight:600">Paid payroll net pay</td>
-                <td style="text-align:right;font-weight:700">₦{{ number_format($payrollCost) }}</td>
-                <td style="text-align:right;color:var(--slate)">
+            <tr style="background:#FAFBFF" role="row">
+                <td role="cell" data-label="Category" style="font-weight:600">Paid payroll net pay</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;font-weight:700">₦{{ number_format($payrollCost) }}</td>
+                <td role="cell" data-label="% of Total" data-numeric style="text-align:right;color:var(--slate)">
                     {{ ($totalExp + $payrollCost) > 0 ? round(($payrollCost/($totalExp+$payrollCost))*100,1) : 0 }}%
                 </td>
             </tr>
             @endif
-            <tr style="background:#F8FAFC;border-top:2px solid var(--border)">
-                <td style="font-weight:800">TOTAL EXPENDITURE</td>
-                <td style="text-align:right;font-weight:800;color:var(--crimson)">₦{{ number_format($totalExp + $payrollCost) }}</td>
-                <td style="text-align:right">100%</td>
+            <tr style="background:#F8FAFC;border-top:2px solid var(--border)" role="row">
+                <td role="cell" data-label="Category" style="font-weight:800">TOTAL EXPENDITURE</td>
+                <td role="cell" data-label="Amount" data-numeric style="text-align:right;font-weight:800;color:var(--crimson)">₦{{ number_format($totalExp + $payrollCost) }}</td>
+                <td role="cell" data-label="% of Total" data-numeric style="text-align:right">100%</td>
             </tr>
             </tbody>
         </table></div>
@@ -421,5 +423,6 @@ tr:hover td{background:#F8FAFC}
 
 <div style="text-align:center;font-size:11px;color:var(--slate-light);padding:10px 0">
     Report generated {{ now()->format('d M Y, H:i') }} · Data filtered by {{ $termId ? 'selected term' : 'all terms in session' }}
+</div>
 </div>
 @endsection
