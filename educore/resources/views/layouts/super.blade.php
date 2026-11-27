@@ -174,6 +174,7 @@ table { width:100%; border-collapse:collapse; }
     @include('layouts.partials.table-styles')
     @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
+    @include('layouts.partials.typography')
 </head>
 <body>
 <a class="quick-nav-skip" href="#application-content">Skip to content</a>
