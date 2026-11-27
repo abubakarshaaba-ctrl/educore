@@ -58,7 +58,7 @@
         html body .ec-mobile-table-scroll { max-width: 100%; min-width: 0; overflow-x: auto !important; overscroll-behavior-inline: contain; }
         html body .ec-mobile-table-scroll > table.ec-mobile-table {
             display: table !important; width: max-content !important; min-width: 100% !important;
-            max-width: none !important; border-collapse: collapse; margin: 0;
+            max-width: none !important; table-layout: auto !important; border-collapse: collapse; margin: 0;
         }
         html body table.ec-mobile-table > thead {
             display: table-header-group !important; position: static !important; width: auto !important;
@@ -68,10 +68,10 @@
         html body table.ec-mobile-table > tfoot { display: table-footer-group !important; }
         html body table.ec-mobile-table > :is(thead, tbody, tfoot) > tr:not([hidden]) { display: table-row !important; }
         html body table.ec-mobile-table > :is(thead, tbody, tfoot) > tr > :is(th, td):not([hidden]) {
-            display: table-cell !important; position: static !important; width: auto; min-width: 0;
+            display: table-cell !important; position: static !important; width: auto !important; min-width: 0;
             padding: 9px 11px !important; border-bottom: 1px solid #dce5ef !important;
-            text-align: start !important; vertical-align: middle; white-space: normal !important;
-            max-width: 17rem; overflow-wrap: anywhere;
+            text-align: start !important; vertical-align: middle; white-space: nowrap !important;
+            max-width: none !important; overflow-wrap: normal !important; word-break: normal !important;
         }
         html body table.ec-mobile-table > thead > tr > th { white-space: nowrap !important; background: #e8eef7; color: #183652; }
         html body table.ec-mobile-table > :is(thead, tbody, tfoot) > tr > [data-numeric] { text-align: end !important; font-variant-numeric: tabular-nums; }
