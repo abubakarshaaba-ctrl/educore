@@ -42,6 +42,13 @@
 @endpush
 
 @section('content')
+<div class="settings-workspace">
+<header class="settings-page-heading"><div><h1>My profile</h1><p>Update your personal information and sign-in details.</p></div>
+<nav class="settings-jump" aria-label="Profile sections">
+    <a href="#profile-details">Personal details</a>
+    <a href="#profile-account">Sign-in email</a>
+    <a href="#profile-password">Password</a>
+</nav></header>
 <div class="page-wrap">
 
 <div class="card profile-card">
@@ -68,7 +75,7 @@
 
         <form method="POST" action="{{ route('profile.photo') }}" enctype="multipart/form-data" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             @csrf
-            <input type="file" name="passport_photo" id="photoInput" accept="image/*" style="font-size:13px" onchange="this.form.submit()">
+            <input type="file" name="passport_photo" id="photoInput" aria-label="Upload profile photo" accept="image/*" style="font-size:13px" onchange="this.form.submit()">
             <div class="hint">Max 2MB · JPG, PNG, WebP</div>
         </form>
     </div>
@@ -78,27 +85,27 @@
 @if(session('success_pw'))<div class="alert-s" style="background:#EFF6FF;border-color:#BFDBFE;color:var(--indigo)">🔑 {{ session('success_pw') }}</div>@endif
 @if($errors->any())<div class="alert-e">{{ $errors->first() }}</div>@endif
 
-<div class="card details-card">
+<div class="card details-card" id="profile-details">
     <div class="ch">👤 Personal Details</div>
     <div class="cb">
     <form method="POST" action="{{ route('profile.update') }}">
         @csrf
         <div class="two">
             <div class="fg">
-                <label class="fl">Full Name *</label>
-                <input name="name" class="fc" value="{{ old('name', $user->name) }}" required>
+                <label class="fl" for="profile-name-1">Full Name *</label>
+                <input id="profile-name-1" name="name" class="fc" value="{{ old('name', $user->name) }}" required>
             </div>
             <div class="fg">
-                <label class="fl">Phone Number</label>
-                <input name="phone" class="fc" value="{{ old('phone', $user->phone) }}" placeholder="08012345678">
+                <label class="fl" for="profile-phone-1">Phone Number</label>
+                <input id="profile-phone-1" name="phone" class="fc" value="{{ old('phone', $user->phone) }}" placeholder="08012345678">
             </div>
             <div class="fg">
-                <label class="fl">Date of Birth</label>
-                <input name="date_of_birth" type="date" class="fc" value="{{ old('date_of_birth', optional($user->date_of_birth)->format('Y-m-d')) }}">
+                <label class="fl" for="profile-date_of_birth-1">Date of Birth</label>
+                <input id="profile-date_of_birth-1" name="date_of_birth" type="date" class="fc" value="{{ old('date_of_birth', optional($user->date_of_birth)->format('Y-m-d')) }}">
             </div>
             <div class="fg">
-                <label class="fl">Gender</label>
-                <select name="gender" class="fc">
+                <label class="fl" for="profile-gender-1">Gender</label>
+                <select id="profile-gender-1" name="gender" class="fc">
                     <option value="">— Select —</option>
                     <option value="male" @selected(old('gender', $user->gender) === 'male')>Male</option>
                     <option value="female" @selected(old('gender', $user->gender) === 'female')>Female</option>
@@ -106,8 +113,8 @@
             </div>
             @if($user->isStaff())
             <div class="fg">
-                <label class="fl">Highest Qualification</label>
-                <select name="qualification" class="fc">
+                <label class="fl" for="profile-qualification-1">Highest Qualification</label>
+                <select id="profile-qualification-1" name="qualification" class="fc">
                     <option value="">— Select Qualification —</option>
                     @foreach($highestQualifications as $qualification)
                         <option value="{{ $qualification }}" @selected(old('qualification', $user->qualification) === $qualification)>{{ $qualification }}</option>
@@ -125,8 +132,8 @@
             </div>
         </div>
         <div class="fg">
-            <label class="fl">Home Address</label>
-            <input name="address" class="fc" value="{{ old('address', $user->address) }}" placeholder="Your residential address">
+            <label class="fl" for="profile-address-1">Home Address</label>
+            <input id="profile-address-1" name="address" class="fc" value="{{ old('address', $user->address) }}" placeholder="Your residential address">
         </div>
         <button type="submit" class="btn btn-p">💾 Save Profile</button>
     </form>
@@ -159,12 +166,12 @@
         <form method="POST" action="{{ route('profile.bank-details') }}">
             @csrf
             <div class="two">
-                <div class="fg"><label class="fl">Bank Name *</label><input name="bank_name" class="fc" required value="{{ old('bank_name') }}" placeholder="e.g. GTBank"></div>
-                <div class="fg"><label class="fl">Account Number *</label><input name="account_number" class="fc" required maxlength="10" value="{{ old('account_number') }}" placeholder="0000000000"></div>
-                <div class="fg"><label class="fl">Account Name *</label><input name="account_name" class="fc" required value="{{ old('account_name') }}" placeholder="As it appears on your bank account"></div>
-                <div class="fg"><label class="fl">Tax Identification Number (TIN)</label><input name="tax_identification_number" class="fc" value="{{ old('tax_identification_number') }}" placeholder="Optional"></div>
-                <div class="fg"><label class="fl">BVN (Bank Verification Number)</label><input name="bvn" class="fc" maxlength="11" inputmode="numeric" value="{{ old('bvn') }}" placeholder="11-digit BVN"></div>
-                <div class="fg"><label class="fl">NIN (National Identification Number)</label><input name="nin" class="fc" maxlength="11" inputmode="numeric" value="{{ old('nin') }}" placeholder="11-digit NIN"></div>
+                <div class="fg"><label class="fl" for="profile-bank_name-1">Bank Name *</label><input id="profile-bank_name-1" name="bank_name" class="fc" required value="{{ old('bank_name') }}" placeholder="e.g. GTBank"></div>
+                <div class="fg"><label class="fl" for="profile-account_number-1">Account Number *</label><input id="profile-account_number-1" name="account_number" class="fc" required maxlength="10" value="{{ old('account_number') }}" placeholder="0000000000"></div>
+                <div class="fg"><label class="fl" for="profile-account_name-1">Account Name *</label><input id="profile-account_name-1" name="account_name" class="fc" required value="{{ old('account_name') }}" placeholder="As it appears on your bank account"></div>
+                <div class="fg"><label class="fl" for="profile-tax_identification_number-1">Tax Identification Number (TIN)</label><input id="profile-tax_identification_number-1" name="tax_identification_number" class="fc" value="{{ old('tax_identification_number') }}" placeholder="Optional"></div>
+                <div class="fg"><label class="fl" for="profile-bvn-1">BVN (Bank Verification Number)</label><input id="profile-bvn-1" name="bvn" class="fc" maxlength="11" inputmode="numeric" value="{{ old('bvn') }}" placeholder="11-digit BVN"></div>
+                <div class="fg"><label class="fl" for="profile-nin-1">NIN (National Identification Number)</label><input id="profile-nin-1" name="nin" class="fc" maxlength="11" inputmode="numeric" value="{{ old('nin') }}" placeholder="11-digit NIN"></div>
             </div>
             <div class="hint" style="margin-bottom:12px">Once you save, these fields lock — only the accountant can change them afterward. Please double-check before submitting.</div>
             <button type="submit" class="btn btn-p" style="background:#059669">💾 Save Bank Details</button>
@@ -174,7 +181,7 @@
 </div>
 @endif
 
-<div class="card account-card">
+<div class="card account-card" id="profile-account">
     <div class="ch">📧 Email Address &amp; Account</div>
     <div class="cb">
     @error('email')<div class="alert-e" style="margin-bottom:14px">{{ $message }}</div>@enderror
@@ -184,13 +191,13 @@
         @csrf
         <div class="two">
             <div class="fg">
-                <label class="fl">Email Address</label>
-                <input type="email" name="email" class="fc" value="{{ old('email', $user->email) }}" required>
+                <label class="fl" for="profile-email-1">Email Address</label>
+                <input type="email" id="profile-email-1" name="email" class="fc" value="{{ old('email', $user->email) }}" required>
                 <div class="hint" style="margin-top:4px">Used to log in. Must be unique.</div>
             </div>
             <div class="fg">
-                <label class="fl">Confirm with Password</label>
-                <input type="password" name="current_password" class="fc" placeholder="Your current password" autocomplete="current-password">
+                <label class="fl" for="profile-current_password-1">Confirm with Password</label>
+                <input type="password" id="profile-current_password-1" name="current_password" class="fc" placeholder="Your current password" autocomplete="current-password">
                 <div class="hint" style="margin-top:4px">Required to confirm the change.</div>
             </div>
         </div>
@@ -213,21 +220,22 @@
     </div>
 </div>
 
-<div class="card password-card">
+<div class="card password-card" id="profile-password">
     <div class="ch">🔑 Change Password</div>
     <div class="cb">
     <form method="POST" action="{{ route('profile.password') }}">
         @csrf
         @error('current_password')<div class="alert-e" style="margin-bottom:14px">{{ $message }}</div>@enderror
         <div class="two">
-            <div class="fg"><label class="fl">Current Password *</label><input name="current_password" type="password" class="fc" required autocomplete="current-password"></div>
-            <div class="fg"><label class="fl">New Password *</label><input name="password" type="password" class="fc" required autocomplete="new-password"><div class="hint">Minimum 8 characters</div></div>
-            <div class="fg"><label class="fl">Confirm New Password *</label><input name="password_confirmation" type="password" class="fc" required autocomplete="new-password"></div>
+            <div class="fg"><label class="fl" for="profile-current_password-2">Current Password *</label><input id="profile-current_password-2" name="current_password" type="password" class="fc" required autocomplete="current-password"></div>
+            <div class="fg"><label class="fl" for="profile-password-1">New Password *</label><input id="profile-password-1" name="password" type="password" class="fc" required autocomplete="new-password"><div class="hint">Minimum 8 characters</div></div>
+            <div class="fg"><label class="fl" for="profile-password_confirmation-1">Confirm New Password *</label><input id="profile-password_confirmation-1" name="password_confirmation" type="password" class="fc" required autocomplete="new-password"></div>
         </div>
         <button type="submit" class="btn btn-p" style="background:#059669">🔑 Change Password</button>
     </form>
     </div>
 </div>
 
+</div>
 </div>
 @endsection
