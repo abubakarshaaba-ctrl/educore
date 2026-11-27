@@ -41,18 +41,20 @@ class PortalAccountController extends Controller
             ->get()->keyBy('id');
 
         // Map student → user
-        $studentAccountMap = $students->mapWithKeys(function ($s) {
-            return [$s->id => $s->user_id ? User::where('tenant_id', $this->tid())->find($s->user_id) : null];
-        });
+        $studentAccountMap = $students->mapWithKeys(
+            fn ($student) => [$student->id => $studentUsersById->get($student->user_id)]
+        );
 
         // Guardians with and without portal accounts
         $guardians = Guardian::where('tenant_id', $this->tid())
             ->with(['students.currentClassArm.classLevel'])
             ->orderBy('first_name')->get();
 
-        $guardianAccountMap = $guardians->mapWithKeys(function ($g) {
-            return [$g->id => $g->user_id ? User::where('tenant_id', $this->tid())->find($g->user_id) : null];
-        });
+        $guardianUsers = User::where('tenant_id', $this->tid())->where('role', 'parent')
+            ->whereIn('id', $guardians->pluck('user_id')->filter())->get()->keyBy('id');
+        $guardianAccountMap = $guardians->mapWithKeys(
+            fn ($guardian) => [$guardian->id => $guardianUsers->get($guardian->user_id)]
+        );
 
         return view('portal.accounts', compact(
             'students', 'studentAccountMap',
