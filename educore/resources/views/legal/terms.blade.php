@@ -157,10 +157,10 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
         <h2 id="pricing">6. Pricing, Capacity, School Fees, and Payments</h2>
         <div class="pricing-card">
             <div class="price-option"><span>Up to 50 active students</span><strong>Free</strong><small>All published EduCore features included</small></div>
-            <div class="price-option"><span>Above 50 active students</span><strong>&#8358;300</strong><small>for every active student, per academic term</small></div>
+            <div class="price-option"><span>Above 50 active students</span><strong>&#8358;{{ number_format(\App\Services\PricingService::paidRate()) }}</strong><small>for every active student, per academic term</small></div>
         </div>
         <h3>6.1 Platform subscription calculation</h3>
-        <p>A school with 50 or fewer active students is eligible for the free plan. Once a school has more than 50 active students, the termly subscription is calculated at &#8358;300 multiplied by the school’s total active-student count for that term. The first 50 students are not deducted from the paid calculation. There are no percentage discounts, and all published features are included, subject to these Terms, RBAC, technical availability, and lawful configuration.</p>
+        <p>A school with 50 or fewer active students is eligible for the free plan. Once a school has more than 50 active students, the termly subscription is calculated at &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} multiplied by the school’s total active-student count for that term. The first 50 students are not deducted from the paid calculation. There are no percentage discounts, and all published features are included, subject to these Terms, RBAC, technical availability, and lawful configuration.</p>
         <p>Active-student count is determined from the Service when capacity, billing, or renewal is calculated. A school must not misclassify active students to avoid payment. Annual amounts, where offered, equal three termly amounts unless a written invoice states otherwise.</p>
         <h3>6.2 Invoices, taxes, and subscription payment</h3>
         <ul>

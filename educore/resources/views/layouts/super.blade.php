@@ -175,7 +175,7 @@ table { width:100%; border-collapse:collapse; }
     @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
     <style>
-        :root { --nav-w: 248px; --bg: #f2f5fa; }
+        :root { --nav-w: 204px; --bg: #f2f5fa; }
         body.super-console .sidebar {
             height: 100dvh;
             overflow: hidden;
@@ -195,7 +195,25 @@ table { width:100%; border-collapse:collapse; }
             padding: 6px 10px 12px; scrollbar-width: thin; scrollbar-color: #617895 transparent;
         }
         .super-console .nav-section { padding: 12px 0 3px; }
-        .super-console .nav-label { color: #9db4d1; padding-inline: 10px; margin-bottom: 5px; }
+        .super-console .nav-label {
+            display: flex; align-items: center; gap: 8px; color: var(--section-accent);
+            padding-inline: 10px; margin-bottom: 5px;
+        }
+        .super-console .nav-label::before {
+            content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+        }
+        .super-console .nav-operations { --section-accent: #8dc8ff; }
+        .super-console .nav-schools { --section-accent: #83dfb7; }
+        .super-console .nav-billing { --section-accent: #ffd483; }
+        .super-console .nav-tools { --section-accent: #ceb8ff; }
+        .super-console .page-content :is(.card, .settings-card) {
+            border-radius: 12px;
+            box-shadow: 0 2px 9px rgb(15 39 72 / 5%);
+        }
+        .super-console .page-content :is(a, button, input, select, textarea):focus-visible {
+            outline: 2px solid #3265a0;
+            outline-offset: 2px;
+        }
         .super-console .nav-item {
             color: #e1ebf9; min-height: 38px; gap: 10px; padding: 8px 10px;
             border: 1px solid transparent; margin-bottom: 2px; line-height: 1.35;
@@ -236,7 +254,7 @@ table { width:100%; border-collapse:collapse; }
         .super-console .page-content :is(.tbl, .table-wrap, .responsive-table) { max-width: 100%; overflow-x: auto; }
         .super-console .page-content table thead th { background: #e8eef7; color: #243b58; }
         @media (max-width: 768px) {
-            .super-console .sidebar { width: min(292px, calc(100vw - 28px)); }
+            .super-console .sidebar { width: min(calc(var(--nav-w) + 16px), calc(100vw - 24px)); }
             .super-console .sidebar:not(.open) { visibility: hidden; }
             .super-console .sidebar-logo { display: flex; justify-content: space-between; gap: 8px; }
             .super-console .super-close { display: inline-grid; flex-shrink: 0; }
@@ -264,7 +282,7 @@ table { width:100%; border-collapse:collapse; }
     </div>
     <nav class="super-navigation" aria-label="Super administrator pages">
 
-    <div class="nav-section">
+    <div class="nav-section nav-operations">
         <div class="nav-label">Operations</div>
         <a href="{{ route('super.dashboard') }}" class="nav-item {{ request()->routeIs('super.dashboard') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
@@ -294,7 +312,7 @@ table { width:100%; border-collapse:collapse; }
         @endif
     </div>
 
-    <div class="nav-section">
+    <div class="nav-section nav-schools">
         <div class="nav-label">Schools</div>
         <a href="{{ route('super.tenants') }}" class="nav-item {{ request()->routeIs('super.tenants', 'super.tenant.show', 'super.tenant.edit') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/></svg>
@@ -306,7 +324,7 @@ table { width:100%; border-collapse:collapse; }
         </a>
     </div>
 
-    <div class="nav-section">
+    <div class="nav-section nav-billing">
         <div class="nav-label">Billing</div>
         <a href="{{ route('super.plans') }}" class="nav-item {{ request()->routeIs('super.plans*') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
@@ -326,7 +344,7 @@ table { width:100%; border-collapse:collapse; }
         </a>
     </div>
 
-    <div class="nav-section">
+    <div class="nav-section nav-tools">
         <div class="nav-label">Platform tools</div>
         <a href="{{ route('super.analytics') }}" class="nav-item {{ request()->routeIs('super.analytics') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>

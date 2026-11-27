@@ -86,7 +86,7 @@ body{font-family:var(--font);background:var(--off);color:var(--navy);min-height:
         <div class="perks">
             <div class="perk">Every feature included with no expiry</div>
             <div class="perk">Admissions, fees, payroll & student portals</div>
-            <div class="perk">From 51 students: &#8358;300 per student per term</div>
+            <div class="perk">From 51 students: &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per student per term</div>
         </div>
 
         @if($errors->any() && !$errors->has('school_name') && !$errors->has('admin_name') && !$errors->has('admin_email') && !$errors->has('phone') && !$errors->has('password'))

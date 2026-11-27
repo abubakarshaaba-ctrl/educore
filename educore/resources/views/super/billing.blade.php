@@ -137,7 +137,7 @@ tr:hover td{background:#F8FAFC}
                     </select>
                 </div>
                 <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#475569">
-                    Pay-per-student pricing: free up to 50 students, then &#8358;300 per anticipated student per term.
+                    Pay-per-student pricing: free up to 50 students, then &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per anticipated student per term.
                     Every paid school gets all features. Enter the anticipated enrollment below and EduCore
                     calculates the invoice amount automatically.
                 </div>

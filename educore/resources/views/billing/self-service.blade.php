@@ -109,7 +109,7 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
         <div class="estimate-grid">
             <div class="estimate-copy">
                 <h2>Plan for your next enrollment</h2>
-                <p>Enter the number of students you anticipate for the coming term. EduCore calculates the payable amount immediately. Enrollment up to 50 students remains free; above 50, the rate is &#8358;300 per student per term.</p>
+                <p>Enter the number of students you anticipate for the coming term. EduCore calculates the payable amount immediately. Enrollment up to 50 students remains free; above 50, the rate is &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per student per term.</p>
                 <div class="estimate-field">
                     <label for="anticipatedEnrollment">Anticipated enrollment</label>
                     <input type="number" id="anticipatedEnrollment" name="anticipated_enrollment" min="{{ max(1, $studentCount) }}" max="1000000" required value="{{ old('anticipated_enrollment', max($studentCount, $capacity)) }}" inputmode="numeric">
@@ -189,13 +189,13 @@ document.addEventListener('DOMContentLoaded', function () {
     function updateEstimate() {
         var count = Math.max(0, parseInt(enrollment.value || '0', 10));
         var terms = cycleInput.value === 'annual' ? 3 : 1;
-        var payable = count <= 50 ? 0 : count * 300 * terms;
+        var payable = count <= 50 ? 0 : count * @json(\App\Services\PricingService::paidRate()) * terms;
         amount.textContent = '\u20A6' + payable.toLocaleString('en-NG');
         paymentButton.disabled = payable === 0;
         paymentButton.textContent = payable === 0 ? 'No Payment Required' : 'Continue to Payment';
         description.textContent = payable === 0
             ? 'Up to 50 students is covered by the free plan.'
-            : count.toLocaleString('en-NG') + ' students \u00D7 \u20A6300 \u00D7 ' + terms + (terms === 1 ? ' term' : ' terms');
+            : count.toLocaleString('en-NG') + ' students \u00D7 \u20A6{{ number_format(\App\Services\PricingService::paidRate()) }} \u00D7 ' + terms + (terms === 1 ? ' term' : ' terms');
     }
 
     toggle.querySelectorAll('button').forEach(function (btn) {

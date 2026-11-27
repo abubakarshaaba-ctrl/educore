@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\Student;
+use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\Schema;
 
@@ -16,13 +16,26 @@ class PricingService
     public const FREE_THRESHOLD = 50;
     public const PAID_RATE = 300.0;
 
+    public const TERM_RATE_KEY = 'subscription_term_rate_ngn';
+    public const MAX_TERM_RATE = 3333;
+
+    public static function paidRate(): int
+    {
+        return (int) PlatformSetting::valueFor(self::TERM_RATE_KEY, self::PAID_RATE);
+    }
+
+    public static function cycleRateMinor(string $cycle): int
+    {
+        return self::paidRate() * 100 * ($cycle === 'annual' ? 3 : 1);
+    }
+
     /** Per-student rate for this enrollment size. */
     public static function ratePerStudent(int $studentCount): ?float
     {
         if ($studentCount <= self::FREE_THRESHOLD) {
             return 0.0;
         }
-        return self::PAID_RATE;
+        return self::paidRate();
     }
 
     public static function isCustomQuote(int $studentCount): bool
@@ -109,7 +122,7 @@ class PricingService
     {
         return [
             ['range' => 'Up to ' . self::FREE_THRESHOLD . ' students', 'rate' => 'Free', 'cycle' => '—'],
-            ['range' => (self::FREE_THRESHOLD + 1) . '+ students', 'rate' => '₦' . number_format(self::PAID_RATE) . ' / student', 'cycle' => 'Per term'],
+            ['range' => (self::FREE_THRESHOLD + 1) . '+ students', 'rate' => '₦' . number_format(self::paidRate()) . ' / student', 'cycle' => 'Per term'],
         ];
     }
 }
