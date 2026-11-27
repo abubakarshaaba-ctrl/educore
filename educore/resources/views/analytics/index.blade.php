@@ -29,12 +29,17 @@ tbody tr:hover td{background:#F8FAFC}
 @endpush
 @section('content')
 <div class="reporting-workspace">
-<div class="quick-links">
-    <a href="{{ route('analytics.class-report') }}" class="ql">📊 Class Report</a>
-    <a href="{{ route('analytics.subjects') }}" class="ql">📚 Subject Analysis</a>
-    @if(Route::has('exports.index'))<a href="{{ Route::has('exports.index') ? route('exports.index') : '#' }}" class="ql">⬇ Students CSV</a>
-    @if(Route::has('exports.index'))<a href="{{ Route::has('exports.index') ? route('exports.index') : '#' }}" class="ql">⬇ Fees CSV</a>
-</div>
+<header class="report-heading"><h1>School analytics</h1><p>{{ $session?->name ?? 'All sessions' }} · Academic performance, attendance, and fee collection</p></header>
+<nav class="quick-links" aria-label="Analytics reports">
+    <a href="{{ route('analytics.class-report') }}" class="ql">Class report</a>
+    <a href="{{ route('analytics.subjects') }}" class="ql">Subject analysis</a>
+    <a href="{{ route('analytics.teachers') }}" class="ql">Teacher report</a>
+    <a href="{{ route('analytics.comparative') }}" class="ql">Term comparison</a>
+    <a href="{{ route('analytics.outcomes') }}" class="ql">Student outcomes</a>
+    @if(auth()->user()->canAccessModule('exports'))
+        <a href="{{ route('exports.index') }}" class="ql">Export data</a>
+    @endif
+</nav>
 <div class="sg">
     <div class="sc">
         <div class="sv" style="color:var(--indigo)">{{ $classPerformance->avg('avg_score') ? number_format($classPerformance->avg('avg_score'),1) : '—' }}</div>
@@ -98,8 +103,6 @@ tbody tr:hover td{background:#F8FAFC}
 </div>
 </div>
 </div>
-@endif
-@endif
 
 </div>
 @endsection
