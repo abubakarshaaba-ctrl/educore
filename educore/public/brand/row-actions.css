@@ -1,0 +1,11 @@
+.row-action-popover { position: fixed; inset: auto; z-index: 1100; margin: 0; padding: 5px; width: max-content; min-width: 152px; max-width: calc(100vw - 16px); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f2444; box-shadow: 0 8px 24px #0f24442b; text-align: start; }
+.row-action-popover[hidden] { display: none !important; }
+.row-action-popover form { margin: 0 !important; }
+.row-action-popover :is(div,form):has(> :is(a,button)) { display: flex !important; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; margin-block: 0 !important; }
+.row-action-popover :is(a,button) { display: flex !important; align-items: center; justify-content: flex-start; box-sizing: border-box; width: 100%; min-height: 40px !important; padding: 8px 12px !important; border: 0 !important; border-radius: 6px; background: transparent !important; color: #0f2444 !important; text-align: start; text-decoration: none; white-space: normal; font-size: 13px !important; line-height: 1.35; cursor: pointer; }
+.row-action-popover :is(a,button):is(:hover,:focus-visible) { background: #edf3fb !important; }
+.row-action-popover :is(.btn-danger,.btn-r,.btn-del) { color: #a51d2d !important; }
+details[data-row-action-dropdown] > summary { list-style: none; }
+details[data-row-action-dropdown] > summary::-webkit-details-marker { display: none; }
+details[data-row-action-dropdown] > summary::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-inline-start: 9px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+@media (pointer: coarse) { .row-action-popover :is(a,button) { min-height: 44px !important; } }
