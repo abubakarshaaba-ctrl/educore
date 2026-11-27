@@ -25,6 +25,9 @@ deployment:
     - /usr/bin/rsync -a ./educore/bootstrap/providers.php $DEPLOYPATH/educore/bootstrap/providers.php
     - /usr/bin/rsync -a ./educore/tools/ $DEPLOYPATH/educore/tools/
     - /usr/bin/rsync -a ./educore/public/ $DEPLOYPATH/educore/public/
+    # The shared layouts request these assets from the web root's /brand directory.
+    - /bin/mkdir -p $DEPLOYPATH/brand
+    - /usr/bin/rsync -a ./educore/public/brand/row-actions.css ./educore/public/brand/row-actions.js $DEPLOYPATH/brand/
     - /bin/cp -f ./.htaccess $DEPLOYPATH/.htaccess
     # Ensure every PHP-FPM/LiteSpeed worker revalidates changed route files.
     # Without this user-level OPcache configuration, authenticated requests can
