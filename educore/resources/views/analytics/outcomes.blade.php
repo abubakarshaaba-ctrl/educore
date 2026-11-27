@@ -21,6 +21,7 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 </style>
 @endpush
 @section('content')
+<div class="reporting-workspace">
 <form method="GET">
 <div class="filter-card">
     <div class="fg"><span class="fl">Class</span>
@@ -35,15 +36,15 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 @if($students)
 <div class="card">
     <div class="ch">Learning Outcomes — {{ $students->count() }} students</div>
-    <div class="tbl"><table>
-        <thead><tr><th>Student</th><th>Latest Avg</th><th>Trend (all terms)</th><th>Status</th></tr></thead>
-        <tbody>
+    <div class="tbl"><table class="report-responsive-table" role="table">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Student</th><th scope="col" role="columnheader" data-numeric>Latest Avg</th><th scope="col" role="columnheader">Trend (all terms)</th><th scope="col" role="columnheader">Status</th></tr></thead>
+        <tbody role="rowgroup">
         @foreach($students as $ts)
         @php $trend=$ts['trend']; $last=last($trend)?:0; $first=$trend[0]??0; $dir=$last>$first?'improving':($last<$first?'declining':'stable'); @endphp
-        <tr>
-            <td><strong>{{ $ts['student']->full_name }}</strong></td>
-            <td><strong style="color:{{ $last>=70?'var(--emerald)':($last>=50?'var(--amber)':' var(--crimson)') }}">{{ $last }}</strong></td>
-            <td>
+        <tr role="row">
+            <td role="cell" data-label="Student"><strong>{{ $ts['student']->full_name }}</strong></td>
+            <td role="cell" data-label="Latest Avg" data-numeric><strong style="color:{{ $last>=70?'var(--emerald)':($last>=50?'var(--amber)':' var(--crimson)') }}">{{ $last }}</strong></td>
+            <td role="cell" data-label="Trend (all terms)">
                 <div class="spark">
                 @foreach($trend as $v)
                 <div class="spark-dot" title="{{ $v }}" style="background:{{ $v>=70?'var(--emerald)':($v>=50?'var(--amber)':' var(--crimson)') }};width:{{ min(max($v/5,4),20) }}px;height:{{ min(max($v/5,4),20) }}px"></div>
@@ -51,7 +52,7 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
                 @if(empty($trend))<span style="color:var(--slate-light);font-size:11px">No data</span>@endif
                 </div>
             </td>
-            <td><span class="{{ $dir }}" style="font-size:13px">{{ $dir==='improving'?'↑ Improving':($dir==='declining'?'↓ Declining':'→ Stable') }}</span></td>
+            <td role="cell" data-label="Status"><span class="{{ $dir }}" style="font-size:13px">{{ $dir==='improving'?'↑ Improving':($dir==='declining'?'↓ Declining':'→ Stable') }}</span></td>
         </tr>
         @endforeach
         </tbody>
@@ -60,4 +61,5 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 @else
 <div style="background:white;border:1px solid var(--border);border-radius:12px;padding:50px;text-align:center;color:var(--slate-light)">Select a class to track learning outcomes over time.</div>
 @endif
+</div>
 @endsection
