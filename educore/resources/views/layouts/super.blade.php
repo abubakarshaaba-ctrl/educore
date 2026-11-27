@@ -174,9 +174,46 @@ table { width:100%; border-collapse:collapse; }
     @include('layouts.partials.table-styles')
     @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
+    <style>
+        :root { --nav-w: 248px; --bg: #f2f5fa; }
+        body.super-console .sidebar { background: #101f37; height: 100dvh; }
+        .super-console .sidebar-logo { padding: 20px 18px 16px; }
+        .super-console .logo-text { font-size: 16px; }
+        .super-console .logo-text small, .super-console .user-role { color: #b7c7de; }
+        .super-console .super-badge { display: none; }
+        .super-console .super-navigation { flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #50627d transparent; }
+        .super-console .nav-section { padding: 14px 12px 3px; }
+        .super-console .nav-label { color: #c4d1e4; margin-bottom: 5px; }
+        .super-console .nav-item { color: #dce6f6; min-height: 38px; }
+        .super-console .nav-item.active { color: #ffe09a; background: #263b58; border-color: #f7be53; }
+        .super-console .nav-item:focus-visible, .super-console .super-sign-out:focus-visible, .super-console .super-close:focus-visible { outline: 2px solid #f7be53; outline-offset: -2px; }
+        .super-console .sidebar-footer { padding: 10px 12px; }
+        .super-console .user-block { background: transparent; }
+        .super-console .user-av { color: #101f37; background: #f7c464; }
+        .super-console .user-name { overflow-wrap: anywhere; }
+        .super-console .super-sign-out, .super-console .super-close { background: transparent; border: 1px solid #526581; border-radius: 8px; color: #eaf1fb; cursor: pointer; min-height: 36px; }
+        .super-console .super-sign-out { width: 100%; }
+        .super-console .super-sign-out:hover, .super-console .super-close:hover { background: #263b58; }
+        .super-console .super-close { display: none; width: 40px; font-size: 20px; }
+        .super-console .topbar { justify-content: flex-start; gap: 12px; height: 64px; box-shadow: none; }
+        .super-console .topbar-right { margin-inline-start: auto; }
+        .super-console .super-pill { background: #fff4db; color: #684606; border-color: #f2d899; white-space: nowrap; }
+        .super-console .page-content { padding: clamp(14px, 2.5vw, 34px); }
+        .super-console .page-content .btn-primary { background: #132946; color: #fff; }
+        .super-console .page-content .btn-primary:hover { background: #244873; }
+        .super-console .page-content :is(.tbl, .table-wrap, .responsive-table) { max-width: 100%; overflow-x: auto; }
+        .super-console .page-content table thead th { background: #e8eef7; color: #243b58; }
+        @media (max-width: 768px) {
+            .super-console .sidebar:not(.open) { visibility: hidden; }
+            .super-console .sidebar-logo { display: flex; justify-content: space-between; gap: 8px; }
+            .super-console .super-close { display: block; flex-shrink: 0; }
+            .super-console .topbar { height: 58px; padding-inline: 12px; }
+            .super-console .super-pill { display: none; }
+        }
+    </style>
     @include('layouts.partials.typography')
 </head>
-<body>
+<body class="super-console">
 <a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
 <div class="super-overlay" id="superOverlay" onclick="closeSuperSidebar()"></div>
@@ -190,14 +227,12 @@ table { width:100%; border-collapse:collapse; }
                 <small>Platform Control</small>
             </div>
         </div>
-        <div class="super-badge">
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg>
-            Super Administrator
-        </div>
+        <button type="button" class="super-close" id="superClose" onclick="closeSuperSidebar()" aria-label="Close navigation">×</button>
     </div>
+    <nav class="super-navigation" aria-label="Super administrator pages">
 
     <div class="nav-section">
-        <div class="nav-label">Platform</div>
+        <div class="nav-label">Operations</div>
         <a href="{{ route('super.dashboard') }}" class="nav-item {{ request()->routeIs('super.dashboard') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
             Platform Dashboard
@@ -228,7 +263,7 @@ table { width:100%; border-collapse:collapse; }
 
     <div class="nav-section">
         <div class="nav-label">Schools</div>
-        <a href="{{ route('super.tenants') }}" class="nav-item {{ request()->routeIs('super.tenants') && !request()->routeIs('super.tenants.create') ? 'active' : '' }}">
+        <a href="{{ route('super.tenants') }}" class="nav-item {{ request()->routeIs('super.tenants', 'super.tenant.show', 'super.tenant.edit') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z"/></svg>
             All Schools
         </a>
@@ -259,7 +294,7 @@ table { width:100%; border-collapse:collapse; }
     </div>
 
     <div class="nav-section">
-        <div class="nav-label">Platform</div>
+        <div class="nav-label">Platform tools</div>
         <a href="{{ route('super.analytics') }}" class="nav-item {{ request()->routeIs('super.analytics') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
             Platform Analytics
@@ -286,12 +321,12 @@ table { width:100%; border-collapse:collapse; }
         </a>
     </div>
 
+    </nav>
+
     <div class="sidebar-footer">
         <form method="POST" action="{{ route('logout') }}" style="margin:0 0 8px">
             @csrf
-            <button type="submit" style="width:100%;padding:10px 14px;background:#7F1D1D;border:1px solid #991B1B;color:#FCA5A5;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px;transition:all 150ms;letter-spacing:.04em;text-transform:uppercase"
-                    onmouseover="this.style.background='#DC2626';this.style.color='white'"
-                    onmouseout="this.style.background='#7F1D1D';this.style.color='#FCA5A5'">
+            <button type="submit" class="super-sign-out">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
                 Sign Out
             </button>
@@ -306,7 +341,7 @@ table { width:100%; border-collapse:collapse; }
     </div>
 </aside>
 
-<div class="main">
+<div class="main" id="superMain">
     <header class="topbar">
         <button class="super-hamburger" id="superMenuButton" onclick="toggleSuperSidebar()" aria-label="Open navigation" aria-controls="superSidebar" aria-expanded="false">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
@@ -320,7 +355,7 @@ table { width:100%; border-collapse:collapse; }
                     <button type="submit" style="font-size:11px;font-weight:600;background:#FFFBEB;color:#D97706;border:1px solid #FDE68A;padding:5px 12px;border-radius:7px;cursor:pointer;font-family:inherit">← Exit School View</button>
                 </form>
             @endif
-            <span class="super-pill">⚡ Super Admin</span>
+            <span class="super-pill">Super administrator</span>
         </div>
     </header>
     <div class="page-content" id="application-content" tabindex="-1" role="main">
@@ -331,30 +366,38 @@ table { width:100%; border-collapse:collapse; }
 @include('layouts.partials.quick-navigation')
 @stack('scripts')
 <script>
+const superSidebar = document.getElementById('superSidebar');
+const superOverlay = document.getElementById('superOverlay');
+const superMenu = document.getElementById('superMenuButton');
+const superMain = document.getElementById('superMain');
+const superMobile = matchMedia('(max-width: 768px)');
+
 function toggleSuperSidebar() {
-    var s = document.getElementById('superSidebar');
-    var o = document.getElementById('superOverlay');
-    var b = document.getElementById('superMenuButton');
-    s.classList.toggle('open');
-    o.classList.toggle('open');
-    b.setAttribute('aria-expanded', s.classList.contains('open') ? 'true' : 'false');
-    b.setAttribute('aria-label', s.classList.contains('open') ? 'Close navigation' : 'Open navigation');
-    document.body.style.overflow = s.classList.contains('open') ? 'hidden' : '';
+    if (superSidebar.classList.contains('open')) {
+        closeSuperSidebar();
+        return;
+    }
+    superSidebar.classList.add('open');
+    superOverlay.classList.add('open');
+    superMenu.setAttribute('aria-expanded', 'true');
+    superMain.inert = true;
+    document.body.style.overflow = 'hidden';
+    document.getElementById('superClose').focus();
 }
 function closeSuperSidebar() {
-    document.getElementById('superSidebar').classList.remove('open');
-    document.getElementById('superOverlay').classList.remove('open');
-    var b = document.getElementById('superMenuButton');
-    b.setAttribute('aria-expanded', 'false');
-    b.setAttribute('aria-label', 'Open navigation');
+    if (!superSidebar.classList.contains('open')) return;
+    superSidebar.classList.remove('open');
+    superOverlay.classList.remove('open');
+    superMenu.setAttribute('aria-expanded', 'false');
+    superMain.inert = false;
     document.body.style.overflow = '';
+    if (superMobile.matches) superMenu.focus();
 }
-document.addEventListener('keydown', function(event){
-    if(event.key === 'Escape') closeSuperSidebar();
+superSidebar.querySelector('.nav-item.active')?.setAttribute('aria-current', 'page');
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeSuperSidebar();
 });
-window.addEventListener('resize', function(){
-    if(window.innerWidth > 768) closeSuperSidebar();
-});
+superMobile.addEventListener('change', closeSuperSidebar);
 document.querySelectorAll('.page-content table').forEach(function(table){
     if(table.closest('.tbl,.table-wrap,.responsive-table'))return;
     var wrapper=document.createElement('div');
