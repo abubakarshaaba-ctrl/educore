@@ -4,13 +4,10 @@
 <meta charset="UTF-8">
 <title>Broadsheet — {{ $classArm->classLevel->name }} {{ $classArm->name }} — {{ $term->name }}</title>
 <style>
-@page { size: A4 landscape; margin: 25mm 22mm 25mm 22mm; }
-* { margin:0; padding:0; box-sizing:border-box; }
+
+body, body * { margin:0; padding:0; box-sizing:border-box; }
 body { font-family:'DejaVu Sans', 'Arial', sans-serif; font-size:8pt; color:#1E293B; background:#fff; }
 
-/* ── Extra interior gutter so content never sits flush against the
-   @page margin boundary — a safety buffer beyond the print margin ── */
-.page-safe { padding: 0 5mm; }
 
 /* ── HEADER ── */
 .hdr { display:table; width:100%; border-bottom:2pt solid #D79A21; padding-bottom:8pt; margin-bottom:8pt; }
@@ -81,6 +78,7 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
 .grade-key span { margin-right:8pt; }
 .serial-col { width:4%; text-align:center; white-space:nowrap; }
 </style>
+@include('scores.partials.broadsheet-print-margins')
 </head>
 <body>
 <div class="page-safe">
