@@ -24,25 +24,6 @@
     .admission-list td.admission-empty {grid-column:1/-1}
     .admission-list td:last-child {align-self:end}
 }
-    .admission-stats {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        margin: 6px 0 24px;
-    }
-    .admission-stat {padding: 3px clamp(10px, 1.6vw, 24px); border-inline-start: 1px solid #cbd5e1}
-    .admission-stat:first-child {border-inline-start: 0; padding-inline-start: 0}
-    .admission-stat dt {margin-bottom: 4px; color: var(--midnight); font-size: 13px; font-weight: 650}
-    .admission-stat dd {margin: 0; color: var(--midnight); font: 700 clamp(26px, 3vw, 38px)/1.05 Georgia, serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere}
-    .admission-stat .admission-stat-share {margin-top: 6px; color: var(--slate); line-height: 1.3; font-size: 12px; font-family: inherit; font-weight: 500}
-    @media (max-width: 700px) {
-        .admission-stats {grid-template-columns: repeat(2, minmax(0, 1fr))}
-        .admission-stat {padding: 10px 12px; border-block-end: 1px solid var(--border)}
-        .admission-stat:nth-child(odd) {border-inline-start: 0; padding-inline-start: 0}
-        .admission-stat:first-child {grid-column: 1/-1}
-        .admission-stat:nth-child(even) {border-inline-start: 0; padding-inline-start: 0}
-        .admission-stat:nth-child(odd):not(:first-child) {border-inline-start: 1px solid #cbd5e1; padding-inline-start: 12px}
-        .admission-stat:nth-last-child(-n+2) {border-block-end: 0}
-    }
 .admissions-success {margin:0 0 14px;padding:10px 14px;border:1px solid #a7f3d0;border-radius:8px;background:#ecfdf5;color:#065f46;font-weight:600}
 </style>
 @endpush
