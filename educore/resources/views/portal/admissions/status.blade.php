@@ -10,7 +10,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .container{max-width:600px;margin:0 auto;min-width:0}
 .topbar{background:white;border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;gap:12px;border:1px solid #E2E8F0;min-width:0}
 .topbar>div:last-child{min-width:0}
-.school-name{font-weight:700;color:#1E293B;font-size:15px;overflow-wrap:anywhere}
+.admission-status .topbar .school-name{font-weight:700;color:#fff;font-size:15px;overflow-wrap:anywhere}
 .card{background:white;border-radius:16px;padding:28px;border:1px solid #E2E8F0;box-shadow:0 1px 3px rgba(0,0,0,0.06);margin-bottom:14px;min-width:0}
 .status-banner{border-radius:12px;padding:20px;text-align:center;margin-bottom:20px;overflow-wrap:anywhere}
 .status-pending{background:#FFFBEB;border:1px solid #FDE68A}
@@ -62,7 +62,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         <div style="font-size:18px;flex-shrink:0">&#127981;</div>
         <div>
             <div class="school-name">{{ $tenant->name }}</div>
-            <div style="font-size:12px;color:#94A3B8">Application Status</div>
+            <div style="font-size:12px;color:#dce8f6">Application Status</div>
         </div>
     </div>
 
