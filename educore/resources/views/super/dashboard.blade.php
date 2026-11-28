@@ -98,23 +98,23 @@
 @endif
 
 {{-- Stats --}}
-<div class="stats-grid admin-metrics">
-    <div class="stat-card highlight admin-metric" style="--metric-accent:#c18a21;--metric-surface:#fff7e7">
+<div class="stats-grid">
+    <div class="stat-card highlight" style="--metric-accent:#c18a21;--metric-surface:#fff7e7">
         <div class="stat-val">₦{{ number_format($stats['revenue_total']) }}</div>
         <div class="stat-lbl">Total Revenue</div>
         <div class="stat-sub">₦{{ number_format($stats['revenue_this_month']) }} this month</div>
     </div>
-    <div class="stat-card admin-metric" style="--metric-accent:#178761;--metric-surface:#eef8f3">
+    <div class="stat-card" style="--metric-accent:#178761;--metric-surface:#eef8f3">
         <div class="stat-val good-val">{{ $stats['active'] }}</div>
         <div class="stat-lbl">Active Schools</div>
         <div class="stat-sub">{{ $stats['tenants'] }} total · {{ $stats['pending'] }} pending setup</div>
     </div>
-    <div class="stat-card admin-metric">
+    <div class="stat-card">
         <div class="stat-val">{{ number_format($stats['total_students']) }}</div>
         <div class="stat-lbl">Total Students</div>
         <div class="stat-sub">{{ number_format($stats['total_users']) }} staff accounts</div>
     </div>
-    <div class="stat-card admin-metric" style="--metric-accent:#be5151;--metric-surface:#fff3f3">
+    <div class="stat-card" style="--metric-accent:#be5151;--metric-surface:#fff3f3">
         <div class="stat-val bad-val">{{ $stats['expired'] }}</div>
         <div class="stat-lbl">Expired subscriptions</div>
         <div class="stat-sub">{{ $stats['suspended'] }} suspended · {{ $stats['expiring_soon'] }} expiring soon</div>
