@@ -34,16 +34,6 @@
     .admin-shell .page-content :is(a, button, input, select, textarea):focus-visible {
         outline: 2px solid #3265a0; outline-offset: 2px;
     }
-    body.admin-shell .page-content .admin-metrics .admin-metric {
-        border: 1px solid var(--console-line);
-        border-inline-start: 4px solid var(--metric-accent, #3d76ad) !important;
-        border-radius: 12px;
-        background: var(--metric-surface, #f5f8fd) !important;
-        box-shadow: 0 2px 9px rgb(15 39 72 / 5%);
-        min-width: 0;
-    }
-    body.admin-shell .admin-metric::after { display: none; }
-    .admin-shell .admin-metric :is(.metric-value, .stat-val) { font-variant-numeric: tabular-nums; }
     @media (max-width: 768px) {
         body.admin-shell .sidebar { width: min(236px, calc(100vw - 24px)); transition: transform 250ms ease; }
         body.admin-shell .sidebar:not(.open) { visibility: hidden; }
