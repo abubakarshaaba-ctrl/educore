@@ -257,13 +257,14 @@ table { width:100%; border-collapse:collapse; }
         }
     </style>
     @include('layouts.partials.typography')
+    @include('layouts.partials.admin-shell-styles')
 </head>
-<body class="super-console">
+<body class="super-console admin-shell">
 <a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
-<div class="super-overlay" id="superOverlay" onclick="closeSuperSidebar()"></div>
+<div class="super-overlay" id="superOverlay" data-sidebar-overlay></div>
 
-<aside class="sidebar" id="superSidebar" aria-label="Platform navigation" data-quick-nav-source>
+<aside class="sidebar" id="superSidebar" data-admin-sidebar aria-label="Platform navigation" data-quick-nav-source>
     <div class="sidebar-logo">
         <a class="logo-badge" href="{{ route('super.dashboard') }}">
             <div class="logo-icon" style="background:transparent"><img src="/brand/educore-icon.svg" alt="" style="width:36px;height:36px;border-radius:8px"></div>
@@ -272,9 +273,9 @@ table { width:100%; border-collapse:collapse; }
                 <small>Platform Control</small>
             </div>
         </a>
-        <button type="button" class="super-close" id="superClose" onclick="closeSuperSidebar()" aria-label="Close navigation">×</button>
+        <button type="button" class="admin-drawer-close" data-sidebar-close aria-label="Close navigation">×</button>
     </div>
-    <nav class="super-navigation" aria-label="Super administrator pages">
+    <nav class="super-navigation" data-sidebar-scroll aria-label="Super administrator pages">
 
     <div class="nav-section nav-operations">
         <div class="nav-label">Operations</div>
@@ -379,9 +380,9 @@ table { width:100%; border-collapse:collapse; }
     </div>
 </aside>
 
-<div class="main" id="superMain">
+<div class="main" id="superMain" data-sidebar-main>
     <header class="topbar">
-        <button class="super-hamburger" id="superMenuButton" onclick="toggleSuperSidebar()" aria-label="Open navigation" aria-controls="superSidebar" aria-expanded="false">
+        <button class="super-hamburger" id="superMenuButton" data-sidebar-toggle aria-label="Open navigation" aria-controls="superSidebar" aria-expanded="false">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
         </button>
         <div class="topbar-title">@yield('page-title', 'Platform Dashboard')</div>
@@ -407,81 +408,6 @@ table { width:100%; border-collapse:collapse; }
 
 @include('layouts.partials.quick-navigation')
 @stack('scripts')
-<script>
-const superSidebar = document.getElementById('superSidebar');
-const superOverlay = document.getElementById('superOverlay');
-const superMenu = document.getElementById('superMenuButton');
-const superMain = document.getElementById('superMain');
-const superMobile = matchMedia('(max-width: 768px)');
-const superNavigation = superSidebar.querySelector('.super-navigation');
-const superActiveLink = superNavigation.querySelector('.nav-item.active');
-const superClose = document.getElementById('superClose');
-
-function revealSuperActiveLink() {
-    if (!superActiveLink) return;
-    const link = superActiveLink.getBoundingClientRect();
-    const navigation = superNavigation.getBoundingClientRect();
-    if (link.top < navigation.top || link.bottom > navigation.bottom) {
-        superNavigation.scrollTop += link.top - navigation.top - 12;
-    }
-}
-
-function toggleSuperSidebar() {
-    if (superSidebar.classList.contains('open')) {
-        closeSuperSidebar();
-        return;
-    }
-    superSidebar.classList.add('open');
-    superOverlay.classList.add('open');
-    superMenu.setAttribute('aria-expanded', 'true');
-    superMain.inert = true;
-    document.body.style.overflow = 'hidden';
-    superSidebar.setAttribute('role', 'dialog');
-    superSidebar.setAttribute('aria-modal', 'true');
-    revealSuperActiveLink();
-    superClose.focus();
-}
-function closeSuperSidebar() {
-    if (!superSidebar.classList.contains('open')) return;
-    superSidebar.classList.remove('open');
-    superOverlay.classList.remove('open');
-    superMenu.setAttribute('aria-expanded', 'false');
-    superSidebar.removeAttribute('role');
-    superSidebar.removeAttribute('aria-modal');
-    superMain.inert = false;
-    document.body.style.overflow = '';
-    if (superMobile.matches) superMenu.focus();
-}
-superActiveLink?.setAttribute('aria-current', 'page');
-if (!superMobile.matches) revealSuperActiveLink();
-
-document.addEventListener('keydown', event => {
-    if (!superSidebar.classList.contains('open')) return;
-    if (event.key === 'Escape') {
-        closeSuperSidebar();
-        return;
-    }
-    if (event.key !== 'Tab') return;
-
-    const items = [...superSidebar.querySelectorAll('a[href], button:not([disabled])')];
-    const first = items[0];
-    const last = items.at(-1);
-    if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-    }
-});
-superMobile.addEventListener('change', closeSuperSidebar);
-document.querySelectorAll('.page-content table').forEach(function(table){
-    if(table.closest('.tbl,.table-wrap,.responsive-table'))return;
-    var wrapper=document.createElement('div');
-    wrapper.className='responsive-table';
-    table.parentNode.insertBefore(wrapper,table);
-    wrapper.appendChild(table);
-});
-</script>
+@include('layouts.partials.admin-shell-behaviour')
 </body>
 </html>
