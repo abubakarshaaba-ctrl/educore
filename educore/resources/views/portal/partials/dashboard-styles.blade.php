@@ -15,16 +15,14 @@
 .family-task:hover{background:#f2f6fb}
 .family-task:focus-visible,.family-child:focus-visible{outline:2px solid #315da8;outline-offset:2px}
 .family-icon{display:grid;place-items:center;flex:0 0 28px;height:28px;border-radius:4px;background:#edf2f8}
-.family-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--border);border-radius:6px;background:#fff;margin-bottom:16px}
-.family-metric{padding:12px;min-width:0;border-right:1px solid var(--border);overflow-wrap:anywhere}
-.family-metric:last-child{border-right:0}
+.family-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--stat-card-gap,12px);margin-bottom:16px}
 .family-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .family-panel-wide{grid-column:1/-1}
 @media(max-width:640px){
     .family-children>span{flex-basis:100%}
     .family-metrics,.family-task-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .family-metric:nth-child(2){border-right:0}
-    .family-metric:nth-child(-n+2){border-bottom:1px solid var(--border)}
+
+
     .family-panels{grid-template-columns:minmax(0,1fr)}
     .family-task{font-size:12px}
 }
