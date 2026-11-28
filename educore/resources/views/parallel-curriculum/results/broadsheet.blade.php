@@ -92,26 +92,22 @@
     </section>
 
     <section class="panel" id="parallel-broadsheet-print">
-        <div class="print-head">
-            <strong>{{ auth()->user()->tenant?->name }}</strong>
-            <span>{{ $selectedClass?->curriculum?->name }} · {{ $selectedClass?->name }}{{ $selectedArm ? ' '.$selectedArm->name : ' · All Arms' }} · {{ $mode==='cumulative' ? ($selectedSession?->name.' Cumulative') : (($selectedTerm?->name ?? '').' '.($selectedTerm?->session?->name ?? '')) }}</span>
-        </div>
+
 
         @if(!$selectedClass || $matrix->isEmpty())
             <div class="empty">No result data is available for the selected parallel class and period.</div>
         @else
             <div class="body">
-                <div class="context">
-                    <div>
-                        <h3>{{ $selectedClass->curriculum?->name }} · {{ $selectedClass->name }}{{ $selectedArm ? ' '.$selectedArm->name : '' }}</h3>
-                        <p>{{ $mode==='cumulative' ? ($selectedSession?->name.' · cumulative across '.$periodTerms->count().' term(s)') : (($selectedTerm?->session?->name ?? '').' · '.($selectedTerm?->name ?? '')) }}</p>
-                    </div>
-                    <div class="chips">
-                        <span class="chip">{{ $matrix->count() }} learners</span>
-                        <span class="chip">{{ $subjects->count() }} subjects</span>
-                        @if($mode==='cumulative')<span class="chip">{{ $periodTerms->count() }} terms</span>@endif
-                    </div>
-                </div>
+                @include('scores.partials.broadsheet-header', [
+        'school' => auth()->user()->tenant,
+        'logo' => auth()->user()->tenant?->logo_path ? asset('storage/'.preg_replace('#^storage/#', '', ltrim(auth()->user()->tenant->logo_path, '/'))) : null,
+        'reportTitle' => ($selectedClass?->curriculum?->name ?? 'Parallel Curriculum').' '.($mode === 'cumulative' ? 'Annual' : 'Termly').' Broadsheet',
+        'termLabel' => $mode === 'cumulative' ? null : $selectedTerm?->name,
+        'sessionLabel' => $mode === 'cumulative' ? $selectedSession?->name : $selectedTerm?->session?->name,
+        'classLabel' => trim(($selectedClass?->name ?? '').' '.($selectedArm?->name ?? '· All Arms')),
+        'teacherName' => $selectedArm?->classTeacher?->name,
+        'teacherFallback' => $selectedArm ? 'Unassigned' : 'Multiple class arms',
+    ])
 
                 <div class="sheet">
                     <table>
@@ -147,7 +143,7 @@
                                         <td>
                                             @if(($sd['score'] ?? null)!==null)
                                                 <span class="score">{{ number_format($sd['score'],1) }}</span>
-                                                @if(!empty($sd['grade']) && $sd['grade'] !== '—')<div style="font-size:8.5px;color:var(--slate-light)">{{ $sd['grade'] }}</div>@endif
+                                                @if($mode === 'cumulative' && !empty($sd['grade']) && $sd['grade'] !== '—')<div style="font-size:8.5px;color:var(--slate-light)">{{ $sd['grade'] }}</div>@endif
                                             @else
                                                 <span class="missing">—</span>
                                             @endif
