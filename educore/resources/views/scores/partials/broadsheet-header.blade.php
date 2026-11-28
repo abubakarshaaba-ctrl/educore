@@ -33,7 +33,8 @@
                     <div class="broadsheet-period">
                         @if($termLabel){{ $termLabel }}@endif
                         @if($termLabel && $sessionLabel) | @endif
-                        @if($sessionLabel){{ $sessionLabel }} Academic Session@endif
+                        @if($sessionLabel){{ $sessionLabel }} Academic Session
+                        @endif
                     </div>
                 @endif
             </td>
