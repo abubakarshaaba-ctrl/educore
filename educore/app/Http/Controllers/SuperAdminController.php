@@ -923,19 +923,11 @@ class SuperAdminController extends Controller
         return app(BillingWorkspaceController::class)->confirm($request, $attempt->id);
     }
 
-    public function invoicePdf($invoiceId)
+    public function invoicePdf(Request $request, int $invoiceId)
     {
         $this->guard();
-        $invoice = DB::table('platform_invoices')
-            ->join('tenants','tenants.id','=','platform_invoices.tenant_id')
-            ->select('platform_invoices.*','tenants.name as school_name','tenants.address as school_address','tenants.email as school_email')
-            ->where('platform_invoices.id',$invoiceId)->first();
 
-        if (!$invoice) abort(404);
-
-        $superSettings = DB::table('platform_settings')->pluck('value','key');
-
-        return view('super.invoice-pdf', compact('invoice','superSettings'));
+        return app(BillingWorkspaceController::class)->downloadInvoice($request, $invoiceId);
     }
     // ── Tenant Self-Service Subscription Payment ─────────────────────
     // School admin sees their invoice and pays online via Paystack
