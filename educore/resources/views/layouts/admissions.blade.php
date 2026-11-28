@@ -22,6 +22,21 @@ html body .admissions-workspace table thead th { color:#183652; background:#e8ee
 @media(max-width:600px) {
     .admissions-workspace .admissions-nav a { flex:1 1 40%; }
 }
+
+.admissions-workspace { font-family:var(--ec-font-ui); font-size:var(--ec-type-body); }
+.admissions-workspace :is(.admission-stats,.portal-metrics) {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));
+    gap:14px; margin:14px 0 24px;
+}
+html body .admissions-workspace :is(.admission-stat,.portal-metrics > div) {
+    min-width:0; padding:14px 16px; border:1px solid #dce5f0; border-block-start:3px solid #284c80;
+    border-radius:11px; background:linear-gradient(155deg,#fff 55%,#edf3fc);
+}
+.admissions-workspace :is(.admission-stats,.portal-metrics) dt { font-size:var(--ec-type-label); font-weight:var(--ec-weight-semibold); color:#2e4969; }
+.admissions-workspace :is(.admission-stats,.portal-metrics) dd { margin:5px 0 0; font:var(--ec-weight-display) clamp(1.25rem,2.5vw,1.75rem)/1.1 var(--ec-font-ui); font-variant-numeric:tabular-nums; color:#102b4e; }
+.admissions-workspace .portal-box { margin-top:14px; gap:16px; }
+.admissions-workspace .portal-actions { flex-shrink:0; }
+.admissions-workspace .portal-copy .url { font-family:var(--ec-font-ui); }
 </style>
 @endpush
 
