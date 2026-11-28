@@ -5,7 +5,7 @@
 <title>Annual class broadsheet</title>
 @include('pdf.partials.corporate-document-styles')
 <style>
-@page { size:A4 landscape; margin:22pt 25pt; }
+
 body { font-size:8pt; max-width:none; padding:0; }
 h1 { font-size:17pt; }
 .masthead { margin-bottom:8pt; }
@@ -23,6 +23,7 @@ h1 { font-size:17pt; }
 .break { page-break-before:always; }
 .serial-col { width:4%; text-align:center; white-space:nowrap; }
 </style>
+@include('scores.partials.broadsheet-print-margins')
 </head>
 <body>
 @php
