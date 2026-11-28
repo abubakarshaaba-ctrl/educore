@@ -21,6 +21,7 @@ h1 { font-size:17pt; }
 .matrix td.summary { background:#e8eef7; font-weight:bold; }
 .key { margin-top:7pt; font-size:7pt; }
 .break { page-break-before:always; }
+.serial-col { width:4%; text-align:center; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -48,7 +49,7 @@ h1 { font-size:17pt; }
 
         <table class="matrix">
             <colgroup>
-                <col style="width:24%">
+                <col style="width:4%"><col style="width:20%">
                 @foreach($group as $subject)<col style="width:{{ 55 / max(1, $group->count()) }}%">@endforeach
                 <col style="width:7%">
                 <col style="width:7%">
@@ -56,7 +57,8 @@ h1 { font-size:17pt; }
             </colgroup>
             <thead>
                 <tr>
-                    <th scope="col" class="learner" style="width:24%">Learner</th>
+                    <th scope="col" class="serial-col">S/N</th>
+<th scope="col" class="learner" style="width:20%">Learner</th>
                     @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 55 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] ?: $subject->name }}</th>@endforeach
                     <th scope="col" style="width:7%">Total</th>
                     <th scope="col" style="width:7%">Average</th>
@@ -66,7 +68,8 @@ h1 { font-size:17pt; }
             <tbody>
                 @foreach($matrix as $row)
                     <tr>
-                        <td class="learner"><strong>{{ $row['student']->full_name }}</strong><br><small>{{ $row['student']->admission_number }}</small></td>
+                        <td class="serial-col">{{ $loop->iteration }}</td>
+<td class="learner"><strong>{{ $row['student']->full_name }}</strong><br><small>{{ $row['student']->admission_number }}</small></td>
                         @foreach($group as $subject)
                             @php($result = $row['subjects'][(int) $subject->id] ?? [])
                             <td>
