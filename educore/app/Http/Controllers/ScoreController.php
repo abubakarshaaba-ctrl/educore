@@ -744,6 +744,7 @@ class ScoreController extends Controller
         $allScores = ($studentIds->isNotEmpty() && $termIds->isNotEmpty())
             ? Score::whereIn('student_id', $studentIds)
                 ->whereIn('term_id', $termIds)
+                ->whereNotNull('score')
                 ->get()
             : collect();
 
@@ -765,6 +766,7 @@ class ScoreController extends Controller
         foreach ($students as $student) {
             $subjectRows = [];
             $rowTotal = 0.0;
+            $subjectCount = 0;
             $termAverages = [];
 
             foreach ($terms as $term) {
@@ -829,18 +831,17 @@ class ScoreController extends Controller
 
                 if ($cumulativeAverage !== null) {
                     $rowTotal += $cumulativeAverage;
+                    $subjectCount++;
                 }
             }
-
-            $availableTerms = collect($termAverages)->filter(fn ($score) => $score !== null);
 
             $matrix->push([
                 'student' => $student,
                 'subjects' => $subjectRows,
                 'term_averages' => $termAverages,
                 'total' => round($rowTotal, 1),
-                'average' => $availableTerms->isNotEmpty()
-                    ? round((float) $availableTerms->avg(), 1)
+                'average' => $subjectCount > 0
+                    ? round($rowTotal / $subjectCount, 1)
                     : null,
                 'position' => null,
             ]);
