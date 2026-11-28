@@ -51,6 +51,7 @@ class AgentPortalController extends Controller
             return back()->withErrors(['email' => 'Your agent account has been deactivated.']);
         }
 
+        $request->session()->regenerate();
         Session::put('agent_id', $agent->id);
         $agent->update(['last_login_at' => now()]);
         return redirect()->route('agent.portal.dashboard');
@@ -59,6 +60,7 @@ class AgentPortalController extends Controller
     public function logout(Request $request)
     {
         Session::forget('agent_id');
+        $request->session()->regenerate(true);
         return redirect()->route('agent.portal.login');
     }
 
@@ -104,7 +106,7 @@ class AgentPortalController extends Controller
             ->with('tenant')->latest()->limit(10)->get();
         $stats = [
             'total_schools'   => AgentReferral::where('agent_id', $agent->id)->count(),
-            'approved'        => AgentReferral::where('agent_id', $agent->id)->where('status','approved')->count(),
+            'approved'        => AgentReferral::where('agent_id', $agent->id)->whereIn('status', ['approved', 'paid'])->count(),
             'total_earned'    => $agent->total_earned ?? 0,
             'unpaid'          => $agent->unpaidBalance(),
         ];
@@ -120,7 +122,7 @@ class AgentPortalController extends Controller
     {
         $agent     = $this->agent();
         $referrals = AgentReferral::where('agent_id', $agent->id)
-            ->with('tenant')->latest()->paginate(20);
+            ->with('tenant')->latest()->paginate(20)->withQueryString();
         return view('agent.schools', compact('agent','referrals'));
     }
 
@@ -128,9 +130,9 @@ class AgentPortalController extends Controller
     public function earnings()
     {
         $agent    = $this->agent();
-        $referrals= AgentReferral::where('agent_id', $agent->id)->where('status','approved')
-            ->with('tenant')->latest()->paginate(20);
-        $payouts  = \App\Models\AgentPayout::where('agent_id', $agent->id)->latest()->get();
+        $referrals= AgentReferral::where('agent_id', $agent->id)->whereIn('status', ['approved', 'paid'])
+            ->with('tenant')->latest()->paginate(20)->withQueryString();
+        $payouts  = \App\Models\AgentPayout::where('agent_id', $agent->id)->latest()->paginate(20, ['*'], 'payouts_page')->withQueryString();
         return view('agent.earnings', compact('agent','referrals','payouts'));
     }
 
