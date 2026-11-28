@@ -54,7 +54,7 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
     thead th.left,tbody td.student-cell{min-width:116px;max-width:116px;white-space:normal;overflow-wrap:anywhere}
 }
 @media print{
-    @page{size:A4 landscape;margin:12mm}
+    @page{size:A4 landscape;margin:14mm}
     .page-tabs,.filter-card,.btn-primary,.btn-ghost,.context-bar .btn,.sheet-scroll-hint{display:none!important}
     .sheet-outer{border:none;box-shadow:none;overflow:visible}
     body{font-size:9pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
