@@ -24,7 +24,7 @@ body{font-family:system-ui,sans-serif;background:#F8FAFC;display:flex;align-item
     <h1>Application fee</h1>
     <div style="font-size:13px;color:#64748B;margin-bottom:4px;overflow-wrap:anywhere">{{ $admission->first_name }} {{ $admission->last_name }}</div>
     <div class="ref">Ref: {{ $admission->application_number }}</div>
-    <div class="amount">NGN {{ number_format($amount) }}</div>
+    <div class="amount">NGN {{ number_format($amount, 2) }}</div>
     <div class="desc">Pay your application fee to complete your submission</div>
     <button class="btn payment-btn" onclick="payWithFlutterwave()">Continue to Flutterwave</button>
     <div class="secure">Secured by Flutterwave</div>

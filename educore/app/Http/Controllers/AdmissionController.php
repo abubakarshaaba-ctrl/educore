@@ -92,6 +92,9 @@ class AdmissionController extends Controller
         ]);
 
         $statusChanged = $admission->status !== $data['status'];
+        if ($statusChanged && $admission->payment_status === 'pending' && in_array($data['status'], ['shortlisted', 'admitted'], true)) {
+            return back()->withErrors(['payment' => 'Verify the application fee before shortlisting or admitting this applicant.']);
+        }
 
         if ($statusChanged && $data['status'] === 'admitted' && !$admission->enrolled_as_student_id) {
             if ($error = \App\Services\PlanLimitService::checkStudentLimit(auth()->user()->tenant)) {
@@ -288,6 +291,10 @@ class AdmissionController extends Controller
     // ── Send Offer Letter ─────────────────────────────────────────────
     public function sendOffer(Admission $admission)
     {
+        if ($admission->payment_status === 'pending') {
+            return back()->withErrors(['payment' => 'Verify the application fee before sending an offer.']);
+        }
+
         if ($admission->status !== 'admitted') {
             return back()->withErrors(['error' => 'Applicant must be admitted before sending offer letter.']);
         }
@@ -423,7 +430,11 @@ class AdmissionController extends Controller
             'ids.*'  => ['exists:admissions,id'],
             'status' => ['required', 'in:shortlisted,rejected,pending'],
         ]);
-        Admission::whereIn('id', $data['ids'])->update([
+        $selected = Admission::whereIn('id', $data['ids']);
+        if ($data['status'] === 'shortlisted' && (clone $selected)->where('payment_status', 'pending')->exists()) {
+            return back()->withErrors(['payment' => 'Verify the application fee for all selected applicants before shortlisting.']);
+        }
+        $selected->update([
             'status'        => $data['status'],
             'reviewed_by'   => auth()->id(),
             'decision_date' => today(),

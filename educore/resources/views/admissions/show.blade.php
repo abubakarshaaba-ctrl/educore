@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admissions')
 @section('title','Application Details')
 @section('page-title','Admissions')
 @push('styles')
@@ -22,7 +22,7 @@
 @media(max-width:550px) {.review-header {align-items:stretch;flex-direction:column;padding:14px}}
 </style>
 @endpush
-@section('content')
+@section('admissions-content')
 <div class="admission-review">
 @if(session('success'))<div class="alert-s" role="status">{{ session('success') }}</div>@endif
 <a href="{{ route('admissions.index') }}" class="back">← Back to Admissions</a>

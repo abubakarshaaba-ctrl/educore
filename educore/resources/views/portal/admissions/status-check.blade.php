@@ -31,6 +31,7 @@ input:focus{border-color:var(--gold);background:white;box-shadow:0 0 0 3px rgba(
 @media(max-width:360px){body{padding:6px}.card{padding:20px 12px}.aside{padding:14px 12px}}
 </style>
     <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
+@include('portal.admissions.portal-theme')
 </head>
 <body class="admission-page admission-flow admission-status-check">
 @php $logoPath = $tenant->logo_path ? asset('storage/'.ltrim($tenant->logo_path,'/')) : asset('brand/educore-icon.svg'); @endphp

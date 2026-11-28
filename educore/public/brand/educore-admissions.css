@@ -86,3 +86,40 @@
   .application-sidebar nav a{font-size:13px}
   .application-fields .card-body,.application-fields .card-header{padding:13px}
 }
+
+/* Public admissions uses EduCore's shared type and school-facing palette. */
+.admission-home {
+    --admission-ink:#102b4e;
+    --admission-muted:#455c77;
+    --admission-line:#d7e1ee;
+    --admission-paper:#f4f7fb;
+}
+.admission-home .admission-masthead,.admission-home .admission-footer,.admission-home .admission-card { background:#fff; }
+.admission-home .admission-hero { padding-block:clamp(26px,4vw,52px) 24px; }
+html body.admission-home .hero-message h1 {
+    color:var(--admission-ink); font-family:var(--ec-font-ui); font-size:clamp(29px,4.3vw,56px) !important;
+    font-weight:650; line-height:1.1; letter-spacing:-.04em;
+}
+.admission-home .hero-description { color:var(--admission-muted); font-size:clamp(14px,2vw,16px); line-height:1.6; }
+.admission-home .admission-overline { color:var(--admission-muted); }
+.admission-home .admission-button.primary { background:#d79a21; border-color:#d79a21; color:#102b4e; }
+.admission-home .admission-button.primary:hover { background:#efb64c; }
+.admission-home .admission-button.secondary,.admission-home .admission-bar nav a:last-child { border-color:#adbed2; color:#102b4e; }
+.admission-home .admission-button.secondary:hover { background:#e8eef7; }
+.admission-home .admission-facts { gap:12px; border:0; }
+.admission-home .admission-facts div { background:#fff; border:1px solid var(--admission-line); border-radius:10px; padding:13px 15px; }
+.admission-home .admission-facts dd { color:var(--admission-ink); font-weight:600; }
+.admission-home .admission-levels li { background:#e8eef7; color:var(--admission-ink); }
+.admission-home .admission-checklist li::marker { color:#976612; }
+
+.admission-apply .application-heading { background:#fff; border:1px solid var(--admission-line); border-radius:13px; padding:clamp(15px,3vw,25px); }
+.admission-apply .application-heading h1 { font-weight:650; }
+.admission-apply .application-layout { gap:24px; }
+.admission-apply .application-sidebar nav { background:#fff; border-radius:12px; }
+.admission-apply .application-fields :is(.row,.row3) { gap:16px; margin-bottom:16px; }
+.admission-apply .application-fields :is(.row,.row3) > .fg { margin-bottom:0; }
+.admission-apply .submit-bar { gap:14px; }
+@media(max-width:700px) {
+    .admission-apply .application-layout { gap:14px; }
+    .admission-home .admission-facts { gap:8px; }
+}

@@ -24,7 +24,7 @@ body{font-family:system-ui,sans-serif;background:#F8FAFC;display:flex;align-item
     <h1>Application fee</h1>
     <div style="font-size:13px;color:#64748B;margin-bottom:4px;overflow-wrap:anywhere">{{ $admission->first_name }} {{ $admission->last_name }}</div>
     <div class="ref">Ref: {{ $admission->application_number }}</div>
-    <div class="amount">₦{{ number_format($amount) }}</div>
+    <div class="amount">₦{{ number_format($amount, 2) }}</div>
     <div class="desc">Pay your application fee to complete your submission</div>
     <button class="btn payment-btn" onclick="payWithPaystack()">Continue to Paystack</button>
     <div class="secure">🔒 Secured by Paystack · SSL Encrypted</div>
@@ -36,7 +36,7 @@ function payWithPaystack() {
     var handler = PaystackPop.setup({
         key: '{{ $config->public_key }}',
         email: '{{ $email }}',
-        amount: {{ $amount * 100 }},
+        amount: {{ (int) round($amount * 100) }},
         currency: 'NGN',
         ref: '{{ $reference }}',
         metadata: { application_number: '{{ $admission->application_number }}', type: 'application_fee' },

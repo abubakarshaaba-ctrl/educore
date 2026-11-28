@@ -272,7 +272,7 @@
     @if($u->canAccessModule('admissions'))
     <div class="nav-section">
         <div class="nav-section-label">Admissions</div>
-        <a href="{{ route('admissions.index') }}" class="nav-item {{ request()->routeIs('admissions.index') || request()->routeIs('admissions.show') || request()->routeIs('admissions.create') ? 'active' : '' }}" data-tip="Applications">
+        <a href="{{ route('admissions.index') }}" class="nav-item {{ request()->routeIs('admissions.index', 'admissions.show', 'admissions.create', 'admissions.documents') ? 'active' : '' }}" data-tip="Applications">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
             <span class="nav-label">Applications</span>
         </a>

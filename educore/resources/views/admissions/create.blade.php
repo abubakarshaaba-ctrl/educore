@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admissions')
 @section('title','New Application')
 @section('page-title','Admissions')
 @push('styles')
@@ -34,7 +34,7 @@
 }
 </style>
 @endpush
-@section('content')
+@section('admissions-content')
 <a href="{{ route('admissions.index') }}" class="back">← Back to Admissions</a>
 <div class="application-form">
     <h1>New application</h1>
