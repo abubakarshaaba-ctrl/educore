@@ -4,56 +4,52 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Application Status — {{ $tenant->name }}</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F1F5F9;min-height:100vh;padding:24px 16px;color:#1E293B}
-.container{max-width:600px;margin:0 auto;min-width:0}
-.topbar{background:white;border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;gap:12px;border:1px solid #E2E8F0;min-width:0}
-.topbar>div:last-child{min-width:0}
-.admission-status .topbar .school-name{font-weight:700;color:#fff;font-size:15px;overflow-wrap:anywhere}
-.card{background:white;border-radius:16px;padding:28px;border:1px solid #E2E8F0;box-shadow:0 1px 3px rgba(0,0,0,0.06);margin-bottom:14px;min-width:0}
-.status-banner{border-radius:12px;padding:20px;text-align:center;margin-bottom:20px;overflow-wrap:anywhere}
-.status-pending{background:#FFFBEB;border:1px solid #FDE68A}
-.status-shortlisted{background:#EFF6FF;border:1px solid #BFDBFE}
-.status-admitted{background:#ECFDF5;border:1px solid #A7F3D0}
-.status-rejected{background:#FEF2F2;border:1px solid #FECACA}
-.status-withdrawn{background:#F1F5F9;border:1px solid #E2E8F0}
-.status-icon{font-size:40px;margin-bottom:10px}
-.status-label{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px}
-.status-pending .status-label{color:#92400E}
-.status-shortlisted .status-label{color:#1E40AF}
-.status-admitted .status-label{color:#065F46}
-.status-rejected .status-label{color:#991B1B}
-.status-msg{font-size:15px;font-weight:700;color:#1E293B;overflow-wrap:anywhere}
-.info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.info-item{min-width:0}
-.info-item .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;margin-bottom:3px}
-.info-item .v{font-size:14px;font-weight:600;color:#1E293B;overflow-wrap:anywhere;word-break:break-word}
-.doc-list{list-style:none}
-.doc-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #F1F5F9;font-size:13px;color:#475569;min-width:0;overflow-wrap:anywhere}
-.doc-item:last-child{border-bottom:none}
-.doc-icon{font-size:18px;flex-shrink:0}
-.btn{display:block;text-align:center;padding:12px 20px;font-size:14px;font-weight:700;background:#2563EB;color:white;border-radius:10px;text-decoration:none;margin-bottom:8px;transition:all 200ms}
-.btn-outline{background:white;color:#2563EB;border:2px solid #2563EB}
-.app-num{font-family:monospace;font-size:13px;color:#64748B;background:#F8FAFC;padding:6px 12px;border-radius:6px;display:inline-block;margin-top:4px;max-width:100%;overflow-wrap:anywhere;word-break:break-all}
-@media(max-width:560px){
-    body{padding:14px 10px}
-    .card{padding:20px 16px;border-radius:14px}
-    .topbar{padding:12px 14px}
-    .info-grid{grid-template-columns:1fr}
-    .status-banner{padding:16px 14px}
-    .status-msg{font-size:14px}
-    .doc-item{align-items:flex-start;flex-wrap:wrap}
-    .doc-item>span:last-child{margin-left:28px!important;width:100%}
-    .btn{min-height:44px}
-}
-@media(max-width:380px){
-    .card{padding:16px 12px}
-    .status-icon{font-size:34px}
-}
-</style>
+
     <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
 @include('portal.admissions.portal-theme')
+<style>
+body.admission-status{margin:0;background:#eef3f8;color:#122742;padding:32px 20px;min-height:100vh}
+.admission-status .container{width:100%;max-width:1060px;margin:auto}
+.admission-status .topbar{display:flex;align-items:center;gap:14px;padding:18px 24px;background:#102744;border-radius:16px;margin-bottom:28px;color:white}
+.admission-status .school-name{font-size:1rem;font-weight:700;color:white;overflow-wrap:anywhere}
+.admission-status .page-intro{margin-bottom:22px}
+.admission-status .page-intro h1{margin:0 0 6px;font-size:clamp(1.75rem,4vw,2.5rem);line-height:1.15}
+.admission-status .page-intro p{margin:0;color:#50617a}
+.admission-status .status-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+.admission-status .card{background:white;border:1px solid #d8e2ee;border-radius:16px;min-width:0;padding:24px;margin:0 0 18px;box-shadow:0 6px 18px #10274408}
+.admission-status h2{font-size:1.12rem;margin:0 0 10px}
+.admission-status .fee-amount{display:block;font-size:1.8rem;line-height:1.25;margin-top:6px;font-weight:750;overflow-wrap:anywhere}
+.admission-status .status-banner{display:grid;gap:6px;background:#f2f6fc;border:1px solid #d8e2ee;border-radius:12px;padding:15px;margin-bottom:18px}
+.admission-status .status-pending{background:#fffaea;border-color:#eed79d}
+.admission-status .status-admitted{background:#edf9f2;border-color:#b6dec6}
+.admission-status .status-rejected{background:#fff2f3;border-color:#efc9cd}
+.admission-status .status-label{font-weight:750}
+.admission-status .status-msg{color:#40536c}
+.admission-status .info-grid,.admission-status .bank-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0}
+.admission-status .info-item{min-width:0;padding:10px 0;border-bottom:1px solid #edf1f6}
+.admission-status .k,.admission-status .bank-info dt{font-size:.83rem;color:#50617a;margin:0 0 4px}
+.admission-status .v,.admission-status .bank-info dd{margin:0;overflow-wrap:anywhere;font-weight:650}
+.admission-status .app-num{font-family:inherit}
+.admission-status .payment-options{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0}
+.admission-status .payment-options form{margin:0}
+.admission-status .btn,.admission-status .transfer-panel summary{min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #102744;border-radius:8px;padding:10px 14px;background:#102744;color:white;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.admission-status .btn-outline,.admission-status .transfer-panel summary{color:#102744;background:white;border-color:#a9b9cd}
+.admission-status .transfer-panel{width:100%}
+.admission-status .transfer-panel summary{display:flex;justify-content:space-between;list-style:none}
+.admission-status .transfer-panel summary::-webkit-details-marker{display:none}
+.admission-status .transfer-panel summary::after{content:"+";font-size:1.2rem}
+.admission-status .transfer-panel[open] summary::after{content:"−"}
+.admission-status .transfer-content{display:grid;gap:14px;margin-top:10px;padding:15px;border:1px solid #d8e2ee;border-radius:11px;background:#f7faff}
+.admission-status .transfer-content p{margin:0;color:#40536c}
+.admission-status .transfer-form{display:grid;gap:8px}
+.admission-status .transfer-form label{font-weight:700}
+.admission-status .transfer-form input:not([type=hidden]){width:100%;min-height:44px;padding:9px 11px;border:1px solid #9eafc4;border-radius:8px;background:white;color:#102744;font:inherit}
+.admission-status :focus-visible{outline:3px solid #bd820b;outline-offset:3px}
+.admission-status .doc-list{margin:0;padding:0;list-style:none}
+.admission-status .doc-item{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #edf1f6}
+@media(max-width:760px){body.admission-status{padding:16px 12px}.admission-status .status-layout{grid-template-columns:1fr;gap:0}.admission-status .fee-column{grid-row:1}.admission-status .card{padding:17px}.admission-status .topbar{padding:13px 16px;margin-bottom:20px}}
+@media(max-width:370px){.admission-status .info-grid,.admission-status .bank-info{grid-template-columns:1fr}}
+</style>
 </head>
 <body class="admission-page admission-flow admission-status">
 <div class="container">
@@ -66,13 +62,17 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         </div>
     </div>
 
+<header class="page-intro"><h1>Application status</h1><p>Track your admission and manage your application fee.</p></header>
+<main class="status-layout">
+<div class="fee-column">
 @if(in_array($admission->payment_status, ['pending', 'paid', 'waived'], true))
 <div class="card" aria-label="Application fee">
     <h2>Application fee</h2>
     <p>{{ $admission->payment_status === 'pending' ? 'Awaiting payment' : ucfirst($admission->payment_status) }}
-        @if($admission->application_fee_due !== null) · ₦{{ number_format($admission->application_fee_due, 2) }} @endif</p>
+        @if($admission->application_fee_due !== null) <strong class="fee-amount">₦{{ number_format($admission->application_fee_due, 2) }}</strong> @endif</p>
+    <div class="payment-options">
     @if(($admission->payment_status === 'pending' && !$admission->transfer_reference && !in_array($admission->status, ['withdrawn', 'rejected'], true)) || ($admission->payment_status === 'paid' && $admission->application_fee_paid_at))
-        <form method="POST" action="{{ url('/apply/status') }}" style="margin-top:12px">
+        <form method="POST" action="{{ url('/apply/status') }}">
             @csrf
             <input type="hidden" name="application_number" value="{{ $admission->application_number }}">
             <input type="hidden" name="guardian_phone" value="{{ $phone }}">
@@ -82,12 +82,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     @if($admission->payment_status === 'pending' && $admission->transfer_reference)
         <p role="status">Transfer reference submitted. The school will verify it before marking the fee paid.</p>
     @elseif($admission->payment_status === 'pending' && $bank && $admission->application_fee_due > 0 && !$admission->payment_reference && !in_array($admission->status, ['withdrawn', 'rejected'], true))
-        <details style="margin-top:14px">
+        <details class="transfer-panel">
             <summary>Pay by bank transfer</summary>
-            <p>{{ $bank->bank_name }} · {{ $bank->account_name }}</p>
-            <p><strong>Account number</strong> {{ $bank->account_number }}</p>
+            <div class="transfer-content"><dl class="bank-info"><div><dt>Bank</dt><dd>{{ $bank->bank_name }}</dd></div><div><dt>Account number</dt><dd>{{ $bank->account_number }}</dd></div><div><dt>Account holder</dt><dd>{{ $bank->account_name }}</dd></div></dl>
+
             <p>Transfer exactly ₦{{ number_format($admission->application_fee_due, 2) }} and submit the bank reference below.</p>
-            <form method="POST" action="{{ url('/apply/status') }}" style="display:grid;gap:8px;margin-top:10px">
+            <form method="POST" action="{{ url('/apply/status') }}" class="transfer-form">
                 @csrf
                 <input type="hidden" name="application_number" value="{{ $admission->application_number }}">
                 <input type="hidden" name="guardian_phone" value="{{ $phone }}">
@@ -96,16 +96,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
                 <input id="transfer-reference" name="transfer_reference" minlength="5" maxlength="100" required>
                 <button class="btn" type="submit" name="action" value="transfer">Submit transfer reference</button>
             </form>
+            </div>
         </details>
     @endif
-</div>
+</div></div>
 @endif
+</div>
+<div class="application-column">
 
 
     @php
-        $statusIcons = ['pending'=>'⏳','shortlisted'=>'⭐','admitted'=>'🎉','rejected'=>'❌','withdrawn'=>'↩️'];
         $statusMessages = [
-            'pending' => $admission->payment_status === 'pending' ? 'Your application was saved. Complete payment before review.' : 'Your application is awaiting review.',
+            'pending' => $admission->payment_status === 'pending' ? 'Your application is saved. The school will review it once your fee is verified.' : 'Your application is awaiting review.',
             'shortlisted' => 'Congratulations! Your application has been shortlisted. We will contact you for the next step.',
             'admitted'    => 'Congratulations! Your ward has been offered admission to our school. Please contact us to complete enrollment.',
             'rejected'    => 'We regret to inform you that your application was not successful this time. Please contact the school for more information.',
@@ -114,8 +116,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     @endphp
 
     <div class="card">
+        <h2>Application details</h2>
         <div class="status-banner status-{{ $admission->status }}">
-            <div class="status-icon">{{ $statusIcons[$admission->status] ?? '📋' }}</div>
             <div class="status-label">{{ ucfirst($admission->status) }}</div>
             <div class="status-msg">{{ $statusMessages[$admission->status] ?? '' }}</div>
         </div>
@@ -149,6 +151,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     </div>
     @endif
 
+</div></main>
     <a href="{{ url('/apply') }}" class="btn btn-outline">Back to Portal</a>
     @if($tenant->phone)<p style="text-align:center;font-size:13px;color:#94A3B8;margin-top:12px;overflow-wrap:anywhere">Questions? Call: <strong>{{ $tenant->phone }}</strong></p>@endif
 </div>
