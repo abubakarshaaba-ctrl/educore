@@ -82,7 +82,7 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 .application-workspace .submit-bar { border:1px solid #d7e1ee; border-radius:12px; }
 .application-workspace .error ul { padding-inline-start:20px; margin-top:6px; }
 </style>
-    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
+    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}?v=3">
 @include('portal.admissions.portal-theme')
 </head>
 <body class="admission-page admission-flow admission-apply">
