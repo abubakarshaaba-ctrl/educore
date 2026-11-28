@@ -416,7 +416,7 @@ class ScoreController extends Controller
             }
         }
 
-        $filename = 'Cumulative_Broadsheet_'.
+        $filename = 'Annual_Broadsheet_'.
             preg_replace(
                 '/[^A-Za-z0-9_-]+/',
                 '_',
@@ -556,6 +556,7 @@ class ScoreController extends Controller
                 ];
             }
 
+            $availableTerms = collect($termAverages)->filter(fn ($score) => $score !== null);
             $availableAverages = collect($subjectRows)
                 ->pluck('average')
                 ->filter(fn ($score) => $score !== null)
@@ -566,8 +567,8 @@ class ScoreController extends Controller
                 'subjects' => $subjectRows,
                 'term_averages' => $termAverages,
                 'total' => round((float) $availableAverages->sum(), 1),
-                'average' => $availableAverages->isNotEmpty()
-                    ? round((float) $availableAverages->avg(), 1)
+                'average' => $availableTerms->isNotEmpty()
+                    ? round((float) $availableTerms->avg(), 1)
                     : null,
                 'position' => null,
             ];
