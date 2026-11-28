@@ -16,12 +16,8 @@ h1 { font-size:17pt; }
 .matrix th { color:#fff; background:#102b4e; font-size:7pt; }
 .matrix .subject-heading { background:#294b74; }
 .matrix .learner { text-align:left; padding-left:6pt; }
-.matrix .learner small,.matrix .grade { color:#485e76; font-size:7pt; }
-.matrix .grade { display:block; }
+.matrix .learner small { color:#485e76; font-size:7pt; }
 .matrix tr:nth-child(even) td { background:#f3f6fa; }
-.matrix td.summary { background:#e8eef7; font-weight:bold; }
-.matrix td.rank { background:#fff3d8; font-weight:bold; }
-.matrix tr.statistics td { background:#e8eef7; font-size:7pt; }
 .key { margin-top:7pt; font-size:7pt; }
 .break { page-break-before:always; }
 </style>
@@ -31,7 +27,6 @@ h1 { font-size:17pt; }
     $subjectGroups = $subjects->values()->chunk(12);
     if ($subjectGroups->isEmpty()) $subjectGroups = collect([collect()]);
     $subjectCodes = $subjects->values()->mapWithKeys(fn ($subject, $index) => [$subject->id => 'S'.($index + 1)]);
-    $termWidth = 23 / max(1, $terms->count());
 @endphp
 @foreach($subjectGroups as $group)
     <section @unless($loop->first) class="break" @endunless>
@@ -48,65 +43,35 @@ h1 { font-size:17pt; }
             </tr>
         </table>
         <p class="context">
-            <strong>Annual average</strong> is the mean of recorded term averages. A dash indicates no recorded result.
-            @if($terms->isNotEmpty())
-                <br><strong>Terms</strong>
-                @foreach($terms as $term)
-                    T{{ $loop->iteration }} {{ $term->name }}@unless($loop->last) · @endunless
-                @endforeach
-            @endif
+            Each subject shows the mean of its recorded term totals. A dash means no score was recorded.
         </p>
 
         <table class="matrix">
             <colgroup>
-                <col style="width:19%">
-                @foreach($terms as $term)<col style="width:{{ $termWidth }}%">@endforeach
-                @foreach($group as $subject)<col style="width:{{ ($terms->isEmpty() ? 62 : 39) / max(1, $group->count()) }}%">@endforeach
-                <col style="width:7%"><col style="width:7%"><col style="width:5%">
+                <col style="width:24%">
+                @foreach($group as $subject)<col style="width:{{ 76 / max(1, $group->count()) }}%">@endforeach
             </colgroup>
             <thead>
                 <tr>
-                    <th scope="col" class="learner" style="width:19%">Learner</th>
-                    @foreach($terms as $term)<th scope="col" style="width:{{ $termWidth }}%">T{{ $loop->iteration }} avg.</th>@endforeach
-                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ ($terms->isEmpty() ? 62 : 39) / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] }}</th>@endforeach
-                    <th scope="col" style="width:7%">Subject total</th>
-                    <th scope="col" style="width:7%">Annual avg.</th>
-                    <th scope="col" style="width:5%">Pos.</th>
+                    <th scope="col" class="learner" style="width:24%">Learner</th>
+                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 76 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] }}</th>@endforeach
                 </tr>
             </thead>
             <tbody>
                 @foreach($matrix as $row)
                     <tr>
                         <td class="learner"><strong>{{ $row['student']->full_name }}</strong><br><small>{{ $row['student']->admission_number }}</small></td>
-                        @foreach($terms as $term)
-                            @php($average = $row['term_averages'][(int) $term->id] ?? null)
-                            <td>{{ $average === null ? '–' : number_format($average, 1) }}</td>
-                        @endforeach
                         @foreach($group as $subject)
                             @php($result = $row['subjects'][(int) $subject->id] ?? [])
                             <td>
                                 {{ isset($result['average']) ? number_format($result['average'], 1) : '–' }}
-                                @if(isset($result['average']) && !empty($result['grade']) && $result['grade'] !== '—')
-                                    <span class="grade">{{ $result['grade'] }}</span>
-                                @endif
                             </td>
                         @endforeach
-                        <td class="summary">{{ number_format($row['total'], 1) }}</td>
-                        <td class="summary">{{ $row['average'] === null ? '–' : number_format($row['average'], 1) }}</td>
-                        <td class="rank">{{ $row['position'] ?? '–' }}</td>
+
+
+
                     </tr>
                 @endforeach
-                @if($group->isNotEmpty())
-                    <tr class="statistics">
-                        <td class="learner"><strong>Class statistics</strong><br>High / Low / Avg.</td>
-                        @foreach($terms as $term)<td>–</td>@endforeach
-                        @foreach($group as $subject)
-                            @php($stats = $subjectStats->get((int) $subject->id, []))
-                            <td>{{ $stats['highest'] ?? '–' }}<br>{{ $stats['lowest'] ?? '–' }}<br>{{ $stats['avg'] ?? '–' }}</td>
-                        @endforeach
-                        <td colspan="3"></td>
-                    </tr>
-                @endif
             </tbody>
         </table>
         @if($group->isNotEmpty())
