@@ -38,21 +38,7 @@
         <a href="{{ route('admissions.create') }}" class="btn btn-p">+ New Application</a>
     </div>
 </div>
-<dl class="admission-stats" aria-label="Application totals">
-    <div class="admission-stat">
-        <dt>Total applications</dt>
-        <dd>{{ number_format($stats['total']) }}</dd>
-    </div>
-    @foreach(['pending' => 'Pending', 'shortlisted' => 'Shortlisted', 'admitted' => 'Admitted', 'rejected' => 'Rejected'] as $key => $label)
-        <div class="admission-stat">
-            <dt>{{ $label }}</dt>
-            <dd>{{ number_format($stats[$key]) }}</dd>
-            @if($stats['total'] > 0)
-                <dd class="admission-stat-share">{{ number_format(100 * $stats[$key] / $stats['total'], 1) }}% of applications</dd>
-            @endif
-        </div>
-    @endforeach
-</dl>
+@include('admissions.partials.metrics', ['metricsLabel' => 'Application totals'])
 <form method="GET">
 <div class="filter-bar">
     <div class="fg"><label class="fl" for="admission-search">Search</label><input type="search" id="admission-search" name="search" class="fc" value="{{ request('search') }}" placeholder="Name or App. No."></div>
