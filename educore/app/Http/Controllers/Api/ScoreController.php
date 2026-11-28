@@ -416,7 +416,7 @@ class ScoreController extends Controller
             }
         }
 
-        $filename = 'Cumulative_Broadsheet_'.
+        $filename = 'Annual_Broadsheet_'.
             preg_replace(
                 '/[^A-Za-z0-9_-]+/',
                 '_',
@@ -482,6 +482,7 @@ class ScoreController extends Controller
         $allScores = ($studentIds->isNotEmpty() && $termIds->isNotEmpty())
             ? Score::whereIn('student_id', $studentIds)
                 ->whereIn('term_id', $termIds)
+                ->whereNotNull('score')
                 ->get()
             : collect();
 

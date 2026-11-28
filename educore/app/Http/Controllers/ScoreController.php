@@ -681,7 +681,7 @@ class ScoreController extends Controller
         $classLabel = trim(
             ($classArm->classLevel?->name ?? 'Class').' '.($classArm->name ?? '')
         );
-        $filename = 'Cumulative_Broadsheet_'.
+        $filename = 'Annual_Broadsheet_'.
             preg_replace('/[^A-Za-z0-9_-]+/', '_', $classLabel).
             '_'.preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) $session->name).
             '.pdf';
@@ -744,6 +744,7 @@ class ScoreController extends Controller
         $allScores = ($studentIds->isNotEmpty() && $termIds->isNotEmpty())
             ? Score::whereIn('student_id', $studentIds)
                 ->whereIn('term_id', $termIds)
+                ->whereNotNull('score')
                 ->get()
             : collect();
 
