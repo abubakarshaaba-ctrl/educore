@@ -681,7 +681,7 @@ class ScoreController extends Controller
         $classLabel = trim(
             ($classArm->classLevel?->name ?? 'Class').' '.($classArm->name ?? '')
         );
-        $filename = 'Cumulative_Broadsheet_'.
+        $filename = 'Annual_Broadsheet_'.
             preg_replace('/[^A-Za-z0-9_-]+/', '_', $classLabel).
             '_'.preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) $session->name).
             '.pdf';
@@ -765,7 +765,6 @@ class ScoreController extends Controller
         foreach ($students as $student) {
             $subjectRows = [];
             $rowTotal = 0.0;
-            $subjectCount = 0;
             $termAverages = [];
 
             foreach ($terms as $term) {
@@ -830,17 +829,18 @@ class ScoreController extends Controller
 
                 if ($cumulativeAverage !== null) {
                     $rowTotal += $cumulativeAverage;
-                    $subjectCount++;
                 }
             }
+
+            $availableTerms = collect($termAverages)->filter(fn ($score) => $score !== null);
 
             $matrix->push([
                 'student' => $student,
                 'subjects' => $subjectRows,
                 'term_averages' => $termAverages,
                 'total' => round($rowTotal, 1),
-                'average' => $subjectCount > 0
-                    ? round($rowTotal / $subjectCount, 1)
+                'average' => $availableTerms->isNotEmpty()
+                    ? round((float) $availableTerms->avg(), 1)
                     : null,
                 'position' => null,
             ]);
