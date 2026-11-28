@@ -80,7 +80,11 @@ class AdmissionController extends Controller
     {
         $classLevels = ClassLevel::orderBy('name')->get();
         $classArms   = ClassArm::with('classLevel')->get();
-        return view('admissions.show', compact('admission', 'classLevels', 'classArms'));
+        $transferBank = $admission->transfer_bank_id
+            ? \App\Models\SchoolBankSubaccount::withoutTenantScope()->where('tenant_id', $admission->tenant_id)->find($admission->transfer_bank_id)
+            : null;
+
+        return view('admissions.show', compact('admission', 'classLevels', 'classArms', 'transferBank'));
     }
 
     public function updateStatus(Request $request, Admission $admission)
@@ -289,6 +293,33 @@ class AdmissionController extends Controller
     }
 
     // ── Send Offer Letter ─────────────────────────────────────────────
+    public function verifyApplicationTransfer(Request $request, Admission $admission)
+    {
+        abort_unless($request->user()->isAdmin() && (int) $request->user()->tenant_id === (int) $admission->tenant_id, 403);
+        $data = $request->validate(['amount' => ['required', 'numeric', 'min:0.01'], 'bank_checked' => ['accepted']]);
+
+        $verified = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $admission, $data) {
+            $record = Admission::lockForUpdate()->findOrFail($admission->id);
+            if ($record->payment_status !== 'pending' || !$record->transfer_reference || !$record->transfer_bank_id
+                || $record->payment_reference || in_array($record->status, ['withdrawn', 'rejected'], true)
+                || (int) round($data['amount'] * 100) !== (int) round($record->application_fee_due * 100)) {
+                return false;
+            }
+
+            $record->update([
+                'payment_status' => 'paid',
+                'application_fee_gateway' => 'bank_transfer',
+                'application_fee_paid_at' => now(),
+                'transfer_verified_by' => $request->user()->id,
+            ]);
+            return true;
+        });
+
+        return $verified
+            ? back()->with('success', 'Bank transfer verified. The application fee is marked paid.')
+            : back()->withErrors(['payment' => 'The transfer is no longer awaiting verification or the amount does not match the application fee.']);
+    }
+
     public function sendOffer(Admission $admission)
     {
         if ($admission->payment_status === 'pending') {
@@ -472,3 +503,4 @@ class AdmissionController extends Controller
     }
 
 }
+

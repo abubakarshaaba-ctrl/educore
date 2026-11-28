@@ -229,7 +229,7 @@ class PublicAdmissionController extends Controller
         if (!$admission->application_fee_gateway || !$admission->payment_reference) {
             $admission = \Illuminate\Support\Facades\DB::transaction(function () use ($admission, $config, $amount) {
                 $record = Admission::withoutTenantScope()->lockForUpdate()->findOrFail($admission->id);
-                if ($record->payment_status === 'pending' && (!$record->application_fee_gateway || !$record->payment_reference)) {
+                if ($record->payment_status === 'pending' && !$record->transfer_reference && (!$record->application_fee_gateway || !$record->payment_reference)) {
                     $record->update([
                         'application_fee_gateway' => $record->application_fee_gateway ?? $config->gateway,
                         'application_fee_due' => $record->application_fee_due ?? $amount,
@@ -240,7 +240,7 @@ class PublicAdmissionController extends Controller
             });
         }
 
-        if ($admission->payment_status !== 'pending') {
+        if ($admission->payment_status !== 'pending' || $admission->transfer_reference) {
             return redirect()->away($this->tenantUrls->admissionStatus($tenant));
         }
 
@@ -370,7 +370,9 @@ class PublicAdmissionController extends Controller
         $request->validate([
             'application_number' => ['required','string'],
             'guardian_phone'     => ['required','string','max:30'],
-            'action'             => ['nullable','in:pay,receipt'],
+            'action'             => ['nullable','in:pay,receipt,transfer'],
+            'transfer_reference' => ['required_if:action,transfer','nullable','string','regex:/^[A-Za-z0-9][A-Za-z0-9._ -]{4,99}$/D'],
+            'transfer_bank_id' => ['required_if:action,transfer','nullable','integer'],
         ]);
 
         $admission = Admission::withoutTenantScope()
@@ -383,7 +385,29 @@ class PublicAdmissionController extends Controller
             return back()->withErrors(['error' => 'Application not found. Check your application number and phone number.']);
         }
 
-        if ($request->input('action') === 'pay' && $admission->payment_status === 'pending' && !in_array($admission->status, ['withdrawn', 'rejected'], true)) {
+        $settings = AdmissionPortalSetting::withoutTenantScope()->where('tenant_id', $tenant->id)->first();
+        $bank = $settings?->transfer_bank_id ? \App\Models\SchoolBankSubaccount::withoutTenantScope()->where('tenant_id', $tenant->id)->where('is_active', true)->find($settings->transfer_bank_id) : null;
+        if ($request->input('action') === 'transfer') {
+            $reference = strtoupper(trim($request->input('transfer_reference')));
+            $recorded = \Illuminate\Support\Facades\DB::transaction(function () use ($admission, $tenant, $bank, $reference, $request) {
+                Tenant::lockForUpdate()->findOrFail($tenant->id);
+                $record = Admission::withoutTenantScope()->lockForUpdate()->findOrFail($admission->id);
+                if (!$bank || (int) $bank->id !== $request->integer('transfer_bank_id') || $record->payment_status !== 'pending'
+                    || !$record->application_fee_due || $record->payment_reference || $record->transfer_reference
+                    || in_array($record->status, ['withdrawn', 'rejected'], true)
+                    || Admission::withoutTenantScope()->where('tenant_id', $tenant->id)->where('transfer_reference', $reference)->exists()) {
+                    return false;
+                }
+                $record->update(['transfer_reference' => $reference, 'transfer_bank_id' => $bank->id]);
+                return true;
+            });
+            if (!$recorded) {
+                return back()->withErrors(['payment' => 'Transfer could not be recorded. Check the reference or contact the school if you already started online checkout.']);
+            }
+            $admission->refresh();
+        }
+
+        if ($request->input('action') === 'pay' && !$admission->transfer_reference && $admission->payment_status === 'pending' && !in_array($admission->status, ['withdrawn', 'rejected'], true)) {
             return $this->checkout($admission, $tenant);
         }
         if ($request->input('action') === 'receipt' && $admission->payment_status === 'paid' && $admission->application_fee_paid_at) {
@@ -396,7 +420,7 @@ class PublicAdmissionController extends Controller
         $documents = AdmissionDocument::where('tenant_id', $tenant->id)->where('admission_id', $admission->id)->get();
         $classLevel = ClassLevel::withoutTenantScope()->find($admission->applying_for_class_level_id);
 
-        return response()->view('portal.admissions.status', compact('tenant', 'admission', 'documents', 'classLevel', 'phone'))
+        return response()->view('portal.admissions.status', compact('tenant', 'admission', 'documents', 'classLevel', 'phone', 'bank'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -408,16 +432,19 @@ class PublicAdmissionController extends Controller
             ['tenant_id' => $tenant->id],
             ['is_open' => false, 'academic_year' => date('Y') . '/' . (date('Y') + 1)]
         );
-        return view('admissions.portal-settings', compact('settings'));
+        $banks = \App\Models\SchoolBankSubaccount::withoutTenantScope()->where('tenant_id', $tenant->id)->where('is_active', true)->orderBy('purpose_name')->get();
+        return view('admissions.portal-settings', compact('settings', 'banks'));
     }
 
     public function savePortalSettings(Request $request)
     {
+        $tenantId = $request->user()->tenant_id;
         $data = $request->validate([
             'is_open'              => ['boolean'],
             'opens_on'             => ['nullable','date'],
             'closes_on'            => ['nullable','date','after_or_equal:opens_on'],
             'academic_year'        => ['nullable','string','max:20'],
+            'transfer_bank_id' => ['nullable', 'integer', Rule::exists('school_bank_subaccounts', 'id')->where(fn ($query) => $query->where('tenant_id', $tenantId)->where('is_active', true))],
             'application_fee'      => ['nullable','numeric','min:0'],
             'welcome_message'      => ['nullable','string','max:1000'],
             'requirements'         => ['nullable','string'],
@@ -462,3 +489,4 @@ class PublicAdmissionController extends Controller
     }
 
 }
+

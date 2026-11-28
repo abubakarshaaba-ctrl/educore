@@ -9,7 +9,7 @@ class AdmissionPortalSetting extends BaseTenantModel
 
     protected $fillable = [
         'tenant_id', 'is_open', 'opens_on', 'closes_on', 'academic_year',
-        'application_fee', 'welcome_message', 'requirements',
+        'application_fee', 'transfer_bank_id', 'welcome_message', 'requirements',
         'require_passport', 'require_birth_cert', 'require_report_card',
         'notify_guardian_sms', 'notify_guardian_email',
         'auto_shortlist', 'footer_note',
@@ -38,3 +38,4 @@ class AdmissionPortalSetting extends BaseTenantModel
         return true;
     }
 }
+

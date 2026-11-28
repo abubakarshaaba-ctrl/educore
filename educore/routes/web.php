@@ -843,6 +843,7 @@ Route::middleware(['auth', 'active.account', 'tenant', 'tenant.access', 'tenant.
         Route::post('portal/settings',     [\App\Http\Controllers\PublicAdmissionController::class, 'savePortalSettings'])->name('portal.settings.save');
         Route::get('{admission}',          [\App\Http\Controllers\AdmissionController::class, 'show'])->name('show');
         Route::patch('{admission}/status', [\App\Http\Controllers\AdmissionController::class, 'updateStatus'])->name('status');
+        Route::post('{admission}/transfer/verify', [\App\Http\Controllers\AdmissionController::class, 'verifyApplicationTransfer'])->name('transfer.verify');
         Route::delete('{admission}',       [\App\Http\Controllers\AdmissionController::class, 'destroy'])->name('destroy');
         Route::get('{admission}/documents',      [\App\Http\Controllers\AdmissionController::class, 'documents'])->name('documents');
         Route::get('{admission}/documents/{doc}/download', [\App\Http\Controllers\AdmissionController::class, 'downloadDocument'])->name('documents.download');

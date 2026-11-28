@@ -24,6 +24,28 @@
 @endpush
 @section('admissions-content')
 <div class="admission-review">
+@if($admission->transfer_reference)
+<section class="card" style="margin-bottom:16px">
+    <div class="ch"><h2>Application fee transfer</h2></div>
+    <div class="cb">
+    <p><strong>Reference</strong> {{ $admission->transfer_reference }}</p>
+    @if($transferBank)<p><strong>School account</strong> {{ $transferBank->bank_name }} · {{ $transferBank->account_number }}</p>@endif
+    <p><strong>Expected amount</strong> ₦{{ number_format($admission->application_fee_due, 2) }}</p>
+    @if($admission->payment_status === 'pending' && auth()->user()->isAdmin())
+        <form method="POST" action="{{ route('admissions.transfer.verify', $admission) }}" style="display:grid;gap:10px;margin-top:10px">
+            @csrf
+            <label for="verified-transfer-amount">Amount received (₦)</label>
+            <input id="verified-transfer-amount" class="fc" type="number" name="amount" min="0.01" step="0.01" required>
+            <label><input type="checkbox" name="bank_checked" value="1" required> I matched this reference and amount to the school’s bank statement.</label>
+            <button class="btn btn-primary" type="submit">Verify bank transfer</button>
+        </form>
+    @elseif($admission->payment_status === 'paid')
+        <p>Verified bank transfer</p>
+    @endif
+    </div>
+</section>
+@endif
+
 @if(session('success'))<div class="alert-s" role="status">{{ session('success') }}</div>@endif
 <a href="{{ route('admissions.index') }}" class="back">← Back to Admissions</a>
 
