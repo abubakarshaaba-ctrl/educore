@@ -12,6 +12,7 @@ use App\Services\TenantUrlGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
@@ -79,6 +80,15 @@ class PublicAdmissionController extends Controller
             return back()->withErrors(['error' => 'Admissions are currently closed.']);
         }
 
+        $requiresPayment = $settings->application_fee > 0;
+        if ($requiresPayment && !Schema::hasColumns('admissions', ['application_fee_due', 'application_fee_gateway', 'application_fee_paid_at'])) {
+            report(new \RuntimeException('Admission fee migration is missing for public application submission.'));
+
+            return back()->withInput()->withErrors([
+                'error' => 'Applications with a fee are temporarily unavailable. Please try again later or contact the school.',
+            ]);
+        }
+
         $isBeginner = $request->boolean('is_beginner');
         $data = $request->validate([
             'first_name'                  => ['required','string','max:80'],
@@ -143,8 +153,10 @@ class PublicAdmissionController extends Controller
             'application_date'   => today()->toDateString(),
             'status'             => 'pending',
             'source'             => 'portal',
-            'payment_status'     => $settings->application_fee > 0 ? 'pending' : 'not_required',
-            'application_fee_due' => $settings->application_fee,
+            ...($requiresPayment ? [
+                'payment_status' => 'pending',
+                'application_fee_due' => $settings->application_fee,
+            ] : []),
             'academic_year'      => $data['academic_year'] ?? $settings->academic_year,
             'nationality'        => $data['nationality'] ?? 'Nigerian',
         ]);
