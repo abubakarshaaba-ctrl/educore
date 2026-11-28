@@ -6,7 +6,7 @@
     <title>Admissions | {{ $tenant->name }}</title>
     <meta name="description" content="Find application dates and requirements for {{ $tenant->name }}, apply online, or track your application.">
     <link rel="icon" href="/brand/favicon.svg">
-    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}?v=3">
 @include('portal.admissions.portal-theme')
 </head>
 <body class="admission-page admission-home">
@@ -36,7 +36,7 @@
                 @if($settings->academic_year)<span class="admission-overline">{{ $settings->academic_year }} intake</span>@endif
                 <span class="cycle-status {{ $open ? 'is-open' : '' }}">{{ $open ? 'Applications open' : 'Applications closed' }}</span>
             </div>
-            <h1>Apply to {{ $tenant->name }}</h1>
+            <h1>Admissions at {{ $tenant->name }}</h1>
             <p class="hero-description">{{ $open
                 ? ($settings->welcome_message ?: 'Apply online, upload the documents your school requests, and keep your application number to track the decision.')
                 : 'New applications are currently closed. You can still track an application you’ve already submitted.' }}</p>
