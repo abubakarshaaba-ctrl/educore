@@ -57,17 +57,21 @@
 
     @if(isset($matrix))
     <section class="panel" id="cumulative-print">
-        <div class="print-head">
-            <strong>{{ auth()->user()->tenant?->name }}</strong>
-            <span>Annual Broadsheet · {{ $classArm->classLevel?->name }} {{ $classArm->name }} · {{ $session->name }}</span>
-        </div>
+
         @if($matrix->isEmpty())
             <div class="empty">No annual score data is available for this class and session.</div>
         @else
             <div class="body">
-                <div class="context">
-                    <div><h3>{{ $classArm->classLevel?->name }} {{ $classArm->name }}</h3><p>{{ $session->name }} · {{ $terms->count() }} term(s) · {{ $subjects->count() }} subjects</p></div>
-                </div>
+                @include('scores.partials.broadsheet-header', [
+        'school' => auth()->user()->tenant,
+        'logo' => auth()->user()->tenant?->logo_path ? asset('storage/'.preg_replace('#^storage/#', '', ltrim(auth()->user()->tenant->logo_path, '/'))) : null,
+        'reportTitle' => 'Annual Class Broadsheet',
+        'termLabel' => null,
+        'sessionLabel' => $session->name,
+        'classLabel' => trim(($classArm->classLevel?->name ?? '').' '.$classArm->name),
+        'teacherName' => $classArm->formTutor?->name,
+        
+    ])
                 <div class="sheet table-wrap" tabindex="0" role="region" aria-label="Annual results table">
                     <table>
                         <thead><tr>
