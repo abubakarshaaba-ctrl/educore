@@ -79,6 +79,7 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
 /* ── GRADE KEY ── */
 .grade-key { margin-top:6pt; font-size:6.5pt; color:#64748B; }
 .grade-key span { margin-right:8pt; }
+.serial-col { width:4%; text-align:center; white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -108,7 +109,7 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
 @endphp
 <table>
     <colgroup>
-        <col style="width:{{ $studentPct }}%">
+        <col style="width:4%"><col style="width:{{ $studentPct - 4 }}%">
         @for($i = 0; $i < $subjectCount; $i++)
             <col style="width:{{ $subjectPct }}%">
         @endfor
@@ -118,7 +119,8 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
     </colgroup>
     <thead>
         <tr>
-            <th class="th-student">#&nbsp; Student</th>
+            <th scope="col" class="serial-col">S/N</th>
+<th class="th-student">Student</th>
             @foreach($subjects as $i => $subject)
             @php
                 // Use stored code; if blank, auto-abbreviate (first letters of each word, max 5 chars)
@@ -145,7 +147,8 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
             $avgClass = $row['average'] >= 70 ? 'high' : ($row['average'] >= 50 ? 'mid' : 'low');
         @endphp
         <tr>
-            <td class="td-student">
+            <td class="serial-col">{{ $loop->iteration }}</td>
+<td class="td-student">
                 {{ $row['student']->full_name }}
                 <small>{{ $row['student']->admission_number }}</small>
             </td>
@@ -173,7 +176,8 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
         {{-- Class stats row --}}
         @if(isset($subjectStats))
         <tr class="stats-row">
-            <td class="td-student">Class Stats</td>
+            <td class="serial-col"></td>
+<td class="td-student">Class Stats</td>
             @foreach($subjects as $subject)
             @php $st = $subjectStats[$subject->id] ?? []; @endphp
             <td style="font-size:7pt;line-height:1.5">
