@@ -62,9 +62,7 @@
             <div class="finance-card-head">
                 <div class="invoice-heading-actions">
                     <span class="finance-card-title">{{ $invoice->invoice_number }}</span>
-                    @if($invoice->amount_paid > 0)
-                        <a href="{{ route('fees.invoices.print', $invoice) }}" target="_blank" rel="noopener" class="btn-print">Print Invoice</a>
-                    @endif
+                    <a href="{{ route('fees.invoices.print', ['invoice' => $invoice, 'format' => 'pdf']) }}" class="btn-print">Download invoice (PDF)</a>
                 </div>
                 @if($invoice->status === 'paid')
                     <span class="status-badge status-paid">Paid</span>
