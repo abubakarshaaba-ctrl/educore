@@ -33,6 +33,7 @@ p{font-size:15px;color:#64748B;margin-bottom:20px;line-height:1.6;overflow-wrap:
 @media(max-width:380px){.card{padding:24px 14px}.info{padding:12px}}
 </style>
     <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
+@include('portal.admissions.portal-theme')
 </head>
 <body class="admission-page admission-flow admission-success">
 <div class="card">

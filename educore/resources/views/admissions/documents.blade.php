@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admissions')
 @section('title','Application Documents')
 @section('page-title','Application Documents')
 
@@ -48,7 +48,7 @@
 </style>
 @endpush
 
-@section('content')
+@section('admissions-content')
 <a href="{{ route('admissions.show',$admission) }}"
    style="font-size:13px;color:var(--indigo);text-decoration:none;display:inline-flex;align-items:center;gap:4px;margin-bottom:16px">
     ← Back to Application

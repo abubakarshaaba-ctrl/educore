@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admissions')
 @section('title','Admissions')
 @section('page-title','Admissions')
 @push('styles')
@@ -46,12 +46,12 @@
 .admissions-success {margin:0 0 14px;padding:10px 14px;border:1px solid #a7f3d0;border-radius:8px;background:#ecfdf5;color:#065f46;font-weight:600}
 </style>
 @endpush
-@section('content')
+@section('admissions-content')
 @if(session('success'))
     <p class="admissions-success" role="status">{{ session('success') }}</p>
 @endif
 <div class="ph">
-    <div><h2 style="font-size:18px;font-weight:700">Admissions Management</h2></div>
+    <div><h1>Applications</h1></div>
     <div class="ph-actions">
         <a href="{{ route('admissions.export') }}{{ request('status') ? '?status='.request('status') : '' }}" class="btn" style="background:white;border:1px solid var(--border);color:var(--midnight)">⬇ Export CSV</a>
         <a href="{{ route('admissions.create') }}" class="btn btn-p">+ New Application</a>

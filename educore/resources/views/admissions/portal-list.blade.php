@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admissions')
 @section('title','Portal Applications')
 @section('page-title','Online Applications')
 @push('styles')
@@ -35,7 +35,8 @@
 }
 </style>
 @endpush
-@section('content')
+@section('admissions-content')
+<h1 style="margin-bottom:12px">Online applications</h1>
 <div class="portal-box">
     <div class="portal-copy">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--indigo);margin-bottom:4px">&#127760; Your Public Portal URL</div>

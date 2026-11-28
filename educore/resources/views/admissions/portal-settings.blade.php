@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admissions')
 @section('title','Admission Portal Settings')
 @section('page-title','Admission Portal Settings')
 @push('styles')
@@ -40,7 +40,7 @@ input:checked + .slider::before{transform:translateX(18px)}
 @media(max-width:768px) {.portal-settings-form {order:-1}.portal-settings-form > .btn {width:100%;justify-content:center;min-height:44px;margin-bottom:12px}}
 </style>
 @endpush
-@section('content')
+@section('admissions-content')
 <div class="portal-settings-page">
 <h1>Admissions portal settings</h1>
 @if($errors->any())

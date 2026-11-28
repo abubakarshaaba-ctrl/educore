@@ -73,6 +73,7 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 @media(max-width:340px){.topbar{padding:10px}.back{margin-left:45px}.card-body{padding:14px 10px}.submit-bar{padding:12px 10px}}
 </style>
     <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
+@include('portal.admissions.portal-theme')
 </head>
 <body class="admission-page admission-flow admission-apply">
 

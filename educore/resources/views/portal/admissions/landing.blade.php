@@ -7,6 +7,7 @@
     <meta name="description" content="Find application dates and requirements for {{ $tenant->name }}, apply online, or track your application.">
     <link rel="icon" href="/brand/favicon.svg">
     <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}?v=2">
+@include('portal.admissions.portal-theme')
 </head>
 <body class="admission-page admission-home">
 @php

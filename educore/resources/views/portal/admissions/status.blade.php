@@ -53,6 +53,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 }
 </style>
     <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
+@include('portal.admissions.portal-theme')
 </head>
 <body class="admission-page admission-flow admission-status">
 <div class="container">
