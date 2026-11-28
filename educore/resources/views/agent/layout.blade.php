@@ -27,9 +27,6 @@ body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;backgrou
 .nav-item svg{width:15px;height:15px;flex-shrink:0;opacity:.7;}
 .nav-item.active svg,.nav-item:hover svg{opacity:1;}
 .unread-badge{background:#DC2626;color:white;font-size:9px;font-weight:800;padding:1px 6px;border-radius:20px;margin-left:auto;}
-.sb-footer{margin-top:auto;padding:12px 10px;border-top:1px solid rgba(255,255,255,0.06);}
-.logout-btn{width:100%;padding:9px 12px;background:rgba(220,38,38,0.15);border:1px solid rgba(220,38,38,0.25);color:#FCA5A5;border-radius:7px;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:7px;transition:all 150ms;text-transform:uppercase;letter-spacing:.05em;}
-.logout-btn:hover{background:#DC2626;color:white;}
 .main{margin-left:var(--nav-w);min-height:100vh;display:flex;flex-direction:column;}
 .topbar{height:52px;background:white;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:50;box-shadow:0 1px 3px rgba(0,0,0,0.05);}
 .topbar-title{font-size:15px;font-weight:800;color:var(--navy);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -73,6 +70,7 @@ body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;backgrou
 </style>
 {!! \App\Helpers\ThemeHelper::css() !!}
 @stack('styles')
+    @include('layouts.partials.stat-card-styles')
 </head>
 <body>
 
@@ -120,15 +118,6 @@ body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;backgrou
         </a>
     </div>
 
-    <div class="sb-footer">
-        <form method="POST" action="{{ route('agent.portal.logout') }}">
-            @csrf
-            <button type="submit" class="logout-btn">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
-                Sign Out
-            </button>
-        </form>
-    </div>
 </aside>
 
 <div class="main">

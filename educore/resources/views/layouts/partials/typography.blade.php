@@ -103,3 +103,4 @@
         });
     });
 </script>
+@include('layouts.partials.stat-card-styles')

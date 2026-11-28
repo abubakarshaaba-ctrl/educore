@@ -1,17 +1,17 @@
 @extends('agent.layout')
 @section('title','Agent Dashboard')
 @section('content')
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+<div class="ec-metric-grid">
     @foreach([
         ['Schools Referred', $stats['total_schools'], '#2563EB', '🏫'],
         ['Approved',          $stats['approved'],      '#059669', '✅'],
         ['Total Earned',      '₦'.number_format($stats['total_earned']), '#D97706', '💰'],
         ['Unpaid Balance',    '₦'.number_format($stats['unpaid']),       '#DC2626', '🏦'],
     ] as [$lbl,$val,$clr,$ic])
-    <div style="background:white;border:1px solid #E2E8F0;border-radius:10px;padding:16px">
-        <div style="font-size:22px;margin-bottom:4px">{{ $ic }}</div>
-        <div style="font-size:20px;font-weight:800;color:{{ $clr }}">{{ $val }}</div>
-        <div style="font-size:11px;font-weight:600;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-top:2px">{{ $lbl }}</div>
+    <div class="ec-metric-card">
+        <div class="ec-metric-icon" aria-hidden="true">{{ $ic }}</div>
+        <div class="ec-metric-value" style="color:{{ $clr }}">{{ $val }}</div>
+        <div class="ec-metric-label">{{ $lbl }}</div>
     </div>
     @endforeach
 </div>

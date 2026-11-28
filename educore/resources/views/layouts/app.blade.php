@@ -74,7 +74,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 .sidebar.collapsed .nav-section-label,
 .sidebar.collapsed .nav-label,
 .sidebar.collapsed .user-info,
-.sidebar.collapsed .logout-btn span,
+
 .sidebar.collapsed .sidebar-footer .user-block { display: none; }
 .sidebar.collapsed .nav-item {
     justify-content: center;
@@ -185,14 +185,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 .user-info { flex:1; min-width:0; }
 .user-name { font-size:12px; font-weight:600; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .user-role { font-size:10px; color:#475569; text-transform:capitalize; margin-top:1px; }
-.logout-btn {
-    width:100%; background:#FEF2F2; border:1px solid #FECACA; color:#DC2626;
-    cursor:pointer; padding:9px 14px; border-radius:8px;
-    display:flex; align-items:center; justify-content:center; gap:7px;
-    font-size:12px; font-weight:700; font-family:inherit;
-    transition:all 150ms; text-transform:uppercase; letter-spacing:.05em;
-}
-.logout-btn:hover { background:#DC2626; color:white; border-color:#DC2626; }
 
 /* ═══════════════════════════════════════════════
    MAIN AREA
@@ -576,13 +568,14 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     @include('layouts.partials.quick-navigation-styles')
     @stack('styles')
     @include('layouts.partials.typography')
+    @include('layouts.partials.admin-shell-styles')
 </head>
-<body>
+<body class="admin-shell">
 <a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
-<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<div class="sidebar-overlay" id="sidebarOverlay" data-sidebar-overlay></div>
 
-<aside class="sidebar" id="sidebar" data-quick-nav-source>
+<aside class="sidebar" id="sidebar" data-admin-sidebar aria-label="School navigation" data-quick-nav-source>
     {{-- Logo & Collapse button --}}
     <div class="sidebar-logo">
         @php $tenant = auth()->user()?->tenant; @endphp
@@ -591,28 +584,21 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
             <img src="/brand/educore-icon.svg" alt="EduCore" style="width:36px;height:36px;border-radius:8px">
         </div>
         <div class="logo-text">
-            <span style="color:white;font-weight:800">{{ optional($tenant)->name ?? 'Edu<span style=&quot;color:var(--brand-gold)&quot;>Core</span>' }}</span>
+            <span style="color:white;font-weight:800">{{ optional($tenant)->name ?? 'EduCore' }}</span>
             <small style="color:rgba(255,255,255,.55);font-size:9px;letter-spacing:.15em;text-transform:uppercase;font-weight:600">School ERP</small>
         </div>
         <button class="collapse-btn" id="collapseBtn" title="Collapse sidebar" onclick="toggleCollapse()">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
         </button>
+        <button type="button" class="admin-drawer-close" data-sidebar-close aria-label="Close navigation">×</button>
     </div>
 
-    @include('layouts.partials.full-nav')
+    <nav data-sidebar-scroll aria-label="School pages">
+        @include('layouts.partials.full-nav')
+    </nav>
 
     {{-- User footer --}}
     <div class="sidebar-footer">
-        {{-- Sign Out button — full width, above user block --}}
-        <form method="POST" action="{{ route('logout') }}" style="margin:0 0 8px 0">
-            @csrf
-            <button type="submit" class="logout-btn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
-                </svg>
-                <span class="nav-label">Sign Out</span>
-            </button>
-        </form>
         {{-- User profile link --}}
         <a href="{{ route('profile.edit') }}" class="user-block" title="My Profile" style="text-decoration:none">
             <div class="user-av">
@@ -630,10 +616,10 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     </div>
 </aside>
 
-<div class="main" id="mainContent">
+<div class="main" id="mainContent" data-sidebar-main>
     <header class="topbar">
         <div class="topbar-left">
-            <button id="mobileMenuToggle" onclick="toggleSidebar()" aria-label="Menu" aria-controls="sidebar" aria-expanded="false">
+            <button id="mobileMenuToggle" data-sidebar-toggle aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
             </button>
             <div class="topbar-title">@yield('page-title', 'Dashboard')</div>
@@ -693,66 +679,8 @@ function toggleCollapse() {
 
 syncDesktopSidebar();
 
-// ── Sidebar toggle (mobile) ─────────────────────────────────────────
-const menuToggle = document.getElementById('mobileMenuToggle');
-
-function setSidebarOpen(open) {
-    document.getElementById('sidebar').classList.toggle('open', open);
-    document.getElementById('sidebarOverlay').classList.toggle('open', open);
-    menuToggle.setAttribute('aria-expanded', String(open));
-    document.body.style.overflow = open ? 'hidden' : '';
-}
-
-function toggleSidebar() {
-    const open = menuToggle.getAttribute('aria-expanded') === 'false';
-    setSidebarOpen(open);
-
-    if (open) {
-        document.querySelector('#sidebar .nav-item.active, #sidebar .nav-item')?.focus();
-    }
-}
-
-function closeSidebar() {
-    setSidebarOpen(false);
-}
-
-document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && menuToggle.getAttribute('aria-expanded') === 'true') {
-        closeSidebar();
-        menuToggle.focus();
-    }
-});
-
-mobileSidebar.addEventListener('change', () => {
-    closeSidebar();
-    syncDesktopSidebar();
-});
-document.querySelectorAll('.nav-item').forEach(link => {
-    link.addEventListener('click', () => {
-        if (mobileSidebar.matches) closeSidebar();
-    });
-});
-
-// ── Scroll active nav item into view on page load ───────────────────
-document.addEventListener('DOMContentLoaded', function () {
-    const sidebar    = document.getElementById('sidebar');
-    const activeItem = sidebar ? sidebar.querySelector('.nav-item.active') : null;
-    if (sidebar && activeItem) {
-        const sidebarH = sidebar.clientHeight;
-        const itemTop  = activeItem.offsetTop;
-        const itemH    = activeItem.clientHeight;
-        const isVisible = itemTop >= sidebar.scrollTop && itemTop + itemH <= sidebar.scrollTop + sidebarH;
-        if (!isVisible) sidebar.scrollTop = itemTop - (sidebarH / 2) + (itemH / 2);
-    }
-
-    document.querySelectorAll('.page-content table').forEach(function (table) {
-        if (table.closest('.tbl, .table-wrap, .responsive-table')) return;
-        const wrapper = document.createElement('div');
-        wrapper.className = 'responsive-table';
-        table.parentNode.insertBefore(wrapper, table);
-        wrapper.appendChild(table);
-    });
-});
+mobileSidebar.addEventListener('change', syncDesktopSidebar);
 </script>
+@include('layouts.partials.admin-shell-behaviour')
 </body>
 </html>

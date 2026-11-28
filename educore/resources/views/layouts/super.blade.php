@@ -52,8 +52,6 @@ body { font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif; backg
 .user-av { width:32px; height:32px; background:var(--indigo); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:white; flex-shrink:0; }
 .user-name { font-size:12px; font-weight:600; color:white; }
 .user-role { font-size:10px; color:#6B7280; }
-.logout-btn { background:none; border:none; color:#6B7280; cursor:pointer; padding:5px; border-radius:5px; transition:color 150ms; }
-.logout-btn:hover { color:#EF4444; }
 
 .btn { display:inline-flex; align-items:center; gap:5px; padding:7px 14px; font-size:12px; font-weight:600; font-family:inherit; border-radius:8px; border:none; cursor:pointer; text-decoration:none; transition:all 150ms; }
 .btn-primary { background:var(--indigo); color:white; }
@@ -196,16 +194,12 @@ table { width:100%; border-collapse:collapse; }
         }
         .super-console .nav-section { padding: 12px 0 3px; }
         .super-console .nav-label {
-            display: flex; align-items: center; gap: 8px; color: var(--section-accent);
+            display: flex; align-items: center; gap: 8px; color: #ffd483;
             padding-inline: 10px; margin-bottom: 5px;
         }
         .super-console .nav-label::before {
             content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
         }
-        .super-console .nav-operations { --section-accent: #8dc8ff; }
-        .super-console .nav-schools { --section-accent: #83dfb7; }
-        .super-console .nav-billing { --section-accent: #ffd483; }
-        .super-console .nav-tools { --section-accent: #ceb8ff; }
         .super-console .page-content :is(.card, .settings-card) {
             border-radius: 12px;
             box-shadow: 0 2px 9px rgb(15 39 72 / 5%);
@@ -233,11 +227,11 @@ table { width:100%; border-collapse:collapse; }
         .super-console .user-block { flex: 1; min-width: 0; padding: 4px 0; background: transparent; }
         .super-console .user-av { color: #101f37; background: #f7c464; }
         .super-console .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .super-console .super-sign-out, .super-console .super-close {
+        .super-console .super-close {
             display: inline-grid; place-items: center; width: 40px; height: 40px;
             background: transparent; border: 1px solid #526581; border-radius: 8px; color: #eaf1fb; cursor: pointer;
         }
-        .super-console .super-sign-out:hover, .super-console .super-close:hover { background: #263b58; }
+        .super-console .super-close:hover { background: #263b58; }
         .super-console .super-close { display: none; font-size: 20px; }
         @media (prefers-reduced-motion: reduce) {
             .super-console .sidebar, .super-console .nav-item { transition: none; }
@@ -263,13 +257,14 @@ table { width:100%; border-collapse:collapse; }
         }
     </style>
     @include('layouts.partials.typography')
+    @include('layouts.partials.admin-shell-styles')
 </head>
-<body class="super-console">
+<body class="super-console admin-shell">
 <a class="quick-nav-skip" href="#application-content">Skip to content</a>
 
-<div class="super-overlay" id="superOverlay" onclick="closeSuperSidebar()"></div>
+<div class="super-overlay" id="superOverlay" data-sidebar-overlay></div>
 
-<aside class="sidebar" id="superSidebar" aria-label="Platform navigation" data-quick-nav-source>
+<aside class="sidebar" id="superSidebar" data-admin-sidebar aria-label="Platform navigation" data-quick-nav-source>
     <div class="sidebar-logo">
         <a class="logo-badge" href="{{ route('super.dashboard') }}">
             <div class="logo-icon" style="background:transparent"><img src="/brand/educore-icon.svg" alt="" style="width:36px;height:36px;border-radius:8px"></div>
@@ -278,9 +273,9 @@ table { width:100%; border-collapse:collapse; }
                 <small>Platform Control</small>
             </div>
         </a>
-        <button type="button" class="super-close" id="superClose" onclick="closeSuperSidebar()" aria-label="Close navigation">×</button>
+        <button type="button" class="admin-drawer-close" data-sidebar-close aria-label="Close navigation">×</button>
     </div>
-    <nav class="super-navigation" aria-label="Super administrator pages">
+    <nav class="super-navigation" data-sidebar-scroll aria-label="Super administrator pages">
 
     <div class="nav-section nav-operations">
         <div class="nav-label">Operations</div>
@@ -382,18 +377,12 @@ table { width:100%; border-collapse:collapse; }
                 <div class="user-role">Super Administrator</div>
             </div>
         </div>
-        <form method="POST" action="{{ route('logout') }}" style="margin:0">
-            @csrf
-            <button type="submit" class="super-sign-out" aria-label="Sign Out" title="Sign Out">
-                <svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
-            </button>
-        </form>
     </div>
 </aside>
 
-<div class="main" id="superMain">
+<div class="main" id="superMain" data-sidebar-main>
     <header class="topbar">
-        <button class="super-hamburger" id="superMenuButton" onclick="toggleSuperSidebar()" aria-label="Open navigation" aria-controls="superSidebar" aria-expanded="false">
+        <button class="super-hamburger" id="superMenuButton" data-sidebar-toggle aria-label="Open navigation" aria-controls="superSidebar" aria-expanded="false">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
         </button>
         <div class="topbar-title">@yield('page-title', 'Platform Dashboard')</div>
@@ -419,81 +408,6 @@ table { width:100%; border-collapse:collapse; }
 
 @include('layouts.partials.quick-navigation')
 @stack('scripts')
-<script>
-const superSidebar = document.getElementById('superSidebar');
-const superOverlay = document.getElementById('superOverlay');
-const superMenu = document.getElementById('superMenuButton');
-const superMain = document.getElementById('superMain');
-const superMobile = matchMedia('(max-width: 768px)');
-const superNavigation = superSidebar.querySelector('.super-navigation');
-const superActiveLink = superNavigation.querySelector('.nav-item.active');
-const superClose = document.getElementById('superClose');
-
-function revealSuperActiveLink() {
-    if (!superActiveLink) return;
-    const link = superActiveLink.getBoundingClientRect();
-    const navigation = superNavigation.getBoundingClientRect();
-    if (link.top < navigation.top || link.bottom > navigation.bottom) {
-        superNavigation.scrollTop += link.top - navigation.top - 12;
-    }
-}
-
-function toggleSuperSidebar() {
-    if (superSidebar.classList.contains('open')) {
-        closeSuperSidebar();
-        return;
-    }
-    superSidebar.classList.add('open');
-    superOverlay.classList.add('open');
-    superMenu.setAttribute('aria-expanded', 'true');
-    superMain.inert = true;
-    document.body.style.overflow = 'hidden';
-    superSidebar.setAttribute('role', 'dialog');
-    superSidebar.setAttribute('aria-modal', 'true');
-    revealSuperActiveLink();
-    superClose.focus();
-}
-function closeSuperSidebar() {
-    if (!superSidebar.classList.contains('open')) return;
-    superSidebar.classList.remove('open');
-    superOverlay.classList.remove('open');
-    superMenu.setAttribute('aria-expanded', 'false');
-    superSidebar.removeAttribute('role');
-    superSidebar.removeAttribute('aria-modal');
-    superMain.inert = false;
-    document.body.style.overflow = '';
-    if (superMobile.matches) superMenu.focus();
-}
-superActiveLink?.setAttribute('aria-current', 'page');
-if (!superMobile.matches) revealSuperActiveLink();
-
-document.addEventListener('keydown', event => {
-    if (!superSidebar.classList.contains('open')) return;
-    if (event.key === 'Escape') {
-        closeSuperSidebar();
-        return;
-    }
-    if (event.key !== 'Tab') return;
-
-    const items = [...superSidebar.querySelectorAll('a[href], button:not([disabled])')];
-    const first = items[0];
-    const last = items.at(-1);
-    if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-    }
-});
-superMobile.addEventListener('change', closeSuperSidebar);
-document.querySelectorAll('.page-content table').forEach(function(table){
-    if(table.closest('.tbl,.table-wrap,.responsive-table'))return;
-    var wrapper=document.createElement('div');
-    wrapper.className='responsive-table';
-    table.parentNode.insertBefore(wrapper,table);
-    wrapper.appendChild(table);
-});
-</script>
+@include('layouts.partials.admin-shell-behaviour')
 </body>
 </html>

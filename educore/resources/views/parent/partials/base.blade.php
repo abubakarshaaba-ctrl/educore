@@ -13,3 +13,4 @@ body{
     background:var(--bg);color:var(--midnight);min-height:100vh;
 }
 </style>
+@include('layouts.partials.stat-card-styles')
