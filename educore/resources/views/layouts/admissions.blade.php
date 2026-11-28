@@ -24,16 +24,17 @@ html body .admissions-workspace table thead th { color:#183652; background:#e8ee
 }
 
 .admissions-workspace { font-family:var(--ec-font-ui); font-size:var(--ec-type-body); }
-.admissions-workspace :is(.admission-stats,.portal-metrics) {
-    display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr));
-    gap:14px; margin:14px 0 24px;
+.admissions-workspace .admission-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr)); gap:14px; margin:14px 0 24px; }
+.admissions-workspace .admission-stat {
+    display:grid; grid-template-columns:minmax(0,1fr) 32px; align-items:center; align-content:start;
+    gap:5px 7px; min-width:0; min-height:118px; padding:11px 12px;
+    border:1px solid #dce5f0; border-block-start:3px solid var(--metric-accent);
+    border-radius:11px; background:linear-gradient(155deg,#fff 55%,var(--metric-tint)); box-shadow:0 2px 6px #132e4c0b;
 }
-html body .admissions-workspace :is(.admission-stat,.portal-metrics > div) {
-    min-width:0; padding:14px 16px; border:1px solid #dce5f0; border-block-start:3px solid #284c80;
-    border-radius:11px; background:linear-gradient(155deg,#fff 55%,#edf3fc);
-}
-.admissions-workspace :is(.admission-stats,.portal-metrics) dt { font-size:var(--ec-type-label); font-weight:var(--ec-weight-semibold); color:#2e4969; }
-.admissions-workspace :is(.admission-stats,.portal-metrics) dd { margin:5px 0 0; font:var(--ec-weight-display) clamp(1.25rem,2.5vw,1.75rem)/1.1 var(--ec-font-ui); font-variant-numeric:tabular-nums; color:#102b4e; }
+.admissions-workspace .admission-stat dt { margin:0; font-size:var(--ec-type-label); font-weight:var(--ec-weight-semibold); color:#2e4969; }
+.admissions-workspace .admission-stat dd { grid-column:1/-1; margin:0; font:var(--ec-weight-display) clamp(1.25rem,2.5vw,1.875rem)/1.08 var(--ec-font-ui); letter-spacing:-.035em; font-variant-numeric:tabular-nums; color:#102b4e; }
+.admissions-workspace .admission-stat .admission-stat-share { font:500 var(--ec-type-xs)/1.35 var(--ec-font-ui); letter-spacing:normal; color:#435b74; }
+.admission-stat-icon { display:grid; width:32px; height:32px; place-items:center; border-radius:9px; background:var(--metric-tint); color:var(--metric-accent); }
 .admissions-workspace .portal-box { margin-top:14px; gap:16px; }
 .admissions-workspace .portal-actions { flex-shrink:0; }
 .admissions-workspace .portal-copy .url { font-family:var(--ec-font-ui); }
