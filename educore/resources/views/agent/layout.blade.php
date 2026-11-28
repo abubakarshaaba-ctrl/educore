@@ -57,11 +57,11 @@
 </aside>
 
 <div class="main">
-    <header class="topbar">
-        <button class="ag-hamburger" onclick="toggleAgentSidebar()" aria-label="Open navigation" aria-controls="agentSidebar" aria-expanded="false">
+    <header class="agent-topbar">
+        <button class="agent-menu-toggle" onclick="toggleAgentSidebar()" aria-label="Open navigation" aria-controls="agentSidebar" aria-expanded="false">
             <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
         </button>
-        <div class="topbar-title">@yield('title','Dashboard')</div>
+        <div class="agent-topbar-title">@yield('title','Dashboard')</div>
         <form method="POST" action="{{ route('agent.portal.logout') }}">
             @csrf
             <button class="btn btn-outline" type="submit">Sign Out</button>
@@ -75,7 +75,7 @@
 </div>
 <script>
 const agentSidebar = document.getElementById('agentSidebar');
-const agentMenu = document.querySelector('.ag-hamburger');
+const agentMenu = document.querySelector('.agent-menu-toggle');
 function closeAgentSidebar() {
     agentSidebar.classList.remove('open');
     document.getElementById('agOverlay').classList.remove('open');
@@ -98,5 +98,6 @@ document.addEventListener('keydown', event => {
 @stack('scripts')
 </body>
 </html>
+
 
 
