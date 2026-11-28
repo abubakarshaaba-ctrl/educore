@@ -59,7 +59,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <div class="container">
 
     <div class="topbar">
-        <div style="font-size:18px;flex-shrink:0">&#127981;</div>
+        <img src="{{ $tenant->logo_path ? asset('storage/'.preg_replace('#^storage/#', '', ltrim($tenant->logo_path, '/'))) : asset('brand/educore-icon.svg') }}" alt="" width="42" height="42" style="flex:none;object-fit:contain;border-radius:8px;background:white">
         <div>
             <div class="school-name">{{ $tenant->name }}</div>
             <div style="font-size:12px;color:#dce8f6">Application Status</div>
@@ -71,13 +71,32 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <h2>Application fee</h2>
     <p>{{ $admission->payment_status === 'pending' ? 'Awaiting payment' : ucfirst($admission->payment_status) }}
         @if($admission->application_fee_due !== null) · ₦{{ number_format($admission->application_fee_due, 2) }} @endif</p>
-    @if(($admission->payment_status === 'pending' && !in_array($admission->status, ['withdrawn', 'rejected'], true)) || ($admission->payment_status === 'paid' && $admission->application_fee_paid_at))
+    @if(($admission->payment_status === 'pending' && !$admission->transfer_reference && !in_array($admission->status, ['withdrawn', 'rejected'], true)) || ($admission->payment_status === 'paid' && $admission->application_fee_paid_at))
         <form method="POST" action="{{ url('/apply/status') }}" style="margin-top:12px">
             @csrf
             <input type="hidden" name="application_number" value="{{ $admission->application_number }}">
             <input type="hidden" name="guardian_phone" value="{{ $phone }}">
             <button class="btn" type="submit" name="action" value="{{ $admission->payment_status === 'paid' ? 'receipt' : 'pay' }}">{{ $admission->payment_status === 'paid' ? 'Download payment receipt' : 'Pay application fee' }}</button>
         </form>
+    @endif
+    @if($admission->payment_status === 'pending' && $admission->transfer_reference)
+        <p role="status">Transfer reference submitted. The school will verify it before marking the fee paid.</p>
+    @elseif($admission->payment_status === 'pending' && $bank && $admission->application_fee_due > 0 && !$admission->payment_reference && !in_array($admission->status, ['withdrawn', 'rejected'], true))
+        <details style="margin-top:14px">
+            <summary>Pay by bank transfer</summary>
+            <p>{{ $bank->bank_name }} · {{ $bank->account_name }}</p>
+            <p><strong>Account number</strong> {{ $bank->account_number }}</p>
+            <p>Transfer exactly ₦{{ number_format($admission->application_fee_due, 2) }} and submit the bank reference below.</p>
+            <form method="POST" action="{{ url('/apply/status') }}" style="display:grid;gap:8px;margin-top:10px">
+                @csrf
+                <input type="hidden" name="application_number" value="{{ $admission->application_number }}">
+                <input type="hidden" name="guardian_phone" value="{{ $phone }}">
+                <input type="hidden" name="transfer_bank_id" value="{{ $bank->id }}">
+                <label for="transfer-reference">Bank transaction reference</label>
+                <input id="transfer-reference" name="transfer_reference" minlength="5" maxlength="100" required>
+                <button class="btn" type="submit" name="action" value="transfer">Submit transfer reference</button>
+            </form>
+        </details>
     @endif
 </div>
 @endif
@@ -135,3 +154,4 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 </div>
 </body>
 </html>
+

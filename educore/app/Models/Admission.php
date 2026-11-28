@@ -46,7 +46,7 @@ class Admission extends BaseTenantModel
         'reviewed_by',
         'decision_date',
         'enrolled_as_student_id',
-        'payment_reference', 'payment_status', 'application_fee_due', 'application_fee_gateway', 'application_fee_paid_at',
+        'payment_reference', 'payment_status', 'application_fee_due', 'application_fee_gateway', 'application_fee_paid_at', 'transfer_reference', 'transfer_bank_id', 'transfer_verified_by',
         'interview_date', 'interview_score', 'interview_notes',
         'offer_letter_sent', 'offer_sent_at',
     ];
@@ -78,3 +78,4 @@ class Admission extends BaseTenantModel
         return $this->belongsTo(\App\Models\Student::class, 'enrolled_as_student_id');
     }
 }
+

@@ -91,6 +91,11 @@ input:checked + .slider::before{transform:translateX(18px)}
       <div class="fr">
         <div class="fg"><label class="fl" for="portal-academic_year">Academic Year</label><input type="text" name="academic_year" id="portal-academic_year" class="fc" value="{{ old('academic_year', $settings->academic_year) }}" placeholder="e.g. 2025/2026"></div>
         <div class="fg"><label class="fl" for="portal-application_fee">Application Fee (₦)</label><input type="number" name="application_fee" id="portal-application_fee" class="fc" value="{{ old('application_fee', $settings->application_fee) }}" min="0" step="0.01"></div>
+        <div class="fg"><label class="fl" for="transfer-bank-id">Application fee bank account</label>
+<select class="fc" id="transfer-bank-id" name="transfer_bank_id">
+<option value="">Bank transfer disabled</option>
+@foreach($banks as $bank)<option value="{{ $bank->id }}" @selected((int) old('transfer_bank_id', $settings->transfer_bank_id) === (int) $bank->id)>{{ $bank->purpose_name }} · {{ $bank->bank_name }}</option>@endforeach
+</select><small>Choose an active school account from Fee Setup. Verify transfers against the bank statement before marking a fee paid.</small></div>
       </div>
       <div class="fr">
         <div class="fg"><label class="fl" for="portal-opens_on">Opens On</label><input type="date" name="opens_on" id="portal-opens_on" class="fc" value="{{ old('opens_on', optional($settings->opens_on)->format('Y-m-d')) }}"></div>
@@ -153,3 +158,4 @@ async function copyPortalLink(button) {
 }
 </script>
 @endpush
+
