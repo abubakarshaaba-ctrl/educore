@@ -1,18 +1,18 @@
 @extends('agent.layout')
 @section('title','Earnings & Payouts')
 @section('content')
-<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px">
-    <div style="background:white;border:1px solid #E2E8F0;border-radius:10px;padding:16px;text-align:center">
-        <div style="font-size:22px;font-weight:800;color:#D97706">₦{{ number_format($agent->total_earned) }}</div>
-        <div style="font-size:11px;font-weight:600;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-top:3px">Total Earned</div>
+<div class="ec-metric-grid">
+    <div class="ec-metric-card">
+        <div class="ec-metric-value" style="color:#D97706">₦{{ number_format($agent->total_earned) }}</div>
+        <div class="ec-metric-label">Total Earned</div>
     </div>
-    <div style="background:white;border:1px solid #E2E8F0;border-radius:10px;padding:16px;text-align:center">
-        <div style="font-size:22px;font-weight:800;color:#059669">₦{{ number_format($agent->total_paid) }}</div>
-        <div style="font-size:11px;font-weight:600;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-top:3px">Total Paid Out</div>
+    <div class="ec-metric-card">
+        <div class="ec-metric-value" style="color:#059669">₦{{ number_format($agent->total_paid) }}</div>
+        <div class="ec-metric-label">Total Paid Out</div>
     </div>
-    <div style="background:white;border:1px solid #E2E8F0;border-radius:10px;padding:16px;text-align:center">
-        <div style="font-size:22px;font-weight:800;color:#DC2626">₦{{ number_format($agent->unpaidBalance()) }}</div>
-        <div style="font-size:11px;font-weight:600;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em;margin-top:3px">Pending Payout</div>
+    <div class="ec-metric-card">
+        <div class="ec-metric-value" style="color:#DC2626">₦{{ number_format($agent->unpaidBalance()) }}</div>
+        <div class="ec-metric-label">Pending Payout</div>
     </div>
 </div>
 
