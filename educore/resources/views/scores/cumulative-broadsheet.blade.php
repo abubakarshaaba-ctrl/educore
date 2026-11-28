@@ -20,7 +20,7 @@
 
     <div class="hero">
         <h2>Annual class broadsheet</h2>
-        <p>The annual average gives equal weight to each recorded term. Subject averages use the terms with a recorded score. Blank results are excluded from averages.</p>
+        <p>Each subject shows the mean of its recorded term totals. A dash means no score was recorded for that subject.</p>
     </div>
 
     <section class="panel">
@@ -62,7 +62,7 @@
             <span>Annual Broadsheet · {{ $classArm->classLevel?->name }} {{ $classArm->name }} · {{ $session->name }}</span>
         </div>
         @if($matrix->isEmpty())
-            <div class="empty">No cumulative score data is available for this class and session.</div>
+            <div class="empty">No annual score data is available for this class and session.</div>
         @else
             <div class="body">
                 <div class="context">
@@ -72,36 +72,23 @@
                     <table>
                         <thead><tr>
                             <th class="student">Learner</th>
-                            @foreach($terms as $index=>$term)<th>{{ $index+1 }}T Avg</th>@endforeach
+
                             @foreach($subjects as $subject)<th title="{{ $subject->name }}">{{ $subject->code ?: \Illuminate\Support\Str::limit($subject->name,7,'') }}</th>@endforeach
-                            <th>Subject total</th><th>Annual avg.</th><th>Position</th>
+
                         </tr></thead>
                         <tbody>
                         @foreach($matrix as $row)
                             <tr>
                                 <td class="student"><div class="name">{{ $row['student']->full_name }}</div><div class="adm">{{ $row['student']->admission_number }}</div></td>
-                                @foreach($terms as $term)
-                                    @php($ta=$row['term_averages'][(int)$term->id] ?? null)
-                                    <td>{{ $ta===null?'—':number_format($ta,1) }}</td>
-                                @endforeach
                                 @foreach($subjects as $subject)
                                     @php($sd=$row['subjects'][(int)$subject->id] ?? null)
-                                    <td>@if(($sd['average'] ?? null)!==null)<span class="score">{{ number_format($sd['average'],1) }}</span><div style="font-size:8px;color:var(--slate-light)">{{ $sd['grade'] }}</div>@else — @endif</td>
+                                    <td>@if(($sd['average'] ?? null)!==null)<span class="score">{{ number_format($sd['average'],1) }}</span>@else — @endif</td>
                                 @endforeach
-                                <td class="sum">{{ number_format($row['total'],1) }}</td>
-                                <td class="sum">{{ number_format($row['average'],1) }}</td>
-                                <td class="sum">{{ $row['position'] }}</td>
+
+
+
                             </tr>
                         @endforeach
-                        <tr class="stats">
-                            <td class="student"><strong>Class Stats</strong></td>
-                            @foreach($terms as $term)<td>—</td>@endforeach
-                            @foreach($subjects as $subject)
-                                @php($st=$subjectStats->get((int)$subject->id,[]))
-                                <td>H {{ $st['highest'] ?? '—' }}<br>L {{ $st['lowest'] ?? '—' }}<br>A {{ $st['avg'] ?? '—' }}</td>
-                            @endforeach
-                            <td colspan="3"></td>
-                        </tr>
                         </tbody>
                     </table>
                 </div>
@@ -109,7 +96,7 @@
         @endif
     </section>
     @else
-        <section class="panel"><div class="empty">Select a class and academic session to generate the cumulative broadsheet.</div></section>
+        <section class="panel"><div class="empty">Select a class and academic session to view the annual broadsheet.</div></section>
     @endif
 </div>
 @endsection
