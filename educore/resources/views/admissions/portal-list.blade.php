@@ -51,11 +51,7 @@ $stats = [
 ];
 @endphp
 
-<dl class="portal-metrics" aria-label="Online application totals">
-    @foreach(['total' => 'Total applications', 'pending' => 'Pending', 'shortlisted' => 'Shortlisted', 'admitted' => 'Admitted', 'rejected' => 'Rejected'] as $key => $label)
-        <div><dt>{{ $label }}</dt><dd>{{ number_format($stats[$key]) }}</dd></div>
-    @endforeach
-</dl>
+@include('admissions.partials.metrics', ['metricsLabel' => 'Online application totals'])
 
 <div class="card">
     <div class="ch">
