@@ -46,7 +46,7 @@ class Admission extends BaseTenantModel
         'reviewed_by',
         'decision_date',
         'enrolled_as_student_id',
-        'payment_reference', 'payment_status',
+        'payment_reference', 'payment_status', 'application_fee_due', 'application_fee_gateway', 'application_fee_paid_at',
         'interview_date', 'interview_score', 'interview_notes',
         'offer_letter_sent', 'offer_sent_at',
     ];

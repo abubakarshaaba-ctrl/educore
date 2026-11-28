@@ -284,9 +284,13 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 
 <div class="submit-bar">
     <div style="font-size:13px;color:#64748B">
-        By submitting, you confirm all information is accurate.
+        @if($settings->application_fee > 0)
+            Application fee <strong>₦{{ number_format($settings->application_fee, 2) }}</strong>. Pay after saving your application.
+        @else
+            There is no application fee.
+        @endif
     </div>
-    <button type="submit" class="btn btn-primary">Submit application</button>
+    <button type="submit" class="btn btn-primary">{{ $settings->application_fee > 0 ? 'Save application' : 'Submit application' }}</button>
 </div>
 </form>
 

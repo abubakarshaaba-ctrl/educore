@@ -143,6 +143,8 @@ class PublicAdmissionController extends Controller
             'application_date'   => today()->toDateString(),
             'status'             => 'pending',
             'source'             => 'portal',
+            'payment_status'     => $settings->application_fee > 0 ? 'pending' : 'not_required',
+            'application_fee_due' => $settings->application_fee,
             'academic_year'      => $data['academic_year'] ?? $settings->academic_year,
             'nationality'        => $data['nationality'] ?? 'Nigerian',
         ]);
@@ -215,99 +217,149 @@ class PublicAdmissionController extends Controller
         }
 
         try {
-            $tenant->notifyAdmins(new \App\Notifications\Tenant\NewAdmissionApplicationNotification($admission));
+            if ($admission->payment_status !== 'pending') {
+                $tenant->notifyAdmins(new \App\Notifications\Tenant\NewAdmissionApplicationNotification($admission));
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('New admission admin notification failed: ' . $e->getMessage());
         }
 
         // Auto-shortlist if configured
-        if ($settings->auto_shortlist) {
+        if ($settings->auto_shortlist && $admission->payment_status !== 'pending') {
             $admission->update(['status' => 'shortlisted']);
         }
 
-        // If application fee is required, redirect to payment
-        if ($settings->application_fee > 0) {
-            $config = \App\Models\PaymentGatewayConfig::where('tenant_id', $tenant->id)
-                ->where('is_active', true)->first();
-
-            if ($config) {
-                $reference = 'APPFEE-' . strtoupper(Str::random(10));
-                // Store fee payment reference on the admission
-                $admission->update(['payment_reference' => $reference, 'payment_status' => 'pending']);
-
-                $email = $data['guardian_email'] ?? 'applicant@school.ng';
-                $amount = $settings->application_fee;
-
-                // Pass to payment view
-                if ($config->gateway === 'paystack') {
-                    return view('portal.admissions.pay-paystack', compact(
-                        'admission', 'config', 'reference', 'amount', 'email', 'slug'
-                    ));
-                }
-                return view('portal.admissions.pay-flutterwave', compact(
-                    'admission', 'config', 'reference', 'amount', 'email', 'slug'
-                ));
-            }
-        }
-
-        return redirect()->away($this->tenantUrls->admissionSuccess($tenant, $appNumber))
-            ->with('success', 'Application submitted successfully!');
+        return redirect()->away($this->tenantUrls->admissionSuccess($tenant, $appNumber));
     }
 
-    // ── Application Fee Payment Callback ────────────────────────────
-    public function feeCallback(\Illuminate\Http\Request $request)
+    private function checkout(Admission $admission, Tenant $tenant)
     {
-        $reference = $request->get('reference');
-        $slug      = $request->get('slug', '');
+        $settings = AdmissionPortalSetting::withoutTenantScope()->where('tenant_id', $tenant->id)->first();
+        $config = $this->applicationGateway($tenant, $admission->application_fee_gateway);
+        $amount = (float) ($admission->application_fee_due ?? $settings?->application_fee ?? 0);
 
-        $admission = \App\Models\Admission::withoutTenantScope()
-            ->where('payment_reference', $reference)->first();
-
-        if (!$admission) {
-            return redirect('/')->withErrors(['error' => 'Payment reference not found.']);
+        if (!$config || $amount <= 0) {
+            return back()->withErrors(['error' => 'Online payment is unavailable. Contact the school with your application number.']);
         }
 
-        // Verify with the configured gateway.
-        $tenant = Tenant::find($admission->tenant_id);
-        if (!$tenant) {
-            return redirect('/')->withErrors(['error' => 'Payment tenant not found.']);
-        }
-
-        $config = \App\Models\PaymentGatewayConfig::where('tenant_id', $tenant->id)->first();
-        $settings = AdmissionPortalSetting::withoutTenantScope()
-            ->where('tenant_id', $tenant->id)
-            ->first();
-        $amount = (float) ($settings?->application_fee ?? 0);
-
-        $verified = false;
-        if ($config) {
-            if ($config->gateway === 'flutterwave') {
-                $transactionId = $request->get('transaction_id');
-
-                if ($transactionId) {
-                    $response = \Illuminate\Support\Facades\Http::withToken($config->secret_key)
-                        ->get("https://api.flutterwave.com/v3/transactions/{$transactionId}/verify");
-
-                    $verified = $response->successful()
-                        && GatewayPaymentVerifier::flutterwave($response->json() ?: [], $reference, $amount);
+        if (!$admission->application_fee_gateway || !$admission->payment_reference) {
+            $admission = \Illuminate\Support\Facades\DB::transaction(function () use ($admission, $config, $amount) {
+                $record = Admission::withoutTenantScope()->lockForUpdate()->findOrFail($admission->id);
+                if ($record->payment_status === 'pending' && (!$record->application_fee_gateway || !$record->payment_reference)) {
+                    $record->update([
+                        'application_fee_gateway' => $record->application_fee_gateway ?? $config->gateway,
+                        'application_fee_due' => $record->application_fee_due ?? $amount,
+                        'payment_reference' => $record->payment_reference ?? 'APPFEE-'.Str::upper(Str::random(24)),
+                    ]);
                 }
-            } else {
-                $response = \Illuminate\Support\Facades\Http::withToken($config->secret_key)
-                    ->get("https://api.paystack.co/transaction/verify/{$reference}");
+                return $record;
+            });
+        }
 
-                $verified = $response->successful()
-                    && GatewayPaymentVerifier::paystack($response->json() ?: [], $reference, $amount);
+        if ($admission->payment_status !== 'pending') {
+            return redirect()->away($this->tenantUrls->admissionStatus($tenant));
+        }
+
+        $config = $this->applicationGateway($tenant, $admission->application_fee_gateway);
+        if (!$config) {
+            return back()->withErrors(['error' => 'Online payment is unavailable. Contact the school with your application number.']);
+        }
+
+        return response()->view('portal.admissions.pay-'.$config->gateway, [
+            'admission' => $admission,
+            'config' => $config,
+            'reference' => $admission->payment_reference,
+            'amount' => (float) $admission->application_fee_due,
+            'email' => $admission->guardian_email ?: 'applicant@school.ng',
+            'slug' => $tenant->slug,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function applicationGateway(Tenant $tenant, ?string $gateway = null, bool $active = true)
+    {
+        return \App\Models\PaymentGatewayConfig::withoutTenantScope()->where('tenant_id', $tenant->id)
+            ->whereIn('gateway', ['paystack', 'flutterwave'])
+            ->when($gateway, fn ($query) => $query->where('gateway', $gateway))
+            ->when($active, fn ($query) => $query->where('is_active', true))
+            ->orderByDesc('is_active')->first();
+    }
+
+    public function feeCallback(Request $request)
+    {
+        $reference = $request->query('reference');
+        abort_unless(is_string($reference) && preg_match('/^APPFEE-[A-Z0-9]{10,24}$/D', $reference), 404);
+
+        $admission = Admission::withoutTenantScope()->where('source', 'portal')
+            ->where('payment_reference', $reference)->firstOrFail();
+        $tenant = Tenant::findOrFail($admission->tenant_id);
+        $success = $this->tenantUrls->admissionSuccess($tenant, $admission->application_number);
+
+        if ($admission->payment_status === 'paid') {
+            return redirect()->away($success);
+        }
+        abort_unless($admission->payment_status === 'pending', 404);
+
+        $settings = AdmissionPortalSetting::withoutTenantScope()->where('tenant_id', $tenant->id)->first();
+        $amount = (float) ($admission->application_fee_due ?? $settings?->application_fee ?? 0);
+        $config = $this->applicationGateway($tenant, $admission->application_fee_gateway, false);
+        $verified = false;
+
+        if ($config && $amount > 0) {
+            try {
+                $http = \Illuminate\Support\Facades\Http::withToken($config->secret_key)->timeout(12);
+                if ($config->gateway === 'flutterwave') {
+                    $transactionId = $request->query('transaction_id');
+                    if (is_string($transactionId) && ctype_digit($transactionId)) {
+                        $response = $http->get("https://api.flutterwave.com/v3/transactions/{$transactionId}/verify");
+                        $verified = $response->successful()
+                            && GatewayPaymentVerifier::flutterwave($response->json() ?: [], $reference, $amount);
+                    }
+                } else {
+                    $response = $http->get("https://api.paystack.co/transaction/verify/{$reference}");
+                    $verified = $response->successful()
+                        && GatewayPaymentVerifier::paystack($response->json() ?: [], $reference, $amount);
+                }
+            } catch (\Illuminate\Http\Client\ConnectionException $exception) {
+                report($exception);
             }
         }
 
-        if ($verified) {
-            $admission->update(['payment_status' => 'paid']);
-            return redirect()->away($this->tenantUrls->admissionSuccess($tenant, $admission->application_number))
-                ->with('success', 'Application fee paid! Your application is now complete.');
+        if (!$verified) {
+            return redirect()->away($this->tenantUrls->admissionStatus($tenant))
+                ->withErrors(['error' => 'Payment is not yet verified. Track your application to check or resume payment.']);
         }
 
-        return redirect()->away($this->tenantUrls->admissionStatus($tenant))
-            ->withErrors(['error' => 'Payment could not be verified. Please contact the school.']);
+        $updated = \Illuminate\Support\Facades\DB::transaction(function () use ($admission, $amount, $config, $settings) {
+            $record = Admission::withoutTenantScope()->lockForUpdate()->findOrFail($admission->id);
+            if ($record->payment_status !== 'pending') {
+                return false;
+            }
+            $record->update([
+                'payment_status' => 'paid',
+                'application_fee_due' => $amount,
+                'application_fee_gateway' => $config->gateway,
+                'application_fee_paid_at' => now(),
+                'status' => $settings?->auto_shortlist && $record->status === 'pending' ? 'shortlisted' : $record->status,
+            ]);
+            return true;
+        });
+        if ($updated) {
+            try {
+                $tenant->notifyAdmins(new \App\Notifications\Tenant\NewAdmissionApplicationNotification($admission->refresh()));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return redirect()->away($success)->with('success', 'Application fee verified.');
+    }
+
+    private function normalizedGuardianPhone(string $phone): string
+    {
+        $digits = preg_replace('/\D/', '', $phone);
+        return strlen($digits) === 13 && str_starts_with($digits, '234')
+            ? '0'.substr($digits, 3)
+            : $digits;
     }
 
     // ── Success Page ─────────────────────────────────────────────────
@@ -333,7 +385,8 @@ class PublicAdmissionController extends Controller
         $tenant = $this->getTenant($slug);
         $request->validate([
             'application_number' => ['required','string'],
-            'guardian_phone'     => ['required','string'],
+            'guardian_phone'     => ['required','string','max:30'],
+            'action'             => ['nullable','in:pay,receipt'],
         ]);
 
         $admission = Admission::withoutTenantScope()
@@ -341,15 +394,26 @@ class PublicAdmissionController extends Controller
             ->where('application_number', strtoupper($request->application_number))
             ->first();
 
-        if (!$admission || !str_contains($admission->guardian_phone, substr($request->guardian_phone, -6))) {
+        $phone = $this->normalizedGuardianPhone($request->input('guardian_phone'));
+        if (!$admission || strlen($phone) < 7 || !hash_equals($this->normalizedGuardianPhone((string) $admission->guardian_phone), $phone)) {
             return back()->withErrors(['error' => 'Application not found. Check your application number and phone number.']);
         }
 
-        $documents = AdmissionDocument::where('admission_id', $admission->id)->get();
+        if ($request->input('action') === 'pay' && $admission->payment_status === 'pending' && !in_array($admission->status, ['withdrawn', 'rejected'], true)) {
+            return $this->checkout($admission, $tenant);
+        }
+        if ($request->input('action') === 'receipt' && $admission->payment_status === 'paid' && $admission->application_fee_paid_at) {
+            $response = app('dompdf.wrapper')->loadView('portal.admissions.fee-receipt', compact('tenant', 'admission'))
+                ->setPaper('a4')->download('Application-fee-receipt-'.$admission->id.'.pdf');
+            $response->headers->set('Cache-Control', 'private, no-store');
+            return $response;
+        }
+
+        $documents = AdmissionDocument::where('tenant_id', $tenant->id)->where('admission_id', $admission->id)->get();
         $classLevel = ClassLevel::withoutTenantScope()->find($admission->applying_for_class_level_id);
 
-        return view('portal.admissions.status',
-            compact('tenant', 'admission', 'documents', 'classLevel'));
+        return response()->view('portal.admissions.status', compact('tenant', 'admission', 'documents', 'classLevel', 'phone'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     // ── Admin: Portal Settings ───────────────────────────────────────

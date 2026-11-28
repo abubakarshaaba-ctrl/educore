@@ -62,7 +62,7 @@ $stats = [
         </div>
     </div>
     <div class="tbl portal-register"><table role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">App No</th><th scope="col" role="columnheader">Applicant</th><th scope="col" role="columnheader">Class</th><th scope="col" role="columnheader">Guardian</th><th scope="col" role="columnheader">Phone</th><th scope="col" role="columnheader">Applied</th><th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Review</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">App No</th><th scope="col" role="columnheader">Applicant</th><th scope="col" role="columnheader">Class</th><th scope="col" role="columnheader">Guardian</th><th scope="col" role="columnheader">Phone</th><th scope="col" role="columnheader">Applied</th><th scope="col" role="columnheader">Admission status</th><th scope="col">Payment status</th><th scope="col" role="columnheader">Review</th></tr></thead>
         <tbody role="rowgroup">
         @forelse($applications as $adm)
         <tr role="row">
@@ -72,11 +72,12 @@ $stats = [
             <td role="cell" data-label="Guardian" style="font-size:12px">{{ $adm->guardian_name }}</td>
             <td role="cell" data-label="Phone" style="font-size:12px">{{ $adm->guardian_phone }}</td>
             <td role="cell" data-label="Applied" style="font-size:11px;color:var(--slate-light)">{{ \Carbon\Carbon::parse($adm->application_date)->format('d M Y') }}</td>
-            <td role="cell" data-label="Status"><span class="badge b-{{ $adm->status }}">{{ ucfirst($adm->status) }}</span></td>
+            <td role="cell" data-label="Admission status"><span class="badge b-{{ $adm->status }}">{{ ucfirst($adm->status) }}</span></td>
+            <td role="cell" data-label="Payment status">{{ match($adm->payment_status) { 'pending' => 'Awaiting payment', 'paid' => 'Paid', 'waived' => 'Waived', default => 'Not required' } }}</td>
             <td role="cell" data-label="Review"><a href="{{ route('admissions.show',$adm) }}" class="btn btn-p">Review</a></td>
         </tr>
         @empty
-        <tr role="row"><td role="cell" colspan="8" style="text-align:center;padding:40px;color:var(--slate-light)">No online applications yet. Share your portal URL with parents.</td></tr>
+        <tr role="row"><td role="cell" colspan="9" style="text-align:center;padding:40px;color:var(--slate-light)">No online applications yet. Share your portal URL with parents.</td></tr>
         @endforelse
         </tbody>
     </table></div>

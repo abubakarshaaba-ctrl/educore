@@ -38,7 +38,12 @@ p{font-size:15px;color:#64748B;margin-bottom:20px;line-height:1.6;overflow-wrap:
 <body class="admission-page admission-flow admission-success">
 <div class="card">
     <div class="check">&#10003;</div>
-    <h1>Application submitted</h1>
+    <h1>{{ $admission->payment_status === 'pending' ? 'Application saved' : 'Application submitted' }}</h1>
+    @if($admission->payment_status === 'pending')
+        <p>Payment is required before your application is ready for review. Keep your application number and use Track application to pay.</p>
+    @elseif($admission->payment_status === 'paid')
+        <p>Payment verified. Your receipt is available under Track application.</p>
+    @endif
     <p>Thank you for applying to <strong>{{ $tenant->name }}</strong>. Your application has been received and is under review.</p>
 
     <div class="app-number">

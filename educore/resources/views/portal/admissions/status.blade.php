@@ -57,6 +57,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 </head>
 <body class="admission-page admission-flow admission-status">
 <div class="container">
+
     <div class="topbar">
         <div style="font-size:18px;flex-shrink:0">&#127981;</div>
         <div>
@@ -65,10 +66,27 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         </div>
     </div>
 
+@if(in_array($admission->payment_status, ['pending', 'paid', 'waived'], true))
+<div class="card" aria-label="Application fee">
+    <h2>Application fee</h2>
+    <p>{{ $admission->payment_status === 'pending' ? 'Awaiting payment' : ucfirst($admission->payment_status) }}
+        @if($admission->application_fee_due !== null) · ₦{{ number_format($admission->application_fee_due, 2) }} @endif</p>
+    @if(($admission->payment_status === 'pending' && !in_array($admission->status, ['withdrawn', 'rejected'], true)) || ($admission->payment_status === 'paid' && $admission->application_fee_paid_at))
+        <form method="POST" action="{{ url('/apply/status') }}" style="margin-top:12px">
+            @csrf
+            <input type="hidden" name="application_number" value="{{ $admission->application_number }}">
+            <input type="hidden" name="guardian_phone" value="{{ $phone }}">
+            <button class="btn" type="submit" name="action" value="{{ $admission->payment_status === 'paid' ? 'receipt' : 'pay' }}">{{ $admission->payment_status === 'paid' ? 'Download payment receipt' : 'Pay application fee' }}</button>
+        </form>
+    @endif
+</div>
+@endif
+
+
     @php
         $statusIcons = ['pending'=>'⏳','shortlisted'=>'⭐','admitted'=>'🎉','rejected'=>'❌','withdrawn'=>'↩️'];
         $statusMessages = [
-            'pending'     => 'Your application is being reviewed.',
+            'pending' => $admission->payment_status === 'pending' ? 'Your application was saved. Complete payment before review.' : 'Your application is awaiting review.',
             'shortlisted' => 'Congratulations! Your application has been shortlisted. We will contact you for the next step.',
             'admitted'    => 'Congratulations! Your ward has been offered admission to our school. Please contact us to complete enrollment.',
             'rejected'    => 'We regret to inform you that your application was not successful this time. Please contact the school for more information.',
