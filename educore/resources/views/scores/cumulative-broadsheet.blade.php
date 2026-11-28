@@ -73,7 +73,7 @@
                         <thead><tr>
                             <th class="student">Learner</th>
 
-                            @foreach($subjects as $subject)<th title="{{ $subject->name }}">{{ $subject->code ?: \Illuminate\Support\Str::limit($subject->name,7,'') }}</th>@endforeach
+                            @foreach($subjects as $subject)<th title="{{ $subject->name }}">{{ trim((string) $subject->code) ?: $subject->name }}</th>@endforeach
                             <th scope="col">Total</th>
                             <th scope="col">Average</th>
                             <th scope="col">Position</th>
