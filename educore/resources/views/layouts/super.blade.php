@@ -52,8 +52,6 @@ body { font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif; backg
 .user-av { width:32px; height:32px; background:var(--indigo); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:white; flex-shrink:0; }
 .user-name { font-size:12px; font-weight:600; color:white; }
 .user-role { font-size:10px; color:#6B7280; }
-.logout-btn { background:none; border:none; color:#6B7280; cursor:pointer; padding:5px; border-radius:5px; transition:color 150ms; }
-.logout-btn:hover { color:#EF4444; }
 
 .btn { display:inline-flex; align-items:center; gap:5px; padding:7px 14px; font-size:12px; font-weight:600; font-family:inherit; border-radius:8px; border:none; cursor:pointer; text-decoration:none; transition:all 150ms; }
 .btn-primary { background:var(--indigo); color:white; }
@@ -196,16 +194,12 @@ table { width:100%; border-collapse:collapse; }
         }
         .super-console .nav-section { padding: 12px 0 3px; }
         .super-console .nav-label {
-            display: flex; align-items: center; gap: 8px; color: var(--section-accent);
+            display: flex; align-items: center; gap: 8px; color: #ffd483;
             padding-inline: 10px; margin-bottom: 5px;
         }
         .super-console .nav-label::before {
             content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
         }
-        .super-console .nav-operations { --section-accent: #8dc8ff; }
-        .super-console .nav-schools { --section-accent: #83dfb7; }
-        .super-console .nav-billing { --section-accent: #ffd483; }
-        .super-console .nav-tools { --section-accent: #ceb8ff; }
         .super-console .page-content :is(.card, .settings-card) {
             border-radius: 12px;
             box-shadow: 0 2px 9px rgb(15 39 72 / 5%);
@@ -233,11 +227,11 @@ table { width:100%; border-collapse:collapse; }
         .super-console .user-block { flex: 1; min-width: 0; padding: 4px 0; background: transparent; }
         .super-console .user-av { color: #101f37; background: #f7c464; }
         .super-console .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .super-console .super-sign-out, .super-console .super-close {
+        .super-console .super-close {
             display: inline-grid; place-items: center; width: 40px; height: 40px;
             background: transparent; border: 1px solid #526581; border-radius: 8px; color: #eaf1fb; cursor: pointer;
         }
-        .super-console .super-sign-out:hover, .super-console .super-close:hover { background: #263b58; }
+        .super-console .super-close:hover { background: #263b58; }
         .super-console .super-close { display: none; font-size: 20px; }
         @media (prefers-reduced-motion: reduce) {
             .super-console .sidebar, .super-console .nav-item { transition: none; }
@@ -382,12 +376,6 @@ table { width:100%; border-collapse:collapse; }
                 <div class="user-role">Super Administrator</div>
             </div>
         </div>
-        <form method="POST" action="{{ route('logout') }}" style="margin:0">
-            @csrf
-            <button type="submit" class="super-sign-out" aria-label="Sign Out" title="Sign Out">
-                <svg width="17" height="17" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
-            </button>
-        </form>
     </div>
 </aside>
 
