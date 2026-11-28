@@ -31,18 +31,17 @@ h1 { font-size:17pt; }
 @endphp
 @foreach($subjectGroups as $group)
     <section @unless($loop->first) class="break" @endunless>
-        <table class="masthead">
-            <tr>
-                <td><p class="issuer">{{ $tenant->name ?? 'School' }}</p>
-                    <p>{{ $classArm->classLevel?->name }} {{ $classArm->name }} · {{ $session->name }}</p>
-                </td>
-                <td class="right">
-                    <h1>Annual class broadsheet</h1>
-                    <p class="muted">{{ $matrix->count() }} {{ \Illuminate\Support\Str::plural('learner', $matrix->count()) }} · {{ $subjects->count() }} subjects
-                    @if($subjectGroups->count() > 1) · Subject group {{ $loop->iteration }} of {{ $loop->count }} @endif</p>
-                </td>
-            </tr>
-        </table>
+        @include('scores.partials.broadsheet-header', [
+        'school' => $tenant,
+        'logo' => $logoAbsPath ?? null,
+        'reportTitle' => 'Annual Class Broadsheet',
+        'termLabel' => null,
+        'sessionLabel' => $session->name,
+        'classLabel' => trim(($classArm->classLevel?->name ?? '').' '.$classArm->name),
+        'teacherName' => $classArm->formTutor?->name,
+        
+    ])
+        @if($subjectGroups->count() > 1)<p class="context">Subject group {{ $loop->iteration }} of {{ $loop->count }}</p>@endif
         <p class="context">
             Each subject shows the mean of its recorded term totals. A dash means no score was recorded. Total and Average use the recorded subject averages, and Position is based on Average.
         </p>
