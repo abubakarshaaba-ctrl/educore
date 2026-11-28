@@ -21,6 +21,7 @@
  #parallel-broadsheet-print .print-head strong{display:block;font-size:13px;color:#071E45}
  #parallel-broadsheet-print .print-head span{display:block;font-size:8px;color:#475569;margin-top:3px}
 }
+.serial-col { min-width:42px; text-align:center; white-space:nowrap; }
 </style>
 @include('parallel-curriculum.partials.global-ui')
 @endpush
@@ -113,7 +114,8 @@
                     <table>
                         <thead>
                             <tr>
-                                <th class="student">Learner</th>
+                                <th scope="col" class="serial-col">S/N</th>
+<th class="student">Learner</th>
                                 @if($mode==='cumulative')
                                     @foreach($periodTerms as $index=>$periodTerm)
                                         <th>{{ $index+1 }}T Avg</th>
@@ -128,7 +130,8 @@
                         <tbody>
                             @foreach($matrix as $row)
                                 <tr>
-                                    <td class="student">
+                                    <td class="serial-col">{{ $loop->iteration }}</td>
+<td class="student">
                                         <div class="student-name">{{ $row['student']->full_name }}</div>
                                         <div class="student-adm">{{ $row['student']->admission_number }}</div>
                                     </td>
@@ -155,7 +158,8 @@
                                 </tr>
                             @endforeach
                             <tr class="stats">
-                                <td class="student"><strong>Class Stats</strong></td>
+                                <td class="serial-col"></td>
+<td class="student"><strong>Class Stats</strong></td>
                                 @if($mode==='cumulative')
                                     @foreach($periodTerms as $periodTerm)<td>—</td>@endforeach
                                 @endif
