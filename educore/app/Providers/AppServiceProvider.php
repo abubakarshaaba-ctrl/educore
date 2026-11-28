@@ -6,6 +6,7 @@ use App\Contracts\LessonAiProvider;
 use App\Http\Controllers\AssessmentTemplateController;
 use App\Http\Controllers\StudentGuardianController;
 use App\Services\Ai\GroqLessonProvider;
+use App\Services\PdfTableStyling;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\PlatformAgent;
@@ -31,6 +32,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(LessonAiProvider::class, GroqLessonProvider::class);
+        $this->app->resolving('dompdf', function (\Dompdf\Dompdf $document): void {
+            $document->setCallbacks([[
+                'event' => 'begin_frame',
+                'f' => [PdfTableStyling::class, 'apply'],
+            ]]);
+        });
     }
 
     public function boot(): void
