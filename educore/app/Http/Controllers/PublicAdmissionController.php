@@ -6,7 +6,6 @@ use App\Models\AdmissionPortalSetting;
 use App\Models\AdmissionDocument;
 use App\Models\ClassLevel;
 use App\Models\Tenant;
-use App\Models\NotificationQueue;
 use App\Services\Payments\GatewayPaymentVerifier;
 use App\Services\TenantUrlGenerator;
 use Illuminate\Http\Request;
@@ -176,33 +175,7 @@ class PublicAdmissionController extends Controller
             }
         }
 
-        // Queue SMS to guardian
-        if ($settings->notify_guardian_sms && !empty($data['guardian_phone'])) {
-            NotificationQueue::create([
-                'tenant_id' => $tenant->id,
-                'channel'   => 'sms',
-                'recipient' => $data['guardian_phone'],
-                'body'      => "Dear {$data['guardian_name']}, your application for {$data['first_name']} {$data['last_name']} to {$tenant->name} has been received. Application No: {$appNumber}. Track status at: " . $this->tenantUrls->admissionStatus($tenant),
-                'gateway'   => 'termii',
-                'status'    => 'pending',
-            ]);
-        }
-
-        // Queue email if provided
-        if ($settings->notify_guardian_email && !empty($data['guardian_email'])) {
-            NotificationQueue::create([
-                'tenant_id' => $tenant->id,
-                'channel'   => 'email',
-                'recipient' => $data['guardian_email'],
-                'subject'   => "Application Received — {$tenant->name}",
-                'body'      => "Dear {$data['guardian_name']},\n\nYour application for {$data['first_name']} {$data['last_name']} has been received.\n\nApplication Number: {$appNumber}\n\nTrack your application status at any time using your application number.\n\nThank you.\n{$tenant->name}",
-                'gateway'   => 'smtp',
-                'status'    => 'pending',
-            ]);
-        }
-
-        // Actually notify the guardian now (the NotificationQueue rows above
-        // are an audit trail only — nothing was ever processing them).
+        // Notification delivery is best-effort after the application has been saved.
         try {
             $guardianContact = new \App\Models\Guardian([
                 'first_name' => $data['guardian_name'],
