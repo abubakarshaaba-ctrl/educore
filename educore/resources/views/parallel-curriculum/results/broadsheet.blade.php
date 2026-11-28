@@ -9,7 +9,7 @@
 @media(max-width:700px){.filters{grid-template-columns:1fr 1fr}.actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.actions .btn{width:100%}.body{padding:12px}.sheet{max-height:none}.hero{padding:14px}}
 @media(max-width:480px){.filters{grid-template-columns:1fr}.actions{grid-template-columns:1fr}}
 @media print{
- @page{size:A4 landscape;margin:9mm}
+ @page{size:A4 landscape;margin:14mm}
  body *{visibility:hidden!important}
  #parallel-broadsheet-print,#parallel-broadsheet-print *{visibility:visible!important}
  #parallel-broadsheet-print{position:absolute;left:0;top:0;width:100%;border:0}
