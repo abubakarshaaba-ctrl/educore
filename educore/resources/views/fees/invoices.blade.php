@@ -56,17 +56,14 @@
 @endpush
 
 @section('content')
-<div class="page-tabs invoice-toolbar" role="navigation" aria-label="Fee management sections">
-    <a href="{{ route('fees.subaccounts') }}" class="page-tab">Bank Accounts</a>
-    <a href="{{ route('fees.categories') }}" class="page-tab">Fee Categories</a>
-    <a href="{{ route('fees.structures') }}" class="page-tab">Fee Structures</a>
-    <a href="{{ route('fees.invoices') }}" class="page-tab active" aria-current="page">Invoices</a>
+@include('fees.partials.workspace-navigation')
+<nav class="page-tabs invoice-toolbar" aria-label="Invoice tools">
     <a href="{{ route('fees.generate.index') }}" class="page-tab">Generate invoices</a>
     <a href="{{ route('fees.debtors') }}" class="page-tab">Fee Debtors</a>
     <a href="{{ route('fees.plans.index') }}" class="page-tab">Payment plans</a>
     <a href="{{ route('fees.reminders.index') }}" class="page-tab">Fee reminders</a>
     <a href="{{ route('fees.gateway.settings') }}" class="page-tab">Online payments</a>
-</div>
+</nav>
 
 @if(session('success'))
     <div class="alert alert-success" role="status">{{ session('success') }}</div>
