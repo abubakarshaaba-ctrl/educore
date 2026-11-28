@@ -74,7 +74,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 .sidebar.collapsed .nav-section-label,
 .sidebar.collapsed .nav-label,
 .sidebar.collapsed .user-info,
-.sidebar.collapsed .logout-btn span,
+
 .sidebar.collapsed .sidebar-footer .user-block { display: none; }
 .sidebar.collapsed .nav-item {
     justify-content: center;
@@ -185,14 +185,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 .user-info { flex:1; min-width:0; }
 .user-name { font-size:12px; font-weight:600; color:white; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .user-role { font-size:10px; color:#475569; text-transform:capitalize; margin-top:1px; }
-.logout-btn {
-    width:100%; background:#FEF2F2; border:1px solid #FECACA; color:#DC2626;
-    cursor:pointer; padding:9px 14px; border-radius:8px;
-    display:flex; align-items:center; justify-content:center; gap:7px;
-    font-size:12px; font-weight:700; font-family:inherit;
-    transition:all 150ms; text-transform:uppercase; letter-spacing:.05em;
-}
-.logout-btn:hover { background:#DC2626; color:white; border-color:#DC2626; }
 
 /* ═══════════════════════════════════════════════
    MAIN AREA
@@ -603,16 +595,6 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
 
     {{-- User footer --}}
     <div class="sidebar-footer">
-        {{-- Sign Out button — full width, above user block --}}
-        <form method="POST" action="{{ route('logout') }}" style="margin:0 0 8px 0">
-            @csrf
-            <button type="submit" class="logout-btn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
-                </svg>
-                <span class="nav-label">Sign Out</span>
-            </button>
-        </form>
         {{-- User profile link --}}
         <a href="{{ route('profile.edit') }}" class="user-block" title="My Profile" style="text-decoration:none">
             <div class="user-av">
