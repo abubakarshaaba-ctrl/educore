@@ -6,8 +6,8 @@
 <title>Apply — {{ $tenant->name }}</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#F1F5F9;color:#1E293B;overflow-x:hidden}
-.topbar{background:linear-gradient(135deg,#1E3A5F,#2563EB);color:white;padding:16px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50;min-width:0}
+body{background:#F1F5F9;color:#1E293B;overflow-x:hidden}
+.topbar{background:#102b4e;color:white;padding:16px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50;min-width:0}
 .topbar .logo{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;overflow:hidden;flex-shrink:0}
 .topbar .logo img{width:100%;height:100%;object-fit:cover}
 .topbar>div:nth-child(2){min-width:0;flex:1}
@@ -16,16 +16,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .back{margin-left:auto;color:rgba(255,255,255,0.8);text-decoration:none;font-size:13px;white-space:nowrap;flex-shrink:0}
 .container{max-width:800px;margin:0 auto;padding:24px 16px 60px;min-width:0}
 .progress{display:flex;gap:0;margin-bottom:28px;background:white;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;max-width:100%}
-.step{flex:1;min-width:0;padding:12px 8px;text-align:center;font-size:12px;font-weight:600;color:#94A3B8;border-right:1px solid #E2E8F0;transition:all 200ms}
+.step{flex:1;min-width:0;padding:12px 8px;text-align:center;font-size:12px;font-weight:600;color:#526782;border-right:1px solid #E2E8F0;transition:all 200ms}
 .step:last-child{border-right:none}
-.step.active{background:#EFF6FF;color:#2563EB}
+.step.active{background:#fff3d8;color:#714900}
 .step.done{background:#ECFDF5;color:#059669}
 .step-num{width:22px;height:22px;border-radius:50%;background:currentColor;color:white;font-size:11px;display:inline-flex;align-items:center;justify-content:center;margin:0 auto 4px;opacity:.3}
-.step.active .step-num{opacity:1;background:#2563EB}
+.step.active .step-num{opacity:1;background:#102b4e}
 .step.done .step-num{opacity:1;background:#059669}
 .card{background:white;border-radius:14px;overflow:hidden;margin-bottom:18px;border:1px solid #E2E8F0;box-shadow:0 1px 3px rgba(0,0,0,0.05);min-width:0}
 .card-header{padding:16px 20px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;display:flex;align-items:center;gap:10px;min-width:0}
-.card-header .num{width:28px;height:28px;border-radius:50%;background:#2563EB;color:white;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card-header .num{width:28px;height:28px;border-radius:50%;background:#102b4e;color:white;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .card-header h2{font-size:15px;font-weight:700;color:#1E293B;min-width:0;overflow-wrap:anywhere}
 .card-body{padding:20px;min-width:0}
 .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -41,8 +41,8 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 .submit-bar{background:white;border-top:1px solid #E2E8F0;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0}
 .submit-bar>div{min-width:0;overflow-wrap:anywhere}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:12px 28px;font-size:14px;font-weight:700;border-radius:10px;border:none;cursor:pointer;text-decoration:none;transition:all 200ms;font-family:inherit}
-.btn-primary{background:#D79A21;color:white;box-shadow:0 2px 8px rgba(215,154,33,0.3)}
-.btn-primary:hover{background:#1D4ED8}
+.btn-primary{background:#D79A21;color:#071e45;box-shadow:0 2px 8px rgba(215,154,33,0.3)}
+.btn-primary:hover{background:#efb64c}
 .btn-ghost{background:#F1F5F9;color:#475569}
 .error{background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:12px 16px;font-size:13px;color:#B91C1C;margin-bottom:16px;overflow-wrap:anywhere}
 .note{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:12px 16px;font-size:13px;color:#1E40AF;margin-bottom:18px;line-height:1.5;overflow-wrap:anywhere}
