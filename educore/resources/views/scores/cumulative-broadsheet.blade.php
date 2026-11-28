@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title','Cumulative Broadsheet')
-@section('page-title','Cumulative Broadsheet')
+@section('title','Annual Broadsheet')
+@section('page-title','Annual Broadsheet')
 
 @push('styles')
 <style>
@@ -14,17 +14,17 @@
 <div class="cb">
     <div class="tabs">
         <a class="tab" href="{{ route('scores.broadsheet') }}">Termly Broadsheet</a>
-        <a class="tab active" href="{{ route('scores.cumulative-broadsheet') }}">Cumulative Broadsheet</a>
+        <a class="tab active" href="{{ route('scores.cumulative-broadsheet') }}">Annual Broadsheet</a>
         <a class="tab" href="{{ route('parallel-curriculum.results.broadsheet') }}">Parallel Broadsheet</a>
     </div>
 
     <div class="hero">
-        <h2>Conventional Curriculum Cumulative Broadsheet</h2>
-        <p>View each learner's session-wide subject averages, term averages, overall cumulative average and position in one clear register.</p>
+        <h2>Annual class broadsheet</h2>
+        <p>The annual average gives equal weight to each recorded term. Subject averages use the terms with a recorded score. Blank results are excluded from averages.</p>
     </div>
 
     <section class="panel">
-        <div class="head"><span>Broadsheet filters</span><span>Session cumulative</span></div>
+        <div class="head"><span>Broadsheet filters</span><span>Academic year</span></div>
         <div class="body">
             <form method="GET" action="{{ route('scores.cumulative-broadsheet') }}" class="filters">
                 <div class="fg">
@@ -46,10 +46,9 @@
                     </select>
                 </div>
                 <div class="actions">
-                    <button class="btn btn-p" type="submit">Generate</button>
+                    <button class="btn btn-p" type="submit">View broadsheet</button>
                     @if(isset($matrix) && $matrix->isNotEmpty())
-                        <a class="btn btn-s" target="_blank" href="{{ route('scores.cumulative-broadsheet.pdf',['class_arm_id'=>$classArm->id,'session_id'=>$session->id]) }}">PDF</a>
-                        <button class="btn btn-s" type="button" onclick="window.print()">Print</button>
+                        <a class="btn btn-s" href="{{ route('scores.cumulative-broadsheet.pdf',['class_arm_id'=>$classArm->id,'session_id'=>$session->id]) }}">Download A4 PDF</a>
                     @endif
                 </div>
             </form>
@@ -60,7 +59,7 @@
     <section class="panel" id="cumulative-print">
         <div class="print-head">
             <strong>{{ auth()->user()->tenant?->name }}</strong>
-            <span>Cumulative Broadsheet · {{ $classArm->classLevel?->name }} {{ $classArm->name }} · {{ $session->name }}</span>
+            <span>Annual Broadsheet · {{ $classArm->classLevel?->name }} {{ $classArm->name }} · {{ $session->name }}</span>
         </div>
         @if($matrix->isEmpty())
             <div class="empty">No cumulative score data is available for this class and session.</div>
@@ -69,13 +68,13 @@
                 <div class="context">
                     <div><h3>{{ $classArm->classLevel?->name }} {{ $classArm->name }}</h3><p>{{ $session->name }} · {{ $terms->count() }} term(s) · {{ $subjects->count() }} subjects</p></div>
                 </div>
-                <div class="sheet">
+                <div class="sheet table-wrap" tabindex="0" role="region" aria-label="Annual results table">
                     <table>
                         <thead><tr>
                             <th class="student">Learner</th>
                             @foreach($terms as $index=>$term)<th>{{ $index+1 }}T Avg</th>@endforeach
                             @foreach($subjects as $subject)<th title="{{ $subject->name }}">{{ $subject->code ?: \Illuminate\Support\Str::limit($subject->name,7,'') }}</th>@endforeach
-                            <th>Total</th><th>Avg</th><th>Pos</th>
+                            <th>Subject total</th><th>Annual avg.</th><th>Position</th>
                         </tr></thead>
                         <tbody>
                         @foreach($matrix as $row)
