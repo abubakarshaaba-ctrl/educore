@@ -8,22 +8,16 @@
 </style>
 </head>
 <body>
-<div class="hdr">
-    <div class="logo">@if($logoAbsPath)<img src="{{ $logoAbsPath }}" alt="Logo">@endif</div>
-    <div class="brand">
-        <div class="school">{{ $tenant?->name }}</div>
-        <div class="contact">{{ $tenant?->address }} @if($tenant?->phone) · {{ $tenant->phone }} @endif @if($tenant?->email) · {{ $tenant->email }} @endif</div>
-    </div>
-    <div class="doc">
-        <strong>{{ strtoupper($selectedClass?->curriculum?->name ?? 'Parallel Curriculum') }} {{ $mode==='cumulative' ? 'CUMULATIVE' : 'TERMLY' }} BROADSHEET</strong>
-        <span>{{ $mode==='cumulative' ? $selectedSession?->name : (($selectedTerm?->name ?? '').' · '.($selectedTerm?->session?->name ?? '')) }}</span>
-    </div>
-</div>
-
-<div class="ctx">
-    <strong>{{ $selectedClass?->name }}{{ $selectedArm ? ' '.$selectedArm->name : ' · All Arms' }}</strong>
-    <span> · {{ $matrix->count() }} learners · {{ $subjects->count() }} subjects @if($mode==='cumulative') · {{ $periodTerms->count() }} terms @endif</span>
-</div>
+@include('scores.partials.broadsheet-header', [
+        'school' => $tenant,
+        'logo' => $logoAbsPath ?? null,
+        'reportTitle' => ($selectedClass?->curriculum?->name ?? 'Parallel Curriculum').' '.($mode === 'cumulative' ? 'Annual' : 'Termly').' Broadsheet',
+        'termLabel' => $mode === 'cumulative' ? null : $selectedTerm?->name,
+        'sessionLabel' => $mode === 'cumulative' ? $selectedSession?->name : $selectedTerm?->session?->name,
+        'classLabel' => trim(($selectedClass?->name ?? '').' '.($selectedArm?->name ?? '· All Arms')),
+        'teacherName' => $selectedArm?->classTeacher?->name,
+        'teacherFallback' => $selectedArm ? 'Unassigned' : 'Multiple class arms',
+    ])
 
 <table class="tbl">
 <thead><tr>
@@ -51,7 +45,7 @@
                 —
             @else
                 {{ number_format($sd['score'],1) }}
-                @if(!empty($sd['grade']) && $sd['grade'] !== '—')<br><span style="font-size:5.8px;color:#667085">{{ $sd['grade'] }}</span>@endif
+                @if($mode === 'cumulative' && !empty($sd['grade']) && $sd['grade'] !== '—')<br><span style="font-size:5.8px;color:#667085">{{ $sd['grade'] }}</span>@endif
             @endif
         </td>
     @endforeach
