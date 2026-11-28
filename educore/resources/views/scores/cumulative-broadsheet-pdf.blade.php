@@ -18,6 +18,7 @@ h1 { font-size:17pt; }
 .matrix .learner { text-align:left; padding-left:6pt; }
 .matrix .learner small { color:#485e76; font-size:7pt; }
 .matrix tr:nth-child(even) td { background:#f3f6fa; }
+.matrix td.summary { background:#e8eef7; font-weight:bold; }
 .key { margin-top:7pt; font-size:7pt; }
 .break { page-break-before:always; }
 </style>
@@ -43,18 +44,24 @@ h1 { font-size:17pt; }
             </tr>
         </table>
         <p class="context">
-            Each subject shows the mean of its recorded term totals. A dash means no score was recorded.
+            Each subject shows the mean of its recorded term totals. A dash means no score was recorded. Total and Average use the recorded subject averages, and Position is based on Average.
         </p>
 
         <table class="matrix">
             <colgroup>
                 <col style="width:24%">
-                @foreach($group as $subject)<col style="width:{{ 76 / max(1, $group->count()) }}%">@endforeach
+                @foreach($group as $subject)<col style="width:{{ 55 / max(1, $group->count()) }}%">@endforeach
+                <col style="width:7%">
+                <col style="width:7%">
+                <col style="width:7%">
             </colgroup>
             <thead>
                 <tr>
                     <th scope="col" class="learner" style="width:24%">Learner</th>
-                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 76 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] }}</th>@endforeach
+                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 55 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] }}</th>@endforeach
+                    <th scope="col" style="width:7%">Total</th>
+                    <th scope="col" style="width:7%">Average</th>
+                    <th scope="col" style="width:7%">Position</th>
                 </tr>
             </thead>
             <tbody>
@@ -67,9 +74,9 @@ h1 { font-size:17pt; }
                                 {{ isset($result['average']) ? number_format($result['average'], 1) : '–' }}
                             </td>
                         @endforeach
-
-
-
+                        <td class="summary">{{ number_format($row['total'], 1) }}</td>
+                        <td class="summary">{{ number_format($row['average'], 1) }}</td>
+                        <td class="summary">{{ $row['position'] ?? '–' }}</td>
                     </tr>
                 @endforeach
             </tbody>
