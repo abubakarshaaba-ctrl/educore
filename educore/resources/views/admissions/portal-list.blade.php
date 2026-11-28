@@ -8,11 +8,6 @@
 @media(max-width:480px){.portal-box{padding:12px}.portal-actions,.ch-actions{gap:6px}.portal-actions .btn,.ch-actions .btn{font-size:11px;padding:7px 8px}.tbl table{min-width:720px}thead th{font-size:9px;padding:8px 9px}tbody td{font-size:11px;padding:9px}.badge{font-size:9px}.portal-pagination{padding:10px 12px}}
 @media(max-width:360px){.portal-actions,.ch-actions{grid-template-columns:1fr}}
 
-.portal-metrics {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:20px 0 24px}
-.portal-metrics > div {border-inline-start:1px solid #cbd5e1;padding:4px 14px}
-.portal-metrics > div:first-child {border:0;padding-inline-start:0}
-.portal-metrics dt {font-size:13px;font-weight:650;color:var(--midnight)}
-.portal-metrics dd {margin:4px 0 0;font:700 clamp(24px,3vw,38px)/1.05 Georgia,serif;color:var(--midnight);overflow-wrap:anywhere}
 .portal-register thead th {background:#eef2f7;color:#334155}
 .portal-register th,.portal-register td {text-align:start}
 .portal-register .btn {min-height:40px}
@@ -28,23 +23,21 @@
     .portal-register td:last-child {align-self:end}
 }
 @media(max-width:650px) {
-    .portal-metrics {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
-    .portal-metrics > div:first-child {grid-column:1/-1;border-bottom:1px solid var(--border);padding-bottom:10px}
-    .portal-metrics > div:nth-child(even) {border-inline-start:0;padding-inline-start:0}
     .portal-copy {flex-basis:100%}
 }
 </style>
 @endpush
 @section('admissions-content')
-<h1 style="margin-bottom:12px">Online applications</h1>
+<h1>Online applications</h1>
+<p>Review applications submitted through your school’s public admissions portal.</p>
 <div class="portal-box">
     <div class="portal-copy">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--indigo);margin-bottom:4px">&#127760; Your Public Portal URL</div>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--indigo);margin-bottom:4px">Public application link</div>
         <div class="url">{{ $portalUrl }}</div>
     </div>
     <div class="portal-actions">
-        <a href="{{ $portalUrl }}" target="_blank" rel="noopener" class="btn btn-p">Preview &#8599;</a>
-        <a href="{{ route('admissions.portal.settings') }}" class="btn" style="background:white;border:1px solid var(--border);color:var(--midnight)">&#9881; Settings</a>
+        <a href="{{ $portalUrl }}" target="_blank" rel="noopener" class="btn btn-p">Open application portal &#8599;</a>
+        <a href="{{ route('admissions.portal.settings') }}" class="btn" style="background:white;border:1px solid var(--border);color:var(--midnight)">Portal settings</a>
     </div>
 </div>
 
