@@ -71,6 +71,16 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
     .note,.error{padding:11px 12px;font-size:12px}
 }
 @media(max-width:340px){.topbar{padding:10px}.back{margin-left:45px}.card-body{padding:14px 10px}.submit-bar{padding:12px 10px}}
+
+.application-workspace .card { border-color:#d7e1ee; box-shadow:0 2px 9px rgb(15 39 72 / 5%); }
+.application-workspace .card-header { background:#fff; padding-block:16px; }
+.application-workspace .card-body { padding:clamp(14px,3vw,24px); }
+.application-workspace .fg { gap:7px; }
+.application-workspace .fg label { font-size:var(--ec-type-label); font-weight:var(--ec-weight-semibold); text-transform:none; letter-spacing:normal; }
+.application-workspace .fg :is(input,select,textarea) { min-height:44px; }
+.application-workspace .card[id] { scroll-margin-top:110px; }
+.application-workspace .submit-bar { border:1px solid #d7e1ee; border-radius:12px; }
+.application-workspace .error ul { padding-inline-start:20px; margin-top:6px; }
 </style>
     <link rel="stylesheet" href="{{ asset('brand/educore-admissions.css') }}">
 @include('portal.admissions.portal-theme')
@@ -111,9 +121,9 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
     <div class="application-fields">
 
 @if($errors->any())
-<div class="error">
-    <strong>Please fix the following errors:</strong><br>
-    @foreach($errors->all() as $e)&bull; {{ $e }}<br>@endforeach
+<div class="error" role="alert" id="application-errors">
+    <strong>Review the following fields</strong>
+    <ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
 </div>
 @endif
 
@@ -124,7 +134,7 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 <div class="card" id="applicant-details">
     <div class="card-header">
         <div class="num">1</div>
-        <h2>Student Information</h2>
+        <h2>Student details</h2>
     </div>
     <div class="card-body">
         <div class="row3">
@@ -133,9 +143,9 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
             <div class="fg"><label for="applicant-other-names">Other names</label><input id="applicant-other-names" type="text" name="other_names" value="{{ old('other_names') }}" autocomplete="section-applicant additional-name"></div>
         </div>
         <div class="row">
-            <div class="fg"><label>Date of Birth <span>*</span></label><input type="date" name="date_of_birth" value="{{ old('date_of_birth') }}" required></div>
-            <div class="fg"><label>Gender <span>*</span></label>
-                <select name="gender" required>
+            <div class="fg"><label for="application-date-of-birth">Date of Birth <span>*</span></label><input id="application-date-of-birth" type="date" name="date_of_birth" value="{{ old('date_of_birth') }}" required></div>
+            <div class="fg"><label for="application-gender">Gender <span>*</span></label>
+                <select id="application-gender" name="gender" required>
                     <option value="">Select gender</option>
                     <option value="male" {{ old('gender')==='male'?'selected':'' }}>Male</option>
                     <option value="female" {{ old('gender')==='female'?'selected':'' }}>Female</option>
@@ -143,15 +153,15 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
             </div>
         </div>
         <div class="row3">
-            <div class="fg"><label>Religion</label>
-                <select name="religion">
+            <div class="fg"><label for="application-religion">Religion</label>
+                <select id="application-religion" name="religion">
                     <option value="">Select</option>
                     <option value="Islam" {{ old('religion')==='Islam'?'selected':'' }}>Islam</option>
                     <option value="Christianity" {{ old('religion')==='Christianity'?'selected':'' }}>Christianity</option>
                     <option value="Other" {{ old('religion')==='Other'?'selected':'' }}>Other</option>
                 </select>
             </div>
-            <div class="fg"><label>State of Origin</label>
+            <div class="fg"><label for="stateOfOrigin">State of Origin</label>
                 <select name="state_of_origin" id="stateOfOrigin" onchange="updateOriginLgas(this.value)">
                     <option value="">Select state</option>
                     @foreach(array_keys(\App\Data\NigeriaGeo::all()) as $state)
@@ -159,29 +169,29 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
                     @endforeach
                 </select>
             </div>
-            <div class="fg"><label>LGA of Origin</label>
+            <div class="fg"><label for="lgaOfOrigin">LGA of Origin</label>
                 <select name="lga_of_origin" id="lgaOfOrigin" data-selected="{{ old('lga_of_origin') }}">
                     <option value="">Select state first</option>
                 </select>
             </div>
         </div>
-        <div class="fg"><label>Home Address <span>*</span></label><input type="text" name="address" value="{{ old('address') }}" required placeholder="Full residential address"></div>
+        <div class="fg"><label for="application-address">Home Address <span>*</span></label><input id="application-address" type="text" name="address" value="{{ old('address') }}" required placeholder="Full residential address"></div>
         <hr class="divider">
         <div class="row">
-            <div class="fg"><label>Class Applying For <span>*</span></label>
-                <select name="applying_for_class_level_id" required>
+            <div class="fg"><label for="application-applying-for-class-level-id">Class Applying For <span>*</span></label>
+                <select id="application-applying-for-class-level-id" name="applying_for_class_level_id" required>
                     <option value="">Select class</option>
                     @foreach($classLevels as $level)
                     <option value="{{ $level->id }}" {{ old('applying_for_class_level_id')==$level->id?'selected':'' }}>{{ $level->name }}</option>
                     @endforeach
                 </select>
             </div>
-            <div class="fg"><label>Academic Year</label>
-                <input type="text" name="academic_year" value="{{ old('academic_year', $settings->academic_year) }}" placeholder="e.g. 2025/2026">
+            <div class="fg"><label for="application-academic-year">Academic Year</label>
+                <input id="application-academic-year" type="text" name="academic_year" value="{{ old('academic_year', $settings->academic_year) }}" placeholder="e.g. 2025/2026">
             </div>
         </div>
         <div class="fg">
-            <label>Is the applicant a beginner? <span>*</span></label>
+            <label for="isBeginner">Is the applicant a beginner? <span>*</span></label>
             <select name="is_beginner" id="isBeginner" required>
                 <option value="">Select an answer</option>
                 <option value="1" {{ old('is_beginner')==='1'?'selected':'' }}>Yes — this is the applicant's first school enrollment</option>
@@ -190,8 +200,8 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
             <span class="req">Previous-school details and transfer documents are not required for beginners.</span>
         </div>
         <div class="row" id="previousSchoolFields">
-            <div class="fg"><label>Previous School <span>*</span></label><input type="text" id="previousSchool" name="previous_school" value="{{ old('previous_school') }}" placeholder="Last school attended"></div>
-            <div class="fg"><label>Previous Class</label><input type="text" name="previous_class" value="{{ old('previous_class') }}" placeholder="e.g. Primary 5, JSS2"></div>
+            <div class="fg"><label for="previousSchool">Previous School <span>*</span></label><input type="text" id="previousSchool" name="previous_school" value="{{ old('previous_school') }}" placeholder="Last school attended"></div>
+            <div class="fg"><label for="application-previous-class">Previous Class</label><input id="application-previous-class" type="text" name="previous_class" value="{{ old('previous_class') }}" placeholder="e.g. Primary 5, JSS2"></div>
         </div>
     </div>
 </div>
@@ -200,13 +210,13 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 <div class="card" id="guardian-details">
     <div class="card-header">
         <div class="num">2</div>
-        <h2>Parent / Guardian Information</h2>
+        <h2>Parent or guardian details</h2>
     </div>
     <div class="card-body">
         <div class="row">
-            <div class="fg"><label>Full Name <span>*</span></label><input type="text" name="guardian_name" value="{{ old('guardian_name') }}" required placeholder="Guardian full name"></div>
-            <div class="fg"><label>Relationship <span>*</span></label>
-                <select name="guardian_relationship" required>
+            <div class="fg"><label for="application-guardian-name">Full Name <span>*</span></label><input id="application-guardian-name" type="text" name="guardian_name" value="{{ old('guardian_name') }}" required placeholder="Guardian full name"></div>
+            <div class="fg"><label for="application-guardian-relationship">Relationship <span>*</span></label>
+                <select id="application-guardian-relationship" name="guardian_relationship" required>
                     <option value="">Select</option>
                     <option value="father" {{ old('guardian_relationship')==='father'?'selected':'' }}>Father</option>
                     <option value="mother" {{ old('guardian_relationship')==='mother'?'selected':'' }}>Mother</option>
@@ -218,15 +228,15 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
         </div>
         <div class="row">
             <div class="fg">
-                <label>Phone Number <span>*</span></label>
-                <input type="tel" name="guardian_phone" value="{{ old('guardian_phone') }}" required placeholder="08012345678">
+                <label for="application-guardian-phone">Phone Number <span>*</span></label>
+                <input id="application-guardian-phone" type="tel" name="guardian_phone" value="{{ old('guardian_phone') }}" required placeholder="08012345678">
                 <span class="req">&#x26A0;&#xFE0F; SMS confirmation will be sent to this number</span>
             </div>
-            <div class="fg"><label>Email Address</label><input type="email" name="guardian_email" value="{{ old('guardian_email') }}" placeholder="parent@email.com"></div>
+            <div class="fg"><label for="application-guardian-email">Email Address</label><input id="application-guardian-email" type="email" name="guardian_email" value="{{ old('guardian_email') }}" placeholder="parent@email.com"></div>
         </div>
         <div class="row">
-            <div class="fg"><label>Occupation</label><input type="text" name="guardian_occupation" value="{{ old('guardian_occupation') }}" placeholder="e.g. Teacher, Trader"></div>
-            <div class="fg"><label>Guardian Address</label><input type="text" name="guardian_address" value="{{ old('guardian_address') }}" placeholder="If different from student"></div>
+            <div class="fg"><label for="application-guardian-occupation">Occupation</label><input id="application-guardian-occupation" type="text" name="guardian_occupation" value="{{ old('guardian_occupation') }}" placeholder="e.g. Teacher, Trader"></div>
+            <div class="fg"><label for="application-guardian-address">Guardian Address</label><input id="application-guardian-address" type="text" name="guardian_address" value="{{ old('guardian_address') }}" placeholder="If different from student"></div>
         </div>
     </div>
 </div>
@@ -235,7 +245,7 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
 <div class="card" id="supporting-documents">
     <div class="card-header">
         <div class="num">3</div>
-        <h2>Documents Upload</h2>
+        <h2>Supporting documents</h2>
     </div>
     <div class="card-body">
         @if($settings->require_passport)
@@ -253,18 +263,18 @@ input[type="file"]{padding:7px 12px;font-size:13px;overflow:hidden}
         </div>
         @endif
         <div class="fg">
-            <label>NIN Document</label>
-            <input type="file" name="nin_document" accept=".pdf,.jpg,.jpeg,.png">
+            <label for="application-nin-document">NIN Document</label>
+            <input id="application-nin-document" type="file" name="nin_document" accept=".pdf,.jpg,.jpeg,.png">
             <span class="req">Optional NIN slip or card. PDF or image, max 4MB.</span>
         </div>
         <div id="previousSchoolDocuments">
             <div class="fg">
-                <label>Last School Report Card <span>*</span></label>
+                <label for="lastReportCard">Last School Report Card <span>*</span></label>
                 <input type="file" name="last_report_card" id="lastReportCard" accept=".pdf,.jpg,.jpeg,.png">
                 <span class="req">Required for applicants who previously attended a school. PDF or image, max 4MB.</span>
             </div>
             <div class="fg">
-                <label>Transfer Letter <span>*</span></label>
+                <label for="transferLetter">Transfer Letter <span>*</span></label>
                 <input type="file" name="transfer_letter" id="transferLetter" accept=".pdf,.jpg,.jpeg,.png">
                 <span class="req">Required for applicants transferring from another school. PDF or image, max 4MB.</span>
             </div>
