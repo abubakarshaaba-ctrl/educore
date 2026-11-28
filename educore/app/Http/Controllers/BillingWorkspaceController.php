@@ -71,6 +71,23 @@ class BillingWorkspaceController extends Controller
         return $this->result($request, $account, 'Invoice created. Review the immutable price, capacity and dates before payment.', ['invoice' => $invoice]);
     }
 
+    public function downloadInvoice(Request $request, int $invoice)
+    {
+        $account = $this->account($request, $invoice);
+        $record = DB::table('platform_invoices')->where('tenant_id', $account->id)->find($invoice);
+        abort_unless($record, 404);
+
+        $number = preg_replace('/[^A-Za-z0-9_-]+/', '-', $record->invoice_number);
+        $pdf = app('dompdf.wrapper')->loadView('billing.subscription-invoice-pdf', [
+            'account' => $account,
+            'invoice' => $record,
+        ])->setPaper('a4');
+        $response = $pdf->download('Subscription-Invoice-'.(trim($number, '-') ?: $invoice).'.pdf');
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
     public function checkout(Request $request, int $invoice)
     {
         $account = $this->account($request, $invoice);
