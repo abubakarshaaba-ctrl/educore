@@ -70,6 +70,7 @@ body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;backgrou
 </style>
 {!! \App\Helpers\ThemeHelper::css() !!}
 @stack('styles')
+    @include('layouts.partials.stat-card-styles')
 </head>
 <body>
 
