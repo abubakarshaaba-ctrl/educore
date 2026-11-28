@@ -364,7 +364,7 @@
                 'history' => $attendanceTrend->pluck('rate'), 'historyLabel' => 'Recorded days in the past week', 'unit' => ' pp'],
         ];
     @endphp
-    <dl class="stats-grid overview-metrics admin-metrics">
+    <dl class="stats-grid overview-metrics">
         @foreach($metrics as $metric)
             @php
                 $history = $metric['history'] ?? collect();
@@ -380,7 +380,7 @@
                     $change = $metric['unit'] === '%' ? $metric['change'] : round($history->last() - $history->first(), 1);
                 }
             @endphp
-            <div class="dashboard-kpi admin-metric" style="--metric-accent:var(--accent);--metric-surface:var(--tint)">
+            <div class="dashboard-kpi">
                 <span class="dashboard-kpi-symbol" aria-hidden="true"><svg class="icon"><use href="#{{ ['Active students'=>'i-users','Active staff'=>'i-staff','Class arms'=>'i-school','Fees collected'=>'i-card','Attendance today'=>'i-check-calendar'][$metric['label']] }}"/></svg></span>
                 <dt>{{ $metric['label'] }}</dt>
                 <dd class="metric-value tone-{{ $metric['tone'] }}">{{ $metric['value'] }}</dd>
