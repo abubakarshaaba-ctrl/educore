@@ -27,7 +27,7 @@ h1 { font-size:17pt; }
 @php
     $subjectGroups = $subjects->values()->chunk(12);
     if ($subjectGroups->isEmpty()) $subjectGroups = collect([collect()]);
-    $subjectCodes = $subjects->values()->mapWithKeys(fn ($subject, $index) => [$subject->id => 'S'.($index + 1)]);
+    $subjectCodes = $subjects->mapWithKeys(fn ($subject) => [$subject->id => trim((string) ($subject->code ?? ''))]);
 @endphp
 @foreach($subjectGroups as $group)
     <section @unless($loop->first) class="break" @endunless>
@@ -58,7 +58,7 @@ h1 { font-size:17pt; }
             <thead>
                 <tr>
                     <th scope="col" class="learner" style="width:24%">Learner</th>
-                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 55 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] }}</th>@endforeach
+                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 55 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] ?: $subject->name }}</th>@endforeach
                     <th scope="col" style="width:7%">Total</th>
                     <th scope="col" style="width:7%">Average</th>
                     <th scope="col" style="width:7%">Position</th>
@@ -84,7 +84,7 @@ h1 { font-size:17pt; }
         @if($group->isNotEmpty())
             <p class="key"><strong>Subject key</strong>
                 @foreach($group as $subject)
-                    {{ $subjectCodes[$subject->id] }} {{ $subject->name }}@unless($loop->last) · @endunless
+                    @if($subjectCodes[$subject->id]){{ $subjectCodes[$subject->id] }} = @endif{{ $subject->name }}@unless($loop->last) · @endunless
                 @endforeach
             </p>
         @endif
