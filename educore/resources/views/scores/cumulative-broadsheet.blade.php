@@ -74,7 +74,9 @@
                             <th class="student">Learner</th>
 
                             @foreach($subjects as $subject)<th title="{{ $subject->name }}">{{ $subject->code ?: \Illuminate\Support\Str::limit($subject->name,7,'') }}</th>@endforeach
-
+                            <th scope="col">Total</th>
+                            <th scope="col">Average</th>
+                            <th scope="col">Position</th>
                         </tr></thead>
                         <tbody>
                         @foreach($matrix as $row)
@@ -84,9 +86,9 @@
                                     @php($sd=$row['subjects'][(int)$subject->id] ?? null)
                                     <td>@if(($sd['average'] ?? null)!==null)<span class="score">{{ number_format($sd['average'],1) }}</span>@else — @endif</td>
                                 @endforeach
-
-
-
+                                <td class="sum">{{ number_format($row['total'], 1) }}</td>
+                                <td class="sum">{{ number_format($row['average'], 1) }}</td>
+                                <td class="sum">{{ $row['position'] ?? '–' }}</td>
                             </tr>
                         @endforeach
                         </tbody>
