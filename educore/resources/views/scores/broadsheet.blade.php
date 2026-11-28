@@ -71,6 +71,7 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
 .print-header{display:none;text-align:center;margin-bottom:10px;border-bottom:2px solid #071E45;padding-bottom:8px}
 .print-header .ph-school{font-size:15pt;font-weight:800;color:#071E45}
 .print-header .ph-sub{font-size:10pt;color:#475569;margin-top:3px}
+.serial-col { min-width:42px; text-align:center; white-space:nowrap; }
 </style>
 @endpush
 
@@ -143,7 +144,8 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
             <thead>
                 <tr>
                     {{-- Student column --}}
-                    <th class="left" scope="col">#&nbsp; Student</th>
+                    <th scope="col" class="serial-col">S/N</th>
+<th class="left" scope="col">Student</th>
                     {{-- One column per subject (total only) --}}
                     @foreach($subjects as $i => $subject)
                     <th class="{{ $i % 2 === 0 ? 'sh-even':'sh-odd' }}" style="min-width:72px" title="{{ $subject->name }}">
@@ -159,7 +161,8 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
             <tbody>
                 @foreach($matrix as $studentId => $row)
                 <tr>
-                    <td class="student-cell">
+                    <td class="serial-col">{{ $loop->iteration }}</td>
+<td class="student-cell">
                         <div class="student-name">{{ $row['student']->full_name }}</div>
                         <div class="student-adm">{{ $row['student']->admission_number }}</div>
                     </td>
@@ -192,7 +195,8 @@ tbody tr:hover td.student-cell{background:#EFF6FF}
                 {{-- Class stats footer --}}
                 @if(isset($subjectStats))
                 <tr style="background:#F0F9FF;border-top:2px solid var(--border)">
-                    <td class="student-cell" style="font-weight:700;color:var(--indigo)">Class Stats</td>
+                    <td class="serial-col"></td>
+<td class="student-cell" style="font-weight:700;color:var(--indigo)">Class Stats</td>
                     @foreach($subjects as $subject)
                     @php $st = $subjectStats[$subject->id] ?? []; @endphp
                     <td style="font-size:11px;line-height:1.5">
