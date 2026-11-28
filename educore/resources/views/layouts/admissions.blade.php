@@ -32,8 +32,8 @@ html body .admissions-workspace table thead th { color:#183652; background:#e8ee
     border-radius:11px; background:linear-gradient(155deg,#fff 55%,var(--metric-tint)); box-shadow:0 2px 6px #132e4c0b;
 }
 .admissions-workspace .admission-stat dt { margin:0; font-size:var(--ec-type-label); font-weight:var(--ec-weight-semibold); color:#2e4969; }
-.admissions-workspace .admission-stat dd { grid-column:1/-1; margin:0; font:var(--ec-weight-semibold) clamp(1.125rem,2vw,1.5rem)/1.08 var(--ec-font-ui); letter-spacing:-.015em; font-variant-numeric:tabular-nums; color:#102b4e; }
-.admissions-workspace .admission-stat .admission-stat-share { font:500 var(--ec-type-xs)/1.35 var(--ec-font-ui); letter-spacing:normal; color:#435b74; }
+html body .admissions-workspace .admission-stat dd { grid-column:1/-1; margin:0; font:var(--ec-weight-semibold) clamp(1.125rem,2vw,1.5rem)/1.08 var(--ec-font-ui); letter-spacing:-.015em; font-weight:600 !important; font-size:clamp(1.125rem,2vw,1.5rem) !important; font-variant-numeric:tabular-nums; color:#102b4e; }
+html body .admissions-workspace .admission-stat .admission-stat-share { font-weight:500 !important; font-size:var(--ec-type-xs) !important; font:500 var(--ec-type-xs)/1.35 var(--ec-font-ui); letter-spacing:normal; color:#435b74; }
 .admission-stat-icon { display:grid; width:32px; height:32px; place-items:center; border-radius:9px; background:var(--metric-tint); color:var(--metric-accent); }
 .admissions-workspace .portal-box { margin-top:14px; gap:16px; }
 .admissions-workspace .portal-actions { flex-shrink:0; }
