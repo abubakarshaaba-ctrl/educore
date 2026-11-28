@@ -9,7 +9,7 @@
 @media(max-width:700px){.filters{grid-template-columns:1fr 1fr}.actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}.actions .btn{width:100%}.body{padding:12px}.sheet{max-height:none}.hero{padding:14px}}
 @media(max-width:480px){.filters{grid-template-columns:1fr}.actions{grid-template-columns:1fr}}
 @media print{
- @page{size:A4 landscape;margin:9mm}
+ @page{size:A4 landscape;margin:14mm}
  body *{visibility:hidden!important}
  #parallel-broadsheet-print,#parallel-broadsheet-print *{visibility:visible!important}
  #parallel-broadsheet-print{position:absolute;left:0;top:0;width:100%;border:0}
@@ -21,6 +21,7 @@
  #parallel-broadsheet-print .print-head strong{display:block;font-size:13px;color:#071E45}
  #parallel-broadsheet-print .print-head span{display:block;font-size:8px;color:#475569;margin-top:3px}
 }
+.serial-col { min-width:42px; text-align:center; white-space:nowrap; }
 </style>
 @include('parallel-curriculum.partials.global-ui')
 @endpush
@@ -92,32 +93,29 @@
     </section>
 
     <section class="panel" id="parallel-broadsheet-print">
-        <div class="print-head">
-            <strong>{{ auth()->user()->tenant?->name }}</strong>
-            <span>{{ $selectedClass?->curriculum?->name }} · {{ $selectedClass?->name }}{{ $selectedArm ? ' '.$selectedArm->name : ' · All Arms' }} · {{ $mode==='cumulative' ? ($selectedSession?->name.' Cumulative') : (($selectedTerm?->name ?? '').' '.($selectedTerm?->session?->name ?? '')) }}</span>
-        </div>
+
 
         @if(!$selectedClass || $matrix->isEmpty())
             <div class="empty">No result data is available for the selected parallel class and period.</div>
         @else
             <div class="body">
-                <div class="context">
-                    <div>
-                        <h3>{{ $selectedClass->curriculum?->name }} · {{ $selectedClass->name }}{{ $selectedArm ? ' '.$selectedArm->name : '' }}</h3>
-                        <p>{{ $mode==='cumulative' ? ($selectedSession?->name.' · cumulative across '.$periodTerms->count().' term(s)') : (($selectedTerm?->session?->name ?? '').' · '.($selectedTerm?->name ?? '')) }}</p>
-                    </div>
-                    <div class="chips">
-                        <span class="chip">{{ $matrix->count() }} learners</span>
-                        <span class="chip">{{ $subjects->count() }} subjects</span>
-                        @if($mode==='cumulative')<span class="chip">{{ $periodTerms->count() }} terms</span>@endif
-                    </div>
-                </div>
+                @include('scores.partials.broadsheet-header', [
+        'school' => auth()->user()->tenant,
+        'logo' => auth()->user()->tenant?->logo_path ? asset('storage/'.preg_replace('#^storage/#', '', ltrim(auth()->user()->tenant->logo_path, '/'))) : null,
+        'reportTitle' => ($selectedClass?->curriculum?->name ?? 'Parallel Curriculum').' '.($mode === 'cumulative' ? 'Annual' : 'Termly').' Broadsheet',
+        'termLabel' => $mode === 'cumulative' ? null : $selectedTerm?->name,
+        'sessionLabel' => $mode === 'cumulative' ? $selectedSession?->name : $selectedTerm?->session?->name,
+        'classLabel' => trim(($selectedClass?->name ?? '').' '.($selectedArm?->name ?? '· All Arms')),
+        'teacherName' => $selectedArm?->classTeacher?->name,
+        'teacherFallback' => $selectedArm ? 'Unassigned' : 'Multiple class arms',
+    ])
 
                 <div class="sheet">
                     <table>
                         <thead>
                             <tr>
-                                <th class="student">Learner</th>
+                                <th scope="col" class="serial-col">S/N</th>
+<th class="student">Learner</th>
                                 @if($mode==='cumulative')
                                     @foreach($periodTerms as $index=>$periodTerm)
                                         <th>{{ $index+1 }}T Avg</th>
@@ -132,7 +130,8 @@
                         <tbody>
                             @foreach($matrix as $row)
                                 <tr>
-                                    <td class="student">
+                                    <td class="serial-col">{{ $loop->iteration }}</td>
+<td class="student">
                                         <div class="student-name">{{ $row['student']->full_name }}</div>
                                         <div class="student-adm">{{ $row['student']->admission_number }}</div>
                                     </td>
@@ -147,7 +146,7 @@
                                         <td>
                                             @if(($sd['score'] ?? null)!==null)
                                                 <span class="score">{{ number_format($sd['score'],1) }}</span>
-                                                @if(!empty($sd['grade']) && $sd['grade'] !== '—')<div style="font-size:8.5px;color:var(--slate-light)">{{ $sd['grade'] }}</div>@endif
+                                                @if($mode === 'cumulative' && !empty($sd['grade']) && $sd['grade'] !== '—')<div style="font-size:8.5px;color:var(--slate-light)">{{ $sd['grade'] }}</div>@endif
                                             @else
                                                 <span class="missing">—</span>
                                             @endif
@@ -159,7 +158,8 @@
                                 </tr>
                             @endforeach
                             <tr class="stats">
-                                <td class="student"><strong>Class Stats</strong></td>
+                                <td class="serial-col"></td>
+<td class="student"><strong>Class Stats</strong></td>
                                 @if($mode==='cumulative')
                                     @foreach($periodTerms as $periodTerm)<td>—</td>@endforeach
                                 @endif

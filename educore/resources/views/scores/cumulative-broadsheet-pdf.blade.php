@@ -5,7 +5,7 @@
 <title>Annual class broadsheet</title>
 @include('pdf.partials.corporate-document-styles')
 <style>
-@page { size:A4 landscape; margin:22pt 25pt; }
+
 body { font-size:8pt; max-width:none; padding:0; }
 h1 { font-size:17pt; }
 .masthead { margin-bottom:8pt; }
@@ -21,35 +21,36 @@ h1 { font-size:17pt; }
 .matrix td.summary { background:#e8eef7; font-weight:bold; }
 .key { margin-top:7pt; font-size:7pt; }
 .break { page-break-before:always; }
+.serial-col { width:4%; text-align:center; white-space:nowrap; }
 </style>
+@include('scores.partials.broadsheet-print-margins')
 </head>
 <body>
 @php
     $subjectGroups = $subjects->values()->chunk(12);
     if ($subjectGroups->isEmpty()) $subjectGroups = collect([collect()]);
-    $subjectCodes = $subjects->values()->mapWithKeys(fn ($subject, $index) => [$subject->id => 'S'.($index + 1)]);
+    $subjectCodes = $subjects->mapWithKeys(fn ($subject) => [$subject->id => trim((string) ($subject->code ?? ''))]);
 @endphp
 @foreach($subjectGroups as $group)
     <section @unless($loop->first) class="break" @endunless>
-        <table class="masthead">
-            <tr>
-                <td><p class="issuer">{{ $tenant->name ?? 'School' }}</p>
-                    <p>{{ $classArm->classLevel?->name }} {{ $classArm->name }} · {{ $session->name }}</p>
-                </td>
-                <td class="right">
-                    <h1>Annual class broadsheet</h1>
-                    <p class="muted">{{ $matrix->count() }} {{ \Illuminate\Support\Str::plural('learner', $matrix->count()) }} · {{ $subjects->count() }} subjects
-                    @if($subjectGroups->count() > 1) · Subject group {{ $loop->iteration }} of {{ $loop->count }} @endif</p>
-                </td>
-            </tr>
-        </table>
+        @include('scores.partials.broadsheet-header', [
+        'school' => $tenant,
+        'logo' => $logoAbsPath ?? null,
+        'reportTitle' => 'Annual Class Broadsheet',
+        'termLabel' => null,
+        'sessionLabel' => $session->name,
+        'classLabel' => trim(($classArm->classLevel?->name ?? '').' '.$classArm->name),
+        'teacherName' => $classArm->formTutor?->name,
+        
+    ])
+        @if($subjectGroups->count() > 1)<p class="context">Subject group {{ $loop->iteration }} of {{ $loop->count }}</p>@endif
         <p class="context">
             Each subject shows the mean of its recorded term totals. A dash means no score was recorded. Total and Average use the recorded subject averages, and Position is based on Average.
         </p>
 
         <table class="matrix">
             <colgroup>
-                <col style="width:24%">
+                <col style="width:4%"><col style="width:20%">
                 @foreach($group as $subject)<col style="width:{{ 55 / max(1, $group->count()) }}%">@endforeach
                 <col style="width:7%">
                 <col style="width:7%">
@@ -57,8 +58,9 @@ h1 { font-size:17pt; }
             </colgroup>
             <thead>
                 <tr>
-                    <th scope="col" class="learner" style="width:24%">Learner</th>
-                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 55 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] }}</th>@endforeach
+                    <th scope="col" class="serial-col">S/N</th>
+<th scope="col" class="learner" style="width:20%">Learner</th>
+                    @foreach($group as $subject)<th scope="col" class="subject-heading" style="width:{{ 55 / max(1, $group->count()) }}%">{{ $subjectCodes[$subject->id] ?: $subject->name }}</th>@endforeach
                     <th scope="col" style="width:7%">Total</th>
                     <th scope="col" style="width:7%">Average</th>
                     <th scope="col" style="width:7%">Position</th>
@@ -67,7 +69,8 @@ h1 { font-size:17pt; }
             <tbody>
                 @foreach($matrix as $row)
                     <tr>
-                        <td class="learner"><strong>{{ $row['student']->full_name }}</strong><br><small>{{ $row['student']->admission_number }}</small></td>
+                        <td class="serial-col">{{ $loop->iteration }}</td>
+<td class="learner"><strong>{{ $row['student']->full_name }}</strong><br><small>{{ $row['student']->admission_number }}</small></td>
                         @foreach($group as $subject)
                             @php($result = $row['subjects'][(int) $subject->id] ?? [])
                             <td>
@@ -84,7 +87,7 @@ h1 { font-size:17pt; }
         @if($group->isNotEmpty())
             <p class="key"><strong>Subject key</strong>
                 @foreach($group as $subject)
-                    {{ $subjectCodes[$subject->id] }} {{ $subject->name }}@unless($loop->last) · @endunless
+                    @if($subjectCodes[$subject->id]){{ $subjectCodes[$subject->id] }} = @endif{{ $subject->name }}@unless($loop->last) · @endunless
                 @endforeach
             </p>
         @endif

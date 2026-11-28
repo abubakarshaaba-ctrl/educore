@@ -4,30 +4,27 @@
 <meta charset="utf-8">
 <title>{{ $selectedClass?->curriculum?->name }} Broadsheet</title>
 <style>
-@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font-family:DejaVu Sans,sans-serif;color:#172033;font-size:7.5px;margin:0}.hdr{width:100%;display:table;border-bottom:2px solid #D79A21;padding-bottom:6px;margin-bottom:7px}.logo{display:table-cell;width:52px;vertical-align:middle}.logo img{max-width:43px;max-height:43px}.brand{display:table-cell;vertical-align:middle}.school{font-size:14px;font-weight:800;color:#071E45;text-transform:uppercase}.contact{font-size:6.5px;color:#667085;margin-top:2px}.doc{display:table-cell;text-align:right;vertical-align:middle}.doc strong{display:block;font-size:12px;color:#071E45}.doc span{font-size:7px;color:#667085}.ctx{padding:6px 8px;margin-bottom:7px;background:#F8FAFC;border:1px solid #DDE3EC}.ctx strong{font-size:9px;color:#071E45}.ctx span{font-size:7px;color:#667085}.tbl{width:100%;border-collapse:collapse;table-layout:fixed}.tbl th{background:#071E45;color:#D79A21;padding:4px 3px;border:1px solid #334E75;font-size:6.6px;text-align:center}.tbl th:first-child{text-align:left;width:15%}.tbl td{padding:4px 3px;border:1px solid #DDE3EC;text-align:center;font-size:6.8px}.tbl td:first-child{text-align:left}.name{font-weight:700;color:#071E45}.adm{font-size:5.8px;color:#667085}.sum{font-weight:700;background:#F8FAFC}.stats td{background:#EFF6FF;font-size:6px;line-height:1.4}.key{margin-top:6px;font-size:6px;color:#667085}.footer{margin-top:7px;padding-top:5px;border-top:1px solid #DDE3EC;font-size:6px;color:#94A3B8;text-align:right}
+*{box-sizing:border-box}body{font-family:DejaVu Sans,sans-serif;color:#172033;font-size:7.5px;margin:0}.hdr{width:100%;display:table;border-bottom:2px solid #D79A21;padding-bottom:6px;margin-bottom:7px}.logo{display:table-cell;width:52px;vertical-align:middle}.logo img{max-width:43px;max-height:43px}.brand{display:table-cell;vertical-align:middle}.school{font-size:14px;font-weight:800;color:#071E45;text-transform:uppercase}.contact{font-size:6.5px;color:#667085;margin-top:2px}.doc{display:table-cell;text-align:right;vertical-align:middle}.doc strong{display:block;font-size:12px;color:#071E45}.doc span{font-size:7px;color:#667085}.ctx{padding:6px 8px;margin-bottom:7px;background:#F8FAFC;border:1px solid #DDE3EC}.ctx strong{font-size:9px;color:#071E45}.ctx span{font-size:7px;color:#667085}.tbl{width:100%;border-collapse:collapse;table-layout:fixed}.tbl th{background:#071E45;color:#D79A21;padding:4px 3px;border:1px solid #334E75;font-size:6.6px;text-align:center}.tbl th:nth-child(2){text-align:left;width:15%}.tbl td{padding:4px 3px;border:1px solid #DDE3EC;text-align:center;font-size:6.8px}.tbl td:nth-child(2){text-align:left}.name{font-weight:700;color:#071E45}.adm{font-size:5.8px;color:#667085}.sum{font-weight:700;background:#F8FAFC}.stats td{background:#EFF6FF;font-size:6px;line-height:1.4}.key{margin-top:6px;font-size:6px;color:#667085}.footer{margin-top:7px;padding-top:5px;border-top:1px solid #DDE3EC;font-size:6px;color:#94A3B8;text-align:right}
+.serial-col { width:4%; text-align:center; white-space:nowrap; }
 </style>
+@include('scores.partials.broadsheet-print-margins')
 </head>
 <body>
-<div class="hdr">
-    <div class="logo">@if($logoAbsPath)<img src="{{ $logoAbsPath }}" alt="Logo">@endif</div>
-    <div class="brand">
-        <div class="school">{{ $tenant?->name }}</div>
-        <div class="contact">{{ $tenant?->address }} @if($tenant?->phone) · {{ $tenant->phone }} @endif @if($tenant?->email) · {{ $tenant->email }} @endif</div>
-    </div>
-    <div class="doc">
-        <strong>{{ strtoupper($selectedClass?->curriculum?->name ?? 'Parallel Curriculum') }} {{ $mode==='cumulative' ? 'CUMULATIVE' : 'TERMLY' }} BROADSHEET</strong>
-        <span>{{ $mode==='cumulative' ? $selectedSession?->name : (($selectedTerm?->name ?? '').' · '.($selectedTerm?->session?->name ?? '')) }}</span>
-    </div>
-</div>
-
-<div class="ctx">
-    <strong>{{ $selectedClass?->name }}{{ $selectedArm ? ' '.$selectedArm->name : ' · All Arms' }}</strong>
-    <span> · {{ $matrix->count() }} learners · {{ $subjects->count() }} subjects @if($mode==='cumulative') · {{ $periodTerms->count() }} terms @endif</span>
-</div>
+@include('scores.partials.broadsheet-header', [
+        'school' => $tenant,
+        'logo' => $logoAbsPath ?? null,
+        'reportTitle' => ($selectedClass?->curriculum?->name ?? 'Parallel Curriculum').' '.($mode === 'cumulative' ? 'Annual' : 'Termly').' Broadsheet',
+        'termLabel' => $mode === 'cumulative' ? null : $selectedTerm?->name,
+        'sessionLabel' => $mode === 'cumulative' ? $selectedSession?->name : $selectedTerm?->session?->name,
+        'classLabel' => trim(($selectedClass?->name ?? '').' '.($selectedArm?->name ?? '· All Arms')),
+        'teacherName' => $selectedArm?->classTeacher?->name,
+        'teacherFallback' => $selectedArm ? 'Unassigned' : 'Multiple class arms',
+    ])
 
 <table class="tbl">
 <thead><tr>
-    <th>Learner</th>
+    <th scope="col" class="serial-col">S/N</th>
+<th>Learner</th>
     @if($mode==='cumulative')
         @foreach($periodTerms as $index=>$periodTerm)<th>{{ $index+1 }}T Avg</th>@endforeach
     @endif
@@ -37,7 +34,8 @@
 <tbody>
 @foreach($matrix as $row)
 <tr>
-    <td><div class="name">{{ $row['student']->full_name }}</div><div class="adm">{{ $row['student']->admission_number }}</div></td>
+    <td class="serial-col">{{ $loop->iteration }}</td>
+<td><div class="name">{{ $row['student']->full_name }}</div><div class="adm">{{ $row['student']->admission_number }}</div></td>
     @if($mode==='cumulative')
         @foreach($periodTerms as $periodTerm)
             @php($ta=$row['term_averages'][(int)$periodTerm->id] ?? null)
@@ -51,7 +49,7 @@
                 —
             @else
                 {{ number_format($sd['score'],1) }}
-                @if(!empty($sd['grade']) && $sd['grade'] !== '—')<br><span style="font-size:5.8px;color:#667085">{{ $sd['grade'] }}</span>@endif
+                @if($mode === 'cumulative' && !empty($sd['grade']) && $sd['grade'] !== '—')<br><span style="font-size:5.8px;color:#667085">{{ $sd['grade'] }}</span>@endif
             @endif
         </td>
     @endforeach
@@ -61,7 +59,8 @@
 </tr>
 @endforeach
 <tr class="stats">
-    <td><strong>Class Stats</strong></td>
+    <td class="serial-col"></td>
+<td><strong>Class Stats</strong></td>
     @if($mode==='cumulative')@foreach($periodTerms as $periodTerm)<td>—</td>@endforeach @endif
     @foreach($subjects as $subject)
         @php($st=$subjectStats->get((int)$subject->id,[]))

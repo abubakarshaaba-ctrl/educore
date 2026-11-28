@@ -4,13 +4,10 @@
 <meta charset="UTF-8">
 <title>Broadsheet — {{ $classArm->classLevel->name }} {{ $classArm->name }} — {{ $term->name }}</title>
 <style>
-@page { size: A4 landscape; margin: 25mm 22mm 25mm 22mm; }
-* { margin:0; padding:0; box-sizing:border-box; }
+
+body, body * { margin:0; padding:0; box-sizing:border-box; }
 body { font-family:'DejaVu Sans', 'Arial', sans-serif; font-size:8pt; color:#1E293B; background:#fff; }
 
-/* ── Extra interior gutter so content never sits flush against the
-   @page margin boundary — a safety buffer beyond the print margin ── */
-.page-safe { padding: 0 5mm; }
 
 /* ── HEADER ── */
 .hdr { display:table; width:100%; border-bottom:2pt solid #D79A21; padding-bottom:8pt; margin-bottom:8pt; }
@@ -79,44 +76,25 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
 /* ── GRADE KEY ── */
 .grade-key { margin-top:6pt; font-size:6.5pt; color:#64748B; }
 .grade-key span { margin-right:8pt; }
+.serial-col { width:4%; text-align:center; white-space:nowrap; }
 </style>
+@include('scores.partials.broadsheet-print-margins')
 </head>
 <body>
 <div class="page-safe">
 
 {{-- ── HEADER ── --}}
-<div class="hdr">
-    <div class="hdr-logo-cell">
-        @if($logoAbsPath)
-            <img src="{{ $logoAbsPath }}" class="hdr-logo" alt="School Logo">
-        @else
-            <div class="hdr-logo-fallback">{{ strtoupper(substr($tenant->name ?? 'E', 0, 1)) }}</div>
-        @endif
-    </div>
-    <div class="hdr-info">
-        <div class="school-name">{{ $tenant->name }}</div>
-        <div class="school-contact">
-            {{ $tenant->address ?? '' }}
-            @if(!empty($tenant->phone)) &nbsp;|&nbsp; {{ $tenant->phone }} @endif
-            @if(!empty($tenant->email)) &nbsp;|&nbsp; {{ $tenant->email }} @endif
-        </div>
-    </div>
-    <div class="hdr-right">
-        <div class="doc-label">CLASS BROADSHEET</div>
-        <div class="doc-sub">{{ $term->name }} — {{ $term->session->name ?? '' }}</div>
-    </div>
-</div>
+@include('scores.partials.broadsheet-header', [
+        'school' => $tenant,
+        'logo' => $logoAbsPath ?? null,
+        'reportTitle' => 'Termly Class Broadsheet',
+        'termLabel' => $term->name,
+        'sessionLabel' => $term->session?->name,
+        'classLabel' => trim(($classArm->classLevel?->name ?? '').' '.$classArm->name),
+        'teacherName' => $classArm->formTutor?->name,
+        
+    ])
 
-{{-- ── CONTEXT ── --}}
-<div class="ctx">
-    <div class="ctx-left">
-        <div class="ctx-title">{{ $classArm->classLevel->name }} {{ $classArm->name }}</div>
-        <div class="ctx-sub">{{ count($matrix) }} student(s) &nbsp;·&nbsp; {{ $subjects->count() }} subject(s) &nbsp;·&nbsp; Total score per subject</div>
-    </div>
-    <div class="ctx-right">Generated {{ now()->format('d M Y, g:i A') }}</div>
-</div>
-
-{{-- ── TABLE ── --}}
 @php
     // Column-width budget: student gets more room, summary columns (Total/Avg/Pos)
     // slightly more than a bare subject column, subjects share what's left evenly —
@@ -129,7 +107,7 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
 @endphp
 <table>
     <colgroup>
-        <col style="width:{{ $studentPct }}%">
+        <col style="width:4%"><col style="width:{{ $studentPct - 4 }}%">
         @for($i = 0; $i < $subjectCount; $i++)
             <col style="width:{{ $subjectPct }}%">
         @endfor
@@ -139,7 +117,8 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
     </colgroup>
     <thead>
         <tr>
-            <th class="th-student">#&nbsp; Student</th>
+            <th scope="col" class="serial-col">S/N</th>
+<th class="th-student">Student</th>
             @foreach($subjects as $i => $subject)
             @php
                 // Use stored code; if blank, auto-abbreviate (first letters of each word, max 5 chars)
@@ -166,7 +145,8 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
             $avgClass = $row['average'] >= 70 ? 'high' : ($row['average'] >= 50 ? 'mid' : 'low');
         @endphp
         <tr>
-            <td class="td-student">
+            <td class="serial-col">{{ $loop->iteration }}</td>
+<td class="td-student">
                 {{ $row['student']->full_name }}
                 <small>{{ $row['student']->admission_number }}</small>
             </td>
@@ -175,12 +155,11 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
                 $sd  = $row['subjects'][$subject->id] ?? [];
                 $hs  = $sd['has_scores'] ?? false;
                 $tot = $sd['total'] ?? null;
-                $grd = $sd['grade'] ?? '—';
                 $pss = $sd['is_pass'] ?? false;
             @endphp
             <td class="{{ $hs ? ($pss ? 'td-pass' : 'td-fail') : 'td-nil' }}">
                 @if($hs && $tot !== null)
-                    {{ $tot }}<br><span style="font-size:6.5pt;font-weight:400">{{ $grd }}</span>
+                    {{ $tot }}
                 @else
                     —
                 @endif
@@ -195,7 +174,8 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
         {{-- Class stats row --}}
         @if(isset($subjectStats))
         <tr class="stats-row">
-            <td class="td-student">Class Stats</td>
+            <td class="serial-col"></td>
+<td class="td-student">Class Stats</td>
             @foreach($subjects as $subject)
             @php $st = $subjectStats[$subject->id] ?? []; @endphp
             <td style="font-size:7pt;line-height:1.5">
@@ -226,20 +206,6 @@ tbody tr:nth-child(even) td.td-total { background:#F1F5F9; }
 
 {{-- ── FOOTER ── --}}
 <div class="footer">
-    <div class="footer-left">
-        <div class="grade-key">
-            <strong>Grade Key:</strong>
-            <span>A1 (75–100, Excellent)</span>
-            <span>B2 (70–74, Very Good)</span>
-            <span>B3 (65–69, Good)</span>
-            <span>C4 (60–64, Credit)</span>
-            <span>C5 (55–59, Credit)</span>
-            <span>C6 (50–54, Credit)</span>
-            <span>D7 (45–49, Pass)</span>
-            <span>E8 (40–44, Pass)</span>
-            <span>F9 (0–39, Fail)</span>
-        </div>
-    </div>
     <div class="footer-right">
         Generated by EduCore for {{ $tenant->name }}
     </div>
