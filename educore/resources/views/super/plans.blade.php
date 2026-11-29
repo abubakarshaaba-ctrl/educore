@@ -19,9 +19,11 @@
 .pricing-summary div:last-child { background:#fff4df; }
 .pricing-summary dd { font-weight:800; }
 </style>
+@include('partials.billing-workspace-styles')
 @endpush
 
 @section('content')
+<div class="billing-redesign">
 <div class="pricing-heading">
     <h1>Subscription pricing</h1>
     <p>Set the rate schools pay for each active student per term.</p>
@@ -51,5 +53,6 @@
             <div><dt>365-day annual plan per student</dt><dd>₦{{ number_format($rate * 3) }}</dd></div>
         </dl>
     </section>
+</div>
 </div>
 @endsection

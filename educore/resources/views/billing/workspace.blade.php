@@ -11,10 +11,11 @@
 @media(max-width:900px){.billing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.billing-form{grid-template-columns:repeat(2,minmax(0,1fr))}.billing-header{flex-direction:column}.billing-header h1{font-size:23px}}
 @media(max-width:540px){.billing-panel{padding:16px}.billing-stat{padding:15px}.billing-form{grid-template-columns:1fr}.billing-wide{grid-column:auto}.billing-stat strong{font-size:24px}.billing-row>.billing-btn{flex:1}.billing-header{gap:12px}.billing-school{max-width:100%}}
 </style>
+@include('partials.billing-workspace-styles')
 @endpush
 
 @section('content')
-<div class="billing-shell subscription-workspace">
+<div class="billing-shell subscription-workspace billing-redesign">
     <header class="billing-header">
         <div>
             @if($account)<p class="billing-account-name">{{ $account->name }}</p>@endif
@@ -22,7 +23,7 @@
             <p class="billing-muted">Review your student capacity, plan a renewal or top-up, and track invoices and payments.</p>
         </div>
         @if($isSuper && $schools->isNotEmpty())
-        <form method="GET" action="{{ route('billing.v3.workspace') }}"><label for="billing-school" class="billing-muted">Billing account</label><select id="billing-school" name="tenant_id" class="billing-school" onchange="this.form.submit()">@foreach($schools as $school)<option value="{{ $school->id }}" @selected($account && $school->id === (int) request('tenant_id', $account->id))>{{ $school->name }}</option>@endforeach</select><noscript><button class="billing-btn">View school</button></noscript></form>
+        <form method="GET" action="{{ route('billing.v3.workspace') }}" class="billing-account-picker"><label for="billing-school" class="billing-muted">Billing account<select id="billing-school" name="tenant_id" class="billing-school">@foreach($schools as $school)<option value="{{ $school->id }}" @selected($account && $school->id === (int) request('tenant_id', $account->id))>{{ $school->name }}</option>@endforeach</select></label><button class="billing-btn" type="submit">View school</button></form>
         @endif
     </header>
     @if(session('success'))<div class="billing-note" role="status">{{ session('success') }}</div>@endif
@@ -36,22 +37,20 @@
         <a href="#subscription-periods">History</a>
     </nav>
     @if(count($summary['campus_ids']) > 1)<div class="billing-note">Shared billing account: <strong>{{ $account->name }}</strong>. Student usage and paid capacity are pooled across {{ count($summary['campus_ids']) }} campuses. Payments and renewals apply to this billing account.</div>@endif
-    <section class="billing-overview" id="subscription-overview" aria-label="Subscription overview">
-        <article class="billing-panel capacity-panel">
-            <h2>Student capacity</h2>
-            <div class="capacity-usage">
-                <strong>{{ number_format($summary['active_students']) }}</strong>
-                <span>active of {{ number_format($summary['students_capacity']) }} total slots</span>
+    <section id="subscription-overview" aria-label="Subscription overview">
+        @include('agent.metrics', ['summaryLabel' => 'Subscription summary', 'items' => [
+            ['Active students', number_format($summary['active_students']), 'people'],
+            ['Student capacity', number_format($summary['students_capacity']), 'school'],
+            ['Available slots', number_format($summary['remaining_slots']), 'check'],
+            [$summary['period'] ? 'Paid through' : 'Current plan', $summary['period'] ? \Carbon\CarbonImmutable::parse($summary['period']->ends_at)->subSecond()->format('d M Y') : 'Free / renewal due', 'money'],
+        ]])
+        <div class="billing-capacity-strip">
+            <div class="billing-row billing-space">
+                <span>{{ number_format($summary['active_students']) }} of {{ number_format($summary['students_capacity']) }} student slots in use</span>
+                @if($summary['period'])<span>{{ $summary['days_remaining'] }} days remaining</span>@endif
             </div>
             <progress aria-label="Student capacity used" value="{{ min($summary['active_students'], $summary['students_capacity']) }}" max="{{ max(1, $summary['students_capacity']) }}"></progress>
-            <p class="billing-muted">{{ number_format($summary['remaining_slots']) }} available {{ \Illuminate\Support\Str::plural('slot', $summary['remaining_slots']) }}</p>
-        </article>
-        <article class="billing-panel subscription-period">
-            <h2>{{ $summary['period'] ? 'Paid through' : 'Current plan' }}</h2>
-            <strong>{{ $summary['period'] ? \Carbon\CarbonImmutable::parse($summary['period']->ends_at)->subSecond()->format('d M Y') : 'Free / renewal due' }}</strong>
-            <p class="billing-muted">{{ $summary['period'] ? $summary['days_remaining'].' days remaining' : 'Up to 50 active students free' }}</p>
-            <a href="#subscription-purchase" class="billing-btn">Review purchase options</a>
-        </article>
+        </div>
     </section>
     @if($summary['payment_required'])<div class="billing-note billing-warning" role="alert"><strong>{{ $summary['over_capacity'] ? 'Your school is above its current capacity.' : 'Your school has reached its student capacity.' }}</strong> Additional enrollment remains blocked until payment is confirmed. Existing student records are preserved.</div>@endif
     @if($summary['upcoming_period'])<div class="billing-note">A renewal is scheduled from <strong>{{ \Carbon\CarbonImmutable::parse($summary['upcoming_period']->starts_at)->format('d M Y') }}</strong> for <strong>{{ number_format($summary['upcoming_period']->capacity) }} students</strong>. Current-period capacity does not change before that date.</div>@endif

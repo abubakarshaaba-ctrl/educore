@@ -35,9 +35,11 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
 .estimate-result{background:linear-gradient(145deg,#071E45,#123D70);color:#fff;border-radius:14px;padding:22px;text-align:center}.estimate-result .amt{font-size:32px;font-weight:900}.estimate-result .sub{color:#CBD5E1;font-size:11px;line-height:1.5;margin-top:5px}
 @media(max-width:760px){.estimate-grid{grid-template-columns:1fr;padding:18px}.estimate-result{padding:18px}.amount-box{padding:16px}.bcard table{min-width:680px}}
 </style>
+@include('partials.billing-workspace-styles')
 @endpush
 
 @section('content')
+<div class="billing-redesign">
 
 @if(session('success'))
 <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:10px 14px;font-size:13px;color:#059669;margin-bottom:16px">✓ {{ session('success') }}</div>
@@ -46,26 +48,12 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
 <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;padding:10px 14px;font-size:13px;color:#DC2626;margin-bottom:16px">{{ $errors->first() }}</div>
 @endif
 
-<div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
-    <div class="bstat">
-        <div class="val" style="color:{{ $tenant->isExpired() ? '#DC2626' : '#059669' }}">
-            {{ $tenant->isExpired() ? 'Expired' : 'Active' }}
-        </div>
-        <div class="lbl">Subscription</div>
-    </div>
-    <div class="bstat">
-        <div class="val" style="font-size:15px">{{ optional($tenant->subscription_expires_at)->format('d M Y') ?? '—' }}</div>
-        <div class="lbl">Expires</div>
-    </div>
-    <div class="bstat">
-        <div class="val" style="font-size:15px">{{ $studentCount }} / {{ $capacity }}</div>
-        <div class="lbl">Students / Paid Capacity</div>
-    </div>
-    <div class="bstat">
-        <div class="val">₦{{ number_format($totalPaid) }}</div>
-        <div class="lbl">Total Paid</div>
-    </div>
-</div>
+@include('agent.metrics', ['items' => [
+    ['Subscription', $tenant->isExpired() ? 'Expired' : 'Active', 'check'],
+    ['Expires', optional($tenant->subscription_expires_at)->format('d M Y') ?? '—', 'check'],
+    ['Students / paid capacity', $studentCount.' / '.$capacity, 'people'],
+    ['Total paid', '₦'.number_format($totalPaid, 2), 'money'],
+]])
 
 @if($atCapacity)
 <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;gap:12px">
@@ -135,7 +123,7 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
     <div style="overflow-x:auto">
     <table>
         <thead>
-            <tr><th>Invoice #</th><th>Cycle</th><th>Capacity</th><th>Amount</th><th>Due Date</th><th>Status</th><th>Action</th></tr>
+            <tr><th>Invoice number</th><th>Cycle</th><th>Capacity</th><th>Amount</th><th>Due date</th><th>Status</th><th>Action</th></tr>
         </thead>
         <tbody>
         @forelse($invoices as $inv)
