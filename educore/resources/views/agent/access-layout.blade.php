@@ -5,7 +5,7 @@ body:has(.agent-access){background:#f4f7fb}
 .agent-access{max-width:1224px;margin:auto;padding:24px 28px 32px;color:#122746}
 .agent-access .access-top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}
 .agent-access .access-brand{display:flex;align-items:center;gap:11px;color:#102747;font-size:15px;font-weight:650;text-decoration:none}
-.agent-access .access-brand img{border-radius:9px;flex:none}
+.agent-access .access-brand img{border-radius:10px;flex:none;background:#0b2347;border:1px solid #c88b1e;padding:5px;box-shadow:0 0 0 3px #f8ebcb}
 .agent-access .access-home{color:#37516f;text-decoration:none;font-size:13px}
 .agent-access .access-home:hover{text-decoration:underline}
 .agent-access .access-grid{display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,1fr);min-height:650px;border:1px solid #d8e2ef;border-radius:23px;background:#fff;box-shadow:0 14px 36px #142b4a0c}
@@ -20,13 +20,13 @@ body:has(.agent-access){background:#f4f7fb}
 .agent-access .access-main{align-self:center;min-width:0;width:100%;max-width:610px;margin:auto;padding:clamp(24px,4.5vw,56px)}
 .agent-access .access-mode{display:flex;gap:17px;flex-wrap:wrap;border-bottom:1px solid #e0e7f0;margin-bottom:22px}
 .agent-access .access-mode a{border-bottom:2px solid transparent;padding:0 0 9px;color:#456180;text-decoration:none;font-size:13px;font-weight:600}
-.agent-access .access-mode a[aria-current]{border-color:#c58b20;color:#112a4e;font-weight:700}
+.agent-access .access-mode a[aria-current]{border-color:#c58b20;color:#78500b;font-weight:700}
 .agent-access .access-title{font-size:clamp(25px,3vw,37px);font-weight:650;line-height:1.12;margin:0 0 9px;letter-spacing:-.038em}
 .agent-access .access-description{color:#48607f;margin:0 0 23px;line-height:1.55;font-size:14px}
 .agent-access .access-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
 .agent-access .ec-label{font-weight:600}
 .agent-access .ec-input{min-height:46px;border-color:#cfdceb;background:#f7f9fc}
-.agent-access .ec-btn{min-height:47px;font-weight:650;border-radius:8px}
+.agent-access .ec-btn{min-height:47px;font-weight:650;border-radius:8px;background:linear-gradient(180deg,#f5cd72,#e9ad3e);border:1px solid #c98d24;color:#162941}.agent-access .ec-btn:hover{background:#efbc58;color:#162941}
 .agent-access .access-recovery{margin:0 0 16px;color:#435d7b;font-size:13px}
 .agent-access .access-help{margin:19px 0 0;padding-top:13px;border-top:1px solid #e0e7f0;color:#48607f;font-size:13px}
 @media(max-width:750px){
@@ -69,5 +69,6 @@ body:has(.agent-access){background:#f4f7fb}
     </div>
 </div>
 @endsection
+
 
 
