@@ -2,9 +2,10 @@
 @section('title','Earnings & Payouts')
 @section('content')
 @include('agent.metrics', ['items' => [
-    'Commission earned' => '₦'.number_format($agent->total_earned, 2),
-    'Paid out' => '₦'.number_format($agent->total_paid, 2),
-    'Unpaid balance' => '₦'.number_format($agent->unpaidBalance(), 2),
+    ['Commission earned', '₦'.number_format($agent->total_earned, 2), 'money'],
+    ['Paid out', '₦'.number_format($agent->total_paid, 2), 'money'],
+    ['Unpaid balance', '₦'.number_format($agent->unpaidBalance(), 2), 'money'],
+    ['Recorded payouts', number_format($payouts->total()), 'check'],
 ]])
 @include('agent.referrals-table', ['tableId' => 'commissions', 'heading' => 'Commission history', 'emptyMessage' => 'No commissions earned yet.'])
 <section class="agent-panel">

@@ -2,6 +2,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlatformAgent;
+use App\Models\PlatformSetting;
+use App\Notifications\AgentUpdateNotification;
 use App\Models\AgentReferral;
 use App\Models\AgentMessage;
 use App\Models\AgentMessageRead;
@@ -23,6 +25,12 @@ class AgentPortalController extends Controller
         $agent = PlatformAgent::find($id);
         if (!$agent || !$agent->is_active) {
             Session::forget('agent_id');
+            throw new HttpResponseException(redirect()->route('agent.portal.login'));
+        }
+
+        $version = hash('sha256', (string) $agent->password);
+        if (!hash_equals($version, (string) Session::get('agent_password_version'))) {
+            Session::forget(['agent_id', 'agent_password_version']);
             throw new HttpResponseException(redirect()->route('agent.portal.login'));
         }
 
@@ -52,7 +60,7 @@ class AgentPortalController extends Controller
         }
 
         $request->session()->regenerate();
-        Session::put('agent_id', $agent->id);
+        Session::put(['agent_id' => $agent->id, 'agent_password_version' => hash('sha256', $agent->password)]);
         $agent->update(['last_login_at' => now()]);
         return redirect()->route('agent.portal.dashboard');
     }
@@ -60,7 +68,6 @@ class AgentPortalController extends Controller
     public function logout(Request $request)
     {
         Session::forget('agent_id');
-        $request->session()->regenerate(true);
         return redirect()->route('agent.portal.login');
     }
 
@@ -80,7 +87,7 @@ class AgentPortalController extends Controller
             'password' => ['required','min:8','confirmed'],
         ]);
 
-        $settings = \Illuminate\Support\Facades\Cache::get('agent_settings', [
+        $settings = PlatformSetting::valueFor('agent_programme_settings', [
             'default_commission_rate' => 10,
         ]);
 
@@ -90,10 +97,12 @@ class AgentPortalController extends Controller
             'phone'           => $data['phone'],
             'state'           => $data['state'],
             'password'        => Hash::make($data['password']),
-            'commission_rate' => $settings['default_commission_rate'],
+            'commission_rate' => $settings['default_commission_rate'] ?? 10,
             'is_active'       => false, // pending approval
             'referral_code'   => strtoupper(\Illuminate\Support\Str::random(8)),
         ]);
+
+        AgentUpdateNotification::send($agent, 'Agent application received', 'The EduCore team will review your application and email you when your account is approved.', false);
 
         return view('agent.registered', compact('agent'));
     }
@@ -110,7 +119,7 @@ class AgentPortalController extends Controller
             'total_earned'    => $agent->total_earned ?? 0,
             'unpaid'          => $agent->unpaidBalance(),
         ];
-        $unreadCount = AgentMessage::whereNotIn('id',
+        $unreadCount = AgentMessage::whereIn('audience', ['all', 'active'])->whereNotIn('id',
             AgentMessageRead::where('agent_id', $agent->id)->pluck('message_id')
         )->count();
 
@@ -140,7 +149,7 @@ class AgentPortalController extends Controller
     public function messages()
     {
         $agent    = $this->agent();
-        $messages = AgentMessage::latest()->paginate(20);
+        $messages = AgentMessage::whereIn('audience', ['all', 'active'])->latest()->paginate(20);
         // Mark all as read
         foreach ($messages as $msg) {
             AgentMessageRead::firstOrCreate(
@@ -183,6 +192,11 @@ class AgentPortalController extends Controller
             return back()->withErrors(['current_password' => 'Current password is incorrect.']);
         }
         $agent->update(['password' => Hash::make($data['password'])]);
+        Session::put('agent_password_version', hash('sha256', $agent->password));
+        $request->session()->regenerate(true);
+
         return back()->with('success', 'Password changed.');
     }
 }
+
+

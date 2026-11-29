@@ -2,10 +2,10 @@
 @section('title','Agent Dashboard')
 @section('content')
 @include('agent.metrics', ['items' => [
-    'Schools referred' => $stats['total_schools'],
-    'Approved referrals' => $stats['approved'],
-    'Commission earned' => '₦'.number_format($stats['total_earned'], 2),
-    'Unpaid balance' => '₦'.number_format($stats['unpaid'], 2),
+    ['Schools referred', $stats['total_schools'], 'school'],
+    ['Approved referrals', $stats['approved'], 'check'],
+    ['Commission earned', '₦'.number_format($stats['total_earned'], 2), 'money'],
+    ['Unpaid balance', '₦'.number_format($stats['unpaid'], 2), 'money'],
 ]])
 <section class="agent-panel agent-content">
     <h2>Invite a school</h2>

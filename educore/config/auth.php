@@ -62,6 +62,11 @@ return [
     */
 
     'providers' => [
+        'agents' => [
+            'driver' => 'eloquent',
+            'model' => \App\Models\PlatformAgent::class,
+        ],
+
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
@@ -93,6 +98,13 @@ return [
     */
 
     'passwords' => [
+        'agents' => [
+            'provider' => 'agents',
+            'table' => 'agent_password_reset_tokens',
+            'expire' => 30,
+            'throttle' => 60,
+        ],
+
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
@@ -115,3 +127,4 @@ return [
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
 ];
+

@@ -34,25 +34,26 @@
 @media(max-width:900px){.settings-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.two{grid-template-columns:1fr}}
 </style>
+<link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
 @endpush
 
 @section('content')
+<div class="agent-workspace">
+@include('super.agent-navigation')
 <div class="page-header">
     <h1>Agent Programme Settings</h1>
 </div>
 
-<div class="tabs">
-    <a href="{{ route('super.agents.index') }}" class="tab">👥 Agents</a>
-    <a href="{{ route('super.agents.settings') }}" class="tab active">⚙️ Programme Settings</a>
-</div>
 
+
+@if($errors->any())<div role="alert" class="alert-error">{{ $errors->first() }}</div>@endif
 @if(session('success'))<div class="alert-success">✓ {{ session('success') }}</div>@endif
 
 <div class="settings-wrap">
     <div class="settings-grid">
     {{-- Onboarding Link --}}
     <div class="card full-span">
-        <div class="card-header"><span class="card-title">🔗 Agent Onboarding Link</span></div>
+        <div class="card-header"><span class="card-title">Agent Onboarding Link</span></div>
         <div class="card-body">
             <p style="font-size:13px;color:var(--slate);margin-bottom:14px;line-height:1.6">
                 Share this public URL with prospective agents. They complete a registration form and are added as a pending agent awaiting your approval.
@@ -61,12 +62,12 @@
                 <div style="font-size:12px;font-weight:700;color:var(--indigo)">General Registration Link</div>
                 <div class="link-url" id="genLink">{{ url('/agent/register') }}</div>
                 <div style="display:flex;align-items:center;gap:8px;margin-top:10px">
-                    <button class="btn btn-primary" style="padding:7px 16px;font-size:12px" onclick="copyEl('genLink')">📋 Copy Link</button>
+                    <button class="btn btn-primary" style="padding:7px 16px;font-size:12px" onclick="copyEl('genLink')">Copy Link</button>
                     <span id="copyMsg" style="font-size:11px;color:var(--emerald);display:none">✓ Copied!</span>
                 </div>
             </div>
             <div style="font-size:12px;color:var(--slate-light);margin-top:10px;line-height:1.6">
-                💡 Each agent also has a unique personal link with their referral code. Find it on the Agents list.
+                Each agent also has a unique personal link with their referral code. Find it on the Agents list.
             </div>
         </div>
     </div>
@@ -76,7 +77,7 @@
 
         {{-- Programme Identity --}}
         <div class="card">
-            <div class="card-header"><span class="card-title">📋 Programme Identity</span></div>
+            <div class="card-header"><span class="card-title">Programme Identity</span></div>
             <div class="card-body">
                 <div class="form-group">
                     <label class="form-label">Programme Name</label>
@@ -100,7 +101,7 @@
 
         {{-- Commission --}}
         <div class="card">
-            <div class="card-header"><span class="card-title">💰 Commission Settings</span></div>
+            <div class="card-header"><span class="card-title">Commission Settings</span></div>
             <div class="card-body">
                 <div class="two">
                     <div class="form-group">
@@ -177,6 +178,7 @@
     </form>
     </div>
 </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -191,3 +193,4 @@ function copyEl(id) {
 }
 </script>
 @endpush
+

@@ -83,9 +83,13 @@ tbody tr:hover td{background:#F8FAFC}
     .info-val{display:block;max-width:100%;text-align:left}
 }
 </style>
+<link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
+<link rel="stylesheet" href="{{ asset('brand/educore-dashboard-metrics.css') }}">
 @endpush
 
 @section('content')
+<div class="agent-workspace">
+@include('super.agent-navigation')
 <div class="breadcrumb">
     <a href="{{ route('super.agents.index') }}">Agents</a>
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
@@ -104,9 +108,7 @@ tbody tr:hover td{background:#F8FAFC}
                 <div style="font-size:16px;font-weight:700;color:var(--midnight);overflow-wrap:anywhere">{{ $agent->name }}</div>
                 <div style="font-size:12px;color:var(--slate-light);margin-top:3px;overflow-wrap:anywhere;word-break:break-word">{{ $agent->email }}</div>
                 <div style="margin-top:8px">
-                    @if(!$agent->password)
-                        <span class="badge badge-pending">Pending Activation</span>
-                    @elseif($agent->is_active)
+                    @if($agent->is_active)
                         <span class="badge badge-on">Active</span>
                     @else
                         <span class="badge badge-off">Inactive</span>
@@ -146,12 +148,12 @@ tbody tr:hover td{background:#F8FAFC}
                 {{-- Record Payout --}}
                 @if($agent->unpaidBalance() > 0)
                 <div class="form-group" style="border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px">
-                    <div style="font-size:12px;font-weight:700;color:var(--midnight);margin-bottom:10px">💳 Record Payout</div>
-                    <form method="POST" action="{{ route('super.agents.pay', $agent) }}">
+                    <div style="font-size:12px;font-weight:700;color:var(--midnight);margin-bottom:10px">Record Payout</div>
+                    <p style="margin-bottom:10px">Record a transfer you have already made to this agent.</p><form method="POST" action="{{ route('super.agents.pay', $agent) }}">
                         @csrf
                         <div class="form-group">
                             <label class="form-label">Amount (₦) — Max ₦{{ number_format($agent->unpaidBalance()) }}</label>
-                            <input type="number" name="amount" class="form-control" max="{{ $agent->unpaidBalance() }}" min="1" required>
+                            <input type="number" name="amount" class="form-control" max="{{ $agent->unpaidBalance() }}" min="1" step="0.01" required>
                         </div>
                         <div class="form-group" style="margin-bottom:10px">
                             <label class="form-label">Reference / Note</label>
@@ -163,7 +165,7 @@ tbody tr:hover td{background:#F8FAFC}
                 @endif
 
                 {{-- Toggle status --}}
-                @if($agent->password)
+                @if($agent->is_active)
                 <form method="POST" action="{{ route('super.agents.toggle', $agent) }}" style="margin-bottom:8px">
                     @csrf @method('PATCH')
                     <button class="btn {{ $agent->is_active ? 'btn-danger':'btn-success' }}" style="width:100%;justify-content:center">
@@ -173,7 +175,7 @@ tbody tr:hover td{background:#F8FAFC}
                 @endif
 
                 <div class="form-group" style="border:1px solid var(--border);border-radius:8px;padding:14px">
-                    <div style="font-size:12px;font-weight:700;color:var(--midnight);margin-bottom:10px">🔒 Update Agent Password</div>
+                    <div style="font-size:12px;font-weight:700;color:var(--midnight);margin-bottom:10px">Update Agent Password</div>
                     <form method="POST" action="{{ route('super.agents.password.update', $agent) }}">
                         @csrf
                         @method('PATCH')
@@ -194,26 +196,18 @@ tbody tr:hover td{background:#F8FAFC}
 
     {{-- RIGHT: Stats + Referrals --}}
     <div>
-        <div class="stats-row">
-            <div class="stat-card">
-                <div class="stat-val" style="color:var(--indigo)">{{ $referrals->total() }}</div>
-                <div class="stat-lbl">Total Referrals</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-val" style="color:var(--emerald)">₦{{ number_format($agent->total_earned) }}</div>
-                <div class="stat-lbl">Total Earned</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-val" style="color:var(--crimson)">₦{{ number_format($agent->unpaidBalance()) }}</div>
-                <div class="stat-lbl">Unpaid</div>
-            </div>
-        </div>
+        @include('agent.metrics', ['items' => [
+    ['Referrals', number_format($referrals->total()), 'school'],
+    ['Commission earned', '₦'.number_format($agent->total_earned, 2), 'money'],
+    ['Paid out', '₦'.number_format($agent->total_paid, 2), 'check'],
+    ['Unpaid balance', '₦'.number_format($agent->unpaidBalance(), 2), 'money'],
+]])
 
         <div class="card">
             <div class="card-header"><span class="card-title">Referral History</span></div>
-            <div class="tbl"><table>
+            <p class="scroll-note">Swipe to see more columns.</p><div class="agent-records" tabindex="0" role="region" aria-label="Referral history"><table>
                 <thead>
-                    <tr><th>School</th><th>Date</th><th>Sale Amount</th><th>Commission</th><th>Status</th></tr>
+                    <tr><th>School</th><th>Date</th><th>Sale Amount</th><th>Commission</th><th>Status</th><th>Action</th></tr>
                 </thead>
                 <tbody>
                 @forelse($referrals as $ref)
@@ -223,14 +217,38 @@ tbody tr:hover td{background:#F8FAFC}
                     <td>₦{{ number_format($ref->sale_amount) }}</td>
                     <td style="font-weight:600;color:var(--emerald)">₦{{ number_format($ref->commission_amount) }}</td>
                     <td><span class="badge badge-{{ $ref->status }}">{{ ucfirst($ref->status) }}</span></td>
+                    <td>@if($ref->status === 'pending')
+                        <form method="POST" action="{{ route('super.agents.referrals.approve', $ref) }}">
+                            @csrf
+                            <button class="btn btn-primary btn-sm" type="submit">Approve commission</button>
+                        </form>
+                    @else — @endif</td>
                 </tr>
                 @empty
-                <tr><td colspan="5" style="text-align:center;padding:40px;color:var(--slate-light)">No referrals recorded yet.</td></tr>
+                <tr><td colspan="6" style="text-align:center;padding:40px;color:var(--slate-light)">No referrals recorded yet.</td></tr>
                 @endforelse
                 </tbody>
             </table></div>
             <div style="padding:12px 16px">{{ $referrals->links() }}</div>
         </div>
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">Payout history</h2></div>
+            <p class="scroll-note">Swipe to see more columns.</p>
+            <div class="agent-records" tabindex="0" role="region" aria-label="Payout history">
+                <table>
+                    <thead><tr><th scope="col">Date</th><th scope="col" class="money">Amount</th><th scope="col">Reference</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                    @forelse($payouts as $payout)
+                        <tr><td>{{ $payout->created_at?->format('d M Y') ?? '—' }}</td><td class="money">₦{{ number_format($payout->amount, 2) }}</td><td>{{ $payout->reference ?? '—' }}</td><td>{{ ucfirst($payout->status) }}</td></tr>
+                    @empty
+                        <tr><td colspan="4">No payouts recorded yet.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if($payouts->hasPages())<div class="card-body">{{ $payouts->links() }}</div>@endif
+        </section>
     </div>
+</div>
 </div>
 @endsection

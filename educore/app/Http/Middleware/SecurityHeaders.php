@@ -15,7 +15,8 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('X-XSS-Protection', '1; mode=block');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->headers->set('Referrer-Policy', $request->routeIs('agent.portal.password.reset', 'agent.portal.password.reset.submit')
+            ? 'no-referrer' : 'strict-origin-when-cross-origin');
         // Allow camera on pages that use it; never restrict microphone/geolocation by default
         // camera=* (allow all origins) is intentionally broad so LiteSpeed/host headers don't override us
         $needsCamera = $request->routeIs('staff-attendance.my') || $request->routeIs('staff-attendance.qr');

@@ -157,7 +157,8 @@ final class PlatformAdministrativeAlert extends Notification
             'actionText' => $this->actionText,
             'outroLines' => ['This is an automated EduCore platform operations notification.'],
             'salutation' => "Regards,\nThe EduCore Team",
-            'platformIconCid' => 'educore-icon@educoreng.online',
+            'mailBrand' => MailBranding::platformBrand(),
         ]);
     }
 }
+

@@ -1,6 +1,6 @@
 @extends('layouts.super')
-@section('title', 'Reseller Agents')
-@section('page-title', 'Reseller Agents')
+@section('title', 'Agent management')
+@section('page-title', 'Agent management')
 
 @php
     $openAddAgentModal = $errors->hasAny(['name', 'email', 'phone', 'state', 'commission_rate']);
@@ -107,45 +107,35 @@ tbody tr:hover td{background:#F8FAFC}
     .page-header{flex-direction:column}
 }
 </style>
+<link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
+<link rel="stylesheet" href="{{ asset('brand/educore-dashboard-metrics.css') }}">
 @endpush
 
 @section('content')
+<div class="agent-workspace">
+@include('super.agent-navigation')
 <div class="page-header">
     <div>
-        <h1>Reseller Agents</h1>
+        <h1>Agent management</h1>
         <div class="muted" style="margin-top:4px">Manage agent accounts, referral links, commissions, and broadcasts from one place.</div>
     </div>
 </div>
 
 <div class="agent-actions" aria-label="Agent page actions">
-    <a href="{{ route('super.agents.index') }}" class="agent-action active">Agents</a>
     <button type="button" class="agent-action" onclick="openAddAgentModal()">Add Agents</button>
-    <a href="{{ route('super.agents.settings') }}" class="agent-action">Programme Settings</a>
-    <button type="button" class="agent-action" onclick="openBroadcastModal()">Broadcast Message to Agents</button>
+    <button type="button" class="agent-action" onclick="openBroadcastModal()">Send agent broadcast</button>
     <button type="button" class="agent-action" onclick="openSummaryModal()">Programme Summary</button>
 </div>
 
 @if(session('success'))<div class="alert-success">✓ {{ session('success') }}</div>@endif
 @if($errors->any())<div class="alert-error">{{ $errors->first() }}</div>@endif
 
-<div class="stats-row">
-    <div class="stat-card">
-        <div class="stat-val" style="color:var(--indigo)">{{ $stats['total_agents'] }}</div>
-        <div class="stat-lbl">Total Agents</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-val" style="color:var(--emerald)">{{ $stats['active_agents'] }}</div>
-        <div class="stat-lbl">Active</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-val">₦{{ number_format($stats['total_commissions']) }}</div>
-        <div class="stat-lbl">Total Commissions</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-val" style="color:var(--crimson)">₦{{ number_format($stats['unpaid']) }}</div>
-        <div class="stat-lbl">Unpaid Balance</div>
-    </div>
-</div>
+@include('agent.metrics', ['items' => [
+    ['Total agents', number_format($stats['total_agents']), 'people'],
+    ['Active agents', number_format($stats['active_agents']), 'check'],
+    ['Commission earned', '₦'.number_format($stats['total_commissions'], 2), 'money'],
+    ['Unpaid balance', '₦'.number_format($stats['unpaid'], 2), 'money'],
+]])
 
 <div class="link-box">
     <div style="font-size:12px;font-weight:700;color:var(--indigo);margin-bottom:4px">Agent onboarding link</div>
@@ -162,18 +152,27 @@ tbody tr:hover td{background:#F8FAFC}
         <div class="card-header">
             <span class="card-title">All Agents ({{ $agents->total() }})</span>
         </div>
-        <div style="overflow:auto">
+        <form method="GET" action="{{ route('super.agents.index') }}" class="agent-filters card-body">
+            <label>Find an agent <input name="q" class="form-control" value="{{ request('q') }}" maxlength="150" placeholder="Name, email or referral code"></label>
+            <label>Status <select name="status" class="form-control">
+                <option value="">All statuses</option><option value="active" @selected(request('status') === 'active')>Active</option><option value="inactive" @selected(request('status') === 'inactive')>Inactive</option>
+            </select></label>
+            <button class="btn btn-primary" type="submit">Apply filters</button>
+            @if(request()->filled('q') || request()->filled('status'))<a class="btn btn-ghost" href="{{ route('super.agents.index') }}">Clear</a>@endif
+        </form>
+        <p class="scroll-note">Swipe to see more columns.</p>
+        <div class="agent-records agent-records--directory" tabindex="0" role="region" aria-label="Agent directory table">
             <table>
                 <thead>
                     <tr>
                         <th>Agent</th>
                         <th>Referral</th>
                         <th>Rate</th>
-                        <th>Schools</th>
-                        <th>Earned</th>
-                        <th>Unpaid</th>
+                        <th>Referrals</th>
+                        <th class="money">Earned</th>
+                        <th class="money">Unpaid</th>
                         <th>Status</th>
-                        <th></th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -181,9 +180,9 @@ tbody tr:hover td{background:#F8FAFC}
                 <tr>
                     <td style="width:220px">
                         <div class="agent-cell">
-                            <div style="font-weight:600;color:var(--midnight)">{{ $agent->name }}</div>
+                            <a href="{{ route('super.agents.show', $agent) }}" style="font-weight:700">{{ $agent->name }}</a>
                             <div class="agent-text">{{ $agent->email }}</div>
-                            @if($agent->state)<div class="agent-text">📍 {{ $agent->state }}</div>@endif
+                            @if($agent->state)<div class="agent-text">{{ $agent->state }}</div>@endif
                         </div>
                     </td>
                     <td style="width:260px">
@@ -194,23 +193,21 @@ tbody tr:hover td{background:#F8FAFC}
                     </td>
                     <td class="center-cell" style="font-weight:600;color:var(--emerald)">{{ $agent->commission_rate }}%</td>
                     <td class="center-cell" style="font-weight:600">{{ $agent->referrals_count }}</td>
-                    <td class="center-cell">₦{{ number_format($agent->total_earned) }}</td>
-                    <td class="center-cell" style="font-weight:600;color:{{ $agent->unpaidBalance() > 0 ? 'var(--crimson)' : 'var(--slate-light)' }}">
+                    <td class="money">₦{{ number_format($agent->total_earned) }}</td>
+                    <td class="money" style="font-weight:600;color:{{ $agent->unpaidBalance() > 0 ? 'var(--crimson)' : 'var(--slate-light)' }}">
                         ₦{{ number_format($agent->unpaidBalance()) }}
                     </td>
                     <td class="center-cell">
-                        @if(!$agent->password)
-                            <span class="badge badge-pending">Pending</span>
-                        @elseif($agent->is_active)
-                            <span class="badge badge-on">Active</span>
+                        @if(!$agent->is_active)
+                            <span class="badge badge-pending">Awaiting access</span>
                         @else
-                            <span class="badge badge-off">Inactive</span>
+                            <span class="badge badge-on">Active</span>
                         @endif
                     </td>
                     <td style="width:180px" class="center-cell">
                         <div class="action-group">
-                            <a href="{{ route('super.agents.show', $agent) }}" class="btn btn-ghost btn-sm">View</a>
-                            @if(!$agent->password)
+                            
+                            @if(!$agent->is_active)
                                 <button type="button" class="btn btn-success btn-sm"
                                         onclick='activateAgent({{ $agent->id }}, @json($agent->name))'>Activate</button>
                             @else
@@ -228,8 +225,7 @@ tbody tr:hover td{background:#F8FAFC}
                 @empty
                 <tr>
                     <td colspan="8" style="text-align:center;padding:50px;color:var(--slate-light)">
-                        <div style="font-size:32px;margin-bottom:10px">Agents</div>
-                        No agents yet. Use Add Agent or share the onboarding link above.
+                        {{ request()->filled('q') || request()->filled('status') ? 'No matching agents.' : 'No agents yet. Add an agent or share the onboarding link above.' }}
                     </td>
                 </tr>
                 @endforelse
@@ -285,7 +281,7 @@ tbody tr:hover td{background:#F8FAFC}
     <div class="modal-panel">
         <div class="modal-head">
             <div>
-                <div class="modal-title">Broadcast Message to Agents</div>
+                <div class="modal-title">Send agent broadcast</div>
                 <div class="modal-sub">Send a message to all agents, active agents only, or inactive and pending agents only.</div>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" onclick="closeBroadcastModal()">Close</button>
@@ -366,17 +362,14 @@ tbody tr:hover td{background:#F8FAFC}
         </div>
         <form method="POST" id="activateForm">
             @csrf
-            <div class="form-group">
-                <label class="form-label">Set Portal Password *</label>
-                <input type="password" name="password" id="activatePwd" required class="form-control" placeholder="Minimum 8 characters">
-                <div class="muted" style="margin-top:4px">Share this with the agent for their first login.</div>
-            </div>
+            <p style="margin-bottom:14px">The agent will receive an email. They can sign in with their existing password or set a new one using account recovery.</p>
             <div style="display:flex;gap:10px;justify-content:flex-end">
                 <button type="button" class="btn btn-ghost" onclick="closeActivateModal()">Cancel</button>
                 <button type="submit" class="btn btn-success">Activate and Enable Portal Access</button>
             </div>
         </form>
     </div>
+</div>
 </div>
 @endsection
 
@@ -430,7 +423,6 @@ function copyTextFromValue(value, copiedId) {
 function activateAgent(id, name) {
     document.getElementById('activateName').textContent = 'Activating: ' + name;
     document.getElementById('activateForm').action = '/super/agents/' + id + '/activate';
-    document.getElementById('activatePwd').value = '';
     document.getElementById('activateModal').style.display = 'flex';
 }
 
