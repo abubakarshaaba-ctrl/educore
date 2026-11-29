@@ -47,6 +47,10 @@
 @media(max-width:600px){
     .agent-kpi-grid.agent-kpi-grid .dashboard-kpi .metric-value {font-size:clamp(16px,4.6vw,21px)!important}
 }
+.school-kpi-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+.school-kpi-grid .dashboard-kpi:nth-child(5){--accent:#7c529c;--tint:#f5edfc}
+.school-kpi-grid .dashboard-kpi:nth-child(6){--accent:#397780;--tint:#eaf7f7}
+@media(max-width:600px){.school-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 @endonce
 

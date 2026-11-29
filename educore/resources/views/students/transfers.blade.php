@@ -2,6 +2,7 @@
 @section('title','Student Transfers')
 @section('page-title','Student Transfers')
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
 .pg{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:16px}
@@ -39,6 +40,10 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
     🔁 Student transfers allow a student to move from one school to another in the SMS platform. The receiving school must approve the transfer before the student's records are moved.
 </div>
 
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'School transfer summary', 'items' => [
+    ['Incoming requests', $incoming->count(), 'people'],
+    ['Outgoing requests', $outgoing->count(), 'link'],
+]])
 <div class="pg">
   <div>
     <div class="card">

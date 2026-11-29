@@ -2,6 +2,7 @@
 @section('title','Fee Payment Plans')
 @section('page-title','Fee Payment Plans')
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .pg{display:grid;grid-template-columns:1fr 380px;gap:16px}
 .pg>*{min-width:0}
@@ -50,13 +51,13 @@
 @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="alert-e">{{ $errors->first() }}</div>@endif
 
-<div class="sg">
-    <div class="sc"><div class="sv" style="color:var(--indigo)">{{ $stats['active_plans'] }}</div><div class="sl">Active Plans</div></div>
-    <div class="sc"><div class="sv">{{ $stats['invoices_on_plan'] }}</div><div class="sl">Invoices on Plan</div></div>
-    <div class="sc"><div class="sv" style="color:var(--crimson)">{{ $stats['overdue_installments'] }}</div><div class="sl">Overdue</div></div>
-    <div class="sc"><div class="sv" style="color:var(--amber)">{{ $stats['due_this_week'] }}</div><div class="sl">Due This Week</div></div>
-    <div class="sc"><div class="sv" style="color:var(--emerald)">₦{{ number_format($stats['collected_this_month']) }}</div><div class="sl">Collected This Month</div></div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Payment plan summary', 'items' => [
+    ['Active plans', $stats['active_plans'], 'check'],
+    ['Invoices on a plan', $stats['invoices_on_plan'], 'check'],
+    ['Overdue installments', $stats['overdue_installments'], 'money'],
+    ['Due this week', $stats['due_this_week'], 'check'],
+    ['Collected this month', '₦'.number_format($stats['collected_this_month'], 2), 'money'],
+]])
 
 <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
     <a href="{{ route('fees.plans.overdue') }}" class="btn btn-r">&#9888; View Overdue</a>

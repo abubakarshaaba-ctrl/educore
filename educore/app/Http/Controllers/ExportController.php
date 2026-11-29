@@ -34,7 +34,7 @@ class ExportController extends Controller
             ->orderBy('position_in_class')
             ->get();
 
-        $filename = 'Broadsheet_'.$classArm->classLevel->name.'_'.$classArm->name.'_'.$term->name.'.csv';
+        $filename = 'Broadsheet_'.($classArm->classLevel?->name ?? 'Class').'_'.$classArm->name.'_'.$term->name.'.csv';
         $headers  = ['Content-Type'=>'text/csv','Content-Disposition'=>'attachment; filename="'.$filename.'"'];
 
         $callback = function () use ($summaries, $term) {

@@ -2,6 +2,7 @@
 @section('title','Analytics')
 @section('page-title','Analytics & Reporting')
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .quick-links{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
 .ql{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;font-size:13px;font-weight:600;background:white;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--midnight);transition:all 150ms}
@@ -40,25 +41,12 @@ tbody tr:hover td{background:#F8FAFC}
         <a href="{{ route('exports.index') }}" class="ql">Export data</a>
     @endif
 </nav>
-<div class="sg">
-    <div class="sc">
-        <div class="sv" style="color:var(--indigo)">{{ $classPerformance->avg('avg_score') ? number_format($classPerformance->avg('avg_score'),1) : '—' }}</div>
-        <div class="sl">School Average</div>
-    </div>
-    <div class="sc">
-        <div class="sv">₦{{ number_format($feeCollection->billed ?? 0) }}</div>
-        <div class="sl">Total Billed</div>
-    </div>
-    <div class="sc">
-        <div class="sv" style="color:var(--emerald)">₦{{ number_format($feeCollection->collected ?? 0) }}</div>
-        <div class="sl">Fees Collected</div>
-    </div>
-    <div class="sc">
-        @php $rate = $attendanceRate?->total > 0 ? round(($attendanceRate->present/$attendanceRate->total)*100) : 0 @endphp
-        <div class="sv" style="color:{{ $rate>=75?'var(--emerald)':($rate>=50?'var(--amber)':' var(--crimson)') }}">{{ $rate }}%</div>
-        <div class="sl">Attendance Rate</div>
-    </div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Analytics summary', 'items' => [
+    ['School average', $classPerformance->avg('avg_score') !== null ? number_format($classPerformance->avg('avg_score'), 1) : '—', 'school'],
+    ['Total billed', '₦'.number_format($feeCollection->billed ?? 0), 'money'],
+    ['Fees collected', '₦'.number_format($feeCollection->collected ?? 0), 'money'],
+    ['Attendance rate', ($attendanceRate?->total > 0 ? round($attendanceRate->present / $attendanceRate->total * 100) : 0).'%', 'check'],
+]])
 <div class="two">
 <div>
 <div class="card">

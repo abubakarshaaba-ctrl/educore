@@ -3,6 +3,7 @@
 @section('page-title','Financial Report')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .filter-bar{background:white;border:1px solid var(--border);border-radius:10px;padding:12px 18px;margin-bottom:18px;display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}
 .fg{display:flex;flex-direction:column;gap:4px}
@@ -100,39 +101,15 @@ tr:hover td{background:#F8FAFC}
     $totalIncome = $netCollected;
     $totalCost   = ($totalExp ?? 0) + ($payrollCost ?? 0);
 @endphp
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Financial summary', 'items' => [
+    ['Total billed', '₦'.number_format($billed), 'money', number_format($feeData->invoice_count ?? 0).' invoices'],
+    ['Net fees collected', '₦'.number_format($netCollected), 'money', $collectionRate.'% of collectible billed fees'],
+    ['Outstanding', '₦'.number_format($outstanding), 'money', number_format($feeData->unpaid_count ?? 0).' unpaid invoices'],
+    ['Deductions and adjustments', '₦'.number_format($revenueDeductions), 'money', 'Discounts, waivers and reversals'],
+    ['Total expenditure', '₦'.number_format($totalExp + $payrollCost), 'money', 'Expenses and paid payroll net pay'],
+    ['Net balance', ($netBalance < 0 ? '−' : '').'₦'.number_format(abs($netBalance)), 'money', 'Net collections minus outflows'],
+]])
 <div class="kpi-row">
-    <div class="kpi kpi-blue">
-        <div class="kpi-val" style="color:var(--indigo)">₦{{ number_format($billed) }}</div>
-        <div class="kpi-lbl">Total Billed</div>
-        <div class="kpi-sub">{{ number_format($feeData->invoice_count ?? 0) }} invoices</div>
-    </div>
-    <div class="kpi kpi-green">
-        <div class="kpi-val" style="color:var(--emerald)">₦{{ number_format($netCollected) }}</div>
-        <div class="kpi-lbl">Net Fees Collected</div>
-        <div class="kpi-sub">{{ $collectionRate }}% of collectable billed fees</div>
-    </div>
-    <div class="kpi kpi-red">
-        <div class="kpi-val" style="color:var(--crimson)">₦{{ number_format($outstanding) }}</div>
-        <div class="kpi-lbl">Outstanding</div>
-        <div class="kpi-sub">{{ number_format($feeData->unpaid_count ?? 0) }} unpaid invoices</div>
-    </div>
-    <div class="kpi kpi-amber">
-        <div class="kpi-val" style="color:var(--amber)">₦{{ number_format($revenueDeductions) }}</div>
-        <div class="kpi-lbl">Deductions & Adjustments</div>
-        <div class="kpi-sub">Discounts, waivers, reversals</div>
-    </div>
-    <div class="kpi kpi-amber">
-        <div class="kpi-val" style="color:var(--amber)">₦{{ number_format($totalExp + $payrollCost) }}</div>
-        <div class="kpi-lbl">Total Expenditure</div>
-        <div class="kpi-sub">Expenses + paid payroll net pay</div>
-    </div>
-    <div class="kpi {{ $netBalance >= 0 ? 'kpi-green':'kpi-red' }}">
-        <div class="kpi-val" style="color:{{ $netBalance >= 0 ? 'var(--emerald)':'var(--crimson)' }}">
-            {{ $netBalance >= 0 ? '' : '-' }}₦{{ number_format(abs($netBalance)) }}
-        </div>
-        <div class="kpi-lbl">Net Balance</div>
-        <div class="kpi-sub">Net collections minus outflows</div>
-    </div>
     <div class="kpi">
         <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
             <div style="text-align:center">

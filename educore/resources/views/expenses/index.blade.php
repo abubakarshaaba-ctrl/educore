@@ -2,6 +2,7 @@
 @section('title','Expenses')
 @section('page-title','School Expenses')
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .page-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:16px}
 .page-grid>*{min-width:0}
@@ -42,12 +43,7 @@ tbody tr:last-child td{border-bottom:none}
     <div class="expense-errors" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 @if(session('success'))<div class="alert-s" role="status">{{ session('success') }}</div>@endif
-<div class="sg">
-    <div class="sc"><div class="sv" style="color:var(--indigo)">₦{{ number_format($grandTotal) }}</div><div class="sl">Total Expenses</div></div>
-    @foreach(array_slice($categories,0,3) as $cat)
-    <div class="sc"><div class="sv">₦{{ number_format($totals[$cat]??0) }}</div><div class="sl">{{ ucfirst($cat) }}</div></div>
-    @endforeach
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Expense summary', 'items' => array_merge([['Total expenses', '₦'.number_format($grandTotal, 2), 'money']], collect(array_slice($categories,0,3))->map(fn ($cat) => [ucfirst($cat), '₦'.number_format($totals[$cat] ?? 0, 2), 'money'])->all())])
 <div class="page-grid">
   <div>
     <div class="card">
