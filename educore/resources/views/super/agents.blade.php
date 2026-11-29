@@ -107,7 +107,7 @@ tbody tr:hover td{background:#F8FAFC}
     .page-header{flex-direction:column}
 }
 </style>
-<link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
+@include('partials.super-agent-workspace-styles')
 @include('partials.dashboard-metric-styles')
 @endpush
 
@@ -157,8 +157,10 @@ tbody tr:hover td{background:#F8FAFC}
             <label>Status <select name="status" class="form-control">
                 <option value="">All statuses</option><option value="active" @selected(request('status') === 'active')>Active</option><option value="inactive" @selected(request('status') === 'inactive')>Inactive</option><option value="removed" @selected(request('status') === 'removed')>Removed</option>
             </select></label>
-            <button class="btn btn-primary" type="submit">Apply filters</button>
-            @if(request()->filled('q') || request()->filled('status'))<a class="btn btn-ghost" href="{{ route('super.agents.index') }}">Clear</a>@endif
+            <div class="agent-filter-actions">
+                <button class="btn btn-primary" type="submit">Apply filters</button>
+                @if(request()->filled('q') || request()->filled('status'))<a class="btn btn-ghost" href="{{ route('super.agents.index') }}">Clear</a>@endif
+            </div>
         </form>
         <p class="scroll-note">Swipe to see more columns.</p>
         <div class="agent-records agent-records--directory" tabindex="0" role="region" aria-label="Agent directory table">
@@ -180,7 +182,7 @@ tbody tr:hover td{background:#F8FAFC}
                 <tr>
                     <td style="width:220px">
                         <div class="agent-cell">
-                            <a href="{{ route('super.agents.show', $agent) }}" style="font-weight:700">{{ $agent->name }}</a>
+                            <a href="{{ route('super.agents.show', $agent) }}">{{ $agent->name }}</a>
                             <div class="agent-text">{{ $agent->email }}</div>
                             @if($agent->state)<div class="agent-text">{{ $agent->state }}</div>@endif
                         </div>

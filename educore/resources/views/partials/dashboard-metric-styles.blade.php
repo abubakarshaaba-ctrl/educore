@@ -41,5 +41,13 @@
     :is(.page-content .admin-dashboard .overview-metrics, .agent-kpi-grid) .dashboard-kpi dt{font-size:11px}
     :is(.page-content .admin-dashboard .overview-metrics, .agent-kpi-grid) .dashboard-kpi .metric-value{font-size:clamp(18px,5.4vw,23px)}
 }
+/* Agent pages keep the shared card layout with lighter type for operational totals. */
+.agent-kpi-grid.agent-kpi-grid .dashboard-kpi dt {font-weight:550!important}
+.agent-kpi-grid.agent-kpi-grid .dashboard-kpi .metric-value {font-size:clamp(19px,2vw,25px)!important;font-weight:650!important}
+@media(max-width:600px){
+    .agent-kpi-grid.agent-kpi-grid .dashboard-kpi .metric-value {font-size:clamp(16px,4.6vw,21px)!important}
+}
 </style>
 @endonce
+
+
