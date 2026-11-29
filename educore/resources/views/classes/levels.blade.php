@@ -3,6 +3,7 @@
 @section('page-title', 'Class Management')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
     .page-tabs { display:flex;gap:4px;background:white;border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:20px;width:fit-content; }
     .page-tab { padding:7px 16px;border-radius:7px;font-size:13px;font-weight:500;color:var(--slate);text-decoration:none;transition:all 150ms; }
@@ -44,20 +45,11 @@
 @section('content')
 
 {{-- ── Class Metrics ───────────────────────────────────────────────── --}}
-<div class="ec-stat-grid">
-    <div class="ec-stat-card">
-        <div class="ec-stat-value">{{ $totalLevels ?? $levels->count() }}</div>
-        <div class="ec-stat-label">Class Levels</div>
-    </div>
-    <div class="ec-stat-card">
-        <div class="ec-stat-value">{{ $totalArms ?? '—' }}</div>
-        <div class="ec-stat-label">Class Arms</div>
-    </div>
-    <div class="ec-stat-card">
-        <div class="ec-stat-value">{{ $totalStudents ?? '—' }}</div>
-        <div class="ec-stat-label">Active Students</div>
-    </div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Class summary', 'items' => [
+    ['Class levels', $totalLevels ?? $levels->count(), 'school'],
+    ['Class arms', $totalArms ?? '—', 'school'],
+    ['Active students', $totalStudents ?? '—', 'people'],
+]])
 
 <div class="page-tabs">
     <a href="{{ route('classes.levels') }}" class="page-tab active">Class Levels</a>

@@ -30,7 +30,7 @@
                 <select id="broadsheet-class" name="class_arm_id" class="fc" required>
                     <option value="">Select class</option>
                     @foreach($classArms as $arm)
-                        <option value="{{ $arm->id }}">{{ $arm->classLevel->name }} {{ $arm->name }}</option>
+                        <option value="{{ $arm->id }}">{{ $arm->classLevel?->name ?? 'Class' }} {{ $arm->name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -39,7 +39,7 @@
                 <select id="broadsheet-term" name="term_id" class="fc" required>
                     <option value="">Select term</option>
                     @foreach($terms as $t)
-                        <option value="{{ $t->id }}">{{ $t->name }} — {{ $t->session->name }}</option>
+                        <option value="{{ $t->id }}">{{ $t->name }} — {{ $t->session?->name ?? 'Session unavailable' }}</option>
                     @endforeach
                 </select>
             </div>
@@ -56,7 +56,7 @@
             <select id="scls" name="class_arm_id" class="fc">
                 <option value="">All Classes</option>
                 @foreach($classArms as $arm)
-                    <option value="{{ $arm->id }}">{{ $arm->classLevel->name }} {{ $arm->name }}</option>
+                    <option value="{{ $arm->id }}">{{ $arm->classLevel?->name ?? 'Class' }} {{ $arm->name }}</option>
                 @endforeach
             </select>
         </div>

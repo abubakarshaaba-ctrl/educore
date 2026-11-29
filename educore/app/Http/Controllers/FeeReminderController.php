@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 use App\Models\Invoice;
 use App\Models\FeeReminder;
 use App\Models\Student;
-use App\Models\AcademicSession;
 use App\Models\Term;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,26 +23,21 @@ class FeeReminderController extends Controller
         $outstanding = Invoice::with(['student.guardians'])
             ->whereHas('student', fn ($query) => $query->billingEligible())
             ->where('status','!=','paid')
-            ->whereRaw('amount_paid < total_amount')
+            ->whereRaw('COALESCE(amount_paid, 0) < total_amount')
             ->orderByDesc('total_amount')
             ->paginate(30);
 
         $stats = [
             'total_outstanding' => Invoice::whereHas('student', fn ($query) => $query->billingEligible())
-                ->where('status','!=','paid')->sum(DB::raw('total_amount - amount_paid')),
+                ->where('status','!=','paid')->sum(DB::raw('total_amount - COALESCE(amount_paid, 0)')),
             'invoices_unpaid'   => Invoice::whereHas('student', fn ($query) => $query->billingEligible())
                 ->where('status','unpaid')->count(),
             'reminders_sent'    => FeeReminder::whereDate('sent_at', today())->count(),
         ];
 
-        $sessions = AcademicSession::latest()->get();
-        $terms    = Term::with('session')->latest()->get();
-        $recentReminders = FeeReminder::with(['student','invoice'])
-            ->latest('sent_at')->limit(20)->get();
+        $terms = Term::latest()->get();
 
-        return view('fees.reminders', compact(
-            'outstanding','stats','sessions','terms','recentReminders'
-        ));
+        return view('fees.reminders', compact('outstanding', 'stats', 'terms'));
     }
 
     public function sendReminder(Request $request)

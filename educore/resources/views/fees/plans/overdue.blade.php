@@ -2,6 +2,7 @@
 @section('title','Overdue Installments')
 @section('page-title','Overdue Installments')
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px}
 .ch{padding:13px 18px;border-bottom:1px solid var(--border);background:#F8FAFC;font-size:13px;font-weight:700;color:var(--midnight);display:flex;align-items:center;justify-content:space-between}
@@ -22,11 +23,11 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
 @section('content')
 <a href="{{ route('fees.plans.index') }}" class="back">← Back to Plans</a>
 
-<div class="stat-row">
-    <div class="sc"><div class="sv" style="color:var(--crimson)">{{ $overdue->total() }}</div><div class="sl">Overdue</div></div>
-    <div class="sc"><div class="sv" style="color:var(--amber)">{{ $dueSoon->count() }}</div><div class="sl">Due in 7 Days</div></div>
-    <div class="sc"><div class="sv" style="color:var(--crimson)">₦{{ number_format($totalOverdue) }}</div><div class="sl">Total Overdue</div></div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Overdue installment summary', 'items' => [
+    ['Overdue', $overdue->total(), 'check'],
+    ['Due in seven days', $dueSoon->count(), 'check'],
+    ['Total overdue', '₦'.number_format($totalOverdue, 2), 'money'],
+]])
 
 @if($dueSoon->count())
 <div class="card">

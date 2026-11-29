@@ -3,6 +3,7 @@
 @section('page-title', 'Attendance')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
     .attendance-analytics {
         display:grid;
@@ -247,24 +248,12 @@
 </section>
 @endif
 
-<div class="attendance-stats" aria-label="Today's attendance summary">
-    <div class="attendance-stat">
-        <div class="attendance-stat-value">{{ $todaySummary['present'] ?? 0 }}</div>
-        <div class="attendance-stat-label">Present Today</div>
-    </div>
-    <div class="attendance-stat">
-        <div class="attendance-stat-value">{{ $todaySummary['absent'] ?? 0 }}</div>
-        <div class="attendance-stat-label">Absent Today</div>
-    </div>
-    <div class="attendance-stat">
-        <div class="attendance-stat-value">{{ $todaySummary['late'] ?? 0 }}</div>
-        <div class="attendance-stat-label">Late Today</div>
-    </div>
-    <div class="attendance-stat">
-        <div class="attendance-stat-value">{{ $todaySummary['excused'] ?? 0 }}</div>
-        <div class="attendance-stat-label">Excused Today</div>
-    </div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Student attendance today', 'items' => [
+    ['Present today', $todaySummary['present'] ?? 0, 'check'],
+    ['Absent today', $todaySummary['absent'] ?? 0, 'people'],
+    ['Late today', $todaySummary['late'] ?? 0, 'people'],
+    ['Excused today', $todaySummary['excused'] ?? 0, 'people'],
+]])
 
 <section class="ec-card" aria-labelledby="mark-attendance-title">
     <div class="ec-card__header">

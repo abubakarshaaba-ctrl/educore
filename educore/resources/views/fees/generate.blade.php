@@ -3,6 +3,7 @@
 @section('page-title', 'Invoice Generation')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
     .generator-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:20px}
     .generator-stat{padding:14px;border:1px solid var(--border);border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.04)}
@@ -42,14 +43,14 @@
 @if($errors->any())<div class="alert-error" role="alert">{{ $errors->first() }}</div>@endif
 
 @if($summary)
-<div class="generator-stats">
-    <div class="generator-stat"><div class="generator-stat-value">{{ number_format($summary['total_invoices']) }}</div><div class="generator-stat-label">{{ $summary['term']->name }} Invoices</div></div>
-    <div class="generator-stat"><div class="generator-stat-value">₦{{ number_format($summary['total_value']/1000, 1) }}k</div><div class="generator-stat-label">Total Value</div></div>
-    <div class="generator-stat"><div class="generator-stat-value" style="color:var(--emerald)">{{ $summary['paid'] }}</div><div class="generator-stat-label">Fully Paid</div></div>
-    <div class="generator-stat"><div class="generator-stat-value" style="color:var(--amber)">{{ $summary['partial'] }}</div><div class="generator-stat-label">Partially Paid</div></div>
-    <div class="generator-stat"><div class="generator-stat-value" style="color:var(--crimson)">{{ $summary['unpaid'] }}</div><div class="generator-stat-label">Unpaid</div></div>
-    <div class="generator-stat"><div class="generator-stat-value" style="color:var(--crimson)">{{ $summary['overdue'] }}</div><div class="generator-stat-label">Overdue</div></div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Invoice generation summary', 'items' => [
+    [$summary['term']->name.' invoices', number_format($summary['total_invoices']), 'check'],
+    ['Total value', '₦'.number_format($summary['total_value'], 2), 'money'],
+    ['Fully paid', $summary['paid'], 'check'],
+    ['Partially paid', $summary['partial'], 'check'],
+    ['Unpaid', $summary['unpaid'], 'check'],
+    ['Overdue', $summary['overdue'], 'check'],
+]])
 @endif
 
 <div class="generator-grid">

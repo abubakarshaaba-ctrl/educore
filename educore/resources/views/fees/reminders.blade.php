@@ -94,7 +94,7 @@
                         </thead>
                         <tbody role="rowgroup">
                         @foreach($outstanding as $inv)
-                            @php $bal = $inv->total_amount - $inv->amount_paid; $guardian = optional($inv->student)->guardians?->first(); @endphp
+                            @php $bal = (float) $inv->total_amount - (float) $inv->amount_paid; $guardian = $inv->student?->guardians?->first(); @endphp
                             <tr role="row">
                                 <td role="cell" data-label="Select"><input type="checkbox" name="invoice_ids[]" value="{{ $inv->id }}" class="reminder-checkbox inv-chk" aria-label="Select invoice for {{ optional($inv->student)->full_name }}"></td>
                                 <td role="cell" data-label="Student"><strong>{{ optional($inv->student)->full_name }}</strong></td>
@@ -105,7 +105,7 @@
                                     </div>
                                 </td>
                                 <td role="cell" data-label="Billed" data-numeric>₦{{ number_format($inv->total_amount) }}</td>
-                                <td class="money-paid" role="cell" data-label="Paid" data-numeric>₦{{ number_format($inv->amount_paid) }}</td>
+                                <td class="money-paid" role="cell" data-label="Paid" data-numeric>₦{{ number_format((float) $inv->amount_paid) }}</td>
                                 <td class="money-balance" role="cell" data-label="Balance" data-numeric>₦{{ number_format($bal) }}</td>
                             </tr>
                         @endforeach

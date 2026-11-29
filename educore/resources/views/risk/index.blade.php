@@ -3,6 +3,7 @@
 @section('page-title', 'Academic Risk Flagging')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .risk-grid { display:grid; grid-template-columns:1fr 300px; gap:20px; align-items:start; }
 .risk-grid>*{min-width:0}
@@ -97,32 +98,14 @@
 @if($errors->any())<div class="alert-error">{{ $errors->first() }}</div>@endif
 
 {{-- Summary row --}}
-<div class="risk-summary">
-    <div class="rs-card">
-        <div class="rs-val" style="color:#DC2626">{{ optional($summary)->critical ?? 0 }}</div>
-        <div class="rs-label">Critical</div>
-    </div>
-    <div class="rs-card">
-        <div class="rs-val" style="color:#EA580C">{{ optional($summary)->high ?? 0 }}</div>
-        <div class="rs-label">High</div>
-    </div>
-    <div class="rs-card">
-        <div class="rs-val" style="color:#D97706">{{ optional($summary)->medium ?? 0 }}</div>
-        <div class="rs-label">Medium</div>
-    </div>
-    <div class="rs-card">
-        <div class="rs-val" style="color:#D97706">{{ optional($summary)->open ?? 0 }}</div>
-        <div class="rs-label">Open</div>
-    </div>
-    <div class="rs-card">
-        <div class="rs-val" style="color:#2563EB">{{ optional($summary)->acknowledged ?? 0 }}</div>
-        <div class="rs-label">Acknowledged</div>
-    </div>
-    <div class="rs-card">
-        <div class="rs-val" style="color:#16A34A">{{ optional($summary)->resolved ?? 0 }}</div>
-        <div class="rs-label">Resolved</div>
-    </div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Risk flag summary', 'items' => [
+    ['Critical', $summary?->critical ?? 0, 'check'],
+    ['High', $summary?->high ?? 0, 'check'],
+    ['Medium', $summary?->medium ?? 0, 'check'],
+    ['Open', $summary?->open ?? 0, 'check'],
+    ['Acknowledged', $summary?->acknowledged ?? 0, 'check'],
+    ['Resolved', $summary?->resolved ?? 0, 'check'],
+]])
 
 <div class="risk-grid">
 

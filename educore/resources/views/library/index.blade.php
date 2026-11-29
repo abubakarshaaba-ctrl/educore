@@ -2,6 +2,7 @@
 @section('title','Library')
 @section('page-title','Library')
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
 .sg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
@@ -45,12 +46,12 @@ tbody tr:last-child td{border-bottom:none}tbody tr:hover td{background:#F8FAFC}
     <div><h1>Library catalogue</h1><p>Find books, shelf locations, and available copies.</p></div>
     <a href="{{ route('library.loans') }}" class="btn btn-p">Loans &amp; returns</a>
 </header>
-<div class="sg">
-    <div class="sc"><div class="sv" style="color:var(--indigo)">{{ $stats['total_books'] }}</div><div class="sl">Total Copies</div></div>
-    <div class="sc"><div class="sv" style="color:var(--emerald)">{{ $stats['available'] }}</div><div class="sl">Available</div></div>
-    <div class="sc"><div class="sv" style="color:var(--amber)">{{ $stats['issued'] }}</div><div class="sl">On loan</div></div>
-    <div class="sc"><div class="sv" style="color:var(--crimson)">{{ $stats['overdue'] }}</div><div class="sl">Overdue</div></div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Library summary', 'items' => [
+    ['Total copies', $stats['total_books'], 'school'],
+    ['Available', $stats['available'], 'check'],
+    ['Issued', $stats['issued'], 'school'],
+    ['Overdue', $stats['overdue'], 'school'],
+]])
 <form method="GET">
 <div class="filter-bar">
     <div class="fg"><label class="fl" for="library-search">Search books</label><input id="library-search" type="search" name="search" class="fc" value="{{ $search }}" placeholder="Title, author, or ISBN"></div>

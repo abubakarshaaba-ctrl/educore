@@ -3,6 +3,7 @@
 @section('page-title','Staff Attendance')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .top-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px;min-width:0}
 .actions{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
@@ -138,12 +139,12 @@ tbody tr:hover td{background:#F8FAFC}
 @if(session('success'))<div class="alert-s">✓ {{ session('success') }}</div>@endif
 
 {{-- Today summary --}}
-<div class="stats-row">
-    <div class="stat-card early"><div class="stat-val" style="color:#0284C7">{{ $summary['early'] }}</div><div class="stat-lbl">🔵 Early</div></div>
-    <div class="stat-card present"><div class="stat-val" style="color:var(--emerald)">{{ $summary['present'] }}</div><div class="stat-lbl">🟢 Present</div></div>
-    <div class="stat-card late"><div class="stat-val" style="color:var(--amber)">{{ $summary['late'] }}</div><div class="stat-lbl">🟡 Late</div></div>
-    <div class="stat-card absent"><div class="stat-val" style="color:var(--crimson)">{{ $summary['absent'] }}</div><div class="stat-lbl">🔴 Absent</div></div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Staff attendance summary', 'items' => [
+    ['Early', $summary['early'] ?? 0, 'people'],
+    ['Present', $summary['present'] ?? 0, 'check'],
+    ['Late', $summary['late'] ?? 0, 'people'],
+    ['Absent', $summary['absent'] ?? 0, 'people'],
+]])
 
 <div class="two-col">
     {{-- Left: Today's records --}}

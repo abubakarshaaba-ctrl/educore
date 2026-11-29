@@ -4,6 +4,7 @@
 @section('page-title', 'Interclass Transfers')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
 .stat{background:white;border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center;flex:1;min-width:110px}
 .stat .val{font-size:22px;font-weight:900;color:var(--midnight)}
@@ -68,14 +69,7 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
 @endif
 
 {{-- Status summary cards --}}
-<div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
-    @foreach($statuses as $status)
-    <div class="stat">
-        <div class="val">{{ $summary[$status] ?? 0 }}</div>
-        <div class="lbl">{{ str_replace('_',' ',$status) }}</div>
-    </div>
-    @endforeach
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Class transfer summary', 'items' => collect($statuses)->map(fn ($status) => [\Illuminate\Support\Str::headline($status), $summary[$status] ?? 0, 'check'])->all()])
 
 {{-- Filters --}}
 <div class="card" style="margin-bottom:20px">
