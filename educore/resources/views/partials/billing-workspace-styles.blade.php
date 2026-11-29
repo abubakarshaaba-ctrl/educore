@@ -33,5 +33,11 @@
 @media(max-width:900px){.billing-redesign .agent-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.billing-redesign .billing-header{padding:14px;align-items:stretch}.billing-redesign .subscription-jump a{padding:8px 9px}.billing-redesign .billing-account-picker label{flex:1 1 150px}}
 </style>
-
+<style>
+.billing-redesign .billing-view[hidden]{display:none!important}
+.billing-redesign .billing-view-nav{gap:4px;padding:4px;background:#eaf1fb;border:1px solid #d7e3f3;border-radius:10px}
+.billing-redesign .billing-view-nav a{border:0;background:transparent;border-radius:7px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+.billing-redesign .billing-view-nav a[aria-current="page"]{background:#102b4e;color:#fff}
+@media(max-width:600px){.billing-redesign .billing-view-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.billing-redesign .billing-view-nav a{min-height:44px}}
+</style>
 
