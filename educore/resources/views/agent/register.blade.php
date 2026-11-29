@@ -2,15 +2,10 @@
 @section('page-title', 'Agent Application — EduCore')
 @section('agent-heading', 'Apply to become an agent')
 @section('agent-description', 'Submit your contact details and choose a password for your agent account.')
-@section('agent-info')
-    <h2>Refer schools to EduCore</h2>
-    <p>Once your application is approved, you’ll get a personal referral link and access to the Agent Portal.</p>
-    <ul><li>Share your link with schools</li><li>Track commissions from qualifying subscriptions</li></ul>
-@endsection
 @section('agent-form')
 <form method="POST" action="{{ route('agent.register.post') }}">
     @csrf
-    <div class="access-fields">
+    <div class="agent-access-fields">
         @foreach([
             'name' => ['Full name', 'text', 'name', 150],
             'phone' => ['Phone number', 'tel', 'tel', 30],
@@ -26,8 +21,9 @@
         <x-auth.password-input id="password" label="Password" autocomplete="new-password" :hasError="$errors->has('password')" />
         <x-auth.password-input id="password_confirmation" label="Confirm password" autocomplete="new-password" :hasError="$errors->has('password_confirmation')" />
     </div>
-    <p class="access-recovery">Use at least eight characters. You can sign in after your application is approved.</p>
+    <p class="ec-hint">Use at least eight characters. You can sign in after your application is approved.</p>
     <x-auth.submit-button>Submit application</x-auth.submit-button>
 </form>
 @endsection
+
 
