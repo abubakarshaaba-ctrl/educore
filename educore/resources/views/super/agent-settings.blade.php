@@ -34,7 +34,7 @@
 @media(max-width:900px){.settings-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.two{grid-template-columns:1fr}}
 </style>
-<link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
+@include('partials.super-agent-workspace-styles')
 @endpush
 
 @section('content')

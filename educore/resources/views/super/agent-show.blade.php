@@ -83,7 +83,7 @@ tbody tr:hover td{background:#F8FAFC}
     .info-val{display:block;max-width:100%;text-align:left}
 }
 </style>
-<link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
+@include('partials.super-agent-workspace-styles')
 @include('partials.dashboard-metric-styles')
 @endpush
 
