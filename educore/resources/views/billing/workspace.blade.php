@@ -60,24 +60,32 @@
     @if($summary['payment_required'])<div class="billing-note billing-warning" role="alert"><strong>{{ $summary['over_capacity'] ? 'Your school is above its current capacity.' : 'Your school has reached its student capacity.' }}</strong> Additional enrollment remains blocked until payment is confirmed. Existing student records are preserved.</div>@endif
     @if($summary['upcoming_period'])<div class="billing-note">A renewal is scheduled from <strong>{{ \Carbon\CarbonImmutable::parse($summary['upcoming_period']->starts_at)->format('d M Y') }}</strong> for <strong>{{ number_format($summary['upcoming_period']->capacity) }} students</strong>. Current-period capacity does not change before that date.</div>@endif
 
+        <aside class="billing-rules" aria-labelledby="billing-rules-title">
+            <h2 id="billing-rules-title">How capacity is billed</h2>
+            <dl>
+                <div><dt>Free capacity</dt><dd>Up to {{ number_format(\App\Services\PricingService::FREE_THRESHOLD) }} active students.</dd></div>
+                <div><dt>Initial purchase or renewal</dt><dd>You pay for the full selected capacity. A term lasts 112 days, and the 365-day plan costs three termly rates.</dd></div>
+                <div><dt>Adding student slots</dt><dd>Top-ups are prorated by whole days and keep your current expiry date.</dd></div>
+            </dl>
+        </aside>
     </div>
     <section class="billing-panel subscription-purchase" id="subscription-purchase" aria-labelledby="purchase-title">
         <header class="console-purchase-head"><h2 id="purchase-title">Renew or add capacity</h2><p class="billing-muted">Choose a purchase type and preview the cost before creating an invoice.</p></header>
         <form id="billing-purchase" method="POST" action="{{ route('billing.v3.invoices') }}" class="subscription-quote-layout">
             @csrf<input type="hidden" name="tenant_id" value="{{ $account->id }}"><input type="hidden" name="purchase_key" value="{{ $purchaseKey }}"><input type="hidden" name="terms_hash" id="billing-terms-hash" value="">
             <div class="subscription-quote-fields">
-            <div class="billing-field"><label for="billing-operation">Purchase type</label><select id="billing-operation" name="operation"><option value="initial" @disabled($summary['period'])>Initial paid subscription</option><option value="renewal" @selected($summary['period'])>Renew subscription</option><option value="top_up" @disabled(!$summary['period'])>Add student capacity</option></select></div>
+            <div class="billing-field console-purchase-type"><label for="billing-operation">Purchase type</label><select id="billing-operation" name="operation"><option value="initial" @disabled($summary['period'])>Initial paid subscription</option><option value="renewal" @selected($summary['period'])>Renew subscription</option><option value="top_up" @disabled(!$summary['period'])>Add student capacity</option></select></div>
             <div class="billing-field"><label for="billing-cycle">Subscription period</label><select id="billing-cycle" name="billing_cycle"><option value="termly">112 days · ₦{{ number_format(\App\Services\PricingService::paidRate()) }} / student</option><option value="annual">365 days · ₦{{ number_format(\App\Services\PricingService::paidRate() * 3) }} / student</option></select></div>
             <div class="billing-field"><label for="billing-capacity">Total capacity after purchase</label><input id="billing-capacity" type="number" name="anticipated_enrollment" min="{{ max(51, $summary['active_students']) }}" max="1000000" value="{{ max(51, $summary['active_students'], $summary['students_capacity']) }}" required><small class="billing-muted">This is the total capacity, not the number of additional slots.</small></div>
             </div>
             <div class="subscription-quote-review">
                 <h3>Price and dates</h3>
                 <div id="billing-quote" class="billing-note billing-quote" role="status" aria-live="polite">Preview your selection to see the amount due and the period it covers.</div>
-                <div class="billing-row"><button type="button" id="billing-preview" class="billing-btn">Preview price &amp; dates</button><button type="submit" class="billing-btn primary">Create invoice</button></div>
+                <div class="billing-row console-quote-actions"><button type="button" id="billing-preview" class="billing-btn">Preview price &amp; dates</button><button type="submit" class="billing-btn primary">Create invoice</button></div>
                 <p class="billing-muted">Payment is handled separately after the invoice is created.</p>
             </div>
         </form>
-        <p class="billing-muted billing-help">Free: up to 50 active students. Above 50, initial purchases and renewals cover all students in the selected capacity. A 365-day annual bundle costs three termly rates; it is not three consecutive 112-day periods. Top-ups are prorated in whole days and keep the existing expiry.</p>
+
     </section>
     </div>
     </div>

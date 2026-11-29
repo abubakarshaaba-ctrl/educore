@@ -69,4 +69,25 @@
 @media(max-width:1120px){.console-overview{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:750px){.billing-console{grid-template-columns:minmax(0,1fr);gap:10px}.billing-redesign .console-rail{position:static;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.billing-redesign .billing-header{gap:12px}}
 </style>
+<style>
+.billing-redesign .console-rail a{padding:9px 11px;text-decoration:none!important;font-weight:600}
+.billing-redesign .console-rail a:hover:not([aria-current]){background:#edf4ff}
+.console-rail a span{border-radius:16px;padding:2px 7px;background:#ecf3fd;color:#28517d}
+.console-rail a[aria-current] span{background:#ffffff24;color:#fff}
+.billing-rules{background:#fff;border:1px solid #d9e5f1;border-radius:13px;padding:15px 17px;margin-bottom:12px}
+.billing-rules h2{font-size:15px;color:#183a61;margin:0 0 8px}
+.billing-rules dl,.billing-rules dd{margin:0}
+.billing-rules dl>div{padding:8px 0;border-top:1px solid #e7edf5}
+.billing-rules dt{font-size:13px;font-weight:650;color:#17395d}
+.billing-rules dd{font-size:12px;color:#46627e;line-height:1.5;margin-top:3px}
+.billing-redesign .console-purchase-head{border-inline-start:4px solid #dfaf43}
+.billing-redesign .console-overview .subscription-quote-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.console-purchase-type{grid-column:1/-1}
+.billing-redesign .console-quote-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.billing-redesign .console-quote-actions .primary{background:#e9b643;color:#132e55;border-color:#d4a332}
+.billing-redesign .console-quote-actions .primary:hover{background:#f1c664}
+@media(max-width:1120px){.console-overview{display:flex;flex-direction:column;align-items:stretch}.console-account-summary{display:contents}.billing-rules{order:1}}
+@media(max-width:530px){.billing-redesign .console-overview .subscription-quote-fields{grid-template-columns:minmax(0,1fr)}}
+</style>
+
 
