@@ -6,7 +6,7 @@ use Illuminate\Notifications\Notifiable;
 
 class PlatformAgent extends Authenticatable
 {
-    use Notifiable;
+    use Notifiable, \Illuminate\Database\Eloquent\SoftDeletes;
 
     protected $table = 'platform_agents';
     protected $guard = 'agent';

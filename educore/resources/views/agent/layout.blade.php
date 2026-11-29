@@ -6,7 +6,7 @@
 <title>@yield('title','Agent Portal') — EduCore</title>
 <link rel="stylesheet" href="{{ asset('brand/educore-agent.css') }}">
 {!! \App\Helpers\ThemeHelper::css() !!}
-<link rel="stylesheet" href="{{ asset('brand/educore-dashboard-metrics.css') }}">
+@include('partials.dashboard-metric-styles')
 @stack('styles')
 </head>
 <body>

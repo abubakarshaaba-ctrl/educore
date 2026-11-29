@@ -1288,10 +1288,11 @@ Route::middleware(['auth', 'active.account', 'super.admin'])->prefix('super')->n
         Route::post('/',                             [\App\Http\Controllers\AgentController::class, 'store'])->name('store');
         Route::get('settings',                       [\App\Http\Controllers\AgentController::class, 'settings'])->name('settings');
         Route::post('settings',                      [\App\Http\Controllers\AgentController::class, 'saveSettings'])->name('settings.save');
-        Route::get('{agent}',                        [\App\Http\Controllers\AgentController::class, 'show'])->name('show');
+        Route::get('{agent}',                        [\App\Http\Controllers\AgentController::class, 'show'])->withTrashed()->name('show');
+        Route::delete('{agent}', [\App\Http\Controllers\AgentController::class, 'destroy'])->name('destroy');
         Route::patch('{agent}/toggle',               [\App\Http\Controllers\AgentController::class, 'toggle'])->name('toggle');
         Route::patch('{agent}/password',             [\App\Http\Controllers\AgentController::class, 'updatePassword'])->name('password.update');
-        Route::post('{agent}/pay',                   [\App\Http\Controllers\AgentController::class, 'recordPayment'])->name('pay');
+        Route::post('{agent}/pay',                   [\App\Http\Controllers\AgentController::class, 'recordPayment'])->withTrashed()->name('pay');
         Route::post('referrals/{referral}/approve',  [\App\Http\Controllers\AgentController::class, 'approveCommission'])->name('referrals.approve');
         Route::post('messages',                      [\App\Http\Controllers\AgentController::class, 'sendMessage'])->name('messages.send');
         Route::post('{agent}/activate',              [\App\Http\Controllers\AgentController::class, 'activate'])->name('activate');

@@ -42,6 +42,21 @@ final class SuperAdminAgentWorkflowTest extends TestCase
         $this->assertSame(24.75, $agent->fresh()->unpaidBalance());
         $this->get(route('super.agents.show', $agent))->assertOk()->assertSee('Payout history')->assertSee('75.25');
         Notification::assertSentToTimes($agent, AgentUpdateNotification::class, 3);
+
+        $tokenBroker = \Illuminate\Support\Facades\Password::broker('agents');
+        $tokenBroker->createToken($agent);
+        $this->actingAs(User::where('email', 'admin@example.test')->firstOrFail())
+            ->delete(route('super.agents.destroy', $agent))->assertForbidden();
+        $this->actingAs($admin)->delete(route('super.agents.destroy', $agent))->assertRedirect(route('super.agents.index'));
+        $this->assertSoftDeleted($agent);
+        $this->assertDatabaseMissing('agent_password_reset_tokens', ['email' => $agent->email]);
+        $this->assertDatabaseHas('agent_referrals', ['agent_id' => $agent->id, 'status' => 'approved']);
+        $this->assertDatabaseHas('agent_payouts', ['agent_id' => $agent->id, 'amount' => 75.25]);
+        $this->get(route('super.agents.index', ['status' => 'removed']))->assertOk()->assertSee('Sample Agent');
+        $this->get(route('super.agents.show', $agent))->assertOk()->assertSee('Payout history')->assertDontSee('Confirm removal');
+        $this->patch(route('super.agents.toggle', $agent))->assertNotFound();
+        $this->withSession(['agent_id' => $agent->id])->get(route('agent.portal.dashboard'))->assertRedirect(route('agent.portal.login'));
+
     }
 
     private function createUser(bool $superAdmin): User
