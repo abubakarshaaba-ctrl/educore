@@ -45,18 +45,20 @@ tr:hover td{background:#F8FAFC}
     .fr3 { grid-template-columns: 1fr !important; }
 }
 </style>
+@include('partials.billing-workspace-styles')
 @endpush
 
 @section('content')
+<div class="billing-redesign">
 @if(session('success'))<div class="alert-s">✓ {{ session('success') }}</div>@endif
 
 {{-- KPIs --}}
-<div class="kpi">
-    <div class="kc"><div class="kv" style="color:#2563EB">₦{{ number_format($stats['total_invoiced']) }}</div><div class="kl">Total Invoiced</div></div>
-    <div class="kc"><div class="kv" style="color:#059669">₦{{ number_format($stats['total_paid']) }}</div><div class="kl">Total Collected</div></div>
-    <div class="kc"><div class="kv" style="color:#DC2626">₦{{ number_format($stats['total_overdue']) }}</div><div class="kl">Overdue Amount</div></div>
-    <div class="kc"><div class="kv" style="color:#D97706">{{ number_format($stats['pending_count']) }}</div><div class="kl">Pending Invoices</div></div>
-</div>
+@include('agent.metrics', ['items' => [
+    ['Total invoiced', '₦'.number_format($stats['total_invoiced'], 2), 'money'],
+    ['Total collected', '₦'.number_format($stats['total_paid'], 2), 'money'],
+    ['Overdue amount', '₦'.number_format($stats['total_overdue'], 2), 'money'],
+    ['Pending invoices', number_format($stats['pending_count']), 'check'],
+]])
 
 <div class="two">
     {{-- Invoice list --}}
@@ -87,7 +89,7 @@ tr:hover td{background:#F8FAFC}
             <div class="ch">📋 Platform Invoices<span style="font-size:12px;color:#64748B">{{ $invoices->total() }} records</span></div>
             <div style="overflow-x:auto">
             <table>
-                <thead><tr><th>Invoice #</th><th>School</th><th>Cycle</th><th>Capacity</th><th>Amount</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Invoice number</th><th>School</th><th>Cycle</th><th>Capacity</th><th>Amount</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
                 <tbody>
                 @forelse($invoices as $inv)
                 <tr>

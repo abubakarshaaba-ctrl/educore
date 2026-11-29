@@ -11,73 +11,85 @@
 @media(max-width:900px){.billing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.billing-form{grid-template-columns:repeat(2,minmax(0,1fr))}.billing-header{flex-direction:column}.billing-header h1{font-size:23px}}
 @media(max-width:540px){.billing-panel{padding:16px}.billing-stat{padding:15px}.billing-form{grid-template-columns:1fr}.billing-wide{grid-column:auto}.billing-stat strong{font-size:24px}.billing-row>.billing-btn{flex:1}.billing-header{gap:12px}.billing-school{max-width:100%}}
 </style>
+@include('partials.billing-workspace-styles')
 @endpush
 
 @section('content')
-<div class="billing-shell subscription-workspace">
+<div class="billing-shell subscription-workspace billing-redesign">
     <header class="billing-header">
         <div>
             @if($account)<p class="billing-account-name">{{ $account->name }}</p>@endif
             <h1>Subscription &amp; Billing</h1>
-            <p class="billing-muted">Review your student capacity, plan a renewal or top-up, and track invoices and payments.</p>
+            <p class="billing-muted">Manage student capacity, renewals, and billing records for this account.</p>
         </div>
         @if($isSuper && $schools->isNotEmpty())
-        <form method="GET" action="{{ route('billing.v3.workspace') }}"><label for="billing-school" class="billing-muted">Billing account</label><select id="billing-school" name="tenant_id" class="billing-school" onchange="this.form.submit()">@foreach($schools as $school)<option value="{{ $school->id }}" @selected($account && $school->id === (int) request('tenant_id', $account->id))>{{ $school->name }}</option>@endforeach</select><noscript><button class="billing-btn">View school</button></noscript></form>
+        <form method="GET" action="{{ route('billing.v3.workspace') }}" class="billing-account-picker"><label for="billing-school" class="billing-muted">Billing account<select id="billing-school" name="tenant_id" class="billing-school">@foreach($schools as $school)<option value="{{ $school->id }}" @selected($account && $school->id === (int) request('tenant_id', $account->id))>{{ $school->name }}</option>@endforeach</select></label><button class="billing-btn" type="submit">View school</button></form>
         @endif
     </header>
     @if(session('success'))<div class="billing-note" role="status">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="billing-note billing-error" role="alert"><strong>We could not complete that action.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @if(!$account)<div class="billing-empty">No school accounts are available yet.</div>@else
-    <nav class="subscription-jump" aria-label="Subscription sections">
+    <div class="billing-console">
+    <nav class="billing-view-nav console-rail" aria-label="Subscription sections">
         <a href="#subscription-overview">Overview</a>
-        <a href="#subscription-purchase">Renew or add capacity</a>
-        <a href="#subscription-invoices">Invoices</a>
+        <a href="#subscription-invoices">Invoices <span>{{ number_format($invoices->total()) }}</span></a>
         <a href="#subscription-payments">Payments</a>
         <a href="#subscription-periods">History</a>
     </nav>
+    <div class="console-content">
     @if(count($summary['campus_ids']) > 1)<div class="billing-note">Shared billing account: <strong>{{ $account->name }}</strong>. Student usage and paid capacity are pooled across {{ count($summary['campus_ids']) }} campuses. Payments and renewals apply to this billing account.</div>@endif
-    <section class="billing-overview" id="subscription-overview" aria-label="Subscription overview">
-        <article class="billing-panel capacity-panel">
-            <h2>Student capacity</h2>
-            <div class="capacity-usage">
-                <strong>{{ number_format($summary['active_students']) }}</strong>
-                <span>active of {{ number_format($summary['students_capacity']) }} total slots</span>
+    <div class="billing-view" data-billing-view="overview">
+    <div class="console-overview">
+    <div class="console-account-summary">
+    <section id="subscription-overview" aria-label="Subscription overview">
+        <div class="console-plan">
+            <div class="console-plan-label">{{ $summary['period'] ? 'Current subscription' : 'Subscription status' }}</div>
+            <h2>{{ $summary['period'] ? 'Paid through '.\Carbon\CarbonImmutable::parse($summary['period']->ends_at)->subSecond()->format('d M Y') : 'No active paid period' }}</h2>
+            @if($summary['period'])<p>{{ $summary['days_remaining'] }} days remaining</p>@endif
+            <div class="console-usage">
+                <strong>{{ number_format($summary['active_students']) }} <small>/ {{ number_format($summary['students_capacity']) }}</small></strong>
+                <span>Student slots in use</span>
+                <progress aria-label="Student capacity used" value="{{ min($summary['active_students'], $summary['students_capacity']) }}" max="{{ max(1, $summary['students_capacity']) }}"></progress>
             </div>
-            <progress aria-label="Student capacity used" value="{{ min($summary['active_students'], $summary['students_capacity']) }}" max="{{ max(1, $summary['students_capacity']) }}"></progress>
-            <p class="billing-muted">{{ number_format($summary['remaining_slots']) }} available {{ \Illuminate\Support\Str::plural('slot', $summary['remaining_slots']) }}</p>
-        </article>
-        <article class="billing-panel subscription-period">
-            <h2>{{ $summary['period'] ? 'Paid through' : 'Current plan' }}</h2>
-            <strong>{{ $summary['period'] ? \Carbon\CarbonImmutable::parse($summary['period']->ends_at)->subSecond()->format('d M Y') : 'Free / renewal due' }}</strong>
-            <p class="billing-muted">{{ $summary['period'] ? $summary['days_remaining'].' days remaining' : 'Up to 50 active students free' }}</p>
-            <a href="#subscription-purchase" class="billing-btn">Review purchase options</a>
-        </article>
+        </div>
+        @include('agent.metrics', ['summaryLabel' => 'Student capacity', 'items' => [
+            ['Active students', number_format($summary['active_students']), 'people'],
+            ['Available slots', number_format($summary['remaining_slots']), 'check'],
+        ]])
     </section>
     @if($summary['payment_required'])<div class="billing-note billing-warning" role="alert"><strong>{{ $summary['over_capacity'] ? 'Your school is above its current capacity.' : 'Your school has reached its student capacity.' }}</strong> Additional enrollment remains blocked until payment is confirmed. Existing student records are preserved.</div>@endif
     @if($summary['upcoming_period'])<div class="billing-note">A renewal is scheduled from <strong>{{ \Carbon\CarbonImmutable::parse($summary['upcoming_period']->starts_at)->format('d M Y') }}</strong> for <strong>{{ number_format($summary['upcoming_period']->capacity) }} students</strong>. Current-period capacity does not change before that date.</div>@endif
 
-    @if($isSuper)
-    <details class="billing-panel"><summary><strong>Payment recovery & delivery health</strong></summary><div class="billing-note">Last scheduled recovery run: <strong>{{ $health['last_run']?->updated_at ?? 'Not yet recorded — configure the scheduler' }}</strong><br>Pending platform notifications: {{ $health['pending_notifications'] }} · Delivery failures awaiting retry: {{ $health['failed_deliveries'] }}.<br>Run the documented scheduler setup if the recovery timestamp is more than 10 minutes old.</div>@foreach($gateways as $configuredGateway)@if(!$configuredGateway['available'])<p class="billing-note billing-warning">{{ ucfirst($configuredGateway['name']) }} is configured in test mode and cannot activate production subscriptions. Configure live gateway credentials in platform payment settings.</p>@endif @endforeach</details>
-    @endif
+        <aside class="billing-rules" aria-labelledby="billing-rules-title">
+            <h2 id="billing-rules-title">How capacity is billed</h2>
+            <dl>
+                <div><dt>Free capacity</dt><dd>Up to {{ number_format(\App\Services\PricingService::FREE_THRESHOLD) }} active students.</dd></div>
+                <div><dt>Initial purchase or renewal</dt><dd>You pay for the full selected capacity. A term lasts 112 days, and the 365-day plan costs three termly rates.</dd></div>
+                <div><dt>Adding student slots</dt><dd>Top-ups are prorated by whole days and keep your current expiry date.</dd></div>
+            </dl>
+        </aside>
+    </div>
     <section class="billing-panel subscription-purchase" id="subscription-purchase" aria-labelledby="purchase-title">
-        <h2 id="purchase-title">Renew or add capacity</h2><p class="billing-muted">A top-up adds student slots for the remaining paid time. A renewal starts after your existing paid period.</p>
+        <header class="console-purchase-head"><h2 id="purchase-title">Renew or add capacity</h2><p class="billing-muted">Choose a purchase type and preview the cost before creating an invoice.</p></header>
         <form id="billing-purchase" method="POST" action="{{ route('billing.v3.invoices') }}" class="subscription-quote-layout">
             @csrf<input type="hidden" name="tenant_id" value="{{ $account->id }}"><input type="hidden" name="purchase_key" value="{{ $purchaseKey }}"><input type="hidden" name="terms_hash" id="billing-terms-hash" value="">
             <div class="subscription-quote-fields">
-            <div class="billing-field"><label for="billing-operation">Purchase type</label><select id="billing-operation" name="operation"><option value="initial" @disabled($summary['period'])>Initial paid subscription</option><option value="renewal" @selected($summary['period'])>Renew subscription</option><option value="top_up" @disabled(!$summary['period'])>Add student capacity</option></select></div>
+            <div class="billing-field console-purchase-type"><label for="billing-operation">Purchase type</label><select id="billing-operation" name="operation"><option value="initial" @disabled($summary['period'])>Initial paid subscription</option><option value="renewal" @selected($summary['period'])>Renew subscription</option><option value="top_up" @disabled(!$summary['period'])>Add student capacity</option></select></div>
             <div class="billing-field"><label for="billing-cycle">Subscription period</label><select id="billing-cycle" name="billing_cycle"><option value="termly">112 days · ₦{{ number_format(\App\Services\PricingService::paidRate()) }} / student</option><option value="annual">365 days · ₦{{ number_format(\App\Services\PricingService::paidRate() * 3) }} / student</option></select></div>
             <div class="billing-field"><label for="billing-capacity">Total capacity after purchase</label><input id="billing-capacity" type="number" name="anticipated_enrollment" min="{{ max(51, $summary['active_students']) }}" max="1000000" value="{{ max(51, $summary['active_students'], $summary['students_capacity']) }}" required><small class="billing-muted">This is the total capacity, not the number of additional slots.</small></div>
             </div>
             <div class="subscription-quote-review">
                 <h3>Price and dates</h3>
                 <div id="billing-quote" class="billing-note billing-quote" role="status" aria-live="polite">Preview your selection to see the amount due and the period it covers.</div>
-                <div class="billing-row"><button type="button" id="billing-preview" class="billing-btn">Preview price &amp; dates</button><button type="submit" class="billing-btn primary">Create invoice</button></div>
+                <div class="billing-row console-quote-actions"><button type="button" id="billing-preview" class="billing-btn">Preview price &amp; dates</button><button type="submit" class="billing-btn primary">Create invoice</button></div>
                 <p class="billing-muted">Payment is handled separately after the invoice is created.</p>
             </div>
         </form>
-        <p class="billing-muted billing-help">Free: up to 50 active students. Above 50, initial purchases and renewals cover all students in the selected capacity. A 365-day annual bundle costs three termly rates; it is not three consecutive 112-day periods. Top-ups are prorated in whole days and keep the existing expiry.</p>
-    </section>
 
+    </section>
+    </div>
+    </div>
+    <div class="billing-view" data-billing-view="invoices">
     <section class="billing-panel" id="subscription-invoices"><h2>Invoices &amp; payment</h2><p class="billing-muted">Open an invoice to view its dates or payment options.</p>
         @forelse($invoices as $invoice)
         <details class="billing-review" @if($invoice->status !== 'paid' && $invoice->status !== 'cancelled') open @endif>
@@ -92,10 +104,15 @@
             @if(!$attempts->contains(fn($a) => $a->invoice_id === $invoice->id && !in_array($a->status, ['failed','cancelled','refunded'], true)))<details class="billing-review"><summary>Cancel this unpaid invoice</summary><form method="POST" action="{{ route('billing.v3.cancel', $invoice->id) }}">@csrf<label class="billing-field">Reason<textarea name="reason" required minlength="10" maxlength="2000"></textarea></label><button class="billing-btn danger">Cancel invoice</button></form></details>@endif
             @endif
         </details>
-        @empty<div class="billing-empty">No invoices yet. Preview a purchase above to get started.</div>@endforelse
+        @empty<div class="billing-empty">No invoices yet. <a href="#subscription-purchase">Preview a purchase</a> to get started.</div>@endforelse
         <div style="margin-top:16px">{{ $invoices->links() }}</div>
     </section>
 
+    </div>
+    <div class="billing-view" data-billing-view="payments">
+    @if($isSuper)
+    <details class="billing-panel"><summary><strong>Payment recovery & delivery health</strong></summary><div class="billing-note">Last scheduled recovery run: <strong>{{ $health['last_run']?->updated_at ?? 'Not yet recorded — configure the scheduler' }}</strong><br>Pending platform notifications: {{ $health['pending_notifications'] }} · Delivery failures awaiting retry: {{ $health['failed_deliveries'] }}.<br>Run the documented scheduler setup if the recovery timestamp is more than 10 minutes old.</div>@foreach($gateways as $configuredGateway)@if(!$configuredGateway['available'])<p class="billing-note billing-warning">{{ ucfirst($configuredGateway['name']) }} is configured in test mode and cannot activate production subscriptions. Configure live gateway credentials in platform payment settings.</p>@endif @endforeach</details>
+    @endif
     <section class="billing-panel" id="subscription-payments"><h2>{{ $isSuper ? 'Payment verification & recovery' : 'Payment status & references' }}</h2><p class="billing-muted">Online payments are verified with the provider. Bank transfers stay pending until receipt of funds is confirmed.</p>
         @forelse($attempts as $attempt)<details class="billing-review"><summary>{{ ucfirst(str_replace('_', ' ', $attempt->gateway)) }} · ₦{{ number_format($attempt->amount_minor / 100, 2) }} · <span class="billing-chip {{ $attempt->status }}">{{ ucfirst($attempt->status) }}</span></summary>
             <p class="billing-note">Payment reference: <span class="billing-code">{{ $attempt->reference }}</span><br>Bank/receipt reference: <strong>{{ $attempt->evidence_reference ?? 'Not submitted' }}</strong><br>Confirmed by: {{ $attempt->confirmed_by ?? 'Provider / not confirmed' }} @if($attempt->confirmation_reason)<br>Evidence note: {{ $attempt->confirmation_reason }}@endif @if($attempt->last_error)<br><strong>Review:</strong> {{ $attempt->last_error }}@endif @if($attempt->verified_amount_minor && $attempt->verified_amount_minor > $attempt->amount_minor)<br><strong>Overpayment for review:</strong> ₦{{ number_format(($attempt->verified_amount_minor - $attempt->amount_minor) / 100, 2) }}@endif</p>
@@ -109,18 +126,61 @@
             @endif
         </details>@empty<div class="billing-empty">No payment attempts recorded.</div>@endforelse
     </section>
-
+    @if($isSuper && $alerts->isNotEmpty())<section class="billing-panel"><h2>Provider payment / reversal alerts</h2>@foreach($alerts as $alert)<p class="billing-note billing-warning">A provider payment, overpayment, refund or dispute needs review. Match it against the provider dashboard, then record the verified reversal above. Reference: <span class="billing-code">{{ $alert->event_key }}</span></p><form method="POST" action="{{ route('billing.v3.resolve-alert', $alert->id) }}" class="billing-row">@csrf<label class="billing-field" style="flex:1">Resolution evidence<textarea name="reason" minlength="20" maxlength="2000" required placeholder="Record the provider outcome and related reversal event, or why no entitlement change was needed."></textarea></label><button class="billing-btn">Record alert resolution</button></form>@endforeach</section>@endif
+    </div>
+    <div class="billing-view" data-billing-view="history">
     <section class="billing-panel" id="subscription-periods"><h2>Subscription periods</h2><div class="billing-table"><table class="finance-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Start</th><th scope="col" role="columnheader">Paid through</th><th scope="col" role="columnheader" data-numeric>Capacity</th><th scope="col" role="columnheader">Cycle</th><th scope="col" role="columnheader">Record</th></tr></thead><tbody role="rowgroup">@forelse($periods as $period)<tr role="row"><td role="cell" data-label="Start">{{ \Carbon\CarbonImmutable::parse($period->starts_at)->format('d M Y') }}</td><td role="cell" data-label="Paid through">{{ \Carbon\CarbonImmutable::parse($period->ends_at)->subSecond()->format('d M Y') }}</td><td role="cell" data-label="Capacity" data-numeric>{{ number_format($period->capacity) }}</td><td role="cell" data-label="Cycle">{{ $period->billing_cycle }}</td><td role="cell" data-label="Record">{{ $period->reversed_at ? 'Reversed' : ($period->legacy ? 'Preserved legacy entitlement' : 'Confirmed payment') }}</td></tr>@empty<tr role="row"><td role="cell" colspan="5">Free capacity; no paid period recorded.</td></tr>@endforelse</tbody></table></div></section>
     <section class="billing-panel"><h2>Entitlement history</h2><p class="billing-muted">Changes record the invoice, payment attempt, actor, effective dates and any reversal.</p><div class="billing-table"><table class="finance-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Recorded</th><th scope="col" role="columnheader">Operation</th><th scope="col" role="columnheader" data-numeric>Capacity</th><th scope="col" role="columnheader">Actor / evidence</th><th scope="col" role="columnheader">Action</th></tr></thead><tbody role="rowgroup">@forelse($events as $event)<tr role="row"><td role="cell" data-label="Recorded">{{ $event->created_at }}</td><td role="cell" data-label="Operation">{{ str_replace('_',' ', $event->operation) }}<small>Invoice #{{ $event->invoice_id ?? '—' }}</small></td><td role="cell" data-label="Capacity" data-numeric>{{ $event->capacity_before }} → {{ $event->capacity_after }}</td><td role="cell" data-label="Actor / evidence">{{ $event->actor_id ?? 'Verified provider' }}<small>{{ $event->evidence_reference }} {{ $event->reason }}</small></td><td role="cell" data-label="Action">@if($isSuper && in_array($event->operation, ['initial','renewal','top_up','legacy_reconciled'], true) && !$events->contains('reversal_of_id', $event->id))<details><summary>Record confirmed reversal</summary><form method="POST" action="{{ route('billing.v3.reverse', $event->id) }}">@csrf<label class="billing-field">External refund/chargeback reference<input name="reference" minlength="3" maxlength="150" required></label><label class="billing-field">Evidence and reason<textarea name="reason" minlength="10" maxlength="2000" required></textarea></label><label class="billing-checkbox"><input type="checkbox" name="refund_verified" value="1" required>I verified the external reversal. This records its entitlement effect and does not transfer money.</label><button class="billing-btn danger">Record reversal</button></form></details>@else — @endif</td></tr>@empty<tr role="row"><td role="cell" colspan="5">No entitlement changes yet.</td></tr>@endforelse</tbody></table></div></section>
-    @if($isSuper && $alerts->isNotEmpty())<section class="billing-panel"><h2>Provider payment / reversal alerts</h2>@foreach($alerts as $alert)<p class="billing-note billing-warning">A provider payment, overpayment, refund or dispute needs review. Match it against the provider dashboard, then record the verified reversal above. Reference: <span class="billing-code">{{ $alert->event_key }}</span></p><form method="POST" action="{{ route('billing.v3.resolve-alert', $alert->id) }}" class="billing-row">@csrf<label class="billing-field" style="flex:1">Resolution evidence<textarea name="reason" minlength="20" maxlength="2000" required placeholder="Record the provider outcome and related reversal event, or why no entitlement change was needed."></textarea></label><button class="billing-btn">Record alert resolution</button></form>@endforeach</section>@endif
+    </div>
+    </div>
+    </div>
     @endif
 </div>
 @endsection
 
 @push('scripts')
+
+<script>
+(() => {
+    const nav = document.querySelector('.billing-view-nav');
+    if (!nav) return;
+
+    const views = {
+        '#subscription-overview': 'overview',
+        '#subscription-purchase': 'overview',
+        '#subscription-invoices': 'invoices',
+        '#subscription-payments': 'payments',
+        '#subscription-periods': 'history',
+    };
+    const sections = document.querySelectorAll('[data-billing-view]');
+    const links = nav.querySelectorAll('a');
+    const updateView = () => {
+        const hash = window.location.hash;
+        const destination = hash ? document.getElementById(hash.slice(1)) : null;
+        const selected = views[hash] || destination?.closest('[data-billing-view]')?.dataset.billingView
+            || (new URLSearchParams(window.location.search).has('page') ? 'invoices' : 'overview');
+
+        sections.forEach(section => { section.hidden = section.dataset.billingView !== selected; });
+        links.forEach(link => {
+            if (views[link.hash] === selected) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        });
+        if (hash === '#subscription-purchase' || (destination && !views[hash])) {
+            destination?.scrollIntoView({block: 'start'});
+        } else if (hash) {
+            nav.scrollIntoView({block: 'nearest'});
+        }
+    };
+
+    window.addEventListener('hashchange', updateView);
+    updateView();
+})();
+</script>
+
 @if($account)
 <script>
 (()=>{const form=document.getElementById('billing-purchase'),preview=document.getElementById('billing-preview'),box=document.getElementById('billing-quote'),hash=document.getElementById('billing-terms-hash');if(!form)return;let revision=0;form.addEventListener('input',()=>{revision++;hash.value='';box.textContent='Your selection changed. Preview the updated price and dates.'});preview.addEventListener('click',async()=>{if(!form.reportValidity())return;const requestRevision=revision;preview.disabled=true;box.textContent='Calculating…';try{const response=await fetch(@json(route('billing.v3.quote')),{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':form.querySelector('[name="_token"]').value},body:new FormData(form)});const data=await response.json();if(requestRevision!==revision)return;if(!response.ok)throw new Error(Object.values(data.errors||{}).flat().join(' ')||data.message||'The quote could not be calculated.');hash.value=data.terms_hash;box.textContent='₦'+Number(data.amount).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+' · '+data.student_count+' total students · '+data.period_starts_at.slice(0,10)+' through '+data.paid_through+'; '+(data.start_on_confirmation?'starts when payment is confirmed. ':'')+(data.operation==='top_up'?'Only extra slots are billed; existing expiry stays the same.':'Capacity applies to this new period, not every future renewal.')}catch(error){if(requestRevision===revision)box.textContent=error.message}finally{preview.disabled=false}})})();
 </script>
 @endif
 @endpush
+
