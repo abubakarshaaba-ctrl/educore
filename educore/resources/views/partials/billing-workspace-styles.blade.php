@@ -24,12 +24,14 @@
 .billing-redesign table thead th{font-size:12px!important;font-weight:650!important;letter-spacing:normal!important;text-transform:none!important;color:#183a61!important;background:#e9f1fa!important}
 .billing-redesign .billing-table{max-width:100%;overflow-x:auto}
 .billing-redesign .billing-table :is(table,table.finance-responsive-table){min-width:620px}
-.billing-redesign .billing-note[role=status]{background:#e7f6ee;color:#19593f}
+.billing-redesign > .billing-note[role=status]{background:#e7f6ee;color:#19593f}
 .billing-redesign .agent-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .billing-redesign .billing-section-intro{margin:4px 0 18px;color:#48617d}
 .billing-redesign .pricing-heading{padding:18px 20px;border:1px solid #d9e5f3;border-inline-start:4px solid #2c69ac;background:#eef5ff;border-radius:12px}.billing-redesign .pricing-heading h1{font-weight:650;color:#102b4e}.billing-redesign .pricing-card{border-top:3px solid #d5a12f;border-radius:12px}.billing-redesign .pricing-card+ .pricing-card{border-top-color:#278165}
+.billing-redesign .billing-chip.pending{background:#fff2d4;color:#79500b}
+.billing-redesign .billing-chip.overdue{background:#fceaea;color:#a12828}
 @media(max-width:900px){.billing-redesign .agent-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.billing-redesign .billing-header{padding:14px;align-items:stretch}.billing-redesign .billing-pricing-grid{grid-template-columns:1fr}.billing-redesign .subscription-jump a{padding:8px 9px}.billing-redesign .billing-account-picker label{flex:1 1 150px}}
+@media(max-width:600px){.billing-redesign .billing-header{padding:14px;align-items:stretch}.billing-redesign .subscription-jump a{padding:8px 9px}.billing-redesign .billing-account-picker label{flex:1 1 150px}}
 </style>
 
 
