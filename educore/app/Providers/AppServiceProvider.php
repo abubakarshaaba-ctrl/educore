@@ -34,7 +34,12 @@ class AppServiceProvider extends ServiceProvider
     }
 
     public function boot(): void
-    {
+    {        $this->app->make('blade.compiler')->precompiler(static function (string $template): string {
+            $template = \App\Support\TableHeaderPresentation::render($template);
+
+            return \App\Support\TableHeaderPresentation::addStyles($template);
+        });
+
         \Illuminate\Pagination\Paginator::defaultView('vendor.pagination.custom');
         \Illuminate\Pagination\Paginator::defaultSimpleView('vendor.pagination.custom');
 
