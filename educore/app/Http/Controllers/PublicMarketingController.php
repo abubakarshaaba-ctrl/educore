@@ -91,7 +91,7 @@ class PublicMarketingController extends Controller
     private function dispatchInquiryMail(string $recipient, string $subject, string $body, string $replyEmail, string $replyName): bool
     {
         try {
-            Mail::raw($body, function (Message $message) use ($recipient, $subject, $replyEmail, $replyName) {
+            Mail::send(['html' => 'mail.plain-message', 'raw' => $body], \App\Services\Notifications\MailBranding::messageView($subject, $body), function (Message $message) use ($recipient, $subject, $replyEmail, $replyName) {
                 $message->to($recipient)->subject($subject);
                 $message->replyTo($replyEmail, $replyName);
             });
@@ -106,3 +106,4 @@ class PublicMarketingController extends Controller
         }
     }
 }
+

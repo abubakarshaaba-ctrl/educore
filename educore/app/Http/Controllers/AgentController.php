@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AgentPayout;
+use App\Notifications\AgentUpdateNotification;
 use App\Models\PlatformAgent;
 use App\Models\AgentReferral;
 use App\Models\PlatformSetting;
@@ -17,11 +18,18 @@ class AgentController extends Controller
         abort_unless(auth()->user()?->is_super_admin, 403);
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $this->guard();
 
-        $agents = PlatformAgent::withCount('referrals')->latest()->paginate(20);
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', 'in:active,inactive']]);
+        $agents = PlatformAgent::withCount('referrals')
+            ->when($filters['q'] ?? null, function ($query, $search) {
+                $query->where(fn ($match) => $match->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")->orWhere('referral_code', 'like', "%{$search}%"));
+            })
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('is_active', $status === 'active'))
+            ->latest()->paginate(20)->withQueryString();
         $stats  = [
             'total_agents'      => PlatformAgent::count(),
             'active_agents'     => PlatformAgent::where('is_active', true)->count(),
@@ -54,7 +62,9 @@ class AgentController extends Controller
 
         $referrals = AgentReferral::where('agent_id', $agent->id)
             ->with('tenant')->latest()->paginate(20);
-        return view('super.agent-show', compact('agent', 'referrals'));
+        $payouts = $agent->payouts()->latest()->paginate(15, ['*'], 'payouts_page')->withQueryString();
+
+        return view('super.agent-show', compact('agent', 'referrals', 'payouts'));
     }
 
     public function toggle(PlatformAgent $agent)
@@ -62,6 +72,10 @@ class AgentController extends Controller
         $this->guard();
 
         $agent->update(['is_active' => !$agent->is_active]);
+        if ($agent->is_active) {
+            AgentUpdateNotification::send($agent, 'Your EduCore agent account is active', 'You can now sign in to your agent portal.');
+        }
+
         return back()->with('success', 'Agent status updated.');
     }
 
@@ -99,6 +113,8 @@ class AgentController extends Controller
         if (!$approved) {
             return back()->withErrors(['commission' => 'This commission has already been reviewed. No duplicate credit was added.']);
         }
+        AgentUpdateNotification::send($referral->agent, 'Agent commission approved', 'A commission of ₦'.number_format($referral->commission_amount, 2).' was added to your earnings.', $referral->agent->is_active);
+
         return back()->with('success', 'Commission approved.');
     }
 
@@ -107,7 +123,7 @@ class AgentController extends Controller
         $this->guard();
 
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:1'],
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:1'],
             'note'   => ['nullable', 'string', 'max:255'],
         ]);
         $result = DB::transaction(function () use ($agent, $data) {
@@ -135,7 +151,9 @@ class AgentController extends Controller
         if ($result !== true) {
             return back()->withErrors(['amount' => 'Cannot pay more than unpaid balance of NGN ' . number_format($result)]);
         }
-        return back()->with('success', '₦' . number_format($data['amount']) . ' recorded as paid to ' . $agent->name . '.');
+        AgentUpdateNotification::send($agent, 'Agent payout recorded', 'EduCore recorded a payout of ₦'.number_format($data['amount'], 2).'. See your payout history for details.', $agent->is_active);
+
+        return back()->with('success', '₦' . number_format($data['amount'], 2) . ' recorded as paid to ' . $agent->name . '.');
     }
 
     // ── Broadcast Message to Agents ──────────────────────────────────
@@ -151,7 +169,11 @@ class AgentController extends Controller
         $data['sent_by'] = auth()->id();
         $data['sent_at'] = now();
         \App\Models\AgentMessage::create($data);
-        return back()->with('success', 'Message broadcast to agents.');
+        PlatformAgent::query()
+            ->when($data['audience'] !== 'all', fn ($query) => $query->where('is_active', $data['audience'] === 'active'))
+            ->eachById(fn (PlatformAgent $agent) => AgentUpdateNotification::send($agent, $data['subject'], $data['body'], $agent->is_active));
+
+        return back()->with('success', 'Broadcast saved and email delivery attempted for the selected audience.');
     }
 
     // ── Activate Agent + Set Password ────────────────────────────────
@@ -159,13 +181,10 @@ class AgentController extends Controller
     {
         $this->guard();
 
-        $data = $request->validate([
-            'password' => ['required','min:8'],
-        ]);
-        $agent->update([
-            'is_active' => true,
-            'password'  => \Illuminate\Support\Facades\Hash::make($data['password']),
-        ]);
+        $agent->update(['is_active' => true]);
+
+        AgentUpdateNotification::send($agent, 'Your EduCore agent account is active', 'Your account has been approved. Sign in to the Agent Portal or use Forgot your password to set your credentials.');
+
         return back()->with('success', "Agent {$agent->name} activated. They can now log in to the portal.");
     }
 
@@ -277,3 +296,4 @@ class AgentController extends Controller
         ]);
     }
 }
+

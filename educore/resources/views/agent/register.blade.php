@@ -7,7 +7,7 @@
     <aside class="auth-brand" aria-labelledby="agent-register-title">
         <div class="auth-brand__top">
             <x-auth.logo />
-            <a class="ec-link" style="color:#FFFFFF" href="{{ route('agent.portal.login') }}">Agent Portal Access</a>
+            <a class="ec-link" style="color:#FFFFFF" href="{{ route('agent.portal.login') }}">Agent sign-in</a>
         </div>
 
         <div class="auth-brand__body">
@@ -61,7 +61,7 @@
                 <x-auth.alert type="error">{{ $errors->first() }}</x-auth.alert>
             @endif
 
-            <form method="POST" action="{{ route('agent.register.post') }}" novalidate>
+            <form method="POST" action="{{ route('agent.register.post') }}">
                 @csrf
 
                 <div class="auth-info-grid">
@@ -143,7 +143,7 @@
 
             <nav class="ec-links" aria-label="Agent registration links">
                 <span class="ec-hint">Already registered?</span>
-                <a class="ec-link" href="{{ route('agent.portal.login') }}">Sign in to Agent Portal Access</a>
+                <a class="ec-link" href="{{ route('agent.portal.login') }}">Sign in to Agent sign-in</a>
             </nav>
 
             <x-auth.footer />
@@ -151,3 +151,5 @@
     </main>
 </div>
 @endsection
+
+

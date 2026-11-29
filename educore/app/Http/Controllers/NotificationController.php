@@ -25,9 +25,6 @@ class NotificationController extends Controller
     public function index()
     {
         $classArms = ClassArm::with('classLevel')->get();
-        $students = auth()->user()->canManage('notifications')
-            ? Student::where('status', Student::STATUS_ACTIVE)->orderBy('last_name')->orderBy('first_name')->get()
-            : collect();
         $recentLogs = NotificationLog::latest()->limit(10)->with(['student'])->get();
         $stats = [
             'sent_today'  => NotificationLog::whereDate('sent_at', today())->count(),
@@ -35,7 +32,7 @@ class NotificationController extends Controller
             'failed'      => NotificationLog::where('status', 'failed')->count(),
             'sms_cost'    => NotificationLog::where('channel', 'sms')->sum('unit_cost'),
         ];
-        return view('notifications.index', compact('classArms', 'students', 'recentLogs', 'stats'));
+        return view('notifications.index', compact('classArms', 'recentLogs', 'stats'));
     }
 
     // ---------------------------------------------------------------
@@ -43,13 +40,11 @@ class NotificationController extends Controller
     // ---------------------------------------------------------------
     public function send(Request $request)
     {
-        abort_unless($request->user()->canManage('notifications'), 403);
-
         $validated = $request->validate([
             'channel'      => ['required', 'in:sms,email'],
             'recipient_type' => ['required', 'in:all,class,individual'],
-            'class_arm_id' => ['required_if:recipient_type,class', 'nullable', Rule::exists('class_arms', 'id')->where('tenant_id', $this->tenantId())],
-            'student_id'   => ['required_if:recipient_type,individual', 'nullable', Rule::exists('students', 'id')->where('tenant_id', $this->tenantId())->where('status', Student::STATUS_ACTIVE)],
+            'class_arm_id' => ['nullable', Rule::exists('class_arms', 'id')->where('tenant_id', $this->tenantId())],
+            'student_id'   => ['nullable', Rule::exists('students', 'id')->where('tenant_id', $this->tenantId())],
             'message'      => ['required', 'string', 'min:10', 'max:480'],
             'subject'      => ['nullable', 'string', 'max:150'], // for email
         ]);
@@ -68,7 +63,7 @@ class NotificationController extends Controller
             if ($channel === 'email') {
                 try {
                     $tenantName = auth()->user()->tenant?->name ?? 'EduCore';
-                    Mail::raw($validated['message'], function ($msg) use ($recipient, $subject, $tenantName) {
+                    Mail::send(['html' => 'mail.plain-message', 'raw' => $validated['message']], \App\Services\Notifications\MailBranding::messageView($subject, $validated['message'], auth()->user()->tenant), function ($msg) use ($recipient, $subject, $tenantName) {
                         $msg->to($recipient['contact'])
                             ->subject($subject)
                             ->from(config('mail.from.address'), $tenantName);
@@ -275,7 +270,7 @@ class NotificationController extends Controller
     public function sendEmailNotification(string $email, string $subject, string $body): bool
     {
         try {
-            \Illuminate\Support\Facades\Mail::raw($body, function ($msg) use ($email, $subject) {
+            \Illuminate\Support\Facades\Mail::send(['html' => 'mail.plain-message', 'raw' => $body], \App\Services\Notifications\MailBranding::messageView($subject, $body, auth()->user()?->tenant), function ($msg) use ($email, $subject) {
                 $msg->to($email)->subject($subject);
             });
             return true;
@@ -292,3 +287,4 @@ class NotificationController extends Controller
     }
 
 }
+

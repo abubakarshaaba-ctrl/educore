@@ -31,7 +31,7 @@ img { max-width: 100%; }
 .content { margin: 0; padding: 0; width: 100%; }
 .header { margin: 0 auto; padding: 0; width: 540px; max-width: 100%; }
 .header-platform { background-color: #082653; border-radius: 12px 12px 0 0; }
-.header-school { background-color: #0E5A47; border-radius: 12px 12px 0 0; }
+.header-school { background-color: #082653; border-radius: 12px 12px 0 0; }
 
 .brand-link { color: #FFFFFF !important; display: block; padding: 15px 20px 13px; text-decoration: none !important; }
 .brand-table { width: 100%; }
@@ -118,3 +118,4 @@ img { max-width: 100%; }
     .button { font-size: 14px !important; }
     .footer-cell { padding-left: 14px !important; padding-right: 14px !important; }
 }
+

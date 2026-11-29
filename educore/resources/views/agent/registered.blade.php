@@ -15,7 +15,7 @@
                 Application received for <span>platform review.</span>
             </h1>
             <p class="auth-brand__lead">
-                Your account will be reviewed before Agent Portal Access is enabled.
+                Your account will be reviewed before Agent sign-in is enabled.
             </p>
         </div>
 
@@ -47,7 +47,7 @@
             </div>
 
             <div class="auth-split-actions">
-                <a class="ec-btn" href="{{ route('agent.portal.login') }}">Agent Portal Access</a>
+                <a class="ec-btn" href="{{ route('agent.portal.login') }}">Agent sign-in</a>
                 <a class="ec-btn ec-btn--secondary" href="{{ url('/') }}">EduCore Home</a>
             </div>
 
@@ -56,3 +56,5 @@
     </main>
 </div>
 @endsection
+
+

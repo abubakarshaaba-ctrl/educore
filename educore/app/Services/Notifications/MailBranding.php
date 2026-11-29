@@ -102,10 +102,19 @@ final class MailBranding
             ->markdown('notifications::email', ['mailBrand' => $brand]);
     }
 
-    private static function platformBrand(): array
+    public static function messageView(string $subject, string $body, ?Tenant $tenant = null): array
+    {
+        [$brand] = $tenant ? self::schoolBrand((int) $tenant->id, $tenant->name, $tenant->email) : [self::platformBrand()];
+        unset($brand['icon_cid']);
+
+        return ['subject' => $subject, 'body' => $body, 'mailBrand' => $brand];
+    }
+
+    public static function platformBrand(): array
     {
         return [
             'context' => 'platform',
+            'icon_cid' => self::PLATFORM_ICON_CID,
             'name' => 'EduCore',
             'tagline' => 'One Platform. Every School.',
             'home_url' => rtrim((string) config('app.url'), '/'),
@@ -161,3 +170,4 @@ final class MailBranding
         return rtrim((string) config('app.url'), '/').'/'.ltrim($url, '/');
     }
 }
+

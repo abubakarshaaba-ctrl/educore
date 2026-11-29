@@ -290,35 +290,10 @@
 
 /* Overview indicators */
 .page-content .admin-dashboard .overview-metrics{gap:11px}
-.page-content .admin-dashboard .overview-metrics > .dashboard-kpi{
-    display:grid;grid-template-columns:minmax(0,1fr) 34px;align-content:start;align-items:center;
-    column-gap:6px;row-gap:5px;min-height:118px;padding:11px 12px;
-    border:1px solid #dce5f0;border-block-start:3px solid var(--accent);border-radius:11px;
-    background:linear-gradient(155deg,#fff 55%,var(--tint));box-shadow:0 2px 6px #132e4c0b
-}
-.page-content .admin-dashboard .dashboard-kpi .dashboard-kpi-symbol{
-    position:static;grid-area:1/2;justify-self:end;width:32px;height:32px;border-radius:9px;
-    background:var(--tint);color:var(--accent)
-}
-.page-content .admin-dashboard .dashboard-kpi .dashboard-kpi-symbol svg{width:20px;height:20px}
-.page-content .admin-dashboard .overview-metrics .dashboard-kpi dt{grid-area:1/1;margin:0;font-size:12px;line-height:1.25;color:#2e4969}
-.page-content .admin-dashboard .overview-metrics .dashboard-kpi .metric-value{
-    grid-column:1/-1;font-size:clamp(21px,2.1vw,30px);font-weight:800;line-height:1.08;
-    letter-spacing:-.035em;color:#102b4e
-}
-.page-content .admin-dashboard .dashboard-kpi .metric-note{grid-column:1/-1;margin:0;color:#435b74;font-size:11px;line-height:1.35}
-.page-content .admin-dashboard .dashboard-kpi .metric-trend{grid-column:1/-1;margin:0;min-height:18px;font-size:11px}
-.page-content .admin-dashboard .dashboard-kpi .metric-trend svg{width:55px;height:18px}
-@media(max-width:600px){
-    .page-content .admin-dashboard .overview-metrics{gap:8px}
-    .page-content .admin-dashboard .overview-metrics > .dashboard-kpi{min-height:104px;padding:8px 9px;grid-template-columns:minmax(0,1fr) 28px}
-    .page-content .admin-dashboard .dashboard-kpi .dashboard-kpi-symbol{width:27px;height:27px}
-    .page-content .admin-dashboard .dashboard-kpi .dashboard-kpi-symbol svg{width:17px;height:17px}
-    .page-content .admin-dashboard .overview-metrics .dashboard-kpi dt{font-size:11px}
-    .page-content .admin-dashboard .overview-metrics .dashboard-kpi .metric-value{font-size:clamp(18px,5.4vw,23px)}
-}
+@media(max-width:600px){.page-content .admin-dashboard .overview-metrics{gap:8px}}
 
 </style>
+<link rel="stylesheet" href="{{ asset('brand/educore-dashboard-metrics.css') }}">
 @endpush
 
 @section('content')

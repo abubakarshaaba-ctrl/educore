@@ -75,7 +75,7 @@ class FeeReminderController extends Controller
                 if ($ch === 'email') {
                     try {
                         $tenantName = auth()->user()->tenant?->name ?? 'EduCore';
-                        Mail::raw($msg, function ($m) use ($recipient, $tenantName) {
+                        Mail::send(['html' => 'mail.plain-message', 'raw' => $msg], \App\Services\Notifications\MailBranding::messageView('Outstanding Fee Balance — Action Required', $msg, auth()->user()->tenant), function ($m) use ($recipient, $tenantName) {
                             $m->to($recipient)
                               ->subject('Outstanding Fee Balance — Action Required')
                               ->from(config('mail.from.address'), $tenantName);
@@ -133,7 +133,7 @@ class FeeReminderController extends Controller
             if ($data['channel'] === 'email') {
                 try {
                     $tenantName = auth()->user()->tenant?->name ?? 'EduCore';
-                    Mail::raw($bulkMsg, function ($m) use ($recipient, $tenantName) {
+                    Mail::send(['html' => 'mail.plain-message', 'raw' => $bulkMsg], \App\Services\Notifications\MailBranding::messageView('Outstanding Fee Balance — Action Required', $bulkMsg, auth()->user()->tenant), function ($m) use ($recipient, $tenantName) {
                         $m->to($recipient)
                           ->subject('Outstanding Fee Balance — Action Required')
                           ->from(config('mail.from.address'), $tenantName);
@@ -161,3 +161,4 @@ class FeeReminderController extends Controller
         return back()->with('success', "Bulk reminders sent to {$sent} guardians.");
     }
 }
+

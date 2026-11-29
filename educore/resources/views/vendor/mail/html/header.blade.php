@@ -8,8 +8,8 @@
     $motto = trim((string) ($brand['motto'] ?? ''));
     $logoUrl = $brand['logo_url'] ?? null;
     $initial = mb_strtoupper(mb_substr($name, 0, 1));
-    $bg = $isSchool ? '#0E5A47' : '#082653';
-    $soft = $isSchool ? '#D9F3EA' : '#DCE7F7';
+    $bg = '#082653';
+    $soft = '#DCE7F7';
 @endphp
 
 <tr>
@@ -18,6 +18,11 @@
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="width:100%;border-collapse:collapse;">
             <tr>
                 <td valign="middle" style="width:46px;padding:0 11px 0 0;vertical-align:middle;">
+                    @if($isSchool && $logoUrl)
+                        <img src="{{ $logoUrl }}" alt="" width="42" height="42" style="display:block;object-fit:contain;background:#fff;border-radius:8px;">
+                    @elseif(!$isSchool && !empty($brand['icon_cid']))
+                        <img src="cid:{{ $brand['icon_cid'] }}" alt="" width="42" height="42" style="display:block;background:#fff;border-radius:8px;">
+                    @else
                     <table width="42" height="42" cellpadding="0" cellspacing="0" role="presentation"
                            style="width:42px;height:42px;border-collapse:separate;background:{{ $isSchool ? '#FFFFFF' : '#F2C14E' }};border-radius:9px;">
                         <tr>
@@ -27,6 +32,7 @@
                             </td>
                         </tr>
                     </table>
+                    @endif
                 </td>
                 <td valign="middle" style="padding:0;vertical-align:middle;">
                     @if($isSchool)
@@ -40,7 +46,7 @@
                         <div style="font-family:Arial,Helvetica,sans-serif;font-size:23px;line-height:1.05;font-weight:850;letter-spacing:-0.03em;color:#ffffff;">
                             <span style="color:#ffffff;font-weight:850;">Edu</span><span style="color:#F2C14E;font-weight:850;">Core</span>
                         </div>
-                        <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.35;margin-top:3px;color:{{ $soft }};white-space:nowrap;">
+                        <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.35;margin-top:3px;color:{{ $soft }};">
                             {{ $tagline }}
                         </div>
                     @endif
@@ -51,3 +57,4 @@
     <div style="height:3px;line-height:3px;background:#F2C14E;font-size:0;">&nbsp;</div>
 </td>
 </tr>
+

@@ -1,54 +1,40 @@
 @extends('agent.layout')
-@section('title','My Profile & Bank Details')
+@section('title','Profile & Bank Details')
 @section('content')
-<div style="max-width:600px">
-<div style="background:white;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;margin-bottom:16px">
-    <div style="padding:13px 18px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;font-size:13px;font-weight:700">👤 Profile Details</div>
-    <div style="padding:20px">
-    <form method="POST" action="{{ route('agent.portal.profile.update') }}">
-        @csrf
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-            <div>
-                <label style="display:block;font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Full Name</label>
-                <div style="padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;font-size:13px;color:#64748B">{{ $agent->name }} <span style="font-size:10px">(contact admin to change)</span></div>
+<div class="agent-profile">
+    <section class="agent-panel agent-content">
+        <form class="agent-form" method="POST" action="{{ route('agent.portal.profile.update') }}">
+            @csrf
+            <h2>Contact details</h2>
+            <dl class="agent-form-grid">
+                <div><dt class="agent-muted">Full name</dt><dd>{{ $agent->name }}</dd></div>
+                <div><dt class="agent-muted">Email</dt><dd style="overflow-wrap:anywhere">{{ $agent->email }}</dd></div>
+            </dl>
+            <div class="agent-form-grid">
+                <label class="agent-field">Phone<input type="tel" name="phone" maxlength="30" autocomplete="tel" value="{{ old('phone', $agent->phone) }}"></label>
+                <label class="agent-field">State / location<input name="state" maxlength="80" autocomplete="address-level1" value="{{ old('state', $agent->state) }}"></label>
             </div>
-            <div>
-                <label style="display:block;font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Email</label>
-                <div style="padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;font-size:13px;color:#64748B">{{ $agent->email }}</div>
-            </div>
-        </div>
-        @foreach([['phone','Phone Number','08012345678'],['state','State / Location','Lagos']] as [$n,$l,$p])
-        <div style="margin-bottom:14px">
-            <label style="display:block;font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">{{ $l }}</label>
-            <input name="{{ $n }}" style="width:100%;padding:10px 12px;font-size:13px;font-family:inherit;border:1.5px solid #E2E8F0;border-radius:8px;background:#F8FAFC;outline:none" value="{{ $agent->$n }}" placeholder="{{ $p }}">
-        </div>
-        @endforeach
-        <div style="font-size:13px;font-weight:700;margin:18px 0 10px;padding-top:14px;border-top:1px solid #F1F5F9">🏦 Bank Details (for payouts)</div>
-        @foreach([['bank_name','Bank Name','e.g. First Bank'],['bank_account_number','Account Number','10-digit account number'],['bank_account_name','Account Name','Name as registered with bank']] as [$n,$l,$p])
-        <div style="margin-bottom:12px">
-            <label style="display:block;font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">{{ $l }}</label>
-            <input name="{{ $n }}" style="width:100%;padding:10px 12px;font-size:13px;font-family:inherit;border:1.5px solid #E2E8F0;border-radius:8px;background:#F8FAFC;outline:none" value="{{ $agent->$n }}" placeholder="{{ $p }}">
-        </div>
-        @endforeach
-        <button type="submit" style="padding:10px 22px;background:#2563EB;color:white;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">💾 Save Details</button>
-    </form>
-    </div>
-</div>
-
-<div style="background:white;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden">
-    <div style="padding:13px 18px;border-bottom:1px solid #E2E8F0;background:#F8FAFC;font-size:13px;font-weight:700">🔑 Change Password</div>
-    <div style="padding:20px">
-    <form method="POST" action="{{ route('agent.portal.password') }}">
-        @csrf
-        @foreach([['current_password','Current Password'],['password','New Password'],['password_confirmation','Confirm New Password']] as [$n,$l])
-        <div style="margin-bottom:12px">
-            <label style="display:block;font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">{{ $l }}</label>
-            <input type="password" name="{{ $n }}" style="width:100%;padding:10px 12px;font-size:13px;font-family:inherit;border:1.5px solid #E2E8F0;border-radius:8px;background:#F8FAFC;outline:none" required>
-        </div>
-        @endforeach
-        <button type="submit" style="padding:10px 22px;background:#059669;color:white;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer">🔑 Update Password</button>
-    </form>
-    </div>
-</div>
+            <h2 id="bank-details">Bank details for payouts</h2>
+            @foreach(['bank_name' => ['Bank name', 100], 'bank_account_number' => ['Account number', 30], 'bank_account_name' => ['Account holder', 150]] as $field => [$label, $length])
+                <label class="agent-field">{{ $label }}<input name="{{ $field }}" maxlength="{{ $length }}" value="{{ old($field, $agent->{$field}) }}" @if($field === 'bank_account_number') inputmode="numeric" @endif>
+                    @error($field)<span class="agent-field-error">{{ $message }}</span>@enderror
+                </label>
+            @endforeach
+            <button class="btn" type="submit">Save details</button>
+        </form>
+    </section>
+    <section class="agent-panel agent-content">
+        <form class="agent-form" method="POST" action="{{ route('agent.portal.password') }}">
+            @csrf
+            <h2>Change password</h2>
+            @foreach(['current_password' => 'Current password', 'password' => 'New password', 'password_confirmation' => 'Confirm new password'] as $field => $label)
+                <label class="agent-field">{{ $label }}<input name="{{ $field }}" type="password" autocomplete="{{ $field === 'current_password' ? 'current-password' : 'new-password' }}" @if($field !== 'current_password') minlength="8" @endif required>
+                    @error($field)<span class="agent-field-error">{{ $message }}</span>@enderror
+                </label>
+            @endforeach
+            <button class="btn" type="submit">Update password</button>
+        </form>
+    </section>
 </div>
 @endsection
+

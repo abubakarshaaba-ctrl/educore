@@ -12,7 +12,7 @@
 
 <tr>
 <td style="padding:0;">
-<table align="center" width="570" cellpadding="0" cellspacing="0" role="presentation" style="width:570px;max-width:100%;margin:22px auto 0;border-collapse:collapse;">
+<table align="center" width="100%" cellpadding="0" cellspacing="0" role="presentation" style="width:100%;max-width:570px;margin:22px auto 0;border-collapse:collapse;">
 <tr>
 <td align="center" style="padding:20px 24px 8px;text-align:center;font-family:Arial,Helvetica,sans-serif;">
     @if($isSchool)
@@ -46,3 +46,5 @@
 </table>
 </td>
 </tr>
+
+
