@@ -40,4 +40,33 @@
 .billing-redesign .billing-view-nav a[aria-current="page"]{background:#102b4e;color:#fff}
 @media(max-width:600px){.billing-redesign .billing-view-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.billing-redesign .billing-view-nav a{min-height:44px}}
 </style>
+<style>
+.billing-redesign .billing-header{background:transparent;border:0;border-radius:0;padding:0 0 17px;border-bottom:1px solid #dce5f0}
+.billing-redesign .billing-account-name{font-size:13px;margin-bottom:3px}
+.billing-console{display:grid;grid-template-columns:minmax(138px,155px) minmax(0,1fr);align-items:start;gap:22px}
+.billing-console .console-content,.console-account-summary{min-width:0}
+.billing-redesign .console-rail{position:sticky;top:78px;display:grid;grid-template-columns:minmax(0,1fr);border:1px solid #d9e5f1;border-radius:13px;padding:7px;background:#fff;gap:4px}
+.billing-redesign .console-rail a{justify-content:space-between;gap:8px;border-radius:7px;color:#294764}
+.billing-redesign .console-rail a[aria-current]{box-shadow:inset 3px 0 #edbc54;background:#122f56;color:#fff}
+.console-rail a span{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.console-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
+.console-plan{margin:0 0 12px;padding:clamp(17px,2.4vw,26px);border-radius:15px;background:linear-gradient(138deg,#132e55,#123f6b 67%,#205b76);color:#fff}
+.console-plan .console-plan-label{color:#f5d68f;font-weight:650;margin-bottom:10px}
+.billing-redesign .console-plan h2{color:#fff!important;font-size:clamp(18px,2vw,25px);line-height:1.2;margin:0 0 6px}
+.console-plan p{color:#e2edf9;margin:0}
+.console-usage{margin-top:22px;padding-top:15px;border-top:1px solid #ffffff55;display:grid;gap:4px}
+.console-usage strong{font-size:29px;line-height:1.1;font-weight:650}
+.console-usage small,.console-usage span{color:#e2edf9;font-size:13px}
+.console-usage progress{width:100%;height:10px;margin-top:7px;accent-color:#f1c96e}
+.billing-redesign .console-overview .agent-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.billing-redesign .console-overview .agent-kpi-grid .dashboard-kpi{min-height:91px}
+.billing-redesign .console-overview .subscription-purchase{margin:0;border-top:1px solid #d9e5f1;border-radius:15px;padding:0;overflow:hidden}
+.console-purchase-head{padding:16px 19px;background:#fff5df;border-bottom:1px solid #efdfb8}
+.console-purchase-head p{margin:0}
+.billing-redesign .console-overview .subscription-quote-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:17px 19px;margin:0}
+.billing-redesign .console-overview .subscription-quote-review{min-width:0;background:#eff5fc}
+.billing-redesign .console-overview .billing-help{margin:0;padding:12px 19px 16px;background:#f8faff}
+@media(max-width:1120px){.console-overview{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:750px){.billing-console{grid-template-columns:minmax(0,1fr);gap:10px}.billing-redesign .console-rail{position:static;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}.billing-redesign .billing-header{gap:12px}}
+</style>
 

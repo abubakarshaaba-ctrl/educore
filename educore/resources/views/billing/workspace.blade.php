@@ -29,34 +29,40 @@
     @if(session('success'))<div class="billing-note" role="status">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="billing-note billing-error" role="alert"><strong>We could not complete that action.</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
     @if(!$account)<div class="billing-empty">No school accounts are available yet.</div>@else
-    <nav class="subscription-jump billing-view-nav" aria-label="Subscription sections">
+    <div class="billing-console">
+    <nav class="billing-view-nav console-rail" aria-label="Subscription sections">
         <a href="#subscription-overview">Overview</a>
-        <a href="#subscription-invoices">Invoices</a>
+        <a href="#subscription-invoices">Invoices <span>{{ number_format($invoices->total()) }}</span></a>
         <a href="#subscription-payments">Payments</a>
         <a href="#subscription-periods">History</a>
     </nav>
+    <div class="console-content">
     @if(count($summary['campus_ids']) > 1)<div class="billing-note">Shared billing account: <strong>{{ $account->name }}</strong>. Student usage and paid capacity are pooled across {{ count($summary['campus_ids']) }} campuses. Payments and renewals apply to this billing account.</div>@endif
     <div class="billing-view" data-billing-view="overview">
+    <div class="console-overview">
+    <div class="console-account-summary">
     <section id="subscription-overview" aria-label="Subscription overview">
-        @include('agent.metrics', ['summaryLabel' => 'Subscription summary', 'items' => [
-            ['Active students', number_format($summary['active_students']), 'people'],
-            ['Student capacity', number_format($summary['students_capacity']), 'school'],
-            ['Available slots', number_format($summary['remaining_slots']), 'check'],
-            [$summary['period'] ? 'Paid through' : 'Current plan', $summary['period'] ? \Carbon\CarbonImmutable::parse($summary['period']->ends_at)->subSecond()->format('d M Y') : 'Free / renewal due', 'money'],
-        ]])
-        <div class="billing-capacity-strip">
-            <div class="billing-row billing-space">
-                <span>{{ number_format($summary['active_students']) }} of {{ number_format($summary['students_capacity']) }} student slots in use</span>
-                @if($summary['period'])<span>{{ $summary['days_remaining'] }} days remaining</span>@endif
+        <div class="console-plan">
+            <div class="console-plan-label">{{ $summary['period'] ? 'Current subscription' : 'Subscription status' }}</div>
+            <h2>{{ $summary['period'] ? 'Paid through '.\Carbon\CarbonImmutable::parse($summary['period']->ends_at)->subSecond()->format('d M Y') : 'No active paid period' }}</h2>
+            @if($summary['period'])<p>{{ $summary['days_remaining'] }} days remaining</p>@endif
+            <div class="console-usage">
+                <strong>{{ number_format($summary['active_students']) }} <small>/ {{ number_format($summary['students_capacity']) }}</small></strong>
+                <span>Student slots in use</span>
+                <progress aria-label="Student capacity used" value="{{ min($summary['active_students'], $summary['students_capacity']) }}" max="{{ max(1, $summary['students_capacity']) }}"></progress>
             </div>
-            <progress aria-label="Student capacity used" value="{{ min($summary['active_students'], $summary['students_capacity']) }}" max="{{ max(1, $summary['students_capacity']) }}"></progress>
         </div>
+        @include('agent.metrics', ['summaryLabel' => 'Student capacity', 'items' => [
+            ['Active students', number_format($summary['active_students']), 'people'],
+            ['Available slots', number_format($summary['remaining_slots']), 'check'],
+        ]])
     </section>
     @if($summary['payment_required'])<div class="billing-note billing-warning" role="alert"><strong>{{ $summary['over_capacity'] ? 'Your school is above its current capacity.' : 'Your school has reached its student capacity.' }}</strong> Additional enrollment remains blocked until payment is confirmed. Existing student records are preserved.</div>@endif
     @if($summary['upcoming_period'])<div class="billing-note">A renewal is scheduled from <strong>{{ \Carbon\CarbonImmutable::parse($summary['upcoming_period']->starts_at)->format('d M Y') }}</strong> for <strong>{{ number_format($summary['upcoming_period']->capacity) }} students</strong>. Current-period capacity does not change before that date.</div>@endif
 
+    </div>
     <section class="billing-panel subscription-purchase" id="subscription-purchase" aria-labelledby="purchase-title">
-        <h2 id="purchase-title">Renew or add capacity</h2><p class="billing-muted">A top-up adds student slots for the remaining paid time. A renewal starts after your existing paid period.</p>
+        <header class="console-purchase-head"><h2 id="purchase-title">Renew or add capacity</h2><p class="billing-muted">Choose a purchase type and preview the cost before creating an invoice.</p></header>
         <form id="billing-purchase" method="POST" action="{{ route('billing.v3.invoices') }}" class="subscription-quote-layout">
             @csrf<input type="hidden" name="tenant_id" value="{{ $account->id }}"><input type="hidden" name="purchase_key" value="{{ $purchaseKey }}"><input type="hidden" name="terms_hash" id="billing-terms-hash" value="">
             <div class="subscription-quote-fields">
@@ -73,7 +79,7 @@
         </form>
         <p class="billing-muted billing-help">Free: up to 50 active students. Above 50, initial purchases and renewals cover all students in the selected capacity. A 365-day annual bundle costs three termly rates; it is not three consecutive 112-day periods. Top-ups are prorated in whole days and keep the existing expiry.</p>
     </section>
-
+    </div>
     </div>
     <div class="billing-view" data-billing-view="invoices">
     <section class="billing-panel" id="subscription-invoices"><h2>Invoices &amp; payment</h2><p class="billing-muted">Open an invoice to view its dates or payment options.</p>
@@ -90,7 +96,7 @@
             @if(!$attempts->contains(fn($a) => $a->invoice_id === $invoice->id && !in_array($a->status, ['failed','cancelled','refunded'], true)))<details class="billing-review"><summary>Cancel this unpaid invoice</summary><form method="POST" action="{{ route('billing.v3.cancel', $invoice->id) }}">@csrf<label class="billing-field">Reason<textarea name="reason" required minlength="10" maxlength="2000"></textarea></label><button class="billing-btn danger">Cancel invoice</button></form></details>@endif
             @endif
         </details>
-        @empty<div class="billing-empty">No invoices yet. Preview a purchase above to get started.</div>@endforelse
+        @empty<div class="billing-empty">No invoices yet. <a href="#subscription-purchase">Preview a purchase</a> to get started.</div>@endforelse
         <div style="margin-top:16px">{{ $invoices->links() }}</div>
     </section>
 
@@ -117,6 +123,8 @@
     <div class="billing-view" data-billing-view="history">
     <section class="billing-panel" id="subscription-periods"><h2>Subscription periods</h2><div class="billing-table"><table class="finance-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Start</th><th scope="col" role="columnheader">Paid through</th><th scope="col" role="columnheader" data-numeric>Capacity</th><th scope="col" role="columnheader">Cycle</th><th scope="col" role="columnheader">Record</th></tr></thead><tbody role="rowgroup">@forelse($periods as $period)<tr role="row"><td role="cell" data-label="Start">{{ \Carbon\CarbonImmutable::parse($period->starts_at)->format('d M Y') }}</td><td role="cell" data-label="Paid through">{{ \Carbon\CarbonImmutable::parse($period->ends_at)->subSecond()->format('d M Y') }}</td><td role="cell" data-label="Capacity" data-numeric>{{ number_format($period->capacity) }}</td><td role="cell" data-label="Cycle">{{ $period->billing_cycle }}</td><td role="cell" data-label="Record">{{ $period->reversed_at ? 'Reversed' : ($period->legacy ? 'Preserved legacy entitlement' : 'Confirmed payment') }}</td></tr>@empty<tr role="row"><td role="cell" colspan="5">Free capacity; no paid period recorded.</td></tr>@endforelse</tbody></table></div></section>
     <section class="billing-panel"><h2>Entitlement history</h2><p class="billing-muted">Changes record the invoice, payment attempt, actor, effective dates and any reversal.</p><div class="billing-table"><table class="finance-responsive-table" role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Recorded</th><th scope="col" role="columnheader">Operation</th><th scope="col" role="columnheader" data-numeric>Capacity</th><th scope="col" role="columnheader">Actor / evidence</th><th scope="col" role="columnheader">Action</th></tr></thead><tbody role="rowgroup">@forelse($events as $event)<tr role="row"><td role="cell" data-label="Recorded">{{ $event->created_at }}</td><td role="cell" data-label="Operation">{{ str_replace('_',' ', $event->operation) }}<small>Invoice #{{ $event->invoice_id ?? '—' }}</small></td><td role="cell" data-label="Capacity" data-numeric>{{ $event->capacity_before }} → {{ $event->capacity_after }}</td><td role="cell" data-label="Actor / evidence">{{ $event->actor_id ?? 'Verified provider' }}<small>{{ $event->evidence_reference }} {{ $event->reason }}</small></td><td role="cell" data-label="Action">@if($isSuper && in_array($event->operation, ['initial','renewal','top_up','legacy_reconciled'], true) && !$events->contains('reversal_of_id', $event->id))<details><summary>Record confirmed reversal</summary><form method="POST" action="{{ route('billing.v3.reverse', $event->id) }}">@csrf<label class="billing-field">External refund/chargeback reference<input name="reference" minlength="3" maxlength="150" required></label><label class="billing-field">Evidence and reason<textarea name="reason" minlength="10" maxlength="2000" required></textarea></label><label class="billing-checkbox"><input type="checkbox" name="refund_verified" value="1" required>I verified the external reversal. This records its entitlement effect and does not transfer money.</label><button class="billing-btn danger">Record reversal</button></form></details>@else — @endif</td></tr>@empty<tr role="row"><td role="cell" colspan="5">No entitlement changes yet.</td></tr>@endforelse</tbody></table></div></section>
+    </div>
+    </div>
     </div>
     @endif
 </div>
