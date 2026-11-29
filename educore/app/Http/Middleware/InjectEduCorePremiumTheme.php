@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\TableHeaderPresentation;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,10 +14,6 @@ class InjectEduCorePremiumTheme
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        if ($request->routeIs('home') || $request->is('apply', 'apply/*', 'admissions/fee-callback')) {
-            return $response;
-        }
-
         $contentType = (string) $response->headers->get('Content-Type', '');
         if (! str_contains(strtolower($contentType), 'text/html')) {
             return $response;
@@ -24,6 +21,12 @@ class InjectEduCorePremiumTheme
 
         $content = $response->getContent();
         if (! is_string($content) || stripos($content, '</head>') === false) {
+            return $response;
+        }
+
+        $content = TableHeaderPresentation::addStyles(TableHeaderPresentation::render($content, preserveCodes: true));
+        if ($request->routeIs('home') || $request->is('apply', 'apply/*', 'admissions/fee-callback')) {
+            $response->setContent($content);
             return $response;
         }
 
@@ -47,3 +50,4 @@ class InjectEduCorePremiumTheme
         return $response;
     }
 }
+
