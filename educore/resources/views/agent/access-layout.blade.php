@@ -11,8 +11,23 @@
 @media(max-width:520px){
     .auth-shell--refined .agent-access-fields {grid-template-columns:minmax(0,1fr)}
 }
+.auth-shell--refined .agent-brand-highlights {display:grid;gap:12px;list-style:none;margin:20px 0 0;padding:0}
+.auth-shell--refined .agent-brand-highlights li {display:flex;align-items:flex-start;gap:11px;color:#e0e9f7;font-size:12px;line-height:1.4}
+.auth-shell--refined .agent-brand-highlights svg {flex:none;color:#f2c35b;margin-top:1px}
+.auth-shell--refined .agent-brand-highlights strong {display:block;color:white;font-size:13px;font-weight:650;margin-bottom:2px}
+.auth-shell--refined .agent-brand-highlights span {display:block}
 </style>
-@php $applying = request()->routeIs('agent.register*'); @endphp
+@php
+    $applying = request()->routeIs('agent.register*');
+    $agentHighlights = $applying ? [
+        ['application', 'Submit your application', 'EduCore reviews your details before activating your account.'],
+        ['link', 'Get a personal referral link', 'Once approved, sign in to copy and share your link with schools.'],
+        ['earnings', 'Earn commissions', 'Earn on qualifying subscriptions from schools you refer.'],
+    ] : [
+        ['school', 'Track referrals', 'See which schools signed up through your link.'],
+        ['earnings', 'Review earnings', 'Check approved commissions and payout history.'],
+    ];
+@endphp
 <div class="auth-shell auth-shell--refined" style="--tenant-primary:var(--ec-navy);--tenant-accent:var(--ec-gold)">
     @include('auth.refined-brand')
     <main class="auth-panel">
@@ -46,4 +61,5 @@
     </main>
 </div>
 @endsection
+
 

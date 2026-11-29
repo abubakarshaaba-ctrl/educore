@@ -7,6 +7,7 @@
         <div class="auth-brand__body">
             <div class="auth-brand__rule" aria-hidden="true"></div>
             <h1 class="auth-brand__title">School management,<br>thoughtfully connected.</h1>
+            @include('auth.refined-brand-highlights')
         </div>
 
         <svg class="auth-brand__motif" viewBox="0 0 620 290" fill="none" aria-hidden="true">
@@ -25,4 +26,5 @@
             <span>&copy; {{ date('Y') }}</span>
         </div>
     </aside>
+
 
