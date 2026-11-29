@@ -20,6 +20,7 @@
   <form method="POST" action="{{ route('agent.portal.login.post') }}">@csrf
     <div class="ec-form-group"><label class="ec-label" for="email">Email Address</label><input id="email" class="ec-input{{ $errors->has('email') ? ' ec-input--error' : '' }}" type="email" name="email" value="{{ old('email') }}" autocomplete="email" required>@error('email')<p class="ec-field-error">{{ $message }}</p>@enderror</div>
     <x-auth.password-input id="password" label="Password" autocomplete="current-password" :hasError="$errors->has('password')" />
+    <p class="ec-hint"><a class="ec-link" href="{{ route('agent.portal.password.request') }}">Forgot your password?</a></p>
     <x-auth.submit-button>Sign In to Agent Portal →</x-auth.submit-button>
   </form>
   <div class="ec-hint" style="margin-top:16px"><span class="ec-hint">Not an approved agent yet?</span><a class="ec-link" href="{{ route('agent.register') }}">Apply for agent access →</a></div>

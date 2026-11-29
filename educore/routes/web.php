@@ -1368,6 +1368,10 @@ Route::middleware(['auth', 'active.account', \App\Http\Middleware\IdentifyTenant
 
 // â”€â”€ Agent Portal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Route::prefix('agent/portal')->name('agent.portal.')->group(function () {
+    Route::get('forgot-password', [\App\Http\Controllers\AgentPasswordController::class, 'requestLink'])->name('password.request');
+    Route::post('forgot-password', [\App\Http\Controllers\AgentPasswordController::class, 'emailLink'])->middleware('throttle:6,1')->name('password.email');
+    Route::get('reset-password/{token}', [\App\Http\Controllers\AgentPasswordController::class, 'showReset'])->name('password.reset');
+    Route::post('reset-password', [\App\Http\Controllers\AgentPasswordController::class, 'reset'])->middleware('throttle:10,1')->name('password.reset.submit');
     Route::get('login',    [\App\Http\Controllers\AgentPortalController::class, 'loginForm'])->name('login');
     Route::post('login',   [\App\Http\Controllers\AgentPortalController::class, 'login'])->name('login.post');
     Route::post('logout',  [\App\Http\Controllers\AgentPortalController::class, 'logout'])->name('logout');

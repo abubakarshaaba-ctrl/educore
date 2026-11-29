@@ -6,7 +6,6 @@ use App\Contracts\LessonAiProvider;
 use App\Http\Controllers\AssessmentTemplateController;
 use App\Http\Controllers\StudentGuardianController;
 use App\Services\Ai\GroqLessonProvider;
-use App\Services\PdfTableStyling;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\PlatformAgent;
@@ -32,12 +31,6 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(LessonAiProvider::class, GroqLessonProvider::class);
-        $this->app->resolving('dompdf', function (\Dompdf\Dompdf $document): void {
-            $document->setCallbacks([[
-                'event' => 'begin_frame',
-                'f' => [PdfTableStyling::class, 'apply'],
-            ]]);
-        });
     }
 
     public function boot(): void
@@ -87,7 +80,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer('agent.layout', function ($view) {
             $agentId = session('agent_id');
             $view->with('currentAgent', $agentId ? PlatformAgent::find($agentId) : null);
-            $view->with('unread', AgentMessage::whereNotIn('id', AgentMessageRead::where('agent_id', $agentId)->pluck('message_id'))->count());
+            $view->with('unread', AgentMessage::whereIn('audience', ['all', 'active'])->whereNotIn('id', AgentMessageRead::where('agent_id', $agentId)->pluck('message_id'))->count());
         });
 
         View::composer('staff-attendance.*', function ($view) {
@@ -199,3 +192,4 @@ class AppServiceProvider extends ServiceProvider
         return implode('|', [$slug ?: 'unknown', hash('sha256', $identifier), $request->ip()]);
     }
 }
+

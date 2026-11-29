@@ -32,6 +32,11 @@ class PlatformAgent extends Authenticatable
         ];
     }
 
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\AgentResetPasswordNotification($token));
+    }
+
     public function referrals(): HasMany
     {
         return $this->hasMany(AgentReferral::class, 'agent_id');
@@ -67,3 +72,4 @@ class PlatformAgent extends Authenticatable
         return $this->referrals()->where('status', 'approved')->count();
     }
 }
+
