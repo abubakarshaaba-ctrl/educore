@@ -3,7 +3,7 @@
         <div class="dashboard-kpi">
             <dt>{{ $label }}</dt>
             <dd class="dashboard-kpi-symbol" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     @switch($icon)
                         @case('people') <path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4m-3-10a4 4 0 0 1 0 8" /><circle cx="9" cy="8" r="4" /> @break
                         @case('check') <circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /> @break

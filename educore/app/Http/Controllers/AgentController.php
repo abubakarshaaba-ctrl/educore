@@ -22,19 +22,21 @@ class AgentController extends Controller
     {
         $this->guard();
 
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', 'in:active,inactive']]);
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:150'], 'status' => ['nullable', 'in:active,inactive,removed']]);
         $agents = PlatformAgent::withCount('referrals')
             ->when($filters['q'] ?? null, function ($query, $search) {
                 $query->where(fn ($match) => $match->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")->orWhere('referral_code', 'like', "%{$search}%"));
             })
-            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('is_active', $status === 'active'))
+            ->when($filters['status'] ?? null, fn ($query, $status) => $status === 'removed'
+                ? $query->onlyTrashed()
+                : $query->where('is_active', $status === 'active'))
             ->latest()->paginate(20)->withQueryString();
         $stats  = [
             'total_agents'      => PlatformAgent::count(),
             'active_agents'     => PlatformAgent::where('is_active', true)->count(),
-            'total_commissions' => PlatformAgent::sum('total_earned') ?? 0,
-            'unpaid'            => PlatformAgent::selectRaw('SUM(total_earned - total_paid) as unpaid')->value('unpaid') ?? 0,
+            'total_commissions' => PlatformAgent::withTrashed()->sum('total_earned') ?? 0,
+            'unpaid'            => PlatformAgent::withTrashed()->selectRaw('SUM(total_earned - total_paid) as unpaid')->value('unpaid') ?? 0,
         ];
         $settings = $this->getSettings();
         return view('super.agents', compact('agents', 'stats', 'settings'));
@@ -65,6 +67,20 @@ class AgentController extends Controller
         $payouts = $agent->payouts()->latest()->paginate(15, ['*'], 'payouts_page')->withQueryString();
 
         return view('super.agent-show', compact('agent', 'referrals', 'payouts'));
+    }
+
+    public function destroy(PlatformAgent $agent)
+    {
+        $this->guard();
+
+        DB::transaction(function () use ($agent) {
+            $record = PlatformAgent::query()->lockForUpdate()->findOrFail($agent->id);
+            $record->update(['is_active' => false]);
+            DB::table('agent_password_reset_tokens')->where('email', $record->email)->delete();
+            $record->delete();
+        });
+
+        return redirect()->route('super.agents.index')->with('success', 'Agent removed. Commission and payout history is retained.');
     }
 
     public function toggle(PlatformAgent $agent)
@@ -105,7 +121,7 @@ class AgentController extends Controller
             }
 
             $locked->update(['status' => 'approved']);
-            PlatformAgent::query()->whereKey($locked->agent_id)->increment('total_earned', $locked->commission_amount);
+            PlatformAgent::withTrashed()->whereKey($locked->agent_id)->increment('total_earned', $locked->commission_amount);
 
             return true;
         });
@@ -113,7 +129,7 @@ class AgentController extends Controller
         if (!$approved) {
             return back()->withErrors(['commission' => 'This commission has already been reviewed. No duplicate credit was added.']);
         }
-        AgentUpdateNotification::send($referral->agent, 'Agent commission approved', 'A commission of ₦'.number_format($referral->commission_amount, 2).' was added to your earnings.', $referral->agent->is_active);
+        if (!$referral->agent->trashed()) AgentUpdateNotification::send($referral->agent, 'Agent commission approved', 'A commission of ₦'.number_format($referral->commission_amount, 2).' was added to your earnings.', $referral->agent->is_active);
 
         return back()->with('success', 'Commission approved.');
     }
@@ -127,7 +143,7 @@ class AgentController extends Controller
             'note'   => ['nullable', 'string', 'max:255'],
         ]);
         $result = DB::transaction(function () use ($agent, $data) {
-            $locked = PlatformAgent::query()->whereKey($agent->id)->lockForUpdate()->firstOrFail();
+            $locked = PlatformAgent::withTrashed()->whereKey($agent->id)->lockForUpdate()->firstOrFail();
             $max = $locked->unpaidBalance();
             if ($data['amount'] > $max) {
                 return $max;
@@ -151,7 +167,7 @@ class AgentController extends Controller
         if ($result !== true) {
             return back()->withErrors(['amount' => 'Cannot pay more than unpaid balance of NGN ' . number_format($result)]);
         }
-        AgentUpdateNotification::send($agent, 'Agent payout recorded', 'EduCore recorded a payout of ₦'.number_format($data['amount'], 2).'. See your payout history for details.', $agent->is_active);
+        if (!$agent->trashed()) AgentUpdateNotification::send($agent, 'Agent payout recorded', 'EduCore recorded a payout of ₦'.number_format($data['amount'], 2).'. See your payout history for details.', $agent->is_active);
 
         return back()->with('success', '₦' . number_format($data['amount'], 2) . ' recorded as paid to ' . $agent->name . '.');
     }

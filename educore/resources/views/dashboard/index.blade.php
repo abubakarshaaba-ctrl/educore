@@ -293,7 +293,7 @@
 @media(max-width:600px){.page-content .admin-dashboard .overview-metrics{gap:8px}}
 
 </style>
-<link rel="stylesheet" href="{{ asset('brand/educore-dashboard-metrics.css') }}">
+@include('partials.dashboard-metric-styles')
 @endpush
 
 @section('content')

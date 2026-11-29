@@ -84,7 +84,7 @@ tbody tr:hover td{background:#F8FAFC}
 }
 </style>
 <link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
-<link rel="stylesheet" href="{{ asset('brand/educore-dashboard-metrics.css') }}">
+@include('partials.dashboard-metric-styles')
 @endpush
 
 @section('content')
@@ -108,7 +108,9 @@ tbody tr:hover td{background:#F8FAFC}
                 <div style="font-size:16px;font-weight:700;color:var(--midnight);overflow-wrap:anywhere">{{ $agent->name }}</div>
                 <div style="font-size:12px;color:var(--slate-light);margin-top:3px;overflow-wrap:anywhere;word-break:break-word">{{ $agent->email }}</div>
                 <div style="margin-top:8px">
-                    @if($agent->is_active)
+                    @if($agent->trashed())
+                        <span class="badge badge-off">Removed</span>
+                    @elseif($agent->is_active)
                         <span class="badge badge-on">Active</span>
                     @else
                         <span class="badge badge-off">Inactive</span>
@@ -174,6 +176,7 @@ tbody tr:hover td{background:#F8FAFC}
                 </form>
                 @endif
 
+                @unless($agent->trashed())
                 <div class="form-group" style="border:1px solid var(--border);border-radius:8px;padding:14px">
                     <div style="font-size:12px;font-weight:700;color:var(--midnight);margin-bottom:10px">Update Agent Password</div>
                     <form method="POST" action="{{ route('super.agents.password.update', $agent) }}">
@@ -190,6 +193,16 @@ tbody tr:hover td{background:#F8FAFC}
                         <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center">Update Password</button>
                     </form>
                 </div>
+                <details class="agent-disclosure">
+                    <summary>Remove agent account</summary>
+                    <p>This revokes portal access and stops new referrals. Financial history remains available using the Removed filter.</p>
+                    <form method="POST" action="{{ route('super.agents.destroy', $agent) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button class="btn btn-danger" type="submit">Confirm removal</button>
+                    </form>
+                </details>
+                @endunless
             </div>
         </div>
     </div>
@@ -252,3 +265,4 @@ tbody tr:hover td{background:#F8FAFC}
 </div>
 </div>
 @endsection
+

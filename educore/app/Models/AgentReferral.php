@@ -14,6 +14,7 @@ class AgentReferral extends Model
     {
         return ['sale_date'=>'date','sale_amount'=>'float','commission_amount'=>'float'];
     }
-    public function agent(): BelongsTo  { return $this->belongsTo(PlatformAgent::class,'agent_id'); }
+    public function agent(): BelongsTo  { return $this->belongsTo(PlatformAgent::class,'agent_id')->withTrashed(); }
     public function tenant(): BelongsTo { return $this->belongsTo(Tenant::class,'tenant_id'); }
 }
+

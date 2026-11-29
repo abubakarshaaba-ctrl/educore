@@ -108,7 +108,7 @@ tbody tr:hover td{background:#F8FAFC}
 }
 </style>
 <link rel="stylesheet" href="{{ asset('brand/educore-super-agents.css') }}">
-<link rel="stylesheet" href="{{ asset('brand/educore-dashboard-metrics.css') }}">
+@include('partials.dashboard-metric-styles')
 @endpush
 
 @section('content')
@@ -155,7 +155,7 @@ tbody tr:hover td{background:#F8FAFC}
         <form method="GET" action="{{ route('super.agents.index') }}" class="agent-filters card-body">
             <label>Find an agent <input name="q" class="form-control" value="{{ request('q') }}" maxlength="150" placeholder="Name, email or referral code"></label>
             <label>Status <select name="status" class="form-control">
-                <option value="">All statuses</option><option value="active" @selected(request('status') === 'active')>Active</option><option value="inactive" @selected(request('status') === 'inactive')>Inactive</option>
+                <option value="">All statuses</option><option value="active" @selected(request('status') === 'active')>Active</option><option value="inactive" @selected(request('status') === 'inactive')>Inactive</option><option value="removed" @selected(request('status') === 'removed')>Removed</option>
             </select></label>
             <button class="btn btn-primary" type="submit">Apply filters</button>
             @if(request()->filled('q') || request()->filled('status'))<a class="btn btn-ghost" href="{{ route('super.agents.index') }}">Clear</a>@endif
@@ -198,7 +198,9 @@ tbody tr:hover td{background:#F8FAFC}
                         ₦{{ number_format($agent->unpaidBalance()) }}
                     </td>
                     <td class="center-cell">
-                        @if(!$agent->is_active)
+                        @if($agent->trashed())
+                            <span class="badge badge-off">Removed</span>
+                        @elseif(!$agent->is_active)
                             <span class="badge badge-pending">Awaiting access</span>
                         @else
                             <span class="badge badge-on">Active</span>
@@ -207,7 +209,9 @@ tbody tr:hover td{background:#F8FAFC}
                     <td style="width:180px" class="center-cell">
                         <div class="action-group">
                             
-                            @if(!$agent->is_active)
+                            @if($agent->trashed())
+                                <span aria-label="No account actions">—</span>
+                            @elseif(!$agent->is_active)
                                 <button type="button" class="btn btn-success btn-sm"
                                         onclick='activateAgent({{ $agent->id }}, @json($agent->name))'>Activate</button>
                             @else
@@ -444,3 +448,4 @@ document.getElementById('broadcastModal').style.display = 'flex';
 @endif
 </script>
 @endpush
+
