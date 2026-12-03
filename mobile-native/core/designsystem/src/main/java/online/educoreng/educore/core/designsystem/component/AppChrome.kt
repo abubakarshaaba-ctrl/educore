@@ -47,11 +47,12 @@ data class EduCoreNavigationItem(
 fun EduCoreWordmark(
     modifier: Modifier = Modifier,
     trailingText: String? = null,
+    foreground: Color = Color.White,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = "Edu",
-            color = Color.White,
+            color = foreground,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -64,7 +65,7 @@ fun EduCoreWordmark(
         trailingText?.takeIf(String::isNotBlank)?.let {
             Text(
                 text = " · $it",
-                color = Color.White,
+                color = foreground,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -88,12 +89,12 @@ fun EduCoreTopAppBar(
         modifier = modifier,
         title = {
             Column {
-                EduCoreWordmark(trailingText = title.takeUnless { it == "EduCore" || it == "Home" })
+                EduCoreWordmark(trailingText = title.takeUnless { it == "EduCore" || it == "Home" }, foreground = MaterialTheme.colorScheme.onSurface)
                 subtitle?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.74f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -109,10 +110,10 @@ fun EduCoreTopAppBar(
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = EduCoreColors.Navy900,
-            titleContentColor = Color.White,
-            navigationIconContentColor = Color.White,
-            actionIconContentColor = EduCoreColors.Gold400,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+            actionIconContentColor = MaterialTheme.colorScheme.onSurface,
         ),
     )
 }
@@ -126,8 +127,8 @@ fun EduCoreBottomNavigation(
 ) {
     NavigationBar(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = EduCoreSpacing.Xs,
+        containerColor = EduCoreColors.Navy900,
+        tonalElevation = 0.dp,
     ) {
         items.forEach { item ->
             NavigationBarItem(
@@ -144,11 +145,11 @@ fun EduCoreBottomNavigation(
                 },
                 label = { Text(item.label, maxLines = 1) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedIconColor = EduCoreColors.Navy900,
+                    selectedTextColor = EduCoreColors.Gold400,
+                    indicatorColor = EduCoreColors.Gold400,
+                    unselectedIconColor = Color.White.copy(alpha = 0.85f),
+                    unselectedTextColor = Color.White.copy(alpha = 0.85f),
                 ),
             )
         }
