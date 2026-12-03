@@ -159,7 +159,7 @@ private fun AttendanceSectionCard(
     EduCoreDashboardCard(Modifier.fillMaxWidth()) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = EduCoreColors.Navy900)
         if (supporting.isNotBlank()) {
-            Text(supporting, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+            Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(EduCoreSpacing.Md))
         AttendanceSummaryBlock(section.stats)
@@ -169,7 +169,7 @@ private fun AttendanceSectionCard(
             Text(
                 "No attendance records for this term.",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             section.records.forEach { record ->
@@ -197,7 +197,7 @@ private fun AttendanceSummaryBlock(stats: PortalAttendanceSummary) {
 @Composable
 private fun SummaryLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Navy900)
     }
 }
@@ -211,7 +211,7 @@ private fun AttendanceRecordRow(record: PortalAttendanceRecord) {
         Column(Modifier.weight(1f)) {
             Text(record.date ?: "Date unavailable", style = MaterialTheme.typography.bodyMedium)
             record.remark?.takeIf(String::isNotBlank)?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Text(
