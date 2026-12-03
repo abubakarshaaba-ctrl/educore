@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -1400,12 +1399,13 @@ private fun StudentPlacementPanel(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (student.assignment != null) {
+                        val assignment = student.assignment
+                        if (assignment != null) {
                             Spacer(Modifier.height(EduCoreSpacing.Sm))
                             EduCoreDangerButton(
                                 text = "Remove Parallel Placement",
                                 onClick = {
-                                    pendingRemovalEnrolmentId = student.assignment.enrolmentId
+                                    pendingRemovalEnrolmentId = assignment.enrolmentId
                                     pendingRemovalStudentName = student.name
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -3315,7 +3315,7 @@ private fun ParallelStaffAttendanceCard(
                     modifier = Modifier.weight(1f),
                     enabled = !state.isMutating &&
                         attendance.selfRecord?.clockInTime != null &&
-                        attendance.selfRecord.clockOutTime == null,
+                        attendance.selfRecord?.clockOutTime == null,
                 )
             }
         }

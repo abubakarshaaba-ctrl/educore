@@ -6,8 +6,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -48,15 +46,6 @@ private val EduCoreDarkScheme = darkColorScheme(
     surfaceVariant = Color(0xFF20354D), onSurfaceVariant = Color(0xFFCBD5E1),
     outline = Color(0xFF64748B), outlineVariant = Color(0xFF334155),
     error = Color(0xFFFCA5A5),
-)
-
-private val EduCoreDarkScheme = darkColorScheme(
-    primary = Color(0xFFD4A017), onPrimary = Color(0xFF0B1F3A),
-    secondary = Color(0xFFF5B72E), onSecondary = Color(0xFF0B1F3A),
-    background = Color(0xFF081525), onBackground = Color(0xFFE8EDF5),
-    surface = Color(0xFF13243A), onSurface = Color(0xFFE8EDF5),
-    surfaceVariant = Color(0xFF20354D), onSurfaceVariant = Color(0xFFB9C7D9),
-    outline = Color(0xFF53677E), outlineVariant = Color(0xFF30455D),
 )
 
 private val EduCoreTypography = Typography(
