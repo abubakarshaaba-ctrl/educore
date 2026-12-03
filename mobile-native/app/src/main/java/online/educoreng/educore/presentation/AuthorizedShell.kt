@@ -1,5 +1,11 @@
 package online.educoreng.educore.presentation
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.painterResource
+import kotlinx.coroutines.launch
+import online.educoreng.educore.R
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
@@ -282,10 +288,12 @@ internal fun AuthorizedShell(
                                                 else -> onOpenWebModule(module.path)
                                             }
                                         }
-    var menuOpen by remember { mutableStateOf(false) }
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
-    LaunchedEffect(menuOpen) { if (menuOpen) drawerState.open() else drawerState.close() }
-    LaunchedEffect(drawerState.currentValue) { if (drawerState.isClosed) menuOpen = false }
+    val drawerScope = rememberCoroutineScope()
+    fun closeDrawer() {
+        drawerScope.launch { drawerState.close() }
+    }
+    BackHandler(enabled = drawerState.isOpen) { closeDrawer() }
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -295,14 +303,26 @@ internal fun AuthorizedShell(
                     Text(session.user.name)
                     Text(session.user.roleLabel)
                     androidx.compose.material3.HorizontalDivider()
-                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Home") }, selected = currentRoute == ShellTabId.HOME.route, onClick = { menuOpen = false; navigate(tabs.first()) })
+                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Home") }, selected = currentRoute == ShellTabId.HOME.route, onClick = { closeDrawer(); navigate(tabs.first()) })
                     ShellNavigationPolicy.groupedModules(session).forEach { (group, modules) ->
                         Text(group.label, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
                         modules.forEach { module ->
-                            androidx.compose.material3.NavigationDrawerItem(label = { Text(module.title) }, selected = false, icon = { Icon(moduleIcon(module), contentDescription = null) }, onClick = { menuOpen = false; openModule(module) })
+                            androidx.compose.material3.NavigationDrawerItem(label = { Text(module.title) }, selected = false, icon = { Icon(moduleIcon(module), contentDescription = null) }, onClick = { closeDrawer(); openModule(module) })
                         }
                     }
-                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Sign out") }, selected = false, onClick = { menuOpen = false; confirmLogout = true })
+                    if (ShellNavigationPolicy.isStaffPortal(session) &&
+                        ShellNavigationPolicy.visibleModules(session).none { it.key in setOf("payslip", "payslips") }
+                    ) {
+                        androidx.compose.material3.NavigationDrawerItem(
+                            label = { Text("My payslips") },
+                            selected = currentRoute == NativeRoute.PAYSLIPS,
+                            onClick = {
+                                closeDrawer()
+                                navController.navigate(NativeRoute.PAYSLIPS) { launchSingleTop = true }
+                            },
+                        )
+                    }
+                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Sign out") }, selected = false, onClick = { closeDrawer(); confirmLogout = true })
                 }
             }
         },
@@ -317,10 +337,25 @@ internal fun AuthorizedShell(
                         subtitle = listOfNotNull(session.school.name, session.academicPeriod.termName).joinToString(" · "),
                         navigationIcon = Icons.Default.Menu,
                         navigationDescription = "Open navigation menu",
-                        onNavigationClick = { menuOpen = true },
+                        onNavigationClick = { drawerScope.launch { drawerState.open() } },
+                        brandMark = painterResource(R.drawable.ic_educore_mark),
                         actions = {
-                            IconButton(onClick = onRefresh, enabled = !busy && online) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Refresh workspace")
+                            ShellNavigationPolicy.visibleModules(session)
+                                .firstOrNull { it.key in NativeRoute.NOTIFICATION_MODULES }
+                                ?.let { notifications ->
+                                    IconButton(onClick = { openModule(notifications) }) {
+                                        Icon(EduCoreIcons.Notices, contentDescription = "Notifications")
+                                    }
+                                }
+                            tabs.firstOrNull { it.id == ShellTabId.MORE }?.let { profile ->
+                                IconButton(onClick = { navigate(profile) }) {
+                                    Icon(tabIcon(ShellTabId.MORE), contentDescription = "Profile")
+                                }
+                            }
+                            if (currentRoute != ShellTabId.HOME.route) {
+                                IconButton(onClick = onRefresh, enabled = !busy && online) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Refresh workspace")
+                                }
                             }
                         },
                     )
@@ -486,7 +521,11 @@ internal fun AuthorizedShell(
                             )
                         }
                         composable(NativeRoute.PAYSLIPS) {
-                            PersonalPayslipScreen(onBack = { navController.popBackStack() })
+                            if (ShellNavigationPolicy.isStaffPortal(session)) {
+                                androidx.compose.runtime.key(session.school.id, session.user.id) {
+                                    PersonalPayslipScreen(onBack = { navController.popBackStack() })
+                                }
+                            }
                         }
                         composable(NativeRoute.STAFF_ATTENDANCE) {
                             StaffAttendanceScreen(
@@ -900,7 +939,7 @@ private fun ShellTabScreen(
                         }
                     }
                 }
-                if (session.user.staffId != null) {
+                if (ShellNavigationPolicy.isStaffPortal(session) && session.user.staffId != null) {
                     item(span = { GridItemSpan(maxLineSpan) }) { StaffIdentityCard(session, dashboard) }
                 }
                 items(modules, key = ModuleDescriptor::key) { module -> ModuleCard(module, onModuleClick) }
@@ -1031,7 +1070,9 @@ private fun StaffIdentityCard(session: SessionSnapshot, dashboard: DashboardUiSt
                     Text("Staff ID: ${session.user.staffId.orEmpty()}", color = androidx.compose.ui.graphics.Color(0xFFD4A017))
                 }
             }
-            Text("Account identity • not an attendance QR code", style = MaterialTheme.typography.bodySmall)
+            androidx.compose.runtime.key(session.school.id, session.user.id) {
+                StaffIdPdfButton()
+            }
         }
     }
 }

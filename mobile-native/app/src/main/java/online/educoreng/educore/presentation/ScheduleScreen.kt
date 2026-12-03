@@ -192,7 +192,7 @@ private fun DutyCard(duty: ExamDuty) {
 
 @Composable
 private fun ScheduleCard(title: String, supporting: String, date: String?, time: String, venue: String?) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = MaterialTheme.shapes.medium, color = EduCoreColors.Info100) {
                 Icon(Icons.Default.CalendarMonth, null, Modifier.padding(EduCoreSpacing.Md), tint = EduCoreColors.Navy900)

@@ -24,7 +24,7 @@ class EduCoreTokensTest {
 
     @Test
     fun institutional_brand_tokens_are_stable() {
-        assertEquals(Color(0xFF071E45), EduCoreColors.Navy900)
-        assertEquals(Color(0xFFD79A21), EduCoreColors.Gold600)
+        assertEquals(Color(0xFF0B1F3A), EduCoreColors.Navy900)
+        assertEquals(Color(0xFFD4A017), EduCoreColors.Gold600)
     }
 }

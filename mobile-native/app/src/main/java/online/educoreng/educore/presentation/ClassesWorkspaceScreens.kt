@@ -172,7 +172,7 @@ private fun ClassWorkspaceCard(classSummary: ClassSummary, onOpenClass: (Long) -
     Card(
         onClick = { onOpenClass(classSummary.id) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, EduCoreColors.Line200),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg),
@@ -328,7 +328,7 @@ private fun StudentRow(student: StudentSummary, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, EduCoreColors.Line200),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(EduCoreSpacing.Md),

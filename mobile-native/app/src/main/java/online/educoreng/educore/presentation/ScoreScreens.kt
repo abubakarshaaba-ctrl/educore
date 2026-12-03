@@ -338,7 +338,11 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
             }
 
             result.subjects.forEach { subject ->
-                Surface(color = EduCoreColors.Page50, shape = MaterialTheme.shapes.medium) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    shape = MaterialTheme.shapes.medium,
+                ) {
                     Column(
                         Modifier.fillMaxWidth().padding(EduCoreSpacing.Md),
                         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs),

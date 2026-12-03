@@ -241,7 +241,7 @@ private fun EventCreateCard(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, EduCoreColors.Line200),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg),
@@ -321,7 +321,7 @@ internal fun MessageThreadScreen(
         items(thread.replies, key = MessageReply::id) { reply -> ReplyCard(reply, onDownload) }
         if (thread.summary.status == "open") {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                     Column(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
                         OutlinedTextField(
                             value = state.replyBody,
@@ -406,14 +406,20 @@ private fun selectedRecipientLabel(name: String, supporting: String, className: 
 @Composable
 private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Unit) {
     var imageViewerOpen by remember(notice.id) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val bodyColor = if (notice.isRead) colors.onSurface else colors.onPrimaryContainer
+    val detailColor = if (notice.isRead) colors.onSurfaceVariant else bodyColor
 
     Card(
         onClick = { if (! notice.isRead) onMarkRead(notice.id) },
-        colors = CardDefaults.cardColors(containerColor = if (notice.isRead) EduCoreColors.White else EduCoreColors.Info100),
-        border = BorderStroke(1.dp, if (notice.isRead) EduCoreColors.Line200 else EduCoreColors.Info700),
+        colors = CardDefaults.cardColors(
+            containerColor = if (notice.isRead) colors.surface else colors.primaryContainer,
+            contentColor = bodyColor,
+        ),
+        border = BorderStroke(1.dp, if (notice.isRead) colors.outlineVariant else colors.primary),
     ) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.Top) {
-            Icon(if (notice.isRead) Icons.Default.MarkEmailRead else Icons.Default.Notifications, null, tint = if (notice.isRead) EduCoreColors.Slate600 else EduCoreColors.Navy900)
+            Icon(if (notice.isRead) Icons.Default.MarkEmailRead else Icons.Default.Notifications, null, tint = detailColor)
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -421,7 +427,7 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
                     EduCoreStatusBadge(notice.priority.replaceFirstChar(Char::uppercase), notice.priority.noticeTone())
                 }
                 if (notice.body.isNotBlank()) {
-                    Text(notice.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(notice.body, style = MaterialTheme.typography.bodyMedium)
                 }
                 notice.imageUrl?.takeIf(String::isNotBlank)?.let { imageUrl ->
                     AsyncImage(
@@ -434,9 +440,9 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
                             .background(MaterialTheme.colorScheme.background)
                             .clickable { imageViewerOpen = true },
                     )
-                    Text("Tap image to view full size", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Tap image to view full size", style = MaterialTheme.typography.bodySmall, color = detailColor)
                 }
-                Text(notice.publishedAt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(notice.publishedAt, style = MaterialTheme.typography.bodySmall, color = detailColor)
             }
         }
     }
@@ -445,7 +451,7 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
         notice.imageUrl?.takeIf(String::isNotBlank)?.let { imageUrl ->
             Dialog(onDismissRequest = { imageViewerOpen = false }) {
                 Surface(
-                    color = EduCoreColors.White,
+                    color = MaterialTheme.colorScheme.surface,
                     shape = MaterialTheme.shapes.large,
                 ) {
                     Column(
@@ -468,7 +474,7 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
 
 @Composable
 private fun MessageThreadCard(thread: MessageThreadSummary, onOpen: () -> Unit) {
-    Card(onClick = onOpen, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+    Card(onClick = onOpen, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (thread.unreadCount > 0) EduCoreColors.Gold100 else EduCoreColors.Page50, shape = MaterialTheme.shapes.medium) {
                 Text(thread.unreadCount.takeIf { it > 0 }?.toString() ?: "✉", Modifier.padding(EduCoreSpacing.Md), color = EduCoreColors.Navy900, fontWeight = FontWeight.SemiBold)
@@ -486,7 +492,7 @@ private fun MessageThreadCard(thread: MessageThreadSummary, onOpen: () -> Unit) 
 
 @Composable
 private fun SchoolEventCard(event: SchoolEvent) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.Top) {
             Surface(color = EduCoreColors.Info100, shape = MaterialTheme.shapes.medium) {
                 Icon(Icons.Default.CalendarMonth, null, Modifier.padding(EduCoreSpacing.Md), tint = EduCoreColors.Navy900)
@@ -494,7 +500,7 @@ private fun SchoolEventCard(event: SchoolEvent) {
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs)) {
                 Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (event.endDate != null && event.endDate != event.startDate) "${event.startDate} – ${event.endDate}" else event.startDate, color = EduCoreColors.Gold600, fontWeight = FontWeight.SemiBold)
+                Text(if (event.endDate != null && event.endDate != event.startDate) "${event.startDate} – ${event.endDate}" else event.startDate, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 event.description?.takeIf(String::isNotBlank)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             EduCoreStatusBadge(event.type.replace('_', ' ').replaceFirstChar(Char::uppercase), EduCoreTone.Info)
@@ -507,21 +513,27 @@ private fun ReplyCard(reply: MessageReply, onDownload: (MessageAttachment) -> Un
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (reply.isMine) Arrangement.End else Arrangement.Start) {
         Surface(
             modifier = Modifier.fillMaxWidth(.88f),
-            color = if (reply.isMine) EduCoreColors.Navy900 else EduCoreColors.White,
+            color = if (reply.isMine) EduCoreColors.Navy900 else MaterialTheme.colorScheme.surface,
+            contentColor = if (reply.isMine) EduCoreColors.White else MaterialTheme.colorScheme.onSurface,
             shape = MaterialTheme.shapes.medium,
-            border = if (reply.isMine) null else BorderStroke(1.dp, EduCoreColors.Line200),
+            border = if (reply.isMine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(Modifier.padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
-                Text(reply.senderName ?: if (reply.isMine) "You" else "School", color = if (reply.isMine) EduCoreColors.Gold400 else EduCoreColors.Gold600, fontWeight = FontWeight.SemiBold)
-                Text(reply.body, color = if (reply.isMine) EduCoreColors.White else EduCoreColors.Ink900)
+                Text(reply.senderName ?: if (reply.isMine) "You" else "School", color = if (reply.isMine) EduCoreColors.Gold400 else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text(reply.body)
                 reply.attachment?.let { attachment ->
-                    OutlinedButton(onClick = { onDownload(attachment) }) {
+                    OutlinedButton(
+                        onClick = { onDownload(attachment) },
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                            contentColor = if (reply.isMine) EduCoreColors.White else MaterialTheme.colorScheme.primary,
+                        ),
+                    ) {
                         Icon(Icons.Default.Download, null)
                         Spacer(Modifier.width(EduCoreSpacing.Sm))
                         Text(attachment.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Text(reply.createdAt, style = MaterialTheme.typography.bodySmall, color = if (reply.isMine) EduCoreColors.Line300 else EduCoreColors.Muted500)
+                Text(reply.createdAt, style = MaterialTheme.typography.bodySmall, color = if (reply.isMine) EduCoreColors.Line300 else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

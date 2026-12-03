@@ -18,7 +18,7 @@ class ShellNavigationPolicyTest {
 
         assertEquals(5, tabs.size)
         assertEquals("Classes", tabs[1].label)
-        assertEquals("Timetable", tabs[2].label)
+        assertEquals("Attendance", tabs[2].label)
 
         val exposed = ShellTabId.entries
             .flatMap { ShellNavigationPolicy.modulesFor(it, session) }
@@ -30,23 +30,23 @@ class ShellNavigationPolicyTest {
     @Test
     fun five_core_experiences_use_stable_task_oriented_labels() {
         assertEquals(
-            listOf("Home", "Schools", "Operations", "Inbox", "More"),
+            listOf("Home"),
             ShellNavigationPolicy.tabs(session("platform", "super_admin")).map { it.label },
         )
         assertEquals(
-            listOf("Home", "Academics", "Operations", "Inbox", "More"),
+            listOf("Home", "Staff ID", "Attendance", "Inbox", "Profile"),
             ShellNavigationPolicy.tabs(session("admin", "admin")).map { it.label },
         )
         assertEquals(
-            listOf("Home", "Classes", "Timetable", "Inbox", "More"),
+            listOf("Home", "Classes", "Attendance", "Inbox", "Profile"),
             ShellNavigationPolicy.tabs(session("staff", "subject_teacher")).map { it.label },
         )
         assertEquals(
-            listOf("Home", "Academics", "Timetable", "Inbox", "More"),
+            listOf("Home"),
             ShellNavigationPolicy.tabs(session("student", "student")).map { it.label },
         )
         assertEquals(
-            listOf("Home", "Children", "Academics", "Inbox", "More"),
+            listOf("Home", "Children", "Attendance", "Inbox", "Profile"),
             ShellNavigationPolicy.tabs(session("parent", "parent")).map { it.label },
         )
     }
@@ -65,7 +65,7 @@ class ShellNavigationPolicyTest {
         val primary = ShellNavigationPolicy.modulesFor(ShellTabId.PRIMARY, session).map { it.key }.toSet()
         val secondary = ShellNavigationPolicy.modulesFor(ShellTabId.SECONDARY, session).map { it.key }.toSet()
 
-        assertEquals(setOf("platform.schools", "platform.groups"), primary)
+        assertTrue(primary.isEmpty())
         assertTrue(primary.intersect(secondary).isEmpty())
     }
 
@@ -84,7 +84,7 @@ class ShellNavigationPolicyTest {
     }
 
     @Test
-    fun visible_modules_filter_generic_report_workspaces_but_keep_portal_results() {
+    fun student_workspaces_are_excluded_even_with_cached_modules() {
         val genericReports = ModuleDescriptor("reports", "Report Cards", "/reports", "reports")
         val studentResults = ModuleDescriptor("student.results", "Results", "/student/results", "reports")
         val testSession = session("student", "student").copy(
@@ -92,9 +92,24 @@ class ShellNavigationPolicyTest {
         )
 
         assertEquals(
-            listOf("student.results"),
+            emptyList<String>(),
             ShellNavigationPolicy.visibleModules(testSession).map { it.key },
         )
+    }
+
+    @Test
+    fun personal_attendance_stays_available_when_privileged_modules_are_filtered() {
+        val modules = listOf("staff-attendance.self", "staff-attendance.admin", "payroll", "lesson-planner")
+            .map { key -> ModuleDescriptor(key, key, "/$key", "attendance") }
+        listOf("staff" to "teacher", "admin" to "principal", "staff" to "accountant")
+            .forEach { (portal, role) ->
+                val account = session(portal, role).copy(modules = modules)
+                assertEquals(
+                    listOf("staff-attendance.self"),
+                    ShellNavigationPolicy.visibleModules(account).map(ModuleDescriptor::key),
+                )
+                assertTrue(ShellNavigationPolicy.isStaffPortal(account))
+            }
     }
 
     @Test

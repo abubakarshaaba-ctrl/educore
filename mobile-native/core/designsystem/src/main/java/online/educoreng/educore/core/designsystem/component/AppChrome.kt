@@ -1,6 +1,7 @@
 package online.educoreng.educore.core.designsystem.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +51,7 @@ fun EduCoreWordmark(
     modifier: Modifier = Modifier,
     trailingText: String? = null,
     foreground: Color = Color.White,
+    accent: Color = EduCoreColors.Gold400,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -58,7 +62,7 @@ fun EduCoreWordmark(
         )
         Text(
             text = "Core",
-            color = EduCoreColors.Gold400,
+            color = accent,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
@@ -83,13 +87,26 @@ fun EduCoreTopAppBar(
     navigationIcon: ImageVector? = null,
     navigationDescription: String? = null,
     onNavigationClick: (() -> Unit)? = null,
+    brandMark: Painter? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         modifier = modifier,
         title = {
             Column {
-                EduCoreWordmark(trailingText = title.takeUnless { it == "EduCore" || it == "Home" }, foreground = MaterialTheme.colorScheme.onSurface)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
+                ) {
+                    if (brandMark != null) {
+                        Image(brandMark, contentDescription = null, modifier = Modifier.size(24.dp))
+                    }
+                    EduCoreWordmark(
+                        trailingText = title.takeUnless { it == "EduCore" || it == "Home" },
+                        foreground = MaterialTheme.colorScheme.onSurface,
+                        accent = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 subtitle?.let {
                     Text(
                         text = it,

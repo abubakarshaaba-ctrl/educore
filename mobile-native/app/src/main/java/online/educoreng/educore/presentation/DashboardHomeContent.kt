@@ -102,7 +102,7 @@ internal fun LazyGridScope.dashboardHomeContent(
             Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Staff Attendance", color = Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
-                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(now), style = MaterialTheme.typography.headlineLarge)
+                    Text(DateFormat.getTimeInstance(DateFormat.MEDIUM).format(now), style = MaterialTheme.typography.headlineLarge)
                     Text(DateFormat.getDateInstance(DateFormat.FULL).format(now), style = MaterialTheme.typography.bodySmall)
                     Text(when {
                         record == null -> "Attendance status unavailable"
@@ -171,7 +171,25 @@ internal fun LazyGridScope.dashboardHomeContent(
     }
 
     val restricted = session.user.portal.lowercase() in setOf("admin", "platform", "student") || session.user.roleKey.lowercase() in setOf("accountant", "finance_officer", "bursar")
-    if (restricted) return
+    val visibleModules = ShellNavigationPolicy.visibleModules(session)
+    if (restricted) {
+        if (ShellNavigationPolicy.isStaffPortal(session) &&
+            visibleModules.any { it.key in setOf("announcements", "notifications.view") }
+        ) {
+            snapshot.sections.firstOrNull { it.key == "announcements" }?.let { section ->
+                item(key = "section-announcements", span = { GridItemSpan(maxLineSpan) }) {
+                    DashboardSectionCard(
+                        title = section.title,
+                        items = section.items,
+                        modules = visibleModules,
+                        onModuleClick = onModuleClick,
+                        compact = width == EduCoreWindowWidth.Compact,
+                    )
+                }
+            }
+        }
+        return
+    }
 
     item(key = "overview-header", span = { GridItemSpan(maxLineSpan) }) {
         val copy = dashboardOverviewCopy(session)
@@ -195,7 +213,7 @@ internal fun LazyGridScope.dashboardHomeContent(
             DashboardSectionCard(
                 title = section.title,
                 items = section.items,
-                modules = ShellNavigationPolicy.visibleModules(session),
+                modules = visibleModules,
                 onModuleClick = onModuleClick,
                 compact = width == EduCoreWindowWidth.Compact,
             )
@@ -302,7 +320,7 @@ private fun SubscriptionCountdownTile(session: SessionSnapshot) {
                     Text(
                         text = "Subscription status",
                         style = MaterialTheme.typography.titleSmall,
-                        color = EduCoreColors.Slate600,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         text = countdown,
@@ -320,7 +338,7 @@ private fun SubscriptionCountdownTile(session: SessionSnapshot) {
                 Text(
                     text = access.message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -355,7 +373,7 @@ private fun DashboardSectionCard(
                         Column(Modifier.weight(1f)) {
                             Text(item.title, style = MaterialTheme.typography.titleSmall)
                             item.subtitle?.let {
-                                Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             item.supportingText?.let {
                                 Text(it, style = MaterialTheme.typography.labelSmall, color = EduCoreColors.Muted500)
@@ -374,7 +392,7 @@ private fun DashboardSectionCard(
                         )
                     }
                 }
-                if (index != items.lastIndex) HorizontalDivider(color = EduCoreColors.Line200)
+                if (index != items.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }

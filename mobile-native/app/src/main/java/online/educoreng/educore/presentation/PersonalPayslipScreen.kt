@@ -1,6 +1,7 @@
 package online.educoreng.educore.presentation
 
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -39,6 +40,52 @@ class PersonalPayslipViewModel @Inject constructor(private val api: EduCoreApi):
     }
 }
 
+@HiltViewModel
+class StaffIdDocumentViewModel @Inject constructor(private val api: EduCoreApi) : ViewModel() {
+    suspend fun savePdf(resolver: android.content.ContentResolver, uri: android.net.Uri) =
+        withContext(Dispatchers.IO) {
+            api.mobileIdCardPdf().use { body ->
+                val output = resolver.openOutputStream(uri, "wt") ?: error("Unable to open destination")
+                output.use { target -> body.byteStream().copyTo(target) }
+            }
+        }
+}
+
+@Composable
+internal fun StaffIdPdfButton(vm: StaffIdDocumentViewModel = hiltViewModel()) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri == null) {
+            busy = false
+        } else {
+            scope.launch {
+                try {
+                    vm.savePdf(context.contentResolver, uri)
+                    message = "Official staff ID saved."
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    message = "Unable to save the staff ID PDF. The selected file may be incomplete."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+    FilledTonalButton(
+        enabled = !busy,
+        onClick = {
+            busy = true
+            message = null
+            picker.launch("EduCore-Staff-ID.pdf")
+        },
+    ) { Text(if (busy) "Saving PDF…" else "Save official staff ID") }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+}
+
 private fun money(value: Double): String = NumberFormat.getCurrencyInstance(Locale("en", "NG")).format(value)
 
 @Composable
@@ -54,6 +101,10 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
     var saving by remember { mutableStateOf(false) }
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var pendingId by remember { mutableStateOf<Long?>(null) }
+    BackHandler(enabled = selected != null) {
+        selected = null
+        downloadMessage = null
+    }
     val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val id = pendingId
         pendingId = null
@@ -122,7 +173,19 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
                 } }
                 item { EduCoreDashboardCard(Modifier.fillMaxWidth()) {
                     Text("Deductions", style = MaterialTheme.typography.titleMedium)
-                    slip.deductions.forEach { (key, value) -> if (value is Number) PayLine(key, value.toDouble()) }
+                    slip.deductions.forEach { (key, value) ->
+                        if (value is Number) PayLine(key, value.toDouble())
+                    }
+                    (slip.deductions["breakdown"] as? List<*>)?.forEach { entry ->
+                        val deduction = entry as? Map<*, *> ?: return@forEach
+                        val label = deduction["label"] as? String ?: return@forEach
+                        val amount = when (val value = deduction["amount"]) {
+                            is Number -> value.toDouble()
+                            is String -> value.toDoubleOrNull()
+                            else -> null
+                        }
+                        if (amount != null) PayLine(label, amount)
+                    }
                 } }
             }
         }

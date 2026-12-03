@@ -476,7 +476,7 @@ internal fun AccessBlockedScreen(
     ) {
         Card(
             modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Raised),
         ) {
             Column(

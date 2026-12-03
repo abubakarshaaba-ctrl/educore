@@ -29,6 +29,7 @@ object ShellNavigationPolicy {
         val parent = session.user.portal.equals("parent", true)
         val modules = visibleModules(session)
         val teaching = modules.any { it.key in setOf("classes", "scores.entry", "scores", "parallel-curriculum") }
+        if (!parent && !isStaffPortal(session)) return listOf(ShellTab(ShellTabId.HOME, "Home"))
         return listOf(
             ShellTab(ShellTabId.HOME, "Home"),
             ShellTab(ShellTabId.PRIMARY, if (parent) "Children" else if (teaching) "Classes" else "Staff ID"),
@@ -70,11 +71,20 @@ object ShellNavigationPolicy {
                 portal == "student" || portal == "platform" -> false
                 portal == "parent" -> key.startsWith("parent.") || key in setOf("profile", "settings", "help", "announcements")
                 portal == "admin" || role in FINANCE_ROLES -> key in PERSONAL_KEYS
-                else -> key !in FINANCE_KEYS
+                isStaffPortal(session) -> key in PERSONAL_KEYS || key in TEACHING_KEYS
+                else -> false
             }
         }
 
     private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
+
+    fun isStaffPortal(session: SessionSnapshot): Boolean =
+        session.user.portal.equals("staff", true) || session.user.portal.equals("admin", true)
+
+    private val TEACHING_KEYS = setOf(
+        "classes", "subjects", "curriculum", "attendance", "skills", "scores", "scores.entry",
+        "timetable", "parallel-curriculum", "parallel-timetable",
+    )
 
     fun isRemovedFromMobile(moduleKey: String): Boolean {
         val key = moduleKey.lowercase()
@@ -99,12 +109,7 @@ object ShellNavigationPolicy {
         }
     }
 
-    private fun isTeachingRole(role: String): Boolean =
-        role.contains("teacher") || role in TEACHING_ROLES
-
     private val FINANCE_ROLES = setOf("accountant", "finance_officer", "bursar")
-    private val TEACHING_ROLES = setOf("hod", "head_of_department", "director_of_studies")
-    private val FINANCE_KEYS = setOf("fees", "expenses", "payroll", "analytics", "exports")
     private val ACADEMIC_KEYS = listOf(
         "student",
         "class",
