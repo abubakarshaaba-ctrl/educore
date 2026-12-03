@@ -97,7 +97,7 @@ internal fun AuthenticationScreen(
                     modifier = Modifier
                         .weight(0.54f)
                         .fillMaxHeight()
-                        .background(Brush.verticalGradient(listOf(Color.White, EduCoreColors.Page50)))
+                        .background(Brush.verticalGradient(listOf(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.background)))
                         .imePadding()
                         .padding(40.dp),
                     contentAlignment = Alignment.Center,
@@ -122,7 +122,7 @@ internal fun AuthenticationScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BrandPanel(
-                    modifier = Modifier.fillMaxWidth().height(292.dp),
+                    modifier = Modifier.fillMaxWidth().height(248.dp),
                     expanded = false,
                 )
                 AuthCard(
@@ -203,7 +203,7 @@ private fun BrandPanel(modifier: Modifier, expanded: Boolean) {
             if (expanded) {
                 Spacer(Modifier.height(EduCoreSpacing.Xxl))
                 Text(
-                    text = "Teach, manage and make better decisions from one secure workspace.",
+                    text = "Attendance, teaching and school communication in one secure workspace.",
                     color = Color.White.copy(alpha = 0.72f),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.widthIn(max = 390.dp),
@@ -268,9 +268,9 @@ private fun AuthCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(0.75.dp, EduCoreColors.Line200),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         BoxWithConstraints {
             val contentPadding = if (maxWidth < 380.dp) EduCoreSpacing.Xl else EduCoreSpacing.Xxl
@@ -300,7 +300,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
     Text(
         "Use the account provided by your school.",
         style = MaterialTheme.typography.bodyMedium,
-        color = EduCoreColors.Slate600,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(EduCoreSpacing.Xxl))
     EduCoreTextField(
@@ -309,7 +309,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
         label = "Login ID",
         modifier = Modifier.fillMaxWidth(),
         enabled = !state.isBusy,
-        supportingText = "Email, staff ID or admission number",
+        supportingText = "Use your staff ID or registered parent login",
         error = state.fieldErrors["login_id"],
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
         leadingIcon = {
@@ -370,7 +370,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
         Text(
             "Protected institutional access",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Muted500,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -456,7 +456,7 @@ private fun SecureAccessFooter(modifier: Modifier = Modifier) {
             Text(
                 "Encrypted connection to EduCore",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Muted500,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -497,7 +497,7 @@ internal fun AccessBlockedScreen(
                 Spacer(Modifier.height(EduCoreSpacing.Lg))
                 Text(session.school.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(EduCoreSpacing.Sm))
-                Text(session.access.message, textAlign = TextAlign.Center, color = EduCoreColors.Slate600)
+                Text(session.access.message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(EduCoreSpacing.Xl))
                 EduCorePrimaryButton(
                     text = "Check again",
