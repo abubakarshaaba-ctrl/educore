@@ -81,8 +81,8 @@ internal fun ScoreAssignmentsScreen(
     }
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(eduCoreScreenPadding()), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
         item {
-            Text("Score entry", style = MaterialTheme.typography.headlineSmall, color = EduCoreColors.Ink900)
-            Text(listOfNotNull(assignments.termName, assignments.sessionName).joinToString(" · "), color = EduCoreColors.Slate600)
+            Text("Score entry", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(listOfNotNull(assignments.termName, assignments.sessionName).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (assignments.isFromCache) item { EduCoreWarningBanner("Showing saved assignments while EduCore reconnects.") }
         state.errorMessage?.let { item { EduCoreErrorBanner(it) } }
@@ -101,7 +101,7 @@ internal fun ScoreAssignmentsScreen(
                     Spacer(Modifier.width(EduCoreSpacing.Md))
                     Column(Modifier.weight(1f)) {
                         Text(assignment.subjectName, style = MaterialTheme.typography.titleMedium)
-                        Text(assignment.className, color = EduCoreColors.Slate600)
+                        Text(assignment.className, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     EduCoreStatusBadge(
                         if (assignment.workspaceType == SCORE_WORKSPACE_PARALLEL) "Parallel" else "Open sheet",
@@ -144,7 +144,7 @@ internal fun ScoreSheetScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(student.name, style = MaterialTheme.typography.titleMedium)
-                            Text(student.admissionNumber, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+                            Text(student.admissionNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     sheet.assessments.forEach { assessment ->
@@ -154,7 +154,7 @@ internal fun ScoreSheetScreen(
                                 Text(assessment.name, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     if (assessment.isSplit) "Theory / ${assessment.theoryMaximum ?: 0.0} · Objective ${cell?.objectiveScore ?: "—"}" else "Maximum ${assessment.maximum}",
-                                    style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600,
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             OutlinedTextField(
@@ -221,7 +221,7 @@ internal fun PublishedResultsScreen(
                     Text(
                         "Select child",
                         style = MaterialTheme.typography.labelLarge,
-                        color = EduCoreColors.Slate600,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -259,7 +259,7 @@ internal fun PublishedResultsScreen(
                 Text(
                     "Conventional curriculum",
                     style = MaterialTheme.typography.titleMedium,
-                    color = EduCoreColors.Ink900,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
             items(results.results, key = { "conventional:${it.id}" }) { result ->
@@ -272,7 +272,7 @@ internal fun PublishedResultsScreen(
                 Text(
                     "Other curriculum results",
                     style = MaterialTheme.typography.titleMedium,
-                    color = EduCoreColors.Ink900,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
             items(results.parallelResults, key = { "parallel:${it.id}" }) { result ->
@@ -309,7 +309,7 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
                         } else {
                             result.session.orEmpty()
                         },
-                        color = EduCoreColors.Slate600,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 EduCoreStatusBadge(
@@ -326,13 +326,13 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
                     add(result.promotionStatus.replace('_', ' '))
                 }
             }.joinToString(" · ")
-            Text(summary, color = EduCoreColors.Slate600)
+            Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             if (parallel && result.maximumTotal != null) {
                 Text(
                     "Total ${result.totalScore.formatScore()} / ${result.maximumTotal.formatScore()}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -345,7 +345,7 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(subject.name, fontWeight = FontWeight.SemiBold)
-                                Text("${subject.grade} · ${subject.remark}", color = EduCoreColors.Slate600)
+                                Text("${subject.grade} · ${subject.remark}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(subject.total.formatScore(), fontWeight = FontWeight.Bold)
                         }
@@ -355,7 +355,7 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
                                     "${assessment.name}: ${assessment.score?.formatScore() ?: "—"}/${assessment.maximum.formatScore()}"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = EduCoreColors.Slate600,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
