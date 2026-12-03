@@ -113,6 +113,7 @@ internal fun AuthorizedShell(
     val currentRoute = backStackEntry?.destination?.route ?: ShellTabId.HOME.route
     val currentTab = tabs.firstOrNull { it.id.route == currentRoute } ?: tabs.first()
     val currentTitle = when {
+        currentRoute == NativeRoute.PAYSLIPS -> "My payslips"
         currentRoute == NativeRoute.CLASSES -> "Classes"
         currentRoute == NativeRoute.CLASS_WORKSPACE -> "Class Workspace"
         currentRoute == NativeRoute.STUDENT_PROFILE -> "Student Profile"
@@ -220,6 +221,7 @@ internal fun AuthorizedShell(
     }
     val openModule: (ModuleDescriptor) -> Unit = { module ->
                                             when (module.key) {
+                                                "payslip", "payslips" -> navController.navigate(NativeRoute.PAYSLIPS) { launchSingleTop = true }
                                                 "classes", "students", "attendance" -> {
                                                     classesViewModel.loadClasses()
                                                     navController.navigate(NativeRoute.CLASSES) { launchSingleTop = true }
@@ -482,6 +484,9 @@ internal fun AuthorizedShell(
                                 onDiscardDraft = classesViewModel::discardAttendanceDraft,
                                 onSubmit = classesViewModel::submitAttendance,
                             )
+                        }
+                        composable(NativeRoute.PAYSLIPS) {
+                            PersonalPayslipScreen(onBack = { navController.popBackStack() })
                         }
                         composable(NativeRoute.STAFF_ATTENDANCE) {
                             StaffAttendanceScreen(
@@ -803,6 +808,7 @@ internal fun AuthorizedShell(
 }
 
 private object NativeRoute {
+    const val PAYSLIPS = "native/payslips"
     const val CLASSES = "native/classes"
     const val CLASS_WORKSPACE = "native/classes/{classId}"
     const val STUDENT_PROFILE = "native/classes/{classId}/students/{studentId}"
