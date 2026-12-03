@@ -68,9 +68,9 @@ fun EduCoreDashboardCard(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = EduCoreColors.SurfaceBlue50),
-        border = BorderStroke(EduCoreElevation.Resting, EduCoreColors.Line300),
-        elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Raised),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(EduCoreElevation.Resting, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Resting),
     ) {
         Column(Modifier.padding(EduCoreSpacing.Lg)) { content() }
     }
@@ -102,8 +102,8 @@ fun EduCoreMetricCard(
                 Spacer(Modifier.size(EduCoreSpacing.Md))
             }
             Column {
-                Text(value, style = MaterialTheme.typography.titleLarge, color = EduCoreColors.Ink900)
-                Text(label, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+                Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 supportingText?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = tone.foreground())
                 }
@@ -124,7 +124,7 @@ fun EduCoreStatCard(
         Text(value, style = MaterialTheme.typography.headlineSmall, color = tone.foreground())
         Text(label, style = MaterialTheme.typography.labelLarge)
         supportingText?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500)
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -143,9 +143,9 @@ fun EduCoreModuleCard(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(EduCoreSizes.ModuleCardHeight),
-        colors = CardDefaults.cardColors(containerColor = EduCoreColors.SurfaceBlue50),
-        border = BorderStroke(EduCoreElevation.Resting, EduCoreColors.Info200),
-        elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Raised),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(EduCoreElevation.Resting, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Resting),
     ) {
         Column(
             modifier = Modifier.padding(EduCoreSpacing.Lg),
@@ -179,7 +179,7 @@ fun EduCoreModuleCard(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Muted500,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
