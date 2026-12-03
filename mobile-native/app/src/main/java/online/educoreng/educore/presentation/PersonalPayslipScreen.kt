@@ -1,6 +1,12 @@
 package online.educoreng.educore.presentation
 
 import androidx.compose.foundation.layout.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -25,6 +31,12 @@ import java.util.Locale
 class PersonalPayslipViewModel @Inject constructor(private val api: EduCoreApi): ViewModel() {
     suspend fun list() = api.personalPayslips().payslips
     suspend fun detail(id: Long) = api.personalPayslip(id)
+    suspend fun savePdf(id: Long, resolver: android.content.ContentResolver, uri: android.net.Uri) = withContext(Dispatchers.IO) {
+        api.personalPayslipPdf(id).use { body ->
+            val output = resolver.openOutputStream(uri, "wt") ?: error("Unable to open destination")
+            output.use { target -> body.byteStream().use { source -> source.copyTo(target) } }
+        }
+    }
 }
 
 private fun money(value: Double): String = NumberFormat.getCurrencyInstance(Locale("en", "NG")).format(value)
@@ -37,6 +49,25 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var downloadMessage by remember { mutableStateOf<String?>(null) }
+    var pendingId by remember { mutableStateOf<Long?>(null) }
+    val saveDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val id = pendingId
+        pendingId = null
+        if (uri != null && id != null) scope.launch {
+            saving = true
+            downloadMessage = null
+            try {
+                vm.savePdf(id, context.contentResolver, uri)
+                downloadMessage = "Official payslip saved."
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { downloadMessage = "Unable to save the PDF. The selected file may be incomplete." }
+            finally { saving = false }
+        }
+    }
     LaunchedEffect(selected, retry) {
         loading = true
         error = false
@@ -74,8 +105,16 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
                             Text(slip.periodTitle ?: "Payslip")
                             Text("Net pay", color = Color(0xFFD4A017))
                             Text(money(slip.netPay), style = MaterialTheme.typography.headlineMedium)
+                            slip.status?.let { Text(it) }
                         }
                     }
+                }
+                item {
+                    Button(enabled = !saving && pendingId == null, modifier = Modifier.fillMaxWidth(), onClick = {
+                        pendingId = slip.id
+                        saveDocument.launch("EduCore-Payslip-${slip.id}.pdf")
+                    }) { Text(if (saving) "Saving PDF…" else "Save official PDF") }
+                    downloadMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
                 item { EduCoreDashboardCard(Modifier.fillMaxWidth()) {
                     Text("Earnings", style = MaterialTheme.typography.titleMedium)
