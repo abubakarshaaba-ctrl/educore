@@ -102,6 +102,16 @@ import retrofit2.http.Multipart
 import retrofit2.http.Part
 
 interface EduCoreApi {
+    @GET("payslips")
+    suspend fun personalPayslips(): online.educoreng.educore.core.network.dto.PersonalPayslipsDto
+
+    @GET("payslips/{item}")
+    suspend fun personalPayslip(@Path("item") id: Long): online.educoreng.educore.core.network.dto.PersonalPayslipDetailDto
+
+    @Streaming
+    @GET("payslips/{item}/pdf")
+    suspend fun personalPayslipPdf(@Path("item") id: Long): ResponseBody
+
     @POST("auth/login")
     suspend fun login(@Body request: LoginRequestDto): LoginResponseDto
 
