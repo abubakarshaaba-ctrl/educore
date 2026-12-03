@@ -1,0 +1,99 @@
+package online.educoreng.educore.presentation
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import online.educoreng.educore.core.network.EduCoreApi
+import online.educoreng.educore.core.network.dto.PersonalPayslipDto
+import online.educoreng.educore.core.network.dto.PersonalPayslipDetailDto
+import online.educoreng.educore.core.designsystem.component.EduCorePageHeader
+import online.educoreng.educore.core.designsystem.component.EduCoreDashboardCard
+import java.text.NumberFormat
+import java.util.Locale
+
+@HiltViewModel
+class PersonalPayslipViewModel @Inject constructor(private val api: EduCoreApi): ViewModel() {
+    suspend fun list() = api.personalPayslips().payslips
+    suspend fun detail(id: Long) = api.personalPayslip(id)
+}
+
+private fun money(value: Double): String = NumberFormat.getCurrencyInstance(Locale("en", "NG")).format(value)
+
+@Composable
+internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewModel = hiltViewModel()) {
+    var records by remember { mutableStateOf<List<PersonalPayslipDto>>(emptyList()) }
+    var selected by remember { mutableStateOf<Long?>(null) }
+    var detail by remember { mutableStateOf<PersonalPayslipDetailDto?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf(false) }
+    var retry by remember { mutableStateOf(0) }
+    LaunchedEffect(selected, retry) {
+        loading = true
+        error = false
+        detail = null
+        try {
+            val id = selected
+            if (id == null) records = vm.list() else detail = vm.detail(id)
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { error = true }
+        finally { loading = false }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { EduCorePageHeader(if (selected == null) "My payslips" else "Payslip details", "Personal salary records", onBack = { if (selected != null) selected = null else onBack() }) }
+        when {
+            loading -> item { CircularProgressIndicator() }
+            error -> item { Text("Unable to load your payslip."); TextButton(onClick = { retry++ }) { Text("Retry") } }
+            selected == null -> {
+                if (records.isEmpty()) item { Text("No released payslips available.") }
+                items(records, key = { it.id }) { record ->
+                    Card(onClick = { selected = record.id }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(record.periodTitle ?: "Payslip", style = MaterialTheme.typography.titleMedium)
+                            Text(money(record.netPay), style = MaterialTheme.typography.headlineSmall)
+                            Text("Gross: " + money(record.grossPay))
+                            record.status?.let { Text(it) }
+                            Text("View details", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+            else -> detail?.let { slip ->
+                item {
+                    Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                            Text(slip.periodTitle ?: "Payslip")
+                            Text("Net pay", color = Color(0xFFD4A017))
+                            Text(money(slip.netPay), style = MaterialTheme.typography.headlineMedium)
+                        }
+                    }
+                }
+                item { EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                    Text("Earnings", style = MaterialTheme.typography.titleMedium)
+                    slip.earnings.forEach { (key, value) -> PayLine(key, value) }
+                } }
+                item { EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                    Text("Deductions", style = MaterialTheme.typography.titleMedium)
+                    slip.deductions.forEach { (key, value) -> if (value is Number) PayLine(key, value.toDouble()) }
+                } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PayLine(key: String, value: Double) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(key.replace('_', ' ').replaceFirstChar { it.uppercase() }, modifier = Modifier.weight(1f))
+        Text(money(value))
+    }
+}
