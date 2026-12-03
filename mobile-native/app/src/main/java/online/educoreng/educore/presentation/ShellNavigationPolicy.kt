@@ -26,95 +26,27 @@ enum class ModuleGroup(val label: String) {
 
 object ShellNavigationPolicy {
     fun tabs(session: SessionSnapshot): List<ShellTab> {
-        val portal = session.user.portal.lowercase()
-        val role = session.user.roleKey.lowercase()
+        val parent = session.user.portal.equals("parent", true)
         val modules = visibleModules(session)
-        val hasAcademics = modules.any { groupFor(it) == ModuleGroup.ACADEMICS }
-        val hasSchedule = modules.any { groupFor(it) == ModuleGroup.SCHEDULE }
-        val hasOperations = modules.any { groupFor(it) == ModuleGroup.OPERATIONS }
-        val financeRole = role in FINANCE_ROLES
-
-        val primaryLabel = when {
-            portal == "platform" -> "Schools"
-            portal == "parent" -> "Children"
-            portal == "student" -> "Academics"
-            financeRole -> "Finance"
-            portal == "admin" -> if (hasAcademics) "Academics" else "Operations"
-            isTeachingRole(role) -> "Classes"
-            hasAcademics -> "Academics"
-            hasOperations -> "Operations"
-            else -> "Workspace"
-        }
-        val secondaryLabel = when {
-            portal == "platform" -> "Operations"
-            portal == "parent" -> "Academics"
-            portal == "student" && hasSchedule -> "Timetable"
-            portal == "admin" -> "Operations"
-            financeRole -> "Operations"
-            isTeachingRole(role) && hasSchedule -> "Timetable"
-            hasSchedule -> "Timetable"
-            hasOperations -> "Operations"
-            else -> "Account"
-        }
-        val inboxLabel = if (modules.any { it.key.contains("message") || it.key.contains("support") }) {
-            "Inbox"
-        } else {
-            "Notices"
-        }
-
+        val teaching = modules.any { it.key in setOf("classes", "scores.entry", "scores", "parallel-curriculum") }
         return listOf(
             ShellTab(ShellTabId.HOME, "Home"),
-            ShellTab(ShellTabId.PRIMARY, primaryLabel),
-            ShellTab(ShellTabId.SECONDARY, secondaryLabel),
-            ShellTab(ShellTabId.INBOX, inboxLabel),
-            ShellTab(ShellTabId.MORE, "More"),
+            ShellTab(ShellTabId.PRIMARY, if (parent) "Children" else if (teaching) "Classes" else "Staff ID"),
+            ShellTab(ShellTabId.SECONDARY, "Attendance"),
+            ShellTab(ShellTabId.INBOX, "Inbox"),
+            ShellTab(ShellTabId.MORE, "Profile"),
         )
     }
 
     fun modulesFor(tab: ShellTabId, session: SessionSnapshot): List<ModuleDescriptor> {
         val visible = visibleModules(session)
-        val grouped = visible.groupBy(::groupFor)
-        val role = session.user.roleKey.lowercase()
-        val portal = session.user.portal.lowercase()
-        val hasSchedule = grouped[ModuleGroup.SCHEDULE].orEmpty().isNotEmpty()
-        val financeRole = role in FINANCE_ROLES
-
-        fun primaryModules(): List<ModuleDescriptor> = when (portal) {
-            "platform" -> visible.filter {
-                it.key.contains("school") || it.key.contains("tenant") || it.key.contains("group")
-            }
-            "parent" -> visible.filter { it.key.contains("attendance") }
-            "student" -> grouped[ModuleGroup.ACADEMICS].orEmpty()
-            "admin" -> grouped[ModuleGroup.ACADEMICS].orEmpty()
-            else -> when {
-                financeRole -> visible.filter { it.key in FINANCE_KEYS }
-                isTeachingRole(role) -> grouped[ModuleGroup.ACADEMICS].orEmpty()
-                grouped[ModuleGroup.ACADEMICS].orEmpty().isNotEmpty() -> grouped[ModuleGroup.ACADEMICS].orEmpty()
-                else -> grouped[ModuleGroup.OPERATIONS].orEmpty()
-            }
-        }
-
+        val parent = session.user.portal.equals("parent", true)
         return when (tab) {
             ShellTabId.HOME -> emptyList()
-            ShellTabId.PRIMARY -> primaryModules()
-            ShellTabId.SECONDARY -> when (portal) {
-                "platform" -> grouped[ModuleGroup.OPERATIONS].orEmpty()
-                    .filterNot { it in primaryModules() }
-                "admin" -> grouped[ModuleGroup.OPERATIONS].orEmpty()
-                "parent" -> visible.filter {
-                    groupFor(it) in setOf(ModuleGroup.ACADEMICS, ModuleGroup.OPERATIONS) &&
-                        it !in primaryModules()
-                }
-                "student" -> if (hasSchedule) grouped[ModuleGroup.SCHEDULE].orEmpty()
-                    else grouped[ModuleGroup.OPERATIONS].orEmpty()
-                else -> when {
-                    financeRole -> grouped[ModuleGroup.OPERATIONS].orEmpty().filterNot { it.key in FINANCE_KEYS }
-                    hasSchedule -> grouped[ModuleGroup.SCHEDULE].orEmpty()
-                    else -> grouped[ModuleGroup.OPERATIONS].orEmpty()
-                }
-            }
-            ShellTabId.INBOX -> grouped[ModuleGroup.COMMUNICATION].orEmpty()
-            ShellTabId.MORE -> visible
+            ShellTabId.PRIMARY -> visible.filter { if (parent) it.key.startsWith("parent.") && groupFor(it) == ModuleGroup.ACADEMICS else it.key in setOf("classes", "students", "parallel-curriculum", "staff-id", "staff.id") }
+            ShellTabId.SECONDARY -> visible.filter { it.key in setOf("staff-attendance.self", "staff-attendance", "parent.attendance") }
+            ShellTabId.INBOX -> visible.filter { groupFor(it) == ModuleGroup.COMMUNICATION }
+            ShellTabId.MORE -> visible.filter { groupFor(it) == ModuleGroup.ACCOUNT }
         }
     }
 
@@ -130,11 +62,24 @@ object ShellNavigationPolicy {
      * stale module descriptors from older bootstrap responses.
      */
     fun visibleModules(session: SessionSnapshot): List<ModuleDescriptor> =
-        session.modules.filterNot { module -> isRemovedFromMobile(module.key) }
+        session.modules.filter { module ->
+            val key = module.key.lowercase()
+            val portal = session.user.portal.lowercase()
+            val role = session.user.roleKey.lowercase()
+            !isRemovedFromMobile(key) && when {
+                portal == "student" || portal == "platform" -> false
+                portal == "parent" -> key.startsWith("parent.") || key in PERSONAL_KEYS
+                portal == "admin" || role in FINANCE_ROLES -> key in PERSONAL_KEYS
+                else -> key !in FINANCE_KEYS
+            }
+        }
+
+    private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
 
     fun isRemovedFromMobile(moduleKey: String): Boolean {
         val key = moduleKey.lowercase()
-        return key == "cbt" ||
+        return key in setOf("lesson-planner", "academic-repository", "lesson-plans", "resources") ||
+            key == "cbt" ||
             key == "cbt-exams" ||
             key == "examinations" ||
             key == "student.exams" ||
