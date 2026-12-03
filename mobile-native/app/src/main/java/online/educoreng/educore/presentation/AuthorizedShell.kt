@@ -1,5 +1,7 @@
 package online.educoreng.educore.presentation
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -840,6 +842,8 @@ private fun ShellTabScreen(
     session: SessionSnapshot,
     width: EduCoreWindowWidth,
     dashboard: DashboardUiState,
+    appearance: String,
+    onAppearance: (String) -> Unit,
     attendance: ClassesUiState,
     onAttendance: () -> Unit,
     onRefreshDashboard: () -> Unit,
@@ -890,8 +894,17 @@ private fun ShellTabScreen(
                         }
                     }
                 }
+                if (session.user.staffId != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { StaffIdentityCard(session, dashboard) }
+                }
                 items(modules, key = ModuleDescriptor::key) { module -> ModuleCard(module, onModuleClick) }
                 item(span = { GridItemSpan(maxLineSpan) }) { EduCorePrimaryButton(text = "Sign out", onClick = onLogout, modifier = Modifier.fillMaxWidth()) }
+            }
+            ShellTabId.PRIMARY -> {
+                if (tab.label == "Staff ID" && session.user.staffId != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { StaffIdentityCard(session, dashboard) }
+                }
+                moduleSection(tab, modules, onModuleClick)
             }
             else -> moduleSection(tab, modules, onModuleClick)
         }
@@ -985,5 +998,34 @@ private fun moduleIcon(module: ModuleDescriptor): ImageVector {
         key.contains("notification") || key.contains("message") || key.contains("notice") -> EduCoreIcons.Notices
         key.contains("setting") -> EduCoreIcons.Settings
         else -> EduCoreIcons.Modules
+    }
+}
+
+@Composable
+private fun StaffIdentityCard(session: SessionSnapshot, dashboard: DashboardUiState) {
+    val photo = remember(dashboard.staffPhoto) {
+        dashboard.staffPhoto?.let { bytes -> runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() }
+    }
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = androidx.compose.ui.graphics.Color(0xFF0B1F3A),
+        contentColor = androidx.compose.ui.graphics.Color.White,
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("EduCore  /  Staff identity", color = androidx.compose.ui.graphics.Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
+            Text(session.school.name.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (photo != null) {
+                    androidx.compose.foundation.Image(bitmap = photo.asImageBitmap(), contentDescription = "Staff photograph", modifier = Modifier.size(72.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(session.user.name, style = MaterialTheme.typography.titleLarge)
+                    Text(session.user.roleLabel, style = MaterialTheme.typography.bodyMedium)
+                    Text("Staff ID: ${session.user.staffId.orEmpty()}", color = androidx.compose.ui.graphics.Color(0xFFD4A017))
+                }
+            }
+            Text("Account identity • not an attendance QR code", style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
