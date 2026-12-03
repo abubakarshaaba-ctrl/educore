@@ -137,9 +137,9 @@ private val EduCoreShapes = Shapes(
 )
 
 @Composable
-fun EduCoreTheme(content: @Composable () -> Unit) {
+fun EduCoreTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) EduCoreDarkScheme else EduCoreColorScheme,
+        colorScheme = if (darkTheme) EduCoreDarkScheme else EduCoreColorScheme,
         typography = EduCoreTypography,
         shapes = EduCoreShapes,
         content = content,
