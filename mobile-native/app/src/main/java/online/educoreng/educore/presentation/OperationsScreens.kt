@@ -272,7 +272,7 @@ private fun OperationsRecordCard(record: OperationsRecord, width: EduCoreWindowW
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(record.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    record.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600) }
+                    record.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 record.status?.let { status ->
                     Spacer(Modifier.width(EduCoreSpacing.Sm))
@@ -285,8 +285,8 @@ private fun OperationsRecordCard(record: OperationsRecord, width: EduCoreWindowW
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Lg)) {
                         fields.forEach { field ->
                             Column(Modifier.weight(1f)) {
-                                Text(field.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = EduCoreColors.Muted500)
-                                Text(field.value, style = MaterialTheme.typography.bodyMedium, color = EduCoreColors.Ink900)
+                                Text(field.label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(field.value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                         repeat(fieldColumns - fields.size) { Spacer(Modifier.weight(1f)) }
