@@ -78,6 +78,8 @@ import online.educoreng.educore.notification.NotificationDeepLinkStore
 internal fun AuthorizedShell(
     session: SessionSnapshot,
     dashboard: DashboardUiState,
+    appearance: String,
+    onAppearance: (String) -> Unit,
     online: Boolean,
     busy: Boolean,
     snackbarHostState: SnackbarHostState,
@@ -395,6 +397,8 @@ internal fun AuthorizedShell(
                                         session = session,
                                         width = width,
                                         dashboard = dashboard,
+                                        appearance = appearance,
+                                        onAppearance = onAppearance,
                                         attendance = classesState,
                                         onAttendance = { classesViewModel.loadStaffAttendance(); navController.navigate(NativeRoute.STAFF_ATTENDANCE) { launchSingleTop = true } },
                                         onRefreshDashboard = onRefreshDashboard,
@@ -866,7 +870,29 @@ private fun ShellTabScreen(
                 attendance = attendance,
                 onAttendance = onAttendance,
             )
-            ShellTabId.MORE -> moduleSection(tab, modules, onModuleClick)
+            ShellTabId.MORE -> {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    online.educoreng.educore.core.designsystem.component.EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                        Text(session.user.name, style = MaterialTheme.typography.headlineSmall)
+                        Text(session.user.roleLabel)
+                        session.user.staffId?.let { Text("Staff ID: $it") }
+                        Text(session.school.name.orEmpty())
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    online.educoreng.educore.core.designsystem.component.EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                        Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                        listOf("System", "Light", "Dark").forEach { mode ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.RadioButton(selected = appearance == mode, onClick = { onAppearance(mode) })
+                                Text(mode)
+                            }
+                        }
+                    }
+                }
+                items(modules, key = ModuleDescriptor::key) { module -> ModuleCard(module, onModuleClick) }
+                item(span = { GridItemSpan(maxLineSpan) }) { EduCorePrimaryButton(text = "Sign out", onClick = onLogout, modifier = Modifier.fillMaxWidth()) }
+            }
             else -> moduleSection(tab, modules, onModuleClick)
         }
     }
