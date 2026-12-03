@@ -125,11 +125,11 @@ internal fun ClassesListScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(eduCoreScreenPadding())) {
-        Text("My classes", style = MaterialTheme.typography.headlineSmall, color = EduCoreColors.Ink900)
+        Text("My classes", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
         Text(
             "Classes available from your current school assignment",
             style = MaterialTheme.typography.bodyMedium,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         if (catalogue.isFromCache) {
@@ -192,7 +192,7 @@ private fun ClassWorkspaceCard(classSummary: ClassSummary, onOpenClass: (Long) -
                     Text(
                         classSummary.roles.joinToString(" · ") { it.replace('_', ' ').roleLabel() },
                         style = MaterialTheme.typography.bodySmall,
-                        color = EduCoreColors.Slate600,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 EduCoreStatusBadge("${classSummary.studentCount} students", EduCoreTone.Info)
@@ -207,7 +207,7 @@ private fun ClassWorkspaceCard(classSummary: ClassSummary, onOpenClass: (Long) -
                 )
             }
             classSummary.formTutorName?.let {
-                Text("Form tutor: $it", style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500)
+                Text("Form tutor: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -347,7 +347,7 @@ private fun StudentRow(student: StudentSummary, onClick: () -> Unit) {
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f)) {
                 Text(student.name, style = MaterialTheme.typography.titleSmall)
-                Text(student.admissionNumber, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+                Text(student.admissionNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             student.gender?.let { EduCoreStatusBadge(it.roleLabel(), EduCoreTone.Neutral) }
         }
@@ -387,7 +387,7 @@ internal fun StudentProfileScreen(state: ClassesUiState, onBack: () -> Unit) {
                     Spacer(Modifier.width(EduCoreSpacing.Lg))
                     Column {
                         Text(profile.student.name, style = MaterialTheme.typography.titleLarge)
-                        Text(profile.student.admissionNumber, color = EduCoreColors.Slate600)
+                        Text(profile.student.admissionNumber, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         EduCoreStatusBadge(profile.status.roleLabel(), EduCoreTone.Success)
                     }
                 }
@@ -427,7 +427,7 @@ internal fun StudentProfileScreen(state: ClassesUiState, onBack: () -> Unit) {
 @Composable
 private fun ProfileLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = EduCoreSpacing.Sm)) {
-        Text(label, Modifier.weight(1f), color = EduCoreColors.Slate600)
+        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, fontWeight = FontWeight.SemiBold)
     }
 }
@@ -529,7 +529,7 @@ private fun AttendanceStudentCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(student.name, style = MaterialTheme.typography.titleSmall)
-                Text(student.admissionNumber, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+                Text(student.admissionNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (status != null) EduCoreStatusBadge(status.wireValue.roleLabel(), status.tone())
         }
@@ -759,7 +759,7 @@ internal fun StaffAttendanceScreen(
                 Text(
                     if (snapshot.geoEnabled) "Location verification is required within ${snapshot.geoRadiusMeters} m." else "Scan the school display or your staff ID QR.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(EduCoreSpacing.Md))
                 EduCorePrimaryButton(
@@ -820,8 +820,8 @@ internal fun StaffAttendanceScreen(
                     )
                     Spacer(Modifier.height(EduCoreSpacing.Md))
                     when {
-                        state.isLoadingProxy -> Text("Loading eligible colleagues…", color = EduCoreColors.Slate600)
-                        state.proxyColleagues.isEmpty() -> Text("No eligible unclocked staff found.", color = EduCoreColors.Slate600)
+                        state.isLoadingProxy -> Text("Loading eligible colleagues…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        state.proxyColleagues.isEmpty() -> Text("No eligible unclocked staff found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         else -> Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
                             state.proxyColleagues.take(12).forEach { colleague ->
                                 EduCoreSecondaryButton(
@@ -867,7 +867,7 @@ internal fun StaffAttendanceScreen(
                     Spacer(Modifier.width(EduCoreSpacing.Md))
                     Column(Modifier.weight(1f)) {
                         Text(record.date, style = MaterialTheme.typography.titleSmall)
-                        Text("${record.clockIn.orEmpty()} — ${record.clockOut ?: "Open"}", color = EduCoreColors.Slate600)
+                        Text("${record.clockIn.orEmpty()} — ${record.clockOut ?: "Open"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     EduCoreStatusBadge(record.status.roleLabel(), record.status.statusTone())
                 }
