@@ -21,6 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,12 +96,14 @@ internal fun LazyGridScope.dashboardHomeContent(
 
     if (ShellNavigationPolicy.visibleModules(session).any { it.key in setOf("staff-attendance", "staff-attendance.self") }) {
         item(key = "staff-attendance-card", span = { GridItemSpan(maxLineSpan) }) {
+            var now by remember { mutableStateOf(Date()) }
+            LaunchedEffect(Unit) { while (true) { now = Date(); delay(1000L) } }
             val record = attendance.staffAttendance
             Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Staff Attendance", color = Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
-                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()), style = MaterialTheme.typography.headlineLarge)
-                    Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), style = MaterialTheme.typography.bodySmall)
+                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(now), style = MaterialTheme.typography.headlineLarge)
+                    Text(DateFormat.getDateInstance(DateFormat.FULL).format(now), style = MaterialTheme.typography.bodySmall)
                     Text(when {
                         record == null -> "Attendance status unavailable"
                         record.today?.clockOut != null -> "Completed for today"
@@ -104,7 +111,7 @@ internal fun LazyGridScope.dashboardHomeContent(
                         else -> "Not clocked in"
                     })
                     Button(onClick = onAttendance, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD4A017), contentColor = Color(0xFF0B1F3A)), modifier = Modifier.fillMaxWidth()) {
-                        Text(if (record?.today?.clockIn != null && record.today?.clockOut == null) "Open clock out" else "Open staff attendance")
+                        Text(when { record?.today?.clockOut != null -> "View attendance"; record?.today?.clockIn != null -> "Clock out"; else -> "Clock in / attendance" })
                     }
                 }
             }
@@ -120,6 +127,17 @@ internal fun LazyGridScope.dashboardHomeContent(
         }
     }
 
+    if (session.user.portal.equals("parent", true)) {
+        item(key = "family-header", span = { GridItemSpan(maxLineSpan) }) {
+            Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Parent workspace", color = Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
+                    Text(session.school.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
+                    Text("Your children's school activity, attendance and updates.", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
     val snapshot = state.snapshot
     if (snapshot == null) {
         val dashboardError = state.errorMessage
