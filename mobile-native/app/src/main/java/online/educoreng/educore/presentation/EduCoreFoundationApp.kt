@@ -17,6 +17,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -64,7 +67,10 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
         }
     }
 
-    EduCoreTheme {
+    val preferences = remember(context) { context.getSharedPreferences("educore_appearance", android.content.Context.MODE_PRIVATE) }
+    var appearance by remember { mutableStateOf(preferences.getString("mode", "System") ?: "System") }
+    val dark = when (appearance) { "Dark" -> true; "Light" -> false; else -> isSystemInDarkTheme() }
+    EduCoreTheme(darkTheme = dark) {
         Box(
             modifier = Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background),
         ) {
@@ -91,6 +97,8 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
                     online = state.isOnline,
                     busy = state.isBusy,
                     dashboard = state.dashboard,
+                    appearance = appearance,
+                    onAppearance = { appearance = it; preferences.edit().putString("mode", it).apply() },
                     snackbarHostState = snackbarHostState,
                     onRefresh = viewModel::retryBootstrap,
                     onRefreshDashboard = viewModel::retryDashboard,
