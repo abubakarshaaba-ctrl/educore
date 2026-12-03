@@ -1,6 +1,9 @@
 package online.educoreng.educore.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -207,15 +210,103 @@ internal fun AuthorizedShell(
         }
     }
 
+    val openModule: (ModuleDescriptor) -> Unit = { module ->
+                                            when (module.key) {
+                                                "classes", "students", "attendance" -> {
+                                                    classesViewModel.loadClasses()
+                                                    navController.navigate(NativeRoute.CLASSES) { launchSingleTop = true }
+                                                }
+                                                "student.attendance", "parent.attendance" -> {
+                                                    portalAttendanceViewModel.load()
+                                                    navController.navigate(NativeRoute.PORTAL_ATTENDANCE) { launchSingleTop = true }
+                                                }
+                                                "staff-attendance", "staff-attendance.self" -> {
+                                                    classesViewModel.loadStaffAttendance()
+                                                    navController.navigate(NativeRoute.STAFF_ATTENDANCE) { launchSingleTop = true }
+                                                }
+                                                "scores", "scores.entry" -> {
+                                                    if (session.can("scores") || session.can("scores.entry")) {
+                                                        scoresViewModel.loadAssignments()
+                                                        navController.navigate(NativeRoute.SCORES) { launchSingleTop = true }
+                                                    } else {
+                                                        onOpenWebModule(module.path)
+                                                    }
+                                                }
+                                                "parallel-curriculum" -> {
+                                                    parallelLifecycleViewModel.load()
+                                                    navController.navigate(NativeRoute.PARALLEL_LIFECYCLE) { launchSingleTop = true }
+                                                }
+                                                "parallel-timetable" -> {
+                                                    navController.navigate(NativeRoute.PARALLEL_OPERATIONS) { launchSingleTop = true }
+                                                }
+                                                "student.results", "parent.results" -> {
+                                                    scoresViewModel.loadResults()
+                                                    navController.navigate(NativeRoute.RESULTS) { launchSingleTop = true }
+                                                }
+                                                "timetable", "student.timetable", "parent.timetable" -> {
+                                                    scheduleViewModel.load()
+                                                    navController.navigate("native/schedule/0") { launchSingleTop = true }
+                                                }
+                                                "academic-repository" -> {
+                                                    academicContentViewModel.loadRepository()
+                                                    navController.navigate(NativeRoute.REPOSITORY) { launchSingleTop = true }
+                                                }
+                                                "lesson-planner" -> {
+                                                    academicContentViewModel.loadLessons()
+                                                    navController.navigate(NativeRoute.LESSON_PLANS) { launchSingleTop = true }
+                                                }
+                                                in NativeRoute.COMMUNICATION_MODULES -> {
+                                                    communicationViewModel.selectTab(
+                                                        when {
+                                                            module.key.contains("message") -> CommunicationTab.MESSAGES.ordinal
+                                                            module.key.contains("calendar") -> CommunicationTab.EVENTS.ordinal
+                                                            else -> CommunicationTab.NOTICES.ordinal
+                                                        },
+                                                    )
+                                                    navController.navigate(ShellTabId.INBOX.route) { launchSingleTop = true }
+                                                }
+                                                in NativeRoute.OPERATIONS_MODULES -> {
+                                                    operationsViewModel.load(module.key)
+                                                    navController.navigate("native/operations/${module.key}") { launchSingleTop = true }
+                                                }
+                                                else -> onOpenWebModule(module.path)
+                                            }
+                                        }
+    var menuOpen by remember { mutableStateOf(false) }
+    val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+    LaunchedEffect(menuOpen) { if (menuOpen) drawerState.open() else drawerState.close() }
+    LaunchedEffect(drawerState.currentValue) { if (drawerState.isClosed) menuOpen = false }
+    androidx.compose.material3.ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            androidx.compose.material3.ModalDrawerSheet {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    Text("EduCore", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+                    Text(session.user.name)
+                    Text(session.user.roleLabel)
+                    androidx.compose.material3.HorizontalDivider()
+                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Home") }, selected = currentRoute == ShellTabId.HOME.route, onClick = { menuOpen = false; navigate(tabs.first()) })
+                    ShellNavigationPolicy.groupedModules(session).forEach { (group, modules) ->
+                        Text(group.label, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
+                        modules.forEach { module ->
+                            androidx.compose.material3.NavigationDrawerItem(label = { Text(module.title) }, selected = false, icon = { Icon(moduleIcon(module), contentDescription = null) }, onClick = { menuOpen = false; openModule(module) })
+                        }
+                    }
+                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Sign out") }, selected = false, onClick = { menuOpen = false; confirmLogout = true })
+                }
+            }
+        },
+    ) {
     EduCoreAdaptiveLayout(Modifier.fillMaxSize()) { width ->
         Scaffold(
             containerColor = EduCoreColors.Page50,
             topBar = {
                 Column {
                     EduCoreTopAppBar(
-                        title = currentTitle,
+                        title = if (currentRoute == ShellTabId.HOME.route) "EduCore" else currentTitle,
                         subtitle = listOfNotNull(session.school.name, session.academicPeriod.termName).joinToString(" · "),
                         actions = {
+                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Open navigation menu") }
                             IconButton(onClick = onRefresh, enabled = !busy && online) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh workspace")
                             }
@@ -299,68 +390,7 @@ internal fun AuthorizedShell(
                                         width = width,
                                         dashboard = dashboard,
                                         onRefreshDashboard = onRefreshDashboard,
-                                        onModuleClick = { module ->
-                                            when (module.key) {
-                                                "classes", "students", "attendance" -> {
-                                                    classesViewModel.loadClasses()
-                                                    navController.navigate(NativeRoute.CLASSES) { launchSingleTop = true }
-                                                }
-                                                "student.attendance", "parent.attendance" -> {
-                                                    portalAttendanceViewModel.load()
-                                                    navController.navigate(NativeRoute.PORTAL_ATTENDANCE) { launchSingleTop = true }
-                                                }
-                                                "staff-attendance", "staff-attendance.self" -> {
-                                                    classesViewModel.loadStaffAttendance()
-                                                    navController.navigate(NativeRoute.STAFF_ATTENDANCE) { launchSingleTop = true }
-                                                }
-                                                "scores", "scores.entry" -> {
-                                                    if (session.can("scores") || session.can("scores.entry")) {
-                                                        scoresViewModel.loadAssignments()
-                                                        navController.navigate(NativeRoute.SCORES) { launchSingleTop = true }
-                                                    } else {
-                                                        onOpenWebModule(module.path)
-                                                    }
-                                                }
-                                                "parallel-curriculum" -> {
-                                                    parallelLifecycleViewModel.load()
-                                                    navController.navigate(NativeRoute.PARALLEL_LIFECYCLE) { launchSingleTop = true }
-                                                }
-                                                "parallel-timetable" -> {
-                                                    navController.navigate(NativeRoute.PARALLEL_OPERATIONS) { launchSingleTop = true }
-                                                }
-                                                "student.results", "parent.results" -> {
-                                                    scoresViewModel.loadResults()
-                                                    navController.navigate(NativeRoute.RESULTS) { launchSingleTop = true }
-                                                }
-                                                "timetable", "student.timetable", "parent.timetable" -> {
-                                                    scheduleViewModel.load()
-                                                    navController.navigate("native/schedule/0") { launchSingleTop = true }
-                                                }
-                                                "academic-repository" -> {
-                                                    academicContentViewModel.loadRepository()
-                                                    navController.navigate(NativeRoute.REPOSITORY) { launchSingleTop = true }
-                                                }
-                                                "lesson-planner" -> {
-                                                    academicContentViewModel.loadLessons()
-                                                    navController.navigate(NativeRoute.LESSON_PLANS) { launchSingleTop = true }
-                                                }
-                                                in NativeRoute.COMMUNICATION_MODULES -> {
-                                                    communicationViewModel.selectTab(
-                                                        when {
-                                                            module.key.contains("message") -> CommunicationTab.MESSAGES.ordinal
-                                                            module.key.contains("calendar") -> CommunicationTab.EVENTS.ordinal
-                                                            else -> CommunicationTab.NOTICES.ordinal
-                                                        },
-                                                    )
-                                                    navController.navigate(ShellTabId.INBOX.route) { launchSingleTop = true }
-                                                }
-                                                in NativeRoute.OPERATIONS_MODULES -> {
-                                                    operationsViewModel.load(module.key)
-                                                    navController.navigate("native/operations/${module.key}") { launchSingleTop = true }
-                                                }
-                                                else -> onOpenWebModule(module.path)
-                                            }
-                                        },
+                                        onModuleClick = openModule,
                                         onLogout = { confirmLogout = true },
                                     )
                                 }
@@ -740,6 +770,8 @@ internal fun AuthorizedShell(
                 }
             }
         }
+    }
+
     }
 
     EduCoreConfirmationDialog(
