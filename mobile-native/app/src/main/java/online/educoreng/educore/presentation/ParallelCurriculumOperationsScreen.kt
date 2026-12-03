@@ -109,7 +109,7 @@ fun ParallelCurriculumOperationsScreen(
                 Text(
                     "Choose the parallel programme and academic session. Class arm, term and date are selected below.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(EduCoreSpacing.Md))
 
