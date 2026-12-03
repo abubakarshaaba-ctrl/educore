@@ -91,7 +91,7 @@ internal fun AuthenticationScreen(
 ) {
     EduCoreAdaptiveLayout(Modifier.fillMaxSize()) { width ->
         if (width == EduCoreWindowWidth.Expanded) {
-            Row(Modifier.fillMaxSize().background(EduCoreColors.Page50)) {
+            Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 BrandPanel(Modifier.weight(0.46f).fillMaxHeight(), expanded = true)
                 Box(
                     modifier = Modifier
@@ -116,7 +116,7 @@ internal fun AuthenticationScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(EduCoreColors.Page50)
+                    .background(MaterialTheme.colorScheme.background)
                     .imePadding()
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -471,7 +471,7 @@ internal fun AccessBlockedScreen(
     onLogout: () -> Unit,
 ) {
     Box(
-        modifier = Modifier.fillMaxSize().background(EduCoreColors.Page50).padding(EduCoreSpacing.Xxl),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(EduCoreSpacing.Xxl),
         contentAlignment = Alignment.Center,
     ) {
         Card(
