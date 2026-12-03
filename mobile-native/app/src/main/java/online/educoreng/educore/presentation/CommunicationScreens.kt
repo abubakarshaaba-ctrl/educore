@@ -100,7 +100,7 @@ internal fun CommunicationCenterScreen(
         return EduCoreLoadingState(Modifier.fillMaxSize(), "Loading communications")
     }
     LazyColumn(
-        Modifier.fillMaxSize().imePadding().background(EduCoreColors.Page50),
+        Modifier.fillMaxSize().imePadding().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(eduCoreScreenPadding()),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
@@ -240,7 +240,7 @@ private fun EventCreateCard(
     }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = EduCoreColors.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, EduCoreColors.Line200),
     ) {
         Column(
@@ -321,7 +321,7 @@ internal fun MessageThreadScreen(
         items(thread.replies, key = MessageReply::id) { reply -> ReplyCard(reply, onDownload) }
         if (thread.summary.status == "open") {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
                     Column(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
                         OutlinedTextField(
                             value = state.replyBody,
@@ -431,7 +431,7 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(220.dp)
-                            .background(EduCoreColors.Page50)
+                            .background(MaterialTheme.colorScheme.background)
                             .clickable { imageViewerOpen = true },
                     )
                     Text("Tap image to view full size", style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500)
@@ -468,7 +468,7 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
 
 @Composable
 private fun MessageThreadCard(thread: MessageThreadSummary, onOpen: () -> Unit) {
-    Card(onClick = onOpen, colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+    Card(onClick = onOpen, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (thread.unreadCount > 0) EduCoreColors.Gold100 else EduCoreColors.Page50, shape = MaterialTheme.shapes.medium) {
                 Text(thread.unreadCount.takeIf { it > 0 }?.toString() ?: "✉", Modifier.padding(EduCoreSpacing.Md), color = EduCoreColors.Navy900, fontWeight = FontWeight.SemiBold)
@@ -486,7 +486,7 @@ private fun MessageThreadCard(thread: MessageThreadSummary, onOpen: () -> Unit) 
 
 @Composable
 private fun SchoolEventCard(event: SchoolEvent) {
-    Card(colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.Top) {
             Surface(color = EduCoreColors.Info100, shape = MaterialTheme.shapes.medium) {
                 Icon(Icons.Default.CalendarMonth, null, Modifier.padding(EduCoreSpacing.Md), tint = EduCoreColors.Navy900)
