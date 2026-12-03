@@ -210,6 +210,9 @@ internal fun AuthorizedShell(
         }
     }
 
+    LaunchedEffect(session) {
+        if (ShellNavigationPolicy.visibleModules(session).any { it.key in setOf("staff-attendance", "staff-attendance.self") }) classesViewModel.loadStaffAttendance()
+    }
     val openModule: (ModuleDescriptor) -> Unit = { module ->
                                             when (module.key) {
                                                 "classes", "students", "attendance" -> {
@@ -389,6 +392,8 @@ internal fun AuthorizedShell(
                                         session = session,
                                         width = width,
                                         dashboard = dashboard,
+                                        attendance = classesState,
+                                        onAttendance = { classesViewModel.loadStaffAttendance(); navController.navigate(NativeRoute.STAFF_ATTENDANCE) { launchSingleTop = true } },
                                         onRefreshDashboard = onRefreshDashboard,
                                         onModuleClick = openModule,
                                         onLogout = { confirmLogout = true },
@@ -828,6 +833,8 @@ private fun ShellTabScreen(
     session: SessionSnapshot,
     width: EduCoreWindowWidth,
     dashboard: DashboardUiState,
+    attendance: ClassesUiState,
+    onAttendance: () -> Unit,
     onRefreshDashboard: () -> Unit,
     onModuleClick: (ModuleDescriptor) -> Unit,
     onLogout: () -> Unit,
@@ -853,6 +860,8 @@ private fun ShellTabScreen(
                 width = width,
                 onModuleClick = onModuleClick,
                 onRetry = onRefreshDashboard,
+                attendance = attendance,
+                onAttendance = onAttendance,
             )
             ShellTabId.MORE -> moduleHubContent(session, onModuleClick, onLogout)
             else -> moduleSection(tab, modules, onModuleClick)
