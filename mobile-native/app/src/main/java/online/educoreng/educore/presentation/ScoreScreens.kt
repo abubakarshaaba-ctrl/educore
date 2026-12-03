@@ -91,7 +91,7 @@ internal fun ScoreAssignmentsScreen(
         items(filtered, key = { "${it.workspaceType}:${it.classId}:${it.subjectId}" }) { assignment ->
             Card(
                 onClick = { onOpen(assignment, assignments.termId) },
-                colors = CardDefaults.cardColors(containerColor = EduCoreColors.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, EduCoreColors.Line200),
             ) {
                 Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.CenterVertically) {
@@ -139,7 +139,7 @@ internal fun ScoreSheetScreen(
         state.errorMessage?.let { item { EduCoreErrorBanner(it) } }
         if (sheet.students.isEmpty()) item { EduCoreEmptyState("No active students", "This class has no active students available for score entry.") }
         items(sheet.students, key = { it.id }) { student ->
-            Card(colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
                 Column(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -285,7 +285,7 @@ internal fun PublishedResultsScreen(
 @Composable
 private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = EduCoreColors.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, EduCoreColors.Line200),
     ) {
         Column(
