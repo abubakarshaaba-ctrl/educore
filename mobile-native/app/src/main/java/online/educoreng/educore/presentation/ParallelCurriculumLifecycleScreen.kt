@@ -196,7 +196,7 @@ fun ParallelCurriculumLifecycleScreen(
                 Text(
                     "Programme → class level → class arm → learner. Manage grading, transfers and next-session progression independently from conventional placement.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(EduCoreSpacing.Md))
                 LifecycleMenu(
@@ -317,7 +317,7 @@ private fun ProgrammeBootstrapCard(
         Text(
             "A programme has its own class levels, subjects, assessment structure, teachers, learner placements and results.",
             style = MaterialTheme.typography.bodyMedium,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         EduCoreTextField(
@@ -525,7 +525,7 @@ private fun ParallelClassEditor(
         Text(
             "Each new level starts with Arm A automatically.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         EduCoreTextField(
@@ -596,7 +596,7 @@ private fun ParallelClassEditor(
                     level.arms.count { it.isActive }.toString() + " active arm(s)",
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             EduCoreSecondaryButton(
@@ -765,7 +765,7 @@ private fun ClassSubjectAssignmentEditor(
             Text(
                 "Default teacher: " + (assignment.defaultTeacherName ?: "Admin / unassigned"),
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             EduCoreSecondaryButton(
@@ -806,7 +806,7 @@ private fun ProgrammeGradeEditor(
         Text(
             "This is the default scale. Class-specific grade bands in the Grade System tab override it.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         EduCoreTextField(letter, { letter = it }, "Grade letter", Modifier.fillMaxWidth(), enabled = !busy)
@@ -847,7 +847,7 @@ private fun ProgrammeGradeEditor(
             Text(
                 (grade.remark ?: "No remark") + " · " + if (grade.isPassGrade) "Pass" else "Fail",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             EduCoreDangerButton(
@@ -868,7 +868,7 @@ private fun LazyListScope.lifecycleOverview(workspace: ParallelLifecycleWorkspac
             Text(
                 listOfNotNull(level.code, level.arms.count { arm -> arm.isActive }.toString() + " active arm(s)").joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             Text(
@@ -882,7 +882,7 @@ private fun LazyListScope.lifecycleOverview(workspace: ParallelLifecycleWorkspac
                     else "Promotion: next level " + (rule.destinationClassName ?: "not configured")
                 } ?: "Promotion rule not configured",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -938,7 +938,7 @@ private fun ArmEditor(
         Text(
             if (editing == null) "Add another arm" else "Editing " + editing?.name.orEmpty(),
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         EduCoreTextField(name, { name = it }, "Arm name", Modifier.fillMaxWidth(), enabled = !busy)
@@ -979,7 +979,7 @@ private fun ArmEditor(
                 (if (arm.isActive) "Active" else "Archived") +
                     " · Capacity " + (arm.capacity?.toString() ?: "Unlimited"),
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (arm.isActive) {
                 Spacer(Modifier.height(EduCoreSpacing.Sm))
@@ -1141,7 +1141,7 @@ private fun StudentPlacementPanel(
             Text(
                 "Upload up to 5 MB. Required columns: admission_number, parallel_class, parallel_arm. Class and arm codes are also accepted.",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Md))
             EduCoreSecondaryButton(
@@ -1297,7 +1297,7 @@ private fun StudentPlacementPanel(
             Text(
                 selectedStudentIds.size.toString() + " learner(s) selected",
                 style = MaterialTheme.typography.bodyMedium,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             EduCorePrimaryButton(
@@ -1321,7 +1321,7 @@ private fun StudentPlacementPanel(
             Text(
                 "Same-session assignment moves an existing learner within this programme. Conventional class placement is unchanged.",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -1359,7 +1359,7 @@ private fun StudentPlacementPanel(
         Text(
             "Showing " + page.students.size + " of " + page.pagination.total + " matching learner(s).",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         page.students.forEach { student ->
@@ -1388,7 +1388,7 @@ private fun StudentPlacementPanel(
                                 student.gender?.replaceFirstChar { it.uppercase() },
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
-                            color = EduCoreColors.Slate600,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(EduCoreSpacing.Xs))
                         Text(
@@ -1398,7 +1398,7 @@ private fun StudentPlacementPanel(
                                     (assignment.armName?.let { " · $it" } ?: "")
                             } ?: "Current parallel placement: Not assigned",
                             style = MaterialTheme.typography.bodySmall,
-                            color = EduCoreColors.Slate600,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (student.assignment != null) {
                             Spacer(Modifier.height(EduCoreSpacing.Sm))
@@ -1476,7 +1476,7 @@ private fun StudentPlacementPanel(
             Text(
                 "Page " + page.pagination.currentPage + " of " + page.pagination.lastPage,
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -1598,7 +1598,7 @@ private fun LazyListScope.lifecycleTeachers(
                             "Create at least one active class arm before configuring arm teachers."
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = EduCoreColors.Slate600,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -1641,7 +1641,7 @@ private fun ArmTeacherCard(
         Text(
             "Choose whether one class/form teacher takes all subjects in this arm or subjects are assigned independently.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         StringLifecycleMenu(
@@ -1700,7 +1700,7 @@ private fun ArmTeacherCard(
         Text(
             "Choose an arm override for each subject, or retain the class-level default.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         level.subjects.forEach { subject ->
@@ -1724,7 +1724,7 @@ private fun ArmTeacherCard(
             Text(
                 "Class default: " + (subject.defaultTeacherName ?: "Admin / unassigned"),
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             TeacherMenu(
@@ -1742,7 +1742,7 @@ private fun ArmTeacherCard(
             Text(
                 "Effective teacher: $effectiveName",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             EduCoreSecondaryButton(
@@ -1823,7 +1823,7 @@ private fun LazyListScope.lifecycleGrades(
         EduCoreDashboardCard(Modifier.fillMaxWidth()) {
             Text(level.name, style = MaterialTheme.typography.titleMedium)
             if (level.classGrades.isEmpty()) {
-                Text("Uses programme grading scale.", style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+                Text("Uses programme grading scale.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 level.classGrades.forEach { grade ->
                     Spacer(Modifier.height(EduCoreSpacing.Md))
@@ -1834,7 +1834,7 @@ private fun LazyListScope.lifecycleGrades(
                     Text(
                         (grade.remark ?: "No remark") + " · " + if (grade.isPassGrade) "Pass" else "Fail",
                         style = MaterialTheme.typography.bodySmall,
-                        color = EduCoreColors.Slate600,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(EduCoreSpacing.Sm))
                     EduCoreDangerButton(
@@ -1865,7 +1865,7 @@ private fun GradeEditor(
 
     EduCoreDashboardCard(Modifier.fillMaxWidth()) {
         Text("Class grade system", style = MaterialTheme.typography.titleLarge)
-        Text("Class-specific bands override the programme scale.", style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+        Text("Class-specific bands override the programme scale.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(EduCoreSpacing.Md))
         levels.forEach { level ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1972,7 +1972,7 @@ private fun LazyListScope.lifecycleSkills(
                     it.value.toString() + " " + it.label
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -2026,7 +2026,7 @@ private fun ParallelSkillStudentCard(
         Text(
             student.admissionNumber ?: "No admission number",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         listOf("affective", "psychomotor").forEach { category ->
@@ -2147,7 +2147,7 @@ private fun LazyListScope.lifecycleResults(
                                     row.armName?.let { "Arm $it" },
                                 ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = EduCoreColors.Slate600,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Text(
@@ -2284,7 +2284,7 @@ private fun ParallelResultControls(
                         report.templateName?.let { "Template: $it" },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(EduCoreSpacing.Md))
                 KeyValueRow("Students", report.studentsCount.toString())
@@ -2387,7 +2387,7 @@ private fun ParallelStudentResultDetailCard(
                 detail.term,
             ).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         KeyValueRow(
@@ -2492,7 +2492,7 @@ private fun PromotionRuleEditor(
         Text(
             "Apply one promotion policy to one or several class levels at once.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
 
@@ -2543,7 +2543,7 @@ private fun PromotionRuleEditor(
                             }
                         } ?: "No promotion rule configured",
                         style = MaterialTheme.typography.bodySmall,
-                        color = EduCoreColors.Slate600,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -2646,7 +2646,7 @@ private fun PromotionRuleEditor(
             Text(
                 "Each selected level routes to the next active level by configured order; the final level becomes terminal automatically.",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -2685,7 +2685,7 @@ private fun PromotionRunner(
         Text(
             "Choose one or several class levels. Preview is mandatory before execution; unselected levels are left untouched.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         LifecycleMenu(
@@ -2788,7 +2788,7 @@ private fun PromotionPreviewCard(row: ParallelPromotionPreviewRow) {
         Text(
             listOfNotNull(row.admissionNumber, row.sourceClass, row.sourceArm).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Sm))
         KeyValueRow("Decision", row.decision.replaceFirstChar { it.uppercase() })
@@ -2799,7 +2799,7 @@ private fun PromotionPreviewCard(row: ParallelPromotionPreviewRow) {
             listOfNotNull(row.destinationClass, row.destinationArm).joinToString(" · ").ifBlank { "—" },
         )
         Spacer(Modifier.height(EduCoreSpacing.Xs))
-        Text(row.reason, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+        Text(row.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -2829,7 +2829,7 @@ private fun TransferEditor(
         Text(
             "Same level + different arm = intra-class. Different level = inter-class. Inter-class movement is blocked after score entry.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
         LifecycleMenu(
@@ -2907,7 +2907,7 @@ private fun LazyListScope.lifecycleHistory(workspace: ParallelLifecycleWorkspace
                 Text(
                     listOfNotNull(transfer.session, transfer.reason, transfer.effectiveDate).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -2933,7 +2933,7 @@ private fun LazyListScope.lifecycleHistory(workspace: ParallelLifecycleWorkspace
                     (promotion.sourceSession ?: "—") + " → " + (promotion.targetSession ?: "—") +
                         " · Avg " + (promotion.averageScore?.let { "%.1f%%".format(it) } ?: "—"),
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -3139,7 +3139,7 @@ private fun ParallelWorkingDaysCard(
         Text(
             "Configure each working day independently. Resumption, closing time and grace period belong to the parallel programme and are not copied from the conventional curriculum.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         drafts.forEachIndexed { index, day ->
@@ -3263,7 +3263,7 @@ private fun ParallelStaffAttendanceCard(
         Text(
             "A single scan or clock action is reconciled against the schedules the staff member is assigned to. This panel shows the parallel-programme attendance outcome.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
 
@@ -3337,7 +3337,7 @@ private fun ParallelStaffAttendanceCard(
                         record.clockOutTime,
                     ).joinToString(" · ").ifBlank { "No attendance recorded" },
                     style = MaterialTheme.typography.bodySmall,
-                    color = EduCoreColors.Slate600,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -3366,7 +3366,7 @@ private fun ParallelTimetableCard(
         Text(
             "Teacher assignments are resolved automatically. EduCore blocks class-arm overlaps and teacher clashes with both conventional and parallel schedules.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         if (operations.capabilities.manageTimetable && selectedClass != null && selectedArmId != null) {
@@ -3483,7 +3483,7 @@ private fun ParallelTimetableCard(
                                         period.venue,
                                     ).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = EduCoreColors.Slate600,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             if (operations.capabilities.manageTimetable) {
@@ -3516,7 +3516,7 @@ private fun ParallelAttendanceCard(
         Text(
             "Attendance is recorded against each learner's parallel enrolment and remains independent from conventional attendance.",
             style = MaterialTheme.typography.bodySmall,
-            color = EduCoreColors.Slate600,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(EduCoreSpacing.Md))
 
@@ -3596,7 +3596,7 @@ private fun ParallelAttendanceCard(
             Text(
                 student.admissionNumber ?: "No admission number",
                 style = MaterialTheme.typography.bodySmall,
-                color = EduCoreColors.Slate600,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             StringLifecycleMenu(
@@ -3647,7 +3647,7 @@ private fun SectionHeading(title: String, subtitle: String) {
     Column(Modifier.fillMaxWidth()) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = EduCoreColors.Navy900)
         if (subtitle.isNotBlank()) {
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -3710,7 +3710,7 @@ private fun KeyValueRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Navy900)
     }
 }
