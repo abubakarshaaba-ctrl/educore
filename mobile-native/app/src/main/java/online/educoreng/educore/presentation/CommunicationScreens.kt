@@ -169,7 +169,7 @@ private fun LazyListScope.messagesContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Conversations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text("${state.messagePage?.unreadCount ?: 0} unread", color = EduCoreColors.Slate600)
+                Text("${state.messagePage?.unreadCount ?: 0} unread", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             EduCorePrimaryButton("New message", onCompose, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Send, null) })
         }
@@ -193,7 +193,7 @@ private fun LazyListScope.eventsContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("School calendar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text("Events published here also appear as Notices.", color = EduCoreColors.Slate600)
+                Text("Events published here also appear as Notices.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -248,7 +248,7 @@ private fun EventCreateCard(
             verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
         ) {
             Text("Publish school event", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("This creates a calendar event and a Notice. No response is required from recipients.", color = EduCoreColors.Slate600, style = MaterialTheme.typography.bodySmall)
+            Text("This creates a calendar event and a Notice. No response is required from recipients.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
                 value = state.eventTitle,
                 onValueChange = onTitle,
@@ -421,7 +421,7 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
                     EduCoreStatusBadge(notice.priority.replaceFirstChar(Char::uppercase), notice.priority.noticeTone())
                 }
                 if (notice.body.isNotBlank()) {
-                    Text(notice.body, style = MaterialTheme.typography.bodyMedium, color = EduCoreColors.Ink900)
+                    Text(notice.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
                 notice.imageUrl?.takeIf(String::isNotBlank)?.let { imageUrl ->
                     AsyncImage(
@@ -434,9 +434,9 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
                             .background(MaterialTheme.colorScheme.background)
                             .clickable { imageViewerOpen = true },
                     )
-                    Text("Tap image to view full size", style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500)
+                    Text("Tap image to view full size", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(notice.publishedAt, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500)
+                Text(notice.publishedAt, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -476,8 +476,8 @@ private fun MessageThreadCard(thread: MessageThreadSummary, onOpen: () -> Unit) 
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f)) {
                 Text(thread.subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(listOfNotNull(thread.studentName, thread.otherName).joinToString(" · "), color = EduCoreColors.Slate600, style = MaterialTheme.typography.bodySmall)
-                thread.lastMessage?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = EduCoreColors.Ink900) }
+                Text(listOfNotNull(thread.studentName, thread.otherName).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                thread.lastMessage?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface) }
             }
             EduCoreStatusBadge(thread.status.replaceFirstChar(Char::uppercase), if (thread.status == "open") EduCoreTone.Success else EduCoreTone.Neutral)
         }
@@ -495,7 +495,7 @@ private fun SchoolEventCard(event: SchoolEvent) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs)) {
                 Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(if (event.endDate != null && event.endDate != event.startDate) "${event.startDate} – ${event.endDate}" else event.startDate, color = EduCoreColors.Gold600, fontWeight = FontWeight.SemiBold)
-                event.description?.takeIf(String::isNotBlank)?.let { Text(it, color = EduCoreColors.Slate600) }
+                event.description?.takeIf(String::isNotBlank)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             EduCoreStatusBadge(event.type.replace('_', ' ').replaceFirstChar(Char::uppercase), EduCoreTone.Info)
         }
