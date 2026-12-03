@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -302,14 +303,16 @@ internal fun AuthorizedShell(
     ) {
     EduCoreAdaptiveLayout(Modifier.fillMaxSize()) { width ->
         Scaffold(
-            containerColor = EduCoreColors.Page50,
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 Column {
                     EduCoreTopAppBar(
                         title = if (currentRoute == ShellTabId.HOME.route) "EduCore" else currentTitle,
                         subtitle = listOfNotNull(session.school.name, session.academicPeriod.termName).joinToString(" · "),
+                        navigationIcon = Icons.Default.Menu,
+                        navigationDescription = "Open navigation menu",
+                        onNavigationClick = { menuOpen = true },
                         actions = {
-                            IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.Menu, contentDescription = "Open navigation menu") }
                             IconButton(onClick = onRefresh, enabled = !busy && online) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh workspace")
                             }
@@ -330,7 +333,7 @@ internal fun AuthorizedShell(
         ) { contentPadding ->
             Row(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
                 if (width != EduCoreWindowWidth.Compact) {
-                    NavigationRail(containerColor = EduCoreColors.White) {
+                    NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
                         tabs.forEach { tab ->
                             NavigationRailItem(
                                 selected = selectedNavigationRoute == tab.id.route,
@@ -848,7 +851,7 @@ private fun ShellTabScreen(
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
-        modifier = Modifier.fillMaxSize().background(EduCoreColors.Page50),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(eduCoreScreenPadding()),
         horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
@@ -863,7 +866,7 @@ private fun ShellTabScreen(
                 attendance = attendance,
                 onAttendance = onAttendance,
             )
-            ShellTabId.MORE -> moduleHubContent(session, onModuleClick, onLogout)
+            ShellTabId.MORE -> moduleSection(tab, modules, onModuleClick)
             else -> moduleSection(tab, modules, onModuleClick)
         }
     }
@@ -926,7 +929,7 @@ private fun ModuleCard(
 ) {
     EduCoreModuleCard(
         title = module.title,
-        subtitle = module.key,
+        subtitle = null,
         icon = moduleIcon(module),
         onClick = { onModuleClick(module) },
         modifier = Modifier.fillMaxWidth(),
