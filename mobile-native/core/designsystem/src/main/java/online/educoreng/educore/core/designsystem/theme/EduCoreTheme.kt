@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -35,22 +37,33 @@ private val EduCoreColorScheme = lightColorScheme(
     onErrorContainer = EduCoreColors.Danger700,
 )
 
+private val EduCoreDarkScheme = darkColorScheme(
+    primary = Color(0xFFD4A017), onPrimary = Color(0xFF0B1F3A),
+    primaryContainer = Color(0xFF243A54), onPrimaryContainer = Color(0xFFF1F5F9),
+    secondary = Color(0xFFD4A017), onSecondary = Color(0xFF0B1F3A),
+    background = Color(0xFF081525), onBackground = Color(0xFFF1F5F9),
+    surface = Color(0xFF12243A), onSurface = Color(0xFFF1F5F9),
+    surfaceVariant = Color(0xFF20354D), onSurfaceVariant = Color(0xFFCBD5E1),
+    outline = Color(0xFF64748B), outlineVariant = Color(0xFF334155),
+    error = Color(0xFFFCA5A5),
+)
+
 private val EduCoreTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp,
     ),
@@ -115,7 +128,7 @@ private val EduCoreShapes = Shapes(
 @Composable
 fun EduCoreTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = EduCoreColorScheme,
+        colorScheme = if (isSystemInDarkTheme()) EduCoreDarkScheme else EduCoreColorScheme,
         typography = EduCoreTypography,
         shapes = EduCoreShapes,
         content = content,
