@@ -68,7 +68,7 @@ object ShellNavigationPolicy {
             val role = session.user.roleKey.lowercase()
             !isRemovedFromMobile(key) && when {
                 portal == "student" || portal == "platform" -> false
-                portal == "parent" -> key.startsWith("parent.") || key in PERSONAL_KEYS
+                portal == "parent" -> key.startsWith("parent.") || key in setOf("profile", "settings", "help", "announcements")
                 portal == "admin" || role in FINANCE_ROLES -> key in PERSONAL_KEYS
                 else -> key !in FINANCE_KEYS
             }
@@ -128,5 +128,5 @@ object ShellNavigationPolicy {
         "support",
         "broadcast",
     )
-    private val ACCOUNT_KEYS = listOf("profile", "setting", "help")
+    private val ACCOUNT_KEYS = listOf("profile", "setting", "help", "payslip", "staff-id", "staff.id")
 }
