@@ -14,6 +14,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,6 +60,8 @@ internal fun LazyGridScope.dashboardHomeContent(
     width: EduCoreWindowWidth,
     onModuleClick: (ModuleDescriptor) -> Unit,
     onRetry: () -> Unit,
+    attendance: ClassesUiState,
+    onAttendance: () -> Unit,
 ) {
     item(key = "profile", span = { GridItemSpan(maxLineSpan) }) {
         val photoBitmap = remember(state.staffPhoto) {
@@ -82,9 +89,34 @@ internal fun LazyGridScope.dashboardHomeContent(
         )
     }
 
-    if (session.school.id != null) {
-        item(key = "subscription-status", span = { GridItemSpan(maxLineSpan) }) {
-            SubscriptionCountdownTile(session = session)
+    if (ShellNavigationPolicy.visibleModules(session).any { it.key in setOf("staff-attendance", "staff-attendance.self") }) {
+        item(key = "staff-attendance-card", span = { GridItemSpan(maxLineSpan) }) {
+            val record = attendance.staffAttendance
+            Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Staff Attendance", color = Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
+                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()), style = MaterialTheme.typography.headlineLarge)
+                    Text(DateFormat.getDateInstance(DateFormat.FULL).format(Date()), style = MaterialTheme.typography.bodySmall)
+                    Text(when {
+                        record == null -> "Attendance status unavailable"
+                        record.today?.clockOut != null -> "Completed for today"
+                        record.today?.clockIn != null -> "Clocked in"
+                        else -> "Not clocked in"
+                    })
+                    Button(onClick = onAttendance, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD4A017), contentColor = Color(0xFF0B1F3A)), modifier = Modifier.fillMaxWidth()) {
+                        Text(if (record?.today?.clockIn != null && record.today?.clockOut == null) "Open clock out" else "Open staff attendance")
+                    }
+                }
+            }
+        }
+        attendance.staffAttendance?.let { record ->
+            item(key = "personal-attendance-counts", span = { GridItemSpan(maxLineSpan) }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EduCoreMetricCard("Present", record.counts.present.toString(), Modifier.weight(1f), tone = EduCoreTone.Success)
+                    EduCoreMetricCard("Late", record.counts.late.toString(), Modifier.weight(1f), tone = EduCoreTone.Warning)
+                    EduCoreMetricCard("Absent", record.counts.absent.toString(), Modifier.weight(1f), tone = EduCoreTone.Danger)
+                }
+            }
         }
     }
 
@@ -119,6 +151,9 @@ internal fun LazyGridScope.dashboardHomeContent(
             )
         }
     }
+
+    val restricted = session.user.portal.lowercase() in setOf("admin", "platform", "student") || session.user.roleKey.lowercase() in setOf("accountant", "finance_officer", "bursar")
+    if (restricted) return
 
     item(key = "overview-header", span = { GridItemSpan(maxLineSpan) }) {
         val copy = dashboardOverviewCopy(session)
@@ -163,7 +198,7 @@ private fun dashboardOverviewCopy(session: SessionSnapshot): Pair<String, String
         portal == "admin" -> "School pulse" to "Priority academic and operational indicators"
         role.contains("teacher") || role in setOf("hod", "head_of_department", "director_of_studies") ->
             "Today at a glance" to "Teaching, classes and tasks that need attention"
-        else -> "My workspace" to "Current activity for your assigned responsibilities"
+        else -> "Today at a glance" to "Your school updates"
     }
 }
 
