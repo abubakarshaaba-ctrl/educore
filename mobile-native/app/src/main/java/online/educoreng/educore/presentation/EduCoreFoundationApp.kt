@@ -66,7 +66,7 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
 
     EduCoreTheme {
         Box(
-            modifier = Modifier.fillMaxSize().background(EduCoreColors.Page50),
+            modifier = Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background),
         ) {
             when (state.phase) {
                 // Deliberately render only the app background while the encrypted
