@@ -135,7 +135,7 @@ internal fun ScheduleScreen(
                                 Text(
                                     listOfNotNull(programme.className, programme.armName).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = EduCoreColors.Slate600,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -200,12 +200,12 @@ private fun ScheduleCard(title: String, supporting: String, date: String?, time:
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                if (supporting.isNotBlank()) Text(supporting, color = EduCoreColors.Slate600, style = MaterialTheme.typography.bodySmall)
+                if (supporting.isNotBlank()) Text(supporting, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Text(listOfNotNull(date, time.takeIf(String::isNotBlank)).joinToString(" · "), color = EduCoreColors.Navy900)
                 venue?.takeIf(String::isNotBlank)?.let {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.LocationOn, null, Modifier.width(14.dp), tint = EduCoreColors.Muted500)
-                        Text(it, color = EduCoreColors.Muted500, style = MaterialTheme.typography.bodySmall)
+                        Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
