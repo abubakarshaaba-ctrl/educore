@@ -171,7 +171,7 @@ internal fun ClassesListScreen(
 private fun ClassWorkspaceCard(classSummary: ClassSummary, onOpenClass: (Long) -> Unit) {
     Card(
         onClick = { onOpenClass(classSummary.id) },
-        colors = CardDefaults.cardColors(containerColor = EduCoreColors.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, EduCoreColors.Line200),
     ) {
         Column(
@@ -327,7 +327,7 @@ internal fun ClassWorkspaceScreen(
 private fun StudentRow(student: StudentSummary, onClick: () -> Unit) {
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = EduCoreColors.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, EduCoreColors.Line200),
     ) {
         Row(
