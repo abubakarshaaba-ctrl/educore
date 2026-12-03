@@ -269,7 +269,7 @@ private fun AuthCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.75.dp, EduCoreColors.Line200),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         BoxWithConstraints {
@@ -313,7 +313,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
         error = state.fieldErrors["login_id"],
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
         leadingIcon = {
-            Icon(Icons.Default.Person, contentDescription = null, tint = EduCoreColors.Navy700)
+            Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         },
     )
     Spacer(Modifier.height(EduCoreSpacing.Sm))
@@ -328,7 +328,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onLogin(loginId, password) }),
         leadingIcon = {
-            Icon(Icons.Default.Lock, contentDescription = null, tint = EduCoreColors.Navy700)
+            Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         },
         trailingIcon = {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -354,32 +354,13 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
             Spacer(Modifier.width(EduCoreSpacing.Sm))
         },
     )
-    Spacer(Modifier.height(EduCoreSpacing.Lg))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Default.Lock,
-            contentDescription = null,
-            tint = EduCoreColors.Success600,
-            modifier = Modifier.size(15.dp),
-        )
-        Spacer(Modifier.width(EduCoreSpacing.Sm))
-        Text(
-            "Protected institutional access",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
 private fun AuthEyebrow(text: String) {
     Text(
         text,
-        color = EduCoreColors.Gold700,
+        color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.labelMedium.copy(
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.0.sp,
@@ -416,7 +397,7 @@ private fun ForgotPasswordForm(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onRequestReset(email) }),
         leadingIcon = {
-            Icon(Icons.Default.Email, contentDescription = null, tint = EduCoreColors.Navy700)
+            Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         },
     )
     Spacer(Modifier.height(EduCoreSpacing.Xl))
@@ -452,7 +433,7 @@ private fun SecureAccessFooter(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.width(EduCoreSpacing.Md))
         Column {
-            Text("Secure access", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Navy900)
+            Text("Secure access", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 "Encrypted connection to EduCore",
                 style = MaterialTheme.typography.bodySmall,
