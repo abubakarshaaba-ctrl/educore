@@ -137,34 +137,12 @@ internal fun LazyGridScope.dashboardHomeContent(
         )
     }
 
-    val visibleModuleByKey = ShellNavigationPolicy.visibleModules(session).associateBy { it.key }
-    val visibleQuickActions = snapshot.quickActions.filter { it.moduleKey in visibleModuleByKey }
-
-    if (visibleQuickActions.isNotEmpty()) {
-        item(key = "actions-header", span = { GridItemSpan(maxLineSpan) }) {
-            EduCoreSectionHeader(
-                title = "Quick actions",
-                supportingText = quickActionsSupportingText(session),
-            )
-        }
-        items(visibleQuickActions, key = { "action-${it.moduleKey}" }) { action ->
-            val module = visibleModuleByKey[action.moduleKey]
-            EduCoreQuickAction(
-                label = action.title,
-                icon = module?.let(::moduleIconForDashboard) ?: EduCoreIcons.Modules,
-                enabled = module != null,
-                onClick = { module?.let(onModuleClick) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-
     snapshot.sections.forEach { section ->
         item(key = "section-${section.key}", span = { GridItemSpan(maxLineSpan) }) {
             DashboardSectionCard(
                 title = section.title,
                 items = section.items,
-                modules = session.modules,
+                modules = ShellNavigationPolicy.visibleModules(session),
                 onModuleClick = onModuleClick,
                 compact = width == EduCoreWindowWidth.Compact,
             )
