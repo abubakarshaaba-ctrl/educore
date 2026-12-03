@@ -88,7 +88,7 @@ fun EduCoreTopAppBar(
         modifier = modifier,
         title = {
             Column {
-                EduCoreWordmark(trailingText = title)
+                EduCoreWordmark(trailingText = title.takeUnless { it == "EduCore" || it == "Home" })
                 subtitle?.let {
                     Text(
                         text = it,
@@ -126,7 +126,7 @@ fun EduCoreBottomNavigation(
 ) {
     NavigationBar(
         modifier = modifier,
-        containerColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = EduCoreSpacing.Xs,
     ) {
         items.forEach { item ->
@@ -144,11 +144,11 @@ fun EduCoreBottomNavigation(
                 },
                 label = { Text(item.label, maxLines = 1) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = EduCoreColors.Navy900,
-                    selectedTextColor = EduCoreColors.Navy900,
-                    indicatorColor = EduCoreColors.Gold100,
-                    unselectedIconColor = EduCoreColors.Muted500,
-                    unselectedTextColor = EduCoreColors.Muted500,
+                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             )
         }
@@ -202,8 +202,8 @@ fun EduCorePageHeader(
     androidx.compose.material3.Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = EduCoreColors.Info100,
-        border = BorderStroke(1.dp, EduCoreColors.Info200),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg)) {
             if (maxWidth < 520.dp && compactActions) {
@@ -234,9 +234,9 @@ private fun RowScope.PageHeaderIdentity(title: String, subtitle: String?, onBack
         Spacer(Modifier.width(EduCoreSpacing.Xs))
     }
     Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, color = EduCoreColors.Ink900, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
         subtitle?.takeIf(String::isNotBlank)?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
