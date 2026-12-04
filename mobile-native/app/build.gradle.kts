@@ -32,6 +32,21 @@ if (releasePropertiesFile.exists()) {
     releasePropertiesFile.inputStream().use(releaseProperties::load)
 }
 
+val hasCodemagicSigning = mapOf(
+    "storeFile" to "CM_KEYSTORE_PATH",
+    "storePassword" to "CM_KEYSTORE_PASSWORD",
+    "keyAlias" to "CM_KEY_ALIAS",
+    "keyPassword" to "CM_KEY_PASSWORD",
+).let { keys ->
+    val values = keys.mapValues { (_, name) -> providers.environmentVariable(name).orNull }
+    val complete = values.values.all { !it.isNullOrBlank() }
+    if (!releasePropertiesFile.exists() && complete) {
+        values.forEach { (key, value) -> releaseProperties.setProperty(key, requireNotNull(value)) }
+    }
+    complete
+}
+val hasReleaseSigning = releasePropertiesFile.exists() || hasCodemagicSigning
+
 val apiBaseUrl = providers.gradleProperty("EDUCORE_API_BASE_URL")
     .orElse("https://educoreng.online/api/v1/")
     .get()
@@ -48,10 +63,10 @@ gradle.taskGraph.addTaskExecutionGraphListener { _ ->
             taskName.equals("bundle", ignoreCase = true)
     }
 
-    if (requestsReleaseArtifact && !releasePropertiesFile.exists()) {
+    if (requestsReleaseArtifact && !hasReleaseSigning) {
         throw GradleException(
             "Release signing is required. Provide release.properties or set " +
-                "-PEDUCORE_RELEASE_PROPERTIES to the approved protected signing configuration.",
+                "-PEDUCORE_RELEASE_PROPERTIES or provision the approved Android keystore in Codemagic.",
         )
     }
 }
@@ -65,7 +80,7 @@ android {
         minSdk = 23
         targetSdk = 36
         versionCode = providers.gradleProperty("EDUCORE_VERSION_CODE").map(String::toInt).getOrElse(25)
-        versionName = "2.0.0-alpha12"
+        versionName = providers.gradleProperty("EDUCORE_VERSION_NAME").getOrElse("2.0.0-alpha12")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -73,7 +88,7 @@ android {
     }
 
     signingConfigs {
-        if (releasePropertiesFile.exists()) {
+        if (hasReleaseSigning) {
             create("release") {
                 val configuredStore = requireNotNull(releaseProperties.getProperty("storeFile"))
                 storeFile = releasePropertiesFile.parentFile.resolve(configuredStore).canonicalFile

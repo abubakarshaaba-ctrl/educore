@@ -17,3 +17,52 @@ workflows:
     artifacts:
       - build/app/outputs/flutter-apk/*.apk
       - mobile/build/app/outputs/flutter-apk/*.apk
+
+  native-android-release:
+    name: EduCore Native Android Signed APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      java: 21
+      android_signing:
+        - educore-production
+      vars:
+        EDUCORE_RELEASE_VERSION_CODE: "43"
+        EDUCORE_RELEASE_VERSION_NAME: "2.0.0-alpha22"
+    scripts:
+      - name: Build and verify signed production APK
+        script: |
+          set -eu
+          : "${CM_KEYSTORE_PATH:?Configure the EduCore production keystore in Codemagic}"
+          : "${CM_KEYSTORE_PASSWORD:?Production keystore password is unavailable}"
+          : "${CM_KEY_ALIAS:?Production key alias is unavailable}"
+          : "${CM_KEY_PASSWORD:?Production key password is unavailable}"
+          test -f "$CM_KEYSTORE_PATH"
+
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          if [ ! -x "$build_tools/apksigner" ] || [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
+            sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          fi
+
+          chmod +x mobile-native/gradlew
+          mobile-native/gradlew --project-dir mobile-native --no-daemon \
+            "-PEDUCORE_VERSION_CODE=$EDUCORE_RELEASE_VERSION_CODE" \
+            "-PEDUCORE_VERSION_NAME=$EDUCORE_RELEASE_VERSION_NAME" \
+            :app:lintRelease :app:assembleRelease
+
+          apk="mobile-native/app/build/outputs/apk/release/app-release.apk"
+          certificate="$("$build_tools/apksigner" verify --print-certs "$apk")"
+          printf '%s\n' "$certificate" | grep -Fx \
+            'Signer #1 certificate SHA-256 digest: f170b538ad1dcd796605bea61dda69348205203449224681d044d6e2c856e4a0'
+
+          package="$("$build_tools/aapt" dump badging "$apk" | sed -n '1p')"
+          case "$package" in
+            "package: name='online.educoreng.educore' versionCode='$EDUCORE_RELEASE_VERSION_CODE' versionName='$EDUCORE_RELEASE_VERSION_NAME'"*) ;;
+            *) echo "Unexpected release package or version"; exit 1 ;;
+          esac
+
+          cp "$apk" EduCore.apk
+          shasum -a 256 EduCore.apk > EduCore.apk.sha256
+    artifacts:
+      - EduCore.apk
+      - EduCore.apk.sha256
