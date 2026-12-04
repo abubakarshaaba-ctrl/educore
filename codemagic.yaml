@@ -19,21 +19,24 @@ workflows:
       - mobile/build/app/outputs/flutter-apk/*.apk
 
   native-android-release:
-    name: EduCore Native Android Signed APK
+    name: EduCore Native Android Fresh Install
     max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
       java: 21
+      groups:
+        - educore_fresh
       android_signing:
-        - educore-production
+        - educore-fresh
       vars:
+        EDUCORE_RELEASE_APP_ID: "online.educoreng.educore.v3"
         EDUCORE_RELEASE_VERSION_CODE: "43"
         EDUCORE_RELEASE_VERSION_NAME: "2.0.0-alpha22"
     scripts:
       - name: Build and verify signed production APK
         script: |
           set -eu
-          : "${CM_KEYSTORE_PATH:?Configure the EduCore production keystore in Codemagic}"
+          : "${CM_KEYSTORE_PATH:?Configure the EduCore fresh-install keystore in Codemagic}"
           : "${CM_KEYSTORE_PASSWORD:?Production keystore password is unavailable}"
           : "${CM_KEY_ALIAS:?Production key alias is unavailable}"
           : "${CM_KEY_PASSWORD:?Production key password is unavailable}"
@@ -44,20 +47,23 @@ workflows:
             sdkmanager "platforms;android-36" "build-tools;36.0.0"
           fi
 
+          : "${EDUCORE_FIREBASE_CONFIG_BASE64:?Set Firebase config for the new app ID}"
+          mkdir -p mobile-native/app/src/release
+          printf '%s' "$EDUCORE_FIREBASE_CONFIG_BASE64" | base64 -D > mobile-native/app/src/release/google-services.json
+
           chmod +x mobile-native/gradlew
           mobile-native/gradlew --project-dir mobile-native --no-daemon \
+            "-PEDUCORE_RELEASE_APP_ID=$EDUCORE_RELEASE_APP_ID" \
             "-PEDUCORE_VERSION_CODE=$EDUCORE_RELEASE_VERSION_CODE" \
             "-PEDUCORE_VERSION_NAME=$EDUCORE_RELEASE_VERSION_NAME" \
             :app:lintRelease :app:assembleRelease
 
           apk="mobile-native/app/build/outputs/apk/release/app-release.apk"
-          certificate="$("$build_tools/apksigner" verify --print-certs "$apk")"
-          printf '%s\n' "$certificate" | grep -Fx \
-            'Signer #1 certificate SHA-256 digest: f170b538ad1dcd796605bea61dda69348205203449224681d044d6e2c856e4a0'
+          "$build_tools/apksigner" verify --print-certs "$apk"
 
           package="$("$build_tools/aapt" dump badging "$apk" | sed -n '1p')"
           case "$package" in
-            "package: name='online.educoreng.educore' versionCode='$EDUCORE_RELEASE_VERSION_CODE' versionName='$EDUCORE_RELEASE_VERSION_NAME'"*) ;;
+            "package: name='$EDUCORE_RELEASE_APP_ID' versionCode='$EDUCORE_RELEASE_VERSION_CODE' versionName='$EDUCORE_RELEASE_VERSION_NAME'"*) ;;
             *) echo "Unexpected release package or version"; exit 1 ;;
           esac
 

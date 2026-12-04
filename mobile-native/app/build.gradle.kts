@@ -8,17 +8,21 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
+val releaseAppId = providers.gradleProperty("EDUCORE_RELEASE_APP_ID").getOrElse("online.educoreng.educore")
+
 val approvedLegacyFirebaseConfig = rootProject.file("../mobile/android/app/google-services.json")
 if (approvedLegacyFirebaseConfig.exists()) {
     val releaseFirebaseConfig = file("src/release/google-services.json")
     val debugFirebaseConfig = file("src/debug/google-services.json")
     releaseFirebaseConfig.parentFile.mkdirs()
     debugFirebaseConfig.parentFile.mkdirs()
-    approvedLegacyFirebaseConfig.copyTo(releaseFirebaseConfig, overwrite = true)
+    if (releaseAppId == "online.educoreng.educore") {
+        approvedLegacyFirebaseConfig.copyTo(releaseFirebaseConfig, overwrite = true)
+    }
     debugFirebaseConfig.writeText(
         approvedLegacyFirebaseConfig.readText().replace(
             "\"package_name\": \"online.educoreng.educore\"",
-            "\"package_name\": \"online.educoreng.educore.nativepreview\"",
+            "\"package_name\": \"${releaseAppId}.nativepreview\"",
         ),
     )
 }
@@ -76,7 +80,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "online.educoreng.educore"
+        applicationId = releaseAppId
         minSdk = 23
         targetSdk = 36
         versionCode = providers.gradleProperty("EDUCORE_VERSION_CODE").map(String::toInt).getOrElse(25)
