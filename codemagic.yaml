@@ -44,7 +44,20 @@ workflows:
 
           build_tools="$ANDROID_HOME/build-tools/36.0.0"
           if [ ! -x "$build_tools/apksigner" ] || [ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" ]; then
-            sdkmanager "platforms;android-36" "build-tools;36.0.0"
+            sdk_manager="$(command -v sdkmanager || true)"
+            if [ -z "$sdk_manager" ]; then
+              for candidate in "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager "$ANDROID_HOME"/tools/bin/sdkmanager; do
+                if [ -x "$candidate" ]; then
+                  sdk_manager="$candidate"
+                  break
+                fi
+              done
+            fi
+            if [ -z "$sdk_manager" ]; then
+              echo "Android SDK command-line tools are missing from $ANDROID_HOME"
+              exit 1
+            fi
+            "$sdk_manager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
           fi
 
           : "${EDUCORE_FIREBASE_CONFIG_BASE64:?Set Firebase config for the new app ID}"
