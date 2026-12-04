@@ -102,6 +102,9 @@ import retrofit2.http.Multipart
 import retrofit2.http.Part
 
 interface EduCoreApi {
+    @GET("profile")
+    suspend fun selfProfile(): online.educoreng.educore.core.network.dto.SelfProfileEnvelopeDto
+
     @GET("payslips")
     suspend fun personalPayslips(): online.educoreng.educore.core.network.dto.PersonalPayslipsDto
 

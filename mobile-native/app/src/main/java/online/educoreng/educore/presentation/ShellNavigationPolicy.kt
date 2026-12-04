@@ -25,18 +25,36 @@ enum class ModuleGroup(val label: String) {
 }
 
 object ShellNavigationPolicy {
+    internal val payslipKeys = setOf("payslip", "payslips")
+    internal val staffAttendanceKeys = setOf("staff-attendance.self", "staff-attendance")
     fun tabs(session: SessionSnapshot): List<ShellTab> {
         val parent = session.user.portal.equals("parent", true)
-        val modules = visibleModules(session)
-        val teaching = modules.any { it.key in setOf("classes", "scores.entry", "scores", "parallel-curriculum") }
-        if (!parent && !isStaffPortal(session)) return listOf(ShellTab(ShellTabId.HOME, "Home"))
-        return listOf(
-            ShellTab(ShellTabId.HOME, "Home"),
-            ShellTab(ShellTabId.PRIMARY, if (parent) "Children" else if (teaching) "Classes" else "Staff ID"),
-            ShellTab(ShellTabId.SECONDARY, "Attendance"),
-            ShellTab(ShellTabId.INBOX, "Inbox"),
-            ShellTab(ShellTabId.MORE, "Profile"),
-        )
+        return buildList {
+            add(ShellTab(ShellTabId.HOME, "Home"))
+            val primary = modulesFor(ShellTabId.PRIMARY, session)
+            if (primary.isNotEmpty()) {
+                val label = when {
+                    parent -> "Children"
+                    primary.any { it.key in setOf("classes", "students", "parallel-curriculum") } -> "Classes"
+                    else -> "Staff ID"
+                }
+                add(ShellTab(ShellTabId.PRIMARY, label))
+            }
+            if (modulesFor(ShellTabId.SECONDARY, session).isNotEmpty()) {
+                add(ShellTab(ShellTabId.SECONDARY, "Attendance"))
+            }
+            if (communicationTabs(session).isNotEmpty()) add(ShellTab(ShellTabId.INBOX, "Inbox"))
+            if (modulesFor(ShellTabId.MORE, session).any { it.key !in payslipKeys }) add(ShellTab(ShellTabId.MORE, "Profile"))
+        }
+    }
+
+    fun communicationTabs(session: SessionSnapshot): List<CommunicationTab> {
+        val keys = visibleModules(session).map { it.key }.toSet()
+        return buildList {
+            if (keys.any { it in NativeRoute.NOTIFICATION_MODULES }) add(CommunicationTab.NOTICES)
+            if (keys.any { it in NativeRoute.MESSAGE_MODULES }) add(CommunicationTab.MESSAGES)
+            if (keys.any { it in NativeRoute.CALENDAR_MODULES }) add(CommunicationTab.EVENTS)
+        }
     }
 
     fun modulesFor(tab: ShellTabId, session: SessionSnapshot): List<ModuleDescriptor> {
@@ -45,7 +63,7 @@ object ShellNavigationPolicy {
         return when (tab) {
             ShellTabId.HOME -> emptyList()
             ShellTabId.PRIMARY -> visible.filter { if (parent) it.key.startsWith("parent.") && groupFor(it) == ModuleGroup.ACADEMICS else it.key in setOf("classes", "students", "parallel-curriculum", "staff-id", "staff.id") }
-            ShellTabId.SECONDARY -> visible.filter { it.key in setOf("staff-attendance.self", "staff-attendance", "parent.attendance") }
+            ShellTabId.SECONDARY -> visible.filter { it.key in staffAttendanceKeys + "parent.attendance" }
             ShellTabId.INBOX -> visible.filter { groupFor(it) == ModuleGroup.COMMUNICATION }
             ShellTabId.MORE -> visible.filter { groupFor(it) == ModuleGroup.ACCOUNT }
         }
@@ -62,8 +80,8 @@ object ShellNavigationPolicy {
      * catalogue. This protects upgraded/offline sessions that may still contain
      * stale module descriptors from older bootstrap responses.
      */
-    fun visibleModules(session: SessionSnapshot): List<ModuleDescriptor> =
-        session.modules.filter { module ->
+    fun visibleModules(session: SessionSnapshot): List<ModuleDescriptor> {
+        val modules = session.modules.filter { module ->
             val key = module.key.lowercase()
             val portal = session.user.portal.lowercase()
             val role = session.user.roleKey.lowercase()
@@ -75,6 +93,14 @@ object ShellNavigationPolicy {
                 else -> false
             }
         }
+
+        // Older bootstrap responses omit the built-in staff self-service entitlement.
+        val staffSelfService = session.access.allowed && session.school.id != null &&
+            isStaffPortal(session)
+        return if (staffSelfService && modules.none { it.key in payslipKeys }) {
+            modules + ModuleDescriptor("payslips", "My Payslips", "/payslips", "payslips")
+        } else modules
+    }
 
     private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
 

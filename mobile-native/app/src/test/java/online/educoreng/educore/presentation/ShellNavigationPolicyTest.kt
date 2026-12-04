@@ -12,7 +12,7 @@ import org.junit.Test
 
 class ShellNavigationPolicyTest {
     @Test
-    fun teacher_shell_has_five_tabs_and_never_invents_modules() {
+    fun teacher_shell_has_five_tabs_and_includes_staff_self_service() {
         val session = session(portal = "staff", role = "subject_teacher")
         val tabs = ShellNavigationPolicy.tabs(session)
 
@@ -24,7 +24,7 @@ class ShellNavigationPolicyTest {
             .flatMap { ShellNavigationPolicy.modulesFor(it, session) }
             .map(ModuleDescriptor::key)
             .toSet()
-        assertTrue(exposed.all(session.modules.map(ModuleDescriptor::key).toSet()::contains))
+        assertEquals(setOf("payslips"), exposed - session.modules.map(ModuleDescriptor::key).toSet())
     }
 
     @Test
@@ -34,7 +34,7 @@ class ShellNavigationPolicyTest {
             ShellNavigationPolicy.tabs(session("platform", "super_admin")).map { it.label },
         )
         assertEquals(
-            listOf("Home", "Staff ID", "Attendance", "Inbox", "Profile"),
+            listOf("Home", "Attendance", "Inbox", "Profile"),
             ShellNavigationPolicy.tabs(session("admin", "admin")).map { it.label },
         )
         assertEquals(
@@ -46,7 +46,7 @@ class ShellNavigationPolicyTest {
             ShellNavigationPolicy.tabs(session("student", "student")).map { it.label },
         )
         assertEquals(
-            listOf("Home", "Children", "Attendance", "Inbox", "Profile"),
+            listOf("Home", "Profile"),
             ShellNavigationPolicy.tabs(session("parent", "parent")).map { it.label },
         )
     }
@@ -105,7 +105,7 @@ class ShellNavigationPolicyTest {
             .forEach { (portal, role) ->
                 val account = session(portal, role).copy(modules = modules)
                 assertEquals(
-                    listOf("staff-attendance.self"),
+                    listOf("staff-attendance.self", "payslips"),
                     ShellNavigationPolicy.visibleModules(account).map(ModuleDescriptor::key),
                 )
                 assertTrue(ShellNavigationPolicy.isStaffPortal(account))
@@ -164,6 +164,27 @@ class ShellNavigationPolicyTest {
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(module))
     }
 
+    @Test
+    fun inbox_only_exposes_communication_modules_granted_to_the_account() {
+        val staff = session("staff", "subject_teacher")
+        assertEquals(listOf(CommunicationTab.MESSAGES), ShellNavigationPolicy.communicationTabs(staff))
+        val noModules = staff.copy(modules = emptyList())
+        assertEquals(listOf(ShellTabId.HOME), ShellNavigationPolicy.tabs(noModules).map { it.id })
+        assertTrue(ShellNavigationPolicy.communicationTabs(noModules).isEmpty())
+    }
+
+    @Test
+    fun personal_payslips_are_tenant_staff_only_and_are_not_duplicated() {
+        val staff = session("staff", "subject_teacher").copy(modules = emptyList())
+        val payslips = ShellNavigationPolicy.visibleModules(staff).single()
+        assertEquals("payslips", payslips.key)
+        assertEquals(listOf(payslips), ShellNavigationPolicy.visibleModules(staff.copy(modules = listOf(payslips))))
+        assertTrue(ShellNavigationPolicy.visibleModules(staff.copy(access = staff.access.copy(allowed = false))).isEmpty())
+
+        val parent = session("parent", "parent").copy(modules = listOf(payslips))
+        assertTrue(ShellNavigationPolicy.visibleModules(parent).isEmpty())
+    }
+
     private fun session(portal: String, role: String): SessionSnapshot = SessionSnapshot(
         user = UserIdentity(
             id = 5,
@@ -180,6 +201,7 @@ class ShellNavigationPolicyTest {
         access = TenantAccess(true, "allowed", "Available", null, null),
         permissions = setOf("classes", "scores"),
         modules = listOf(
+            ModuleDescriptor("staff-attendance.self", "Attendance", "/attendance", "attendance"),
             ModuleDescriptor("classes", "Classes", "/classes", "classes"),
             ModuleDescriptor("scores", "Scores", "/scores", "scores"),
             ModuleDescriptor("timetable", "Timetable", "/timetable", "timetable"),

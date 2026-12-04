@@ -2,7 +2,19 @@ package online.educoreng.educore.presentation
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +40,8 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import online.educoreng.educore.core.designsystem.layout.eduCoreScaledLayoutWidth
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,6 +52,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.ceil
+import online.educoreng.educore.core.designsystem.component.EduCoreErrorBanner
 import online.educoreng.educore.core.designsystem.component.EduCoreDashboardCard
 import online.educoreng.educore.core.designsystem.component.EduCoreEmptyState
 import online.educoreng.educore.core.designsystem.component.EduCoreErrorState
@@ -66,9 +81,33 @@ internal fun LazyGridScope.dashboardHomeContent(
     onModuleClick: (ModuleDescriptor) -> Unit,
     onRetry: () -> Unit,
     attendance: ClassesUiState,
-    onAttendance: () -> Unit,
+    online: Boolean,
+    onClockIn: () -> Unit,
+    onClockOut: () -> Unit,
+    onRefreshAttendance: () -> Unit,
+    homeSchedule: ScheduleUiState,
+    homeNotices: List<online.educoreng.educore.core.model.NotificationItem>,
 ) {
+    val staffHome = ShellNavigationPolicy.isStaffPortal(session)
+    val visibleModules = ShellNavigationPolicy.visibleModules(session)
     item(key = "profile", span = { GridItemSpan(maxLineSpan) }) {
+        if (staffHome) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "${timeGreeting(session.serverTime)}, ${session.user.name}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(EduCoreIcons.Calendar, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        DateFormat.getDateInstance(DateFormat.FULL).format(Date()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
         val photoBitmap = remember(state.staffPhoto) {
             state.staffPhoto?.let { bytes ->
                 runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
@@ -92,37 +131,76 @@ internal fun LazyGridScope.dashboardHomeContent(
                 }
             },
         )
+        }
     }
 
-    if (ShellNavigationPolicy.visibleModules(session).any { it.key in setOf("staff-attendance", "staff-attendance.self") }) {
+    if (visibleModules.any { it.key in ShellNavigationPolicy.staffAttendanceKeys }) {
         item(key = "staff-attendance-card", span = { GridItemSpan(maxLineSpan) }) {
             var now by remember { mutableStateOf(Date()) }
             LaunchedEffect(Unit) { while (true) { now = Date(); delay(1000L) } }
             val record = attendance.staffAttendance
-            Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Staff Attendance", color = Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
-                    Text(DateFormat.getTimeInstance(DateFormat.MEDIUM).format(now), style = MaterialTheme.typography.headlineLarge)
-                    Text(DateFormat.getDateInstance(DateFormat.FULL).format(now), style = MaterialTheme.typography.bodySmall)
-                    Text(when {
+            val clockedIn = record?.today?.clockIn != null
+            val clockedOut = record?.today?.clockOut != null
+            Surface(color = EduCoreColors.Navy900, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val status = when {
                         record == null -> "Attendance status unavailable"
-                        record.today?.clockOut != null -> "Completed for today"
-                        record.today?.clockIn != null -> "Clocked in"
+                        clockedOut -> "Completed today"
+                        clockedIn -> "Clocked in"
                         else -> "Not clocked in"
-                    })
-                    Button(onClick = onAttendance, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD4A017), contentColor = Color(0xFF0B1F3A)), modifier = Modifier.fillMaxWidth()) {
-                        Text(when { record?.today?.clockOut != null -> "View attendance"; record?.today?.clockIn != null -> "Clock out"; else -> "Clock in / attendance" })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(EduCoreIcons.Attendance, null, Modifier.size(19.dp), tint = EduCoreColors.Gold400)
+                        Text("Staff Attendance", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Surface(color = Color.Transparent, contentColor = EduCoreColors.Gold400, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, EduCoreColors.Gold400)) {
+                            Text(status, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Text(
+                        DateFormat.getTimeInstance(DateFormat.SHORT).format(now),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onClockIn, enabled = online && record != null && !attendance.isSaving && !clockedIn && !clockedOut, colors = ButtonDefaults.buttonColors(containerColor = EduCoreColors.Gold400, contentColor = EduCoreColors.Navy900), modifier = Modifier.weight(1f)) {
+                            Text("Clock In", fontWeight = FontWeight.Bold)
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onClockOut,
+                            enabled = online && !attendance.isSaving && clockedIn && !clockedOut,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.55f)),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (clockedIn && !clockedOut) 0.9f else 0.4f)),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Clock Out", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    if (record == null && online && !attendance.isLoadingWorkspace) {
+                        TextButton(onClick = onRefreshAttendance) {
+                            Text("Reload attendance", color = EduCoreColors.Gold400)
+                        }
+                    }
+                    record?.let {
+                        androidx.compose.material3.HorizontalDivider(color = Color.White.copy(alpha = 0.24f))
+                        Row(Modifier.fillMaxWidth()) {
+                            AttendanceCount("Present", it.counts.present, Modifier.weight(1f))
+                            AttendanceCount("Late", it.counts.late, Modifier.weight(1f))
+                            AttendanceCount("Absent", it.counts.absent, Modifier.weight(1f))
+                        }
                     }
                 }
             }
         }
-        attendance.staffAttendance?.let { record ->
-            item(key = "personal-attendance-counts", span = { GridItemSpan(maxLineSpan) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EduCoreMetricCard("Present", record.counts.present.toString(), Modifier.weight(1f), tone = EduCoreTone.Success)
-                    EduCoreMetricCard("Late", record.counts.late.toString(), Modifier.weight(1f), tone = EduCoreTone.Warning)
-                    EduCoreMetricCard("Absent", record.counts.absent.toString(), Modifier.weight(1f), tone = EduCoreTone.Danger)
-                }
+
+    }
+
+    if (visibleModules.any { it.key in ShellNavigationPolicy.staffAttendanceKeys }) {
+        attendance.errorMessage?.let { error ->
+            item(key = "home-attendance-error", span = { GridItemSpan(maxLineSpan) }) {
+                EduCoreErrorBanner(error)
             }
         }
     }
@@ -139,6 +217,56 @@ internal fun LazyGridScope.dashboardHomeContent(
         }
     }
     val snapshot = state.snapshot
+    if (staffHome) {
+        val staffSections = snapshot?.sections.orEmpty()
+        val scheduleModule = visibleModules.firstOrNull { it.key == "timetable" }
+        val classesModule = visibleModules.firstOrNull { it.key == "classes" }
+        val announcementModule = visibleModules.firstOrNull { it.key in NativeRoute.NOTIFICATION_MODULES }
+        val dayName = java.text.SimpleDateFormat("EEEE", java.util.Locale.US).format(Date())
+        val periods = homeSchedule.workspace?.week.orEmpty()
+            .firstOrNull { it.day.equals(dayName, ignoreCase = true) }?.periods.orEmpty()
+        val schedule = staffSections.firstOrNull { it.key == "today" }?.items.orEmpty().ifEmpty {
+            periods.map { period ->
+                DashboardItem(
+                    id = period.id.toString(),
+                    title = period.subject,
+                    subtitle = period.className,
+                    supportingText = listOfNotNull(period.startTime, period.endTime).joinToString("–") +
+                        period.venue?.let { " $it" }.orEmpty(),
+                    status = null,
+                    timestamp = null,
+                    moduleKey = "timetable",
+                )
+            }
+        }
+        val announcements = staffSections.firstOrNull { it.key == "announcements" }?.items.orEmpty().ifEmpty {
+            homeNotices.filter { it.deepLink.type == "announcement" }.map {
+                DashboardItem(it.id.toString(), it.title, null, it.body, null, it.publishedAt, announcementModule?.key)
+            }
+        }
+        scheduleModule?.let { module ->
+            item(key = "staff-section-today", span = { GridItemSpan(maxLineSpan) }) {
+                StaffHomeSection("today", schedule, onOpen = { onModuleClick(module) }, emptyMessage = when {
+                    homeSchedule.isLoading || state.isLoading -> "Loading today’s schedule…"
+                    homeSchedule.errorMessage != null -> "Today’s schedule is currently unavailable."
+                    else -> "No lessons scheduled for today."
+                })
+            }
+        }
+        classesModule?.let { module ->
+            val classes = staffSections.firstOrNull { it.key == "classes" }?.items.orEmpty()
+            if (classes.isNotEmpty()) item(key = "staff-section-classes", span = { GridItemSpan(maxLineSpan) }) {
+                StaffHomeSection("classes", classes, onOpen = { onModuleClick(module) })
+            }
+        }
+        announcementModule?.let { module ->
+            item(key = "staff-section-announcements", span = { GridItemSpan(maxLineSpan) }) {
+                StaffHomeSection("announcements", announcements, onOpen = { onModuleClick(module) },
+                    emptyMessage = if (state.isLoading) "Loading announcements…" else "No announcements to show.",
+                )
+            }
+        }
+    }
     if (snapshot == null) {
         val dashboardError = state.errorMessage
         item(key = "dashboard-state", span = { GridItemSpan(maxLineSpan) }) {
@@ -171,7 +299,17 @@ internal fun LazyGridScope.dashboardHomeContent(
     }
 
     val restricted = session.user.portal.lowercase() in setOf("admin", "platform", "student") || session.user.roleKey.lowercase() in setOf("accountant", "finance_officer", "bursar")
-    val visibleModules = ShellNavigationPolicy.visibleModules(session)
+    if (staffHome) {
+        val compactSections = listOf("today", "classes", "announcements")
+        if (!restricted) {
+            snapshot.sections.filterNot { it.key in compactSections }.forEach { section ->
+                item(key = "section-${section.key}", span = { GridItemSpan(maxLineSpan) }) {
+                    DashboardSectionCard(section.title, section.items, visibleModules, onModuleClick, width == EduCoreWindowWidth.Compact)
+                }
+            }
+        }
+        return
+    }
     if (restricted) {
         if (ShellNavigationPolicy.isStaffPortal(session) &&
             visibleModules.any { it.key in setOf("announcements", "notifications.view") }
@@ -340,6 +478,60 @@ private fun SubscriptionCountdownTile(session: SessionSnapshot) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttendanceCount(label: String, value: Int, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+        Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun StaffHomeSection(key: String, items: List<DashboardItem>, onOpen: () -> Unit, emptyMessage: String = "") {
+    val (title, action, icon) = when (key) {
+        "today" -> Triple("Today’s Schedule", "View Timetable", EduCoreIcons.Calendar)
+        "classes" -> Triple("My Classes (${items.size})", "Manage Classes", EduCoreIcons.Classes)
+        else -> Triple("Announcements", "View All", EduCoreIcons.Notices)
+    }
+    val twoClassWidth = eduCoreScaledLayoutWidth(360.dp, LocalDensity.current.fontScale)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val classColumns = if (key == "classes" && maxWidth >= twoClassWidth) 2 else 1
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onOpen) { Text(action, style = MaterialTheme.typography.labelMedium) }
+            }
+            if (items.isEmpty() && emptyMessage.isNotBlank()) {
+                EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                    Text(emptyMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val groups = items.chunked(classColumns)
+            groups.forEach { group ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    group.forEach { entry ->
+                        Surface(onClick = onOpen, modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                            Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val schedule = entry.supportingText.orEmpty()
+                                if (key == "today") Text(schedule.substringBefore(' '), style = MaterialTheme.typography.labelMedium)
+                                else Icon(if (key == "classes") EduCoreIcons.Students else icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f)) {
+                                    Text(listOfNotNull(entry.title, entry.subtitle.takeIf { key == "today" }).joinToString(" – "), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    val detail = if (key == "today") schedule.substringAfter(' ', "") else listOfNotNull(entry.supportingText, entry.subtitle.takeIf { key == "announcements" }).joinToString(" · ")
+                                    if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Text("›", style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                    if (classColumns == 2 && group.size == 1) Box(Modifier.weight(1f))
+                }
             }
         }
     }

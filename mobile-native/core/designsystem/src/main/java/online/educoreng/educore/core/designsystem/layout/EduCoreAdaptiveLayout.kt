@@ -37,3 +37,7 @@ fun eduCoreHorizontalPadding(widthDp: Int): Dp = when {
 
 @Composable
 fun eduCoreScreenPadding(): Dp = eduCoreHorizontalPadding(LocalConfiguration.current.screenWidthDp)
+
+// Reserve more room for side-by-side content when the system text size grows.
+fun eduCoreScaledLayoutWidth(base: Dp, fontScale: Float): Dp =
+    base * fontScale.coerceAtLeast(1f)

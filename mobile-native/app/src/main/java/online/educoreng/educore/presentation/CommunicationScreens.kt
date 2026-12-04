@@ -7,6 +7,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,6 +82,7 @@ import online.educoreng.educore.core.model.SchoolEvent
 @Composable
 internal fun CommunicationCenterScreen(
     state: CommunicationUiState,
+    tabs: List<CommunicationTab>,
     canCreateEvent: Boolean,
     onBack: () -> Unit,
     onTab: (Int) -> Unit,
@@ -96,6 +99,7 @@ internal fun CommunicationCenterScreen(
     onCreateEvent: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    val selected = state.selectedTab.takeIf { it in tabs } ?: tabs.firstOrNull() ?: return
     if (state.isLoading && state.notifications.isEmpty() && state.messagePage == null && state.events.isEmpty()) {
         return EduCoreLoadingState(Modifier.fillMaxSize(), "Loading communications")
     }
@@ -104,19 +108,19 @@ internal fun CommunicationCenterScreen(
         contentPadding = PaddingValues(eduCoreScreenPadding()),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
-        item { CommunicationHeader("Communication centre", "Notices, messages and school events", onBack) }
-        item {
+        item { CommunicationHeader("Inbox", tabs.joinToString(" · ") { it.label }, onBack) }
+        if (tabs.size > 1) item {
             EduCoreTabs(
-                labels = CommunicationTab.entries.map { tab ->
+                labels = tabs.map { tab ->
                     if (tab == CommunicationTab.NOTICES && state.unreadNotifications > 0) "${tab.label} (${state.unreadNotifications})" else tab.label
                 },
-                selectedIndex = state.selectedTab.ordinal,
-                onSelected = onTab,
+                selectedIndex = tabs.indexOf(selected),
+                onSelected = { onTab(tabs[it].ordinal) },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         state.errorMessage?.let { item { EduCoreErrorBanner(it) } }
-        when (state.selectedTab) {
+        when (selected) {
             CommunicationTab.NOTICES -> noticesContent(state, onNoticeFilter, onMarkRead, onMarkAllRead)
             CommunicationTab.MESSAGES -> messagesContent(state, onOpenThread, onCompose)
             CommunicationTab.EVENTS -> eventsContent(
@@ -137,6 +141,7 @@ internal fun CommunicationCenterScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 private fun LazyListScope.noticesContent(
     state: CommunicationUiState,
     onFilter: (String) -> Unit,
@@ -144,11 +149,13 @@ private fun LazyListScope.noticesContent(
     onMarkAllRead: () -> Unit,
 ) {
     item {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
-                listOf("all" to "All", "unread" to "Unread", "read" to "Read").forEach { (key, label) ->
-                    EduCoreFilterChip(label, state.noticeFilter == key, { onFilter(key) })
-                }
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
+            verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs),
+        ) {
+            listOf("all" to "All", "unread" to "Unread", "read" to "Read").forEach { (key, label) ->
+                EduCoreFilterChip(label, state.noticeFilter == key, { onFilter(key) })
             }
             if (state.unreadNotifications > 0) EduCoreSecondaryButton("Mark all read", onMarkAllRead)
         }

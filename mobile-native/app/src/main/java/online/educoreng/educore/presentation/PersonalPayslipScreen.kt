@@ -1,6 +1,13 @@
 package online.educoreng.educore.presentation
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import online.educoreng.educore.core.designsystem.layout.eduCoreScreenPadding
+import online.educoreng.educore.core.designsystem.component.EduCorePrimaryButton
+import online.educoreng.educore.core.designsystem.component.EduCoreErrorState
+import online.educoreng.educore.core.designsystem.component.EduCoreEmptyState
+import online.educoreng.educore.core.designsystem.component.EduCoreLoadingState
+import online.educoreng.educore.core.designsystem.theme.EduCoreColors
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import online.educoreng.educore.core.designsystem.layout.eduCoreScaledLayoutWidth
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -32,12 +41,36 @@ import java.util.Locale
 class PersonalPayslipViewModel @Inject constructor(private val api: EduCoreApi): ViewModel() {
     suspend fun list() = api.personalPayslips().payslips
     suspend fun detail(id: Long) = api.personalPayslip(id)
-    suspend fun savePdf(id: Long, resolver: android.content.ContentResolver, uri: android.net.Uri) = withContext(Dispatchers.IO) {
-        api.personalPayslipPdf(id).use { body ->
-            val output = resolver.openOutputStream(uri, "wt") ?: error("Unable to open destination")
-            output.use { target -> body.byteStream().use { source -> source.copyTo(target) } }
+    suspend fun savePdf(id: Long, context: android.content.Context, uri: android.net.Uri): Unit =
+        withContext(Dispatchers.IO) {
+            val staged = java.io.File.createTempFile("payslip-", ".pdf", context.cacheDir)
+            try {
+                api.personalPayslipPdf(id).use { body ->
+                    body.byteStream().use { source ->
+                        val signature = ByteArray(5)
+                        var offset = 0
+                        while (offset < signature.size) {
+                            val count = source.read(signature, offset, signature.size - offset)
+                            check(count > 0) { "Empty payslip response" }
+                            offset += count
+                        }
+                        check(signature.contentEquals("%PDF-".toByteArray(Charsets.US_ASCII))) {
+                            "The server did not return a PDF"
+                        }
+                        val size = staged.outputStream().use { target ->
+                            target.write(signature)
+                            source.copyTo(target) + signature.size
+                        }
+                        check(body.contentLength() < 0 || body.contentLength() == size) { "Incomplete payslip response" }
+                    }
+                }
+                val output = context.contentResolver.openOutputStream(uri, "wt")
+                    ?: error("Unable to open destination")
+                output.use { target -> staged.inputStream().use { source -> source.copyTo(target) } }
+            } finally {
+                staged.delete()
+            }
         }
-    }
 }
 
 @HiltViewModel
@@ -86,12 +119,12 @@ internal fun StaffIdPdfButton(vm: StaffIdDocumentViewModel = hiltViewModel()) {
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }
 
-private fun money(value: Double): String = NumberFormat.getCurrencyInstance(Locale("en", "NG")).format(value)
+private fun money(value: Double): String = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("en-NG")).format(value)
 
 @Composable
 internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewModel = hiltViewModel()) {
     var records by remember { mutableStateOf<List<PersonalPayslipDto>>(emptyList()) }
-    var selected by remember { mutableStateOf<Long?>(null) }
+    var selected by rememberSaveable { mutableStateOf<Long?>(null) }
     var detail by remember { mutableStateOf<PersonalPayslipDetailDto?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf(false) }
@@ -100,7 +133,7 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var downloadMessage by remember { mutableStateOf<String?>(null) }
-    var pendingId by remember { mutableStateOf<Long?>(null) }
+    var pendingId by rememberSaveable { mutableStateOf<Long?>(null) }
     BackHandler(enabled = selected != null) {
         selected = null
         downloadMessage = null
@@ -112,7 +145,7 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
             saving = true
             downloadMessage = null
             try {
-                vm.savePdf(id, context.contentResolver, uri)
+                vm.savePdf(id, context, uri)
                 downloadMessage = "Official payslip saved."
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { downloadMessage = "Unable to save the PDF. The selected file may be incomplete." }
@@ -130,41 +163,51 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
         catch (e: Exception) { error = true }
         finally { loading = false }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(eduCoreScreenPadding()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { EduCorePageHeader(if (selected == null) "My payslips" else "Payslip details", "Personal salary records", onBack = { if (selected != null) selected = null else onBack() }) }
         when {
-            loading -> item { CircularProgressIndicator() }
-            error -> item { Text("Unable to load your payslip."); TextButton(onClick = { retry++ }) { Text("Retry") } }
+            loading -> item { EduCoreLoadingState(message = "Loading payslips…") }
+            error -> item { EduCoreErrorState("Unable to load your payslip.", onRetry = { retry++ }) }
             selected == null -> {
-                if (records.isEmpty()) item { Text("No released payslips available.") }
+                if (records.isEmpty()) item { EduCoreEmptyState("No released payslips", "Your payslips will appear here when payroll releases them.") }
                 items(records, key = { it.id }) { record ->
-                    Card(onClick = { selected = record.id }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedCard(
+                        onClick = { selected = record.id; downloadMessage = null },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(record.periodTitle ?: "Payslip", style = MaterialTheme.typography.titleMedium)
                             Text(money(record.netPay), style = MaterialTheme.typography.headlineSmall)
                             Text("Gross: " + money(record.grossPay))
                             record.status?.let { Text(it) }
-                            Text("View details", color = MaterialTheme.colorScheme.primary)
+                            Text("View payslip  ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
             }
             else -> detail?.let { slip ->
                 item {
-                    Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
+                    Surface(modifier = Modifier.fillMaxWidth(), color = EduCoreColors.Navy900, contentColor = Color.White, shape = MaterialTheme.shapes.large) {
                         Column(Modifier.fillMaxWidth().padding(20.dp)) {
                             Text(slip.periodTitle ?: "Payslip")
-                            Text("Net pay", color = Color(0xFFD4A017))
+                            Text("Net pay", color = EduCoreColors.Gold400)
                             Text(money(slip.netPay), style = MaterialTheme.typography.headlineMedium)
                             slip.status?.let { Text(it) }
                         }
                     }
                 }
                 item {
-                    Button(enabled = !saving && pendingId == null, modifier = Modifier.fillMaxWidth(), onClick = {
-                        pendingId = slip.id
-                        saveDocument.launch("EduCore-Payslip-${slip.id}.pdf")
-                    }) { Text(if (saving) "Saving PDF…" else "Save official PDF") }
+                    EduCorePrimaryButton(
+                        text = "Download payslip PDF",
+                        onClick = {
+                            pendingId = slip.id
+                            saveDocument.launch("EduCore-Payslip-${slip.id}.pdf")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = pendingId == null,
+                        loading = saving,
+                    )
                     downloadMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
                 item { EduCoreDashboardCard(Modifier.fillMaxWidth()) {
@@ -194,8 +237,19 @@ internal fun PersonalPayslipScreen(onBack: () -> Unit, vm: PersonalPayslipViewMo
 
 @Composable
 private fun PayLine(key: String, value: Double) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(key.replace('_', ' ').replaceFirstChar { it.uppercase() }, modifier = Modifier.weight(1f))
-        Text(money(value))
+    val label = key.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    val threshold = eduCoreScaledLayoutWidth(280.dp, LocalDensity.current.fontScale)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        if (maxWidth < threshold) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label)
+                Text(money(value), style = MaterialTheme.typography.titleSmall)
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(label, modifier = Modifier.weight(1f))
+                Text(money(value))
+            }
+        }
     }
 }

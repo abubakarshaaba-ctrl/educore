@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import online.educoreng.educore.core.designsystem.theme.EduCoreColors
 import online.educoreng.educore.core.designsystem.theme.EduCoreElevation
 import online.educoreng.educore.core.designsystem.theme.EduCoreSizes
@@ -70,7 +71,7 @@ fun EduCoreDashboardCard(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(EduCoreElevation.Resting, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Resting),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.padding(EduCoreSpacing.Lg)) { content() }
     }
@@ -85,7 +86,7 @@ fun EduCoreMetricCard(
     supportingText: String? = null,
     tone: EduCoreTone = EduCoreTone.Brand,
 ) {
-    EduCoreDashboardCard(modifier.height(EduCoreSizes.MetricCardHeight)) {
+    EduCoreDashboardCard(modifier.heightIn(min = EduCoreSizes.MetricCardHeight)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Surface(
@@ -142,7 +143,7 @@ fun EduCoreModuleCard(
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(EduCoreSizes.ModuleCardHeight),
+        modifier = modifier.heightIn(min = EduCoreSizes.ModuleCardHeight),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(EduCoreElevation.Resting, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Resting),

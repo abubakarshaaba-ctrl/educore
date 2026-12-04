@@ -28,6 +28,9 @@ private val EduCoreColorScheme = lightColorScheme(
     surface = EduCoreColors.White,
     onSurface = EduCoreColors.Ink900,
     surfaceVariant = EduCoreColors.Surface100,
+    surfaceContainerLow = Color(0xFFF7F9FD),
+    surfaceContainer = Color(0xFFF0F4FA),
+    surfaceContainerHigh = Color(0xFFE9EFF8),
     onSurfaceVariant = EduCoreColors.Slate600,
     outline = EduCoreColors.Line300,
     outlineVariant = EduCoreColors.Line200,
@@ -44,11 +47,22 @@ private val EduCoreDarkScheme = darkColorScheme(
     background = Color(0xFF081525), onBackground = Color(0xFFF1F5F9),
     surface = Color(0xFF12243A), onSurface = Color(0xFFF1F5F9),
     surfaceVariant = Color(0xFF20354D), onSurfaceVariant = Color(0xFFCBD5E1),
+    secondaryContainer = Color(0xFF493A16), onSecondaryContainer = Color(0xFFFFE3A1),
+    surfaceContainerLow = Color(0xFF101F32),
+    surfaceContainer = Color(0xFF172941),
+    surfaceContainerHigh = Color(0xFF20344E),
     outline = Color(0xFF64748B), outlineVariant = Color(0xFF334155),
     error = Color(0xFFFCA5A5),
 )
 
 private val EduCoreTypography = Typography(
+    headlineMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Bold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.4).sp,
+    ),
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
@@ -64,8 +78,8 @@ private val EduCoreTypography = Typography(
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -82,8 +96,8 @@ private val EduCoreTypography = Typography(
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -112,8 +126,8 @@ private val EduCoreTypography = Typography(
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
     ),
 )
 

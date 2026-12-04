@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import online.educoreng.educore.core.designsystem.layout.eduCoreScaledLayoutWidth
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import online.educoreng.educore.core.designsystem.theme.EduCoreColors
@@ -36,14 +39,15 @@ fun EduCorePrimaryButton(
         onClick = onClick,
         enabled = enabled && !loading,
         modifier = modifier.defaultMinSize(minHeight = EduCoreSizes.TouchTarget),
+        shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors(
-            containerColor = EduCoreColors.Navy900,
-            contentColor = Color.White,
+            containerColor = EduCoreColors.Gold400,
+            contentColor = EduCoreColors.Navy900,
         ),
     ) {
         if (loading) {
             CircularProgressIndicator(
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 strokeWidth = 2.dp,
                 modifier = Modifier.defaultMinSize(minWidth = 18.dp, minHeight = 18.dp),
             )
@@ -66,6 +70,7 @@ fun EduCoreSecondaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.defaultMinSize(minHeight = EduCoreSizes.TouchTarget),
+        shape = MaterialTheme.shapes.small,
     ) {
         if (leadingIcon != null) {
             leadingIcon()
@@ -124,8 +129,9 @@ fun EduCoreResponsiveButtonPair(
     secondaryEnabled: Boolean = true,
     primaryLoading: Boolean = false,
 ) {
+    val sideBySideWidth = eduCoreScaledLayoutWidth(380.dp, LocalDensity.current.fontScale)
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (maxWidth < 380.dp) {
+        if (maxWidth < sideBySideWidth) {
             Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
                 EduCorePrimaryButton(primaryText, onPrimary, Modifier.fillMaxWidth(), primaryEnabled, primaryLoading)
                 EduCoreSecondaryButton(secondaryText, onSecondary, Modifier.fillMaxWidth(), secondaryEnabled)

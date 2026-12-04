@@ -216,6 +216,9 @@ private fun ClassWorkspaceCard(classSummary: ClassSummary, onOpenClass: (Long) -
 @Composable
 internal fun ClassWorkspaceScreen(
     state: ClassesUiState,
+    showAttendance: Boolean,
+    showScores: Boolean,
+    showSchedule: Boolean,
     onBack: () -> Unit,
     onStudentSearch: (String) -> Unit,
     onOpenStudent: (Long, Long) -> Unit,
@@ -267,7 +270,7 @@ internal fun ClassWorkspaceScreen(
                 )
             }
         }
-        if (workspace.classSummary.capabilities.markAttendance) item {
+        if (showAttendance && workspace.classSummary.capabilities.markAttendance) item {
             EduCorePrimaryButton(
                 text = "Take attendance",
                 onClick = { onOpenAttendance(workspace.classSummary.id) },
@@ -275,7 +278,7 @@ internal fun ClassWorkspaceScreen(
                 leadingIcon = { Icon(Icons.Default.CheckCircle, null) },
             )
         }
-        if (workspace.classSummary.capabilities.enterScores && workspace.classSummary.subjects.isNotEmpty()) item {
+        if (showScores && workspace.classSummary.capabilities.enterScores && workspace.classSummary.subjects.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
                 Text("Score entry", style = MaterialTheme.typography.titleMedium)
                 workspace.classSummary.subjects.forEach { subject ->
@@ -287,7 +290,7 @@ internal fun ClassWorkspaceScreen(
                 }
             }
         }
-        if (workspace.classSummary.roles.contains("form_tutor")) item {
+        if (showSchedule && workspace.classSummary.roles.contains("form_tutor")) item {
             EduCoreSecondaryButton(
                 text = "Open class timetable",
                 onClick = { onOpenSchedule(workspace.classSummary.id) },
@@ -550,21 +553,77 @@ private fun AttendanceStudentCard(
     }
 }
 
+private val attendanceLocationPermissions = arrayOf(
+    Manifest.permission.ACCESS_FINE_LOCATION,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+)
+
 @Composable
-internal fun StaffAttendanceScreen(
+internal fun rememberStaffClockIn(
+    geoEnabled: Boolean,
+    onClockIn: (String, Double?, Double?) -> Unit,
+    onError: (String) -> Unit,
+): () -> Unit {
+    var pendingToken by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val locationClient = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
+
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val token = pendingToken
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] != true || token == null) {
+            onError("Location permission is required by this school for attendance verification.")
+            pendingToken = null
+        } else {
+            currentLocation(locationClient) { latitude, longitude, error ->
+                pendingToken = null
+                if (error != null) onError(error) else onClockIn(token, latitude, longitude)
+            }
+        }
+    }
+    val qrScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val token = result.contents
+        if (token.isNullOrBlank()) return@rememberLauncherForActivityResult
+        if (geoEnabled &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingToken = token
+            locationPermission.launch(attendanceLocationPermissions)
+        } else if (geoEnabled) {
+            currentLocation(locationClient) { latitude, longitude, error ->
+                if (error != null) onError(error) else onClockIn(token, latitude, longitude)
+            }
+        } else {
+            onClockIn(token, null, null)
+        }
+    }
+
+    return {
+        qrScanner.launch(
+            ScanOptions()
+                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt("Scan the school attendance QR")
+                .setBeepEnabled(false)
+                .setCaptureActivity(PortraitCaptureActivity::class.java)
+                .setOrientationLocked(true),
+        )
+    }
+}
+
+@Composable
+internal fun FriendClockInScreen(
     state: ClassesUiState,
     online: Boolean,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onClockIn: (String, Double?, Double?) -> Unit,
-    onClockOut: () -> Unit,
     onProxySearch: (String) -> Unit,
-    onLoadProxyColleagues: () -> Unit,
     onProxyClockIn: (Long, String, String, Double?, Double?) -> Unit,
 ) {
-    var pendingToken by remember { mutableStateOf<String?>(null) }
     var scanError by remember { mutableStateOf<String?>(null) }
-    var proxyMode by remember { mutableStateOf(false) }
     var selectedProxy by remember { mutableStateOf<ProxyAttendanceColleague?>(null) }
     var pendingProxyToken by remember { mutableStateOf<String?>(null) }
     var proxyLatitude by remember { mutableStateOf<Double?>(null) }
@@ -572,51 +631,6 @@ internal fun StaffAttendanceScreen(
     val snapshot = state.staffAttendance
     val context = LocalContext.current
     val locationClient = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
-
-    fun submitScannedToken(token: String) {
-        pendingToken = null
-        if (!snapshot?.geoEnabled.orFalse()) {
-            onClockIn(token, null, null)
-            return
-        }
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-            currentLocation(locationClient) { latitude, longitude, error ->
-                if (error != null) scanError = error else onClockIn(token, latitude, longitude)
-            }
-        } else {
-            pendingToken = token
-        }
-    }
-
-    val locationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        val token = pendingToken
-        if (!granted || token == null) {
-            scanError = "Location permission is required by this school for attendance verification."
-            pendingToken = null
-        } else {
-            currentLocation(locationClient) { latitude, longitude, error ->
-                pendingToken = null
-                if (error != null) scanError = error else onClockIn(token, latitude, longitude)
-            }
-        }
-    }
-    val qrScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val token = result.contents
-        if (token.isNullOrBlank()) return@rememberLauncherForActivityResult
-        if (snapshot?.geoEnabled == true &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            pendingToken = token
-            locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-        } else {
-            submitScannedToken(token)
-        }
-    }
 
     val proxyCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         val colleague = selectedProxy
@@ -640,7 +654,6 @@ internal fun StaffAttendanceScreen(
         proxyLatitude = null
         proxyLongitude = null
         selectedProxy = null
-        proxyMode = false
     }
     val proxyCameraPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -655,10 +668,10 @@ internal fun StaffAttendanceScreen(
         }
     }
     val proxyLocationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
         val token = pendingProxyToken
-        if (!granted || token == null) {
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] != true || token == null) {
             scanError = "Location permission is required by this school for proxy attendance verification."
             pendingProxyToken = null
         } else {
@@ -694,7 +707,7 @@ internal fun StaffAttendanceScreen(
                 }
             }
         } else {
-            proxyLocationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            proxyLocationPermission.launch(attendanceLocationPermissions)
         }
     }
     val proxyQrScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -704,172 +717,75 @@ internal fun StaffAttendanceScreen(
     }
 
     if (state.isLoadingWorkspace && snapshot == null) {
-        EduCoreLoadingState(Modifier.fillMaxSize(), "Loading attendance")
+        EduCoreLoadingState(Modifier.fillMaxSize(), "Loading attendance verification")
         return
     }
     if (snapshot == null) {
         EduCoreErrorState(state.errorMessage ?: "Staff attendance is unavailable.", Modifier.fillMaxSize(), onRetry = onRefresh)
         return
     }
-    val clockedIn = snapshot.today?.clockIn != null
-    val clockedOut = snapshot.today?.clockOut != null
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(eduCoreScreenPadding()),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
-        item { FeatureBackHeader("My attendance", "${snapshot.month}/${snapshot.year}", onBack) }
+        item { FeatureBackHeader("Clock in for a friend", "Staff attendance verification", onBack) }
         state.errorMessage?.let { error -> item { EduCoreErrorBanner(error) } }
         scanError?.let { error -> item { EduCoreErrorBanner(error) } }
-        if (!online) item {
-            EduCoreWarningBanner("QR, geofence and proxy clock-in require a live server connection. No unverified staff clock-in is queued.")
+        if (!online) item { EduCoreWarningBanner("Connect to the internet to verify attendance.") }
+        item {
+            EduCoreInfoBanner(
+                title = "Proxy attendance verification",
+                message = "Select the colleague who is physically present. EduCore will require the school QR, any enabled school geofence, and a live photo captured now. The attendance record identifies who performed the proxy clock-in.",
+            )
         }
         item {
-            Surface(
-                color = EduCoreColors.Navy900,
-                contentColor = Color.White,
-                shape = MaterialTheme.shapes.large,
-            ) {
-                Column(Modifier.padding(EduCoreSpacing.Xxl)) {
-                    Text("TODAY", color = EduCoreColors.Gold400, style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        when {
-                            !clockedIn -> "Not clocked in yet"
-                            clockedOut -> "Completed for today"
-                            else -> "Clocked in"
-                        },
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    snapshot.today?.let { today ->
-                        Text("In ${today.clockIn.orEmpty()}${today.clockOut?.let { " · Out $it" }.orEmpty()}")
-                    }
-                }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
-                EduCoreMetricCard("Present", snapshot.counts.present.toString(), Modifier.weight(1f), tone = EduCoreTone.Success)
-                EduCoreMetricCard("Late", snapshot.counts.late.toString(), Modifier.weight(1f), tone = EduCoreTone.Warning)
-                EduCoreMetricCard("Absent", snapshot.counts.absent.toString(), Modifier.weight(1f), tone = EduCoreTone.Danger)
-            }
-        }
-        if (!clockedIn) item {
             EduCoreDashboardCard {
-                Text("School QR", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (snapshot.geoEnabled) "Location verification is required within ${snapshot.geoRadiusMeters} m." else "Scan the school display or your staff ID QR.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text("Select colleague", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(EduCoreSpacing.Sm))
+                EduCoreSearchBar(
+                    value = state.proxySearch,
+                    onValueChange = onProxySearch,
+                    placeholder = "Search staff name",
                 )
                 Spacer(Modifier.height(EduCoreSpacing.Md))
-                EduCorePrimaryButton(
-                    text = "Scan QR and clock in",
-                    onClick = {
-                        scanError = null
-                        qrScanner.launch(
-                            ScanOptions()
-                                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                .setPrompt("Scan the school attendance QR")
-                                .setBeepEnabled(false)
-                                .setCaptureActivity(PortraitCaptureActivity::class.java)
-                                .setOrientationLocked(true),
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = online,
-                    loading = state.isSaving,
-                )
-            }
-        } else if (!clockedOut) item {
-            EduCorePrimaryButton(
-                text = "Clock out",
-                onClick = onClockOut,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = online,
-                loading = state.isSaving,
-            )
-        }
-        item {
-            EduCoreSecondaryButton(
-                text = if (proxyMode) "Close colleague clock-in" else "Clock in for a colleague",
-                onClick = {
-                    proxyMode = !proxyMode
-                    scanError = null
-                    selectedProxy = null
-                    if (proxyMode) onLoadProxyColleagues()
-                },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = online && !state.isSaving,
-            )
-        }
-        if (proxyMode) {
-            item {
-                EduCoreInfoBanner(
-                    title = "Proxy attendance verification",
-                    message = "Select the colleague who is physically present. EduCore will require the school QR, any enabled school geofence, and a live photo captured now. The attendance record identifies who performed the proxy clock-in.",
-                )
-            }
-            item {
-                EduCoreDashboardCard {
-                    Text("Select colleague", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(EduCoreSpacing.Sm))
-                    EduCoreSearchBar(
-                        value = state.proxySearch,
-                        onValueChange = onProxySearch,
-                        placeholder = "Search staff name",
-                    )
-                    Spacer(Modifier.height(EduCoreSpacing.Md))
-                    when {
-                        state.isLoadingProxy -> Text("Loading eligible colleagues…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        state.proxyColleagues.isEmpty() -> Text("No eligible unclocked staff found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else -> Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
-                            state.proxyColleagues.take(12).forEach { colleague ->
-                                EduCoreSecondaryButton(
-                                    text = buildString {
-                                        if (selectedProxy?.id == colleague.id) append("Selected · ")
-                                        append(colleague.name)
-                                        if (colleague.staffId.isNotBlank()) append(" · ${colleague.staffId}")
-                                    },
-                                    onClick = { selectedProxy = colleague },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    enabled = !state.isSaving,
-                                )
-                            }
+                when {
+                    state.isLoadingProxy -> Text("Loading eligible colleagues…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    state.proxyColleagues.isEmpty() -> Text("No eligible unclocked staff found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
+                        state.proxyColleagues.take(12).forEach { colleague ->
+                            EduCoreSecondaryButton(
+                                text = buildString {
+                                    if (selectedProxy?.id == colleague.id) append("Selected · ")
+                                    append(colleague.name)
+                                    if (colleague.staffId.isNotBlank()) append(" · ${colleague.staffId}")
+                                },
+                                onClick = { selectedProxy = colleague },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !state.isSaving,
+                            )
                         }
                     }
-                    selectedProxy?.let { colleague ->
-                        Spacer(Modifier.height(EduCoreSpacing.Md))
-                        EduCorePrimaryButton(
-                            text = "Scan school QR & capture ${colleague.name}'s photo",
-                            onClick = {
-                                scanError = null
-                                proxyQrScanner.launch(
-                                    ScanOptions()
-                                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                        .setPrompt("Scan the SCHOOL attendance QR for ${colleague.name}")
-                                        .setBeepEnabled(false)
-                                        .setCaptureActivity(PortraitCaptureActivity::class.java)
-                                        .setOrientationLocked(true),
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = online && !state.isSaving,
-                            loading = state.isSaving,
-                        )
-                    }
                 }
-            }
-        }
-        items(snapshot.records.take(31), key = { it.date }) { record ->
-            EduCoreDashboardCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.CalendarToday, null, tint = EduCoreColors.Navy900)
-                    Spacer(Modifier.width(EduCoreSpacing.Md))
-                    Column(Modifier.weight(1f)) {
-                        Text(record.date, style = MaterialTheme.typography.titleSmall)
-                        Text("${record.clockIn.orEmpty()} — ${record.clockOut ?: "Open"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    EduCoreStatusBadge(record.status.roleLabel(), record.status.statusTone())
+                selectedProxy?.let { colleague ->
+                    Spacer(Modifier.height(EduCoreSpacing.Md))
+                    EduCorePrimaryButton(
+                        text = "Scan school QR & capture ${colleague.name}'s photo",
+                        onClick = {
+                            scanError = null
+                            proxyQrScanner.launch(
+                                ScanOptions()
+                                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                    .setPrompt("Scan the SCHOOL attendance QR for ${colleague.name}")
+                                    .setBeepEnabled(false)
+                                    .setCaptureActivity(PortraitCaptureActivity::class.java)
+                                    .setOrientationLocked(true),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = online && !state.isSaving,
+                        loading = state.isSaving,
+                    )
                 }
             }
         }
@@ -887,19 +803,11 @@ private fun AttendanceStatus.tone(): EduCoreTone = when (this) {
     AttendanceStatus.ABSENT -> EduCoreTone.Danger
 }
 
-private fun String.statusTone(): EduCoreTone = when (lowercase()) {
-    "early", "present" -> EduCoreTone.Success
-    "late" -> EduCoreTone.Warning
-    "absent" -> EduCoreTone.Danger
-    else -> EduCoreTone.Neutral
-}
-
 private fun String.roleLabel(): String = replace('_', ' ')
     .trim()
     .split(Regex("\\s+"))
     .joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 
-private fun Boolean?.orFalse(): Boolean = this == true
 
 private fun Bitmap.toAttendancePhotoDataUrl(): String {
     val output = ByteArrayOutputStream()

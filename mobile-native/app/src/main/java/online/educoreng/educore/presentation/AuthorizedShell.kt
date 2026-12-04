@@ -2,15 +2,13 @@ package online.educoreng.educore.presentation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.launch
-import online.educoreng.educore.R
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,17 +36,13 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,11 +56,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import online.educoreng.educore.core.designsystem.component.EduCoreBottomNavigation
-import online.educoreng.educore.core.designsystem.component.EduCoreConfirmationDialog
+import online.educoreng.educore.core.designsystem.component.EduCoreDashboardCard
 import online.educoreng.educore.core.designsystem.component.EduCoreEmptyState
 import online.educoreng.educore.core.designsystem.component.EduCoreModuleCard
-import online.educoreng.educore.core.designsystem.component.EduCoreNavigationItem
 import online.educoreng.educore.core.designsystem.component.EduCoreOfflineBanner
 import online.educoreng.educore.core.designsystem.component.EduCorePrimaryButton
 import online.educoreng.educore.core.designsystem.component.EduCoreSectionHeader
@@ -75,6 +67,7 @@ import online.educoreng.educore.core.designsystem.icon.EduCoreIcons
 import online.educoreng.educore.core.designsystem.layout.EduCoreAdaptiveLayout
 import online.educoreng.educore.core.designsystem.layout.EduCoreWindowWidth
 import online.educoreng.educore.core.designsystem.layout.eduCoreScreenPadding
+import online.educoreng.educore.core.designsystem.layout.eduCoreScaledLayoutWidth
 import online.educoreng.educore.core.designsystem.theme.EduCoreColors
 import online.educoreng.educore.core.designsystem.theme.EduCoreSpacing
 import online.educoreng.educore.core.model.ModuleDescriptor
@@ -114,6 +107,8 @@ internal fun AuthorizedShell(
     val communicationViewModel: CommunicationViewModel = hiltViewModel()
     val communicationState by communicationViewModel.uiState.collectAsStateWithLifecycle()
     val pendingDeepLink by NotificationDeepLinkStore.pending.collectAsStateWithLifecycle()
+    val communicationTabs = remember(session) { ShellNavigationPolicy.communicationTabs(session) }
+    val visibleKeys = remember(session) { ShellNavigationPolicy.visibleModules(session).map { it.key }.toSet() }
     val tabs = remember(session) { ShellNavigationPolicy.tabs(session) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ShellTabId.HOME.route
@@ -124,7 +119,7 @@ internal fun AuthorizedShell(
         currentRoute == NativeRoute.CLASS_WORKSPACE -> "Class Workspace"
         currentRoute == NativeRoute.STUDENT_PROFILE -> "Student Profile"
         currentRoute == NativeRoute.ATTENDANCE -> "Student Attendance"
-        currentRoute == NativeRoute.STAFF_ATTENDANCE -> "Staff Attendance"
+        currentRoute == NativeRoute.FRIEND_CLOCK_IN -> "Clock in for a friend"
         currentRoute == NativeRoute.SCORES -> "Score Entry"
         currentRoute == NativeRoute.SCORE_SHEET -> "Score Sheet"
         currentRoute == NativeRoute.RESULTS -> "Published Results"
@@ -142,7 +137,6 @@ internal fun AuthorizedShell(
         else -> currentTab.label
     }
     val selectedNavigationRoute = if (currentRoute.startsWith("native/communications/")) ShellTabId.INBOX.route else currentRoute
-    var confirmLogout by remember { mutableStateOf(false) }
 
     LaunchedEffect(classesState.message) {
         classesState.message?.let { message ->
@@ -203,17 +197,6 @@ internal fun AuthorizedShell(
         if (!handled) snackbarHostState.showSnackbar("This update is not available for your current account.")
     }
 
-    val navigationItems = tabs.map { tab ->
-        EduCoreNavigationItem(
-            key = tab.id.route,
-            label = tab.label,
-            icon = tabIcon(tab.id),
-            badgeCount = if (tab.id == ShellTabId.INBOX) {
-                communicationState.unreadNotifications + (communicationState.messagePage?.unreadCount ?: 0)
-            } else 0,
-        )
-    }
-
     fun navigate(tab: ShellTab) {
         navController.navigate(tab.id.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -225,8 +208,10 @@ internal fun AuthorizedShell(
     LaunchedEffect(session) {
         if (ShellNavigationPolicy.visibleModules(session).any { it.key in setOf("staff-attendance", "staff-attendance.self") }) classesViewModel.loadStaffAttendance()
     }
-    val openModule: (ModuleDescriptor) -> Unit = { module ->
+    val openModule: (ModuleDescriptor) -> Unit = open@{ module ->
+                                            if (module.key !in visibleKeys) return@open
                                             when (module.key) {
+                                                "profile", "settings" -> tabs.firstOrNull { it.id == ShellTabId.MORE }?.let(::navigate)
                                                 "payslip", "payslips" -> navController.navigate(NativeRoute.PAYSLIPS) { launchSingleTop = true }
                                                 "classes", "students", "attendance" -> {
                                                     classesViewModel.loadClasses()
@@ -238,7 +223,7 @@ internal fun AuthorizedShell(
                                                 }
                                                 "staff-attendance", "staff-attendance.self" -> {
                                                     classesViewModel.loadStaffAttendance()
-                                                    navController.navigate(NativeRoute.STAFF_ATTENDANCE) { launchSingleTop = true }
+                                                    navigate(tabs.first())
                                                 }
                                                 "scores", "scores.entry" -> {
                                                     if (session.can("scores") || session.can("scores.entry")) {
@@ -290,6 +275,27 @@ internal fun AuthorizedShell(
                                         }
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
+    val canUseStaffAttendance = visibleKeys.any(ShellNavigationPolicy.staffAttendanceKeys::contains)
+    val scanClockIn = rememberStaffClockIn(
+        geoEnabled = classesState.staffAttendance?.geoEnabled == true,
+        onClockIn = classesViewModel::clockIn,
+        onError = { drawerScope.launch { snackbarHostState.showSnackbar(it) } },
+    )
+    val homeScheduleViewModel: ScheduleViewModel = hiltViewModel(key = "home-schedule")
+    val homeSchedule by homeScheduleViewModel.uiState.collectAsStateWithLifecycle()
+    val canReadHomeSchedule = ShellNavigationPolicy.isStaffPortal(session) && "timetable" in visibleKeys
+    val canReadHomeAnnouncements = ShellNavigationPolicy.isStaffPortal(session) &&
+        visibleKeys.any(NativeRoute.NOTIFICATION_MODULES::contains)
+    LaunchedEffect(session, currentRoute == ShellTabId.HOME.route, dashboard.snapshot) {
+        if (currentRoute == ShellTabId.HOME.route) {
+            if (canReadHomeSchedule && dashboard.snapshot?.sections.orEmpty().none { it.key == "today" && it.items.isNotEmpty() }) {
+                homeScheduleViewModel.load()
+            }
+            if (canReadHomeAnnouncements && dashboard.snapshot?.sections.orEmpty().none { it.key == "announcements" && it.items.isNotEmpty() }) {
+                communicationViewModel.loadNotifications()
+            }
+        }
+    }
     fun closeDrawer() {
         drawerScope.launch { drawerState.close() }
     }
@@ -297,34 +303,31 @@ internal fun AuthorizedShell(
     androidx.compose.material3.ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            androidx.compose.material3.ModalDrawerSheet {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                    Text("EduCore", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
-                    Text(session.user.name)
-                    Text(session.user.roleLabel)
-                    androidx.compose.material3.HorizontalDivider()
-                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Home") }, selected = currentRoute == ShellTabId.HOME.route, onClick = { closeDrawer(); navigate(tabs.first()) })
-                    ShellNavigationPolicy.groupedModules(session).forEach { (group, modules) ->
-                        Text(group.label, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp), style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
-                        modules.forEach { module ->
-                            androidx.compose.material3.NavigationDrawerItem(label = { Text(module.title) }, selected = false, icon = { Icon(moduleIcon(module), contentDescription = null) }, onClick = { closeDrawer(); openModule(module) })
-                        }
+            WorkspaceDrawer(
+                session = session,
+                homeSelected = currentRoute == ShellTabId.HOME.route,
+                inboxSelected = selectedNavigationRoute == ShellTabId.INBOX.route,
+                profileSelected = selectedNavigationRoute == ShellTabId.MORE.route,
+                onInbox = tabs.firstOrNull { it.id == ShellTabId.INBOX }?.let { tab ->
+                    { closeDrawer(); navigate(tab) }
+                },
+                onProfile = tabs.firstOrNull { it.id == ShellTabId.MORE }?.takeIf {
+                    visibleKeys.any { key -> key == "profile" || key == "settings" }
+                }?.let { tab -> { closeDrawer(); navigate(tab) } },
+                onFriendClockIn = if (canUseStaffAttendance) {
+                    {
+                        closeDrawer()
+                        classesViewModel.loadStaffAttendance()
+                        classesViewModel.loadProxyColleagues()
+                        navController.navigate(NativeRoute.FRIEND_CLOCK_IN) { launchSingleTop = true }
                     }
-                    if (ShellNavigationPolicy.isStaffPortal(session) &&
-                        ShellNavigationPolicy.visibleModules(session).none { it.key in setOf("payslip", "payslips") }
-                    ) {
-                        androidx.compose.material3.NavigationDrawerItem(
-                            label = { Text("My payslips") },
-                            selected = currentRoute == NativeRoute.PAYSLIPS,
-                            onClick = {
-                                closeDrawer()
-                                navController.navigate(NativeRoute.PAYSLIPS) { launchSingleTop = true }
-                            },
-                        )
-                    }
-                    androidx.compose.material3.NavigationDrawerItem(label = { Text("Sign out") }, selected = false, onClick = { closeDrawer(); confirmLogout = true })
-                }
-            }
+                } else null,
+                onClose = ::closeDrawer,
+                onHome = { closeDrawer(); navigate(tabs.first()) },
+                onModule = { closeDrawer(); openModule(it) },
+                iconForModule = ::moduleIcon,
+                onSignOut = { closeDrawer(); onLogout() },
+            )
         },
     ) {
     EduCoreAdaptiveLayout(Modifier.fillMaxSize()) { width ->
@@ -332,24 +335,36 @@ internal fun AuthorizedShell(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 Column {
-                    EduCoreTopAppBar(
-                        title = if (currentRoute == ShellTabId.HOME.route) "EduCore" else currentTitle,
-                        subtitle = listOfNotNull(session.school.name, session.academicPeriod.termName).joinToString(" · "),
-                        navigationIcon = Icons.Default.Menu,
-                        navigationDescription = "Open navigation menu",
-                        onNavigationClick = { drawerScope.launch { drawerState.open() } },
-                        brandMark = painterResource(R.drawable.ic_educore_mark),
-                        actions = {
+                    val isHome = currentRoute == ShellTabId.HOME.route
+                    val openDrawer: () -> Unit = { drawerScope.launch { drawerState.open() } }
+                    val actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                             ShellNavigationPolicy.visibleModules(session)
                                 .firstOrNull { it.key in NativeRoute.NOTIFICATION_MODULES }
                                 ?.let { notifications ->
                                     IconButton(onClick = { openModule(notifications) }) {
-                                        Icon(EduCoreIcons.Notices, contentDescription = "Notifications")
+                                        BadgedBox(badge = { if (communicationState.unreadNotifications > 0) Badge() }) { Icon(EduCoreIcons.Notices, contentDescription = "Notifications") }
                                     }
                                 }
-                            tabs.firstOrNull { it.id == ShellTabId.MORE }?.let { profile ->
+                            tabs.firstOrNull { it.id == ShellTabId.MORE && "profile" in visibleKeys }?.let { profile ->
                                 IconButton(onClick = { navigate(profile) }) {
-                                    Icon(tabIcon(ShellTabId.MORE), contentDescription = "Profile")
+                                    val photo = remember(dashboard.staffPhoto) {
+                                        dashboard.staffPhoto?.let { bytes ->
+                                            runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
+                                        }
+                                    }
+                                    if (currentRoute == ShellTabId.HOME.route && photo != null) {
+                                        val circle = androidx.compose.foundation.shape.CircleShape
+                                        androidx.compose.foundation.Image(
+                                            bitmap = photo.asImageBitmap(),
+                                            contentDescription = "Profile",
+                                            modifier = Modifier.size(34.dp).clip(circle).border(
+                                                1.dp, EduCoreColors.Gold600, circle,
+                                            ),
+                                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                        )
+                                    } else {
+                                        Icon(tabIcon(ShellTabId.MORE), contentDescription = "Profile")
+                                    }
                                 }
                             }
                             if (currentRoute != ShellTabId.HOME.route) {
@@ -357,57 +372,44 @@ internal fun AuthorizedShell(
                                     Icon(Icons.Default.Refresh, contentDescription = "Refresh workspace")
                                 }
                             }
-                        },
-                    )
+                    }
+                    if (isHome) {
+                        HomeWorkspaceHeader(
+                            workspace = if (tabs.any { it.label == "Classes" }) "Teacher Workspace" else session.school.name ?: "Home",
+                            onMenu = openDrawer,
+                            actions = actions,
+                        )
+                    } else {
+                        EduCoreTopAppBar(
+                            title = currentTitle,
+                            subtitle = listOfNotNull(session.school.name, session.academicPeriod.termName).joinToString(" · "),
+                            navigationIcon = Icons.Default.Menu,
+                            navigationDescription = "Open navigation menu",
+                            onNavigationClick = openDrawer,
+                            actions = actions,
+                        )
+                    }
                     if (!online) EduCoreOfflineBanner()
-                }
-            },
-            bottomBar = {
-                if (width == EduCoreWindowWidth.Compact) {
-                    EduCoreBottomNavigation(
-                        items = navigationItems,
-                        selectedKey = selectedNavigationRoute,
-                        onSelect = { item -> tabs.firstOrNull { it.id.route == item.key }?.let(::navigate) },
-                    )
                 }
             },
         ) { contentPadding ->
             Row(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
-                if (width != EduCoreWindowWidth.Compact) {
-                    NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
-                        tabs.forEach { tab ->
-                            NavigationRailItem(
-                                selected = selectedNavigationRoute == tab.id.route,
-                                onClick = { navigate(tab) },
-                                icon = {
-                                    val unread = if (tab.id == ShellTabId.INBOX) {
-                                        communicationState.unreadNotifications + (communicationState.messagePage?.unreadCount ?: 0)
-                                    } else 0
-                                    BadgedBox(badge = {
-                                        if (unread > 0) Badge {
-                                            Text(unread.coerceAtMost(99).toString() + if (unread > 99) "+" else "")
-                                        }
-                                    }) {
-                                        Icon(tabIcon(tab.id), contentDescription = tab.label)
-                                    }
-                                },
-                                label = { Text(tab.label, maxLines = 1) },
-                            )
-                        }
-                    }
-                }
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     NavHost(
                         navController = navController,
                         startDestination = ShellTabId.HOME.route,
-                        modifier = Modifier.fillMaxSize().widthIn(max = 1180.dp),
+                        modifier = Modifier.widthIn(max = 1180.dp).fillMaxSize(),
                     ) {
                         tabs.forEach { tab ->
                             composable(tab.id.route) {
                                 if (tab.id == ShellTabId.INBOX) {
-                                    LaunchedEffect(Unit) { communicationViewModel.loadAll() }
+                                    LaunchedEffect(communicationTabs) {
+                                        val selected = communicationState.selectedTab.takeIf { it in communicationTabs } ?: communicationTabs.firstOrNull()
+                                        selected?.let { communicationViewModel.selectTab(it.ordinal) }
+                                    }
                                     CommunicationCenterScreen(
                                         state = communicationState,
+                                        tabs = communicationTabs,
                                         canCreateEvent = session.can("calendar"),
                                         onBack = { navigate(tabs.first()) },
                                         onTab = communicationViewModel::selectTab,
@@ -428,7 +430,7 @@ internal fun AuthorizedShell(
                                         onEventEndDate = communicationViewModel::setEventEndDate,
                                         onEventAudience = communicationViewModel::setEventAudience,
                                         onCreateEvent = communicationViewModel::createEvent,
-                                        onRetry = communicationViewModel::loadAll,
+                                        onRetry = { communicationViewModel.selectTab(communicationState.selectedTab.ordinal) },
                                     )
                                 } else {
                                     ShellTabScreen(
@@ -439,10 +441,15 @@ internal fun AuthorizedShell(
                                         appearance = appearance,
                                         onAppearance = onAppearance,
                                         attendance = classesState,
-                                        onAttendance = { classesViewModel.loadStaffAttendance(); navController.navigate(NativeRoute.STAFF_ATTENDANCE) { launchSingleTop = true } },
+                                        online = online,
+                                        onClockIn = scanClockIn,
+                                        onClockOut = classesViewModel::clockOut,
+                                        onRefreshAttendance = classesViewModel::loadStaffAttendance,
+                                                homeSchedule = homeSchedule,
+                                        homeNotices = communicationState.notifications,
                                         onRefreshDashboard = onRefreshDashboard,
                                         onModuleClick = openModule,
-                                        onLogout = { confirmLogout = true },
+                                        onLogout = onLogout,
                                     )
                                 }
                             }
@@ -467,6 +474,9 @@ internal fun AuthorizedShell(
                             val classId = requireNotNull(entry.arguments).getLong("classId")
                             ClassWorkspaceScreen(
                                 state = classesState,
+                                showAttendance = "attendance" in visibleKeys,
+                                showScores = visibleKeys.any { it in setOf("scores", "scores.entry") },
+                                showSchedule = "timetable" in visibleKeys,
                                 onBack = navController::popBackStack,
                                 onStudentSearch = classesViewModel::setStudentSearch,
                                 onLoadMoreStudents = classesViewModel::loadMoreStudents,
@@ -521,22 +531,21 @@ internal fun AuthorizedShell(
                             )
                         }
                         composable(NativeRoute.PAYSLIPS) {
+                            if (visibleKeys.none(ShellNavigationPolicy.payslipKeys::contains)) return@composable
                             if (ShellNavigationPolicy.isStaffPortal(session)) {
                                 androidx.compose.runtime.key(session.school.id, session.user.id) {
                                     PersonalPayslipScreen(onBack = { navController.popBackStack() })
                                 }
                             }
                         }
-                        composable(NativeRoute.STAFF_ATTENDANCE) {
-                            StaffAttendanceScreen(
+                        composable(NativeRoute.FRIEND_CLOCK_IN) {
+                            if (!canUseStaffAttendance) return@composable
+                            FriendClockInScreen(
                                 state = classesState,
                                 online = online,
                                 onBack = navController::popBackStack,
                                 onRefresh = classesViewModel::loadStaffAttendance,
-                                onClockIn = classesViewModel::clockIn,
-                                onClockOut = classesViewModel::clockOut,
                                 onProxySearch = classesViewModel::setProxySearch,
-                                onLoadProxyColleagues = { classesViewModel.loadProxyColleagues() },
                                 onProxyClockIn = classesViewModel::proxyClockIn,
                             )
                         }
@@ -832,27 +841,16 @@ internal fun AuthorizedShell(
 
     }
 
-    EduCoreConfirmationDialog(
-        visible = confirmLogout,
-        title = "Sign out?",
-        message = "Your encrypted session and tenant-scoped offline cache will be removed from this device.",
-        confirmLabel = "Sign out",
-        onConfirm = {
-            confirmLogout = false
-            onLogout()
-        },
-        onDismiss = { confirmLogout = false },
-        destructive = true,
-    )
+
 }
 
-private object NativeRoute {
+internal object NativeRoute {
     const val PAYSLIPS = "native/payslips"
     const val CLASSES = "native/classes"
     const val CLASS_WORKSPACE = "native/classes/{classId}"
     const val STUDENT_PROFILE = "native/classes/{classId}/students/{studentId}"
     const val ATTENDANCE = "native/classes/{classId}/attendance"
-    const val STAFF_ATTENDANCE = "native/staff-attendance"
+    const val FRIEND_CLOCK_IN = "native/friend-clock-in"
     const val SCORES = "native/scores"
     const val SCORE_SHEET = "native/scores/{workspaceType}/{classId}/{subjectId}/{termId}"
     const val RESULTS = "native/results"
@@ -890,22 +888,23 @@ private fun ShellTabScreen(
     appearance: String,
     onAppearance: (String) -> Unit,
     attendance: ClassesUiState,
-    onAttendance: () -> Unit,
+    online: Boolean,
+    onClockIn: () -> Unit,
+    onClockOut: () -> Unit,
+    onRefreshAttendance: () -> Unit,
+    homeSchedule: ScheduleUiState,
+    homeNotices: List<online.educoreng.educore.core.model.NotificationItem>,
     onRefreshDashboard: () -> Unit,
     onModuleClick: (ModuleDescriptor) -> Unit,
     onLogout: () -> Unit,
 ) {
-    val columns = when (width) {
-        EduCoreWindowWidth.Compact -> 2
-        EduCoreWindowWidth.Medium -> 3
-        EduCoreWindowWidth.Expanded -> 4
-    }
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val modules = ShellNavigationPolicy.modulesFor(tab.id, session)
 
     LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
+        columns = GridCells.Adaptive(eduCoreScaledLayoutWidth(166.dp, fontScale)),
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(eduCoreScreenPadding()),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(if (tab.id == ShellTabId.HOME && width == EduCoreWindowWidth.Compact) 12.dp else eduCoreScreenPadding()),
         horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
@@ -917,32 +916,47 @@ private fun ShellTabScreen(
                 onModuleClick = onModuleClick,
                 onRetry = onRefreshDashboard,
                 attendance = attendance,
-                onAttendance = onAttendance,
+                online = online,
+                onClockIn = onClockIn,
+                onClockOut = onClockOut,
+                onRefreshAttendance = onRefreshAttendance,
+                homeSchedule = homeSchedule,
+                homeNotices = homeNotices,
             )
             ShellTabId.MORE -> {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    online.educoreng.educore.core.designsystem.component.EduCoreDashboardCard(Modifier.fillMaxWidth()) {
-                        Text(session.user.name, style = MaterialTheme.typography.headlineSmall)
-                        Text(session.user.roleLabel)
-                        session.user.staffId?.let { Text("Staff ID: $it") }
-                        Text(session.school.name.orEmpty())
+                if (modules.any { it.key == "profile" }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        NativeProfileCard(session, dashboard.staffPhoto)
                     }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    online.educoreng.educore.core.designsystem.component.EduCoreDashboardCard(Modifier.fillMaxWidth()) {
-                        Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                        listOf("System", "Light", "Dark").forEach { mode ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.RadioButton(selected = appearance == mode, onClick = { onAppearance(mode) })
-                                Text(mode)
+                if (modules.any { it.key in setOf("profile", "settings") }) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+                            listOf("System", "Light", "Dark").forEach { mode ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    androidx.compose.material3.RadioButton(
+                                        selected = appearance == mode,
+                                        onClick = { onAppearance(mode) },
+                                    )
+                                    Text(mode)
+                                }
                             }
                         }
                     }
                 }
-                if (ShellNavigationPolicy.isStaffPortal(session) && session.user.staffId != null) {
+                if (modules.any { it.key in setOf("staff-id", "staff.id") } && session.user.staffId != null) {
                     item(span = { GridItemSpan(maxLineSpan) }) { StaffIdentityCard(session, dashboard) }
                 }
-                items(modules, key = ModuleDescriptor::key) { module -> ModuleCard(module, onModuleClick) }
+                items(
+                    items = modules.filterNot { it.key in setOf("profile", "settings", "staff-id", "staff.id") },
+                    key = ModuleDescriptor::key,
+                    span = { module ->
+                        GridItemSpan(if (module.key in ShellNavigationPolicy.payslipKeys) maxLineSpan else 1)
+                    },
+                ) { module ->
+                    ModuleCard(module, onModuleClick)
+                }
                 item(span = { GridItemSpan(maxLineSpan) }) { EduCorePrimaryButton(text = "Sign out", onClick = onLogout, modifier = Modifier.fillMaxWidth()) }
             }
             ShellTabId.PRIMARY -> {
@@ -964,7 +978,6 @@ private fun LazyGridScope.moduleSection(
     item(span = { GridItemSpan(maxLineSpan) }) {
         EduCoreSectionHeader(
             title = tab.label,
-            supportingText = "Only modules permitted by the server are shown.",
         )
     }
     if (modules.isEmpty()) {

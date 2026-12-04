@@ -71,27 +71,20 @@ fun EduCoreSectionHeader(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = EduCoreColors.Gold50,
-        border = BorderStroke(EduCoreElevation.Resting, EduCoreColors.Gold200),
-    ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = EduCoreSpacing.Md, vertical = EduCoreSpacing.Sm),
+        modifier = modifier.fillMaxWidth().padding(vertical = EduCoreSpacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             supportingText?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (actionLabel != null && onAction != null) {
             EduCoreTextButton(actionLabel, onAction)
         }
-    }
     }
 }
 
@@ -115,8 +108,8 @@ fun EduCoreListItem(
         icon?.let {
             Surface(
                 shape = MaterialTheme.shapes.small,
-                color = EduCoreColors.Info100,
-                contentColor = EduCoreColors.Navy900,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Icon(it, contentDescription = null, modifier = Modifier.padding(EduCoreSpacing.Sm).size(EduCoreSizes.Icon))
             }
@@ -124,13 +117,13 @@ fun EduCoreListItem(
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500, maxLines = 2)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
         }
         status?.let { EduCoreStatusBadge(it, statusTone) }
         trailing()
         if (onClick != null) {
-            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = EduCoreColors.Muted400)
+            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

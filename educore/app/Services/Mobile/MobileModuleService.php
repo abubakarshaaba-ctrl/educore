@@ -52,11 +52,12 @@ class MobileModuleService
         'lesson-planner' => ['Lesson Planner', '/lesson-planner', 'lesson-planner'],
         'academic-repository' => ['Academic Repository', '/academic-repository', 'repository'],
         'profile' => ['My Profile', '/profile', 'profile'],
+        'payslips' => ['My Payslips', '/payslips', 'payslips'],
     ];
 
     private const ACCOUNTANT_MODULES = [
         'dashboard', 'staff-attendance.self', 'fees', 'expenses', 'payroll',
-        'analytics', 'exports', 'messages', 'notifications.view', 'calendar.view', 'profile',
+        'analytics', 'exports', 'messages', 'notifications.view', 'calendar.view', 'profile', 'payslips',
     ];
 
     private const ACADEMIC_MODULES = [
@@ -174,6 +175,10 @@ class MobileModuleService
 
                 if ($key === 'staff-attendance.admin') {
                     return $this->canManageStaffAttendance($user);
+                }
+
+                if ($key === 'payslips') {
+                    return $user->isTenantStaff();
                 }
 
                 if ($key === 'staff-attendance.self') {

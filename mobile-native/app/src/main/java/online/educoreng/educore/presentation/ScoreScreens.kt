@@ -3,6 +3,7 @@ package online.educoreng.educore.presentation
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import online.educoreng.educore.core.designsystem.layout.eduCoreScaledLayoutWidth
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
@@ -149,23 +152,42 @@ internal fun ScoreSheetScreen(
                     }
                     sheet.assessments.forEach { assessment ->
                         val cell = student.scores[assessment.id]
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                        val threshold = eduCoreScaledLayoutWidth(280.dp, LocalDensity.current.fontScale)
+                        val label: @Composable (Modifier) -> Unit = { modifier ->
+                            Column(modifier) {
                                 Text(assessment.name, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     if (assessment.isSplit) "Theory / ${assessment.theoryMaximum ?: 0.0} · Objective ${cell?.objectiveScore ?: "—"}" else "Maximum ${assessment.maximum}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
+                        val field: @Composable (Modifier) -> Unit = { modifier ->
                             OutlinedTextField(
                                 value = cell?.value?.formatScore().orEmpty(),
                                 onValueChange = { onValue(student.id, assessment.id, it) },
                                 enabled = !sheet.locked && cell?.locked != true && sheet.syncState == SyncState.NONE,
-                                modifier = Modifier.width(112.dp),
+                                modifier = modifier,
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
                                 trailingIcon = if (cell?.locked == true) ({ Icon(Icons.Default.Lock, null) }) else null,
                             )
+                        }
+                        BoxWithConstraints(Modifier.fillMaxWidth()) {
+                            if (maxWidth < threshold) {
+                                Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs)) {
+                                    label(Modifier.fillMaxWidth())
+                                    field(Modifier.fillMaxWidth())
+                                }
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
+                                ) {
+                                    label(Modifier.weight(1f))
+                                    field(Modifier.width(112.dp))
+                                }
+                            }
                         }
                     }
                 }
