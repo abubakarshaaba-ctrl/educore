@@ -43,9 +43,13 @@
 .sp-tt-table td{padding:10px 16px;border-bottom:1px solid var(--border)}
 .sp-tt-table tr:last-child td{border-bottom:none}
 
-@media(max-width:1000px){.sp-stats{grid-template-columns:repeat(2,1fr)}.sp-grid{grid-template-columns:1fr}}
+@media(max-width:1000px){.sp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-grid{grid-template-columns:1fr}}
 @media(max-width:600px){
-    .sp-stats,.sp-quick{grid-template-columns:1fr}
+    .sp-stats{gap:10px}
+    .sp-stat{min-width:0;padding:12px}
+    .sp-stat-val{font-size:clamp(16px,5vw,22px);line-height:1.15;overflow-wrap:anywhere}
+    .sp-stat-label{overflow-wrap:anywhere}
+    .sp-quick{grid-template-columns:1fr}
     .sp-banner{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;padding:20px 18px;gap:16px}
     .sp-banner::after{width:180px;height:180px;right:-18%;top:-18%}
     .sp-banner-main{width:100%}
