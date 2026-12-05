@@ -181,7 +181,7 @@ internal fun WorkspaceDrawer(
             ShellNavigationPolicy.groupedModules(session).forEach { (group, modules) ->
                 val links = modules.filterNot {
                     it.key in ShellNavigationPolicy.staffAttendanceKeys ||
-                        (onInbox != null && it.key in NativeRoute.COMMUNICATION_MODULES) ||
+                        (onInbox != null && it.key in NativeRoute.COMMUNICATION_MODULES && it.key !in NativeRoute.CALENDAR_MODULES) ||
                         (onProfile != null && it.key in setOf("profile", "settings"))
                 }
                 val inbox = onInbox.takeIf { group == ModuleGroup.COMMUNICATION }
@@ -214,7 +214,12 @@ internal fun WorkspaceDrawer(
                     }
                     links.forEach { module ->
                         NavigationDrawerItem(
-                            label = { Text(module.title) },
+                            label = { Text(when {
+                                module.key == "parent.dashboard" -> "Child overview"
+                                module.key == "parent.fees" -> "Fees & receipts"
+                                module.key in NativeRoute.CALENDAR_MODULES -> "School calendar"
+                                else -> module.title
+                            }) },
                             icon = { Icon(iconForModule(module), null) },
                             selected = false,
                             onClick = { onModule(module) },

@@ -1180,7 +1180,7 @@ interface EduCoreApi {
     suspend fun studentAttendanceRaw(): ResponseBody
 
     @GET("parent/dashboard")
-    suspend fun parentDashboardRaw(): ResponseBody
+    suspend fun parentDashboardRaw(@Query("child_id") childId: Long? = null): ResponseBody
 
     @GET("parent/invoices")
     suspend fun parentInvoicesRaw(): ResponseBody
@@ -1189,7 +1189,7 @@ interface EduCoreApi {
     suspend fun parentAttendanceRaw(): ResponseBody
 
     @GET("parent/fees")
-    suspend fun parentFeesRaw(): ResponseBody
+    suspend fun parentFeesRaw(@Query("child_id") childId: Long? = null): ResponseBody
 
     @GET("parent/fees/children/{student}")
     suspend fun parentChildFeesRaw(

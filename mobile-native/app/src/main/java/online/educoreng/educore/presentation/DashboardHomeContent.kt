@@ -185,8 +185,9 @@ internal fun LazyGridScope.dashboardHomeContent(
                     }
                     record?.let {
                         androidx.compose.material3.HorizontalDivider(color = Color.White.copy(alpha = 0.24f))
+                        Text("This month", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
                         Row(Modifier.fillMaxWidth()) {
-                            AttendanceCount("Present", it.counts.present, Modifier.weight(1f))
+                            AttendanceCount("Present", it.counts.present + it.counts.early, Modifier.weight(1f))
                             AttendanceCount("Late", it.counts.late, Modifier.weight(1f))
                             AttendanceCount("Absent", it.counts.absent, Modifier.weight(1f))
                         }

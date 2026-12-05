@@ -114,6 +114,9 @@ internal fun AuthorizedShell(
     val currentRoute = backStackEntry?.destination?.route ?: ShellTabId.HOME.route
     val currentTab = tabs.firstOrNull { it.id.route == currentRoute } ?: tabs.first()
     val currentTitle = when {
+        currentRoute == NativeRoute.CHILD_OVERVIEW -> "Child overview"
+        currentRoute == NativeRoute.SCHOOL_CALENDAR -> "School calendar"
+        currentRoute == NativeRoute.PARENT_FEES -> "Fees & receipts"
         currentRoute == NativeRoute.PAYSLIPS -> "My payslips"
         currentRoute == NativeRoute.CLASSES -> "Classes"
         currentRoute == NativeRoute.CLASS_WORKSPACE -> "Class Workspace"
@@ -205,12 +208,12 @@ internal fun AuthorizedShell(
         }
     }
 
-    LaunchedEffect(session) {
-        if (ShellNavigationPolicy.visibleModules(session).any { it.key in setOf("staff-attendance", "staff-attendance.self") }) classesViewModel.loadStaffAttendance()
-    }
     val openModule: (ModuleDescriptor) -> Unit = open@{ module ->
                                             if (module.key !in visibleKeys) return@open
                                             when (module.key) {
+                                                "parent.dashboard" -> navController.navigate(NativeRoute.CHILD_OVERVIEW) { launchSingleTop = true }
+                                                "parent.fees" -> navController.navigate(NativeRoute.PARENT_FEES) { launchSingleTop = true }
+                                                in NativeRoute.CALENDAR_MODULES -> navController.navigate(NativeRoute.SCHOOL_CALENDAR) { launchSingleTop = true }
                                                 "profile", "settings" -> tabs.firstOrNull { it.id == ShellTabId.MORE }?.let(::navigate)
                                                 "payslip", "payslips" -> navController.navigate(NativeRoute.PAYSLIPS) { launchSingleTop = true }
                                                 "classes", "students", "attendance" -> {
@@ -276,6 +279,11 @@ internal fun AuthorizedShell(
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     val canUseStaffAttendance = visibleKeys.any(ShellNavigationPolicy.staffAttendanceKeys::contains)
+    LaunchedEffect(session.user.id, session.school.id, currentRoute == ShellTabId.HOME.route, online, canUseStaffAttendance) {
+        if (currentRoute == ShellTabId.HOME.route && online && canUseStaffAttendance) {
+            classesViewModel.loadStaffAttendance()
+        }
+    }
     val scanClockIn = rememberStaffClockIn(
         geoEnabled = classesState.staffAttendance?.geoEnabled == true,
         onClockIn = classesViewModel::clockIn,
@@ -529,6 +537,24 @@ internal fun AuthorizedShell(
                                 onDiscardDraft = classesViewModel::discardAttendanceDraft,
                                 onSubmit = classesViewModel::submitAttendance,
                             )
+                        }
+                        composable(NativeRoute.CHILD_OVERVIEW) {
+                            if ("parent.dashboard" !in visibleKeys) return@composable
+                            ChildOverviewScreen(
+                                onBack = navController::popBackStack,
+                                onCalendar = if (visibleKeys.any(NativeRoute.CALENDAR_MODULES::contains)) {
+                                    { navController.navigate(NativeRoute.SCHOOL_CALENDAR) }
+                                } else null,
+                                onFees = if ("parent.fees" in visibleKeys) {
+                                    { navController.navigate(NativeRoute.PARENT_FEES) }
+                                } else null,
+                            )
+                        }
+                        composable(NativeRoute.SCHOOL_CALENDAR) {
+                            if (visibleKeys.any(NativeRoute.CALENDAR_MODULES::contains)) SchoolCalendarScreen(navController::popBackStack)
+                        }
+                        composable(NativeRoute.PARENT_FEES) {
+                            if ("parent.fees" in visibleKeys) FeesReceiptsScreen(navController::popBackStack)
                         }
                         composable(NativeRoute.PAYSLIPS) {
                             if (visibleKeys.none(ShellNavigationPolicy.payslipKeys::contains)) return@composable
@@ -845,6 +871,9 @@ internal fun AuthorizedShell(
 }
 
 internal object NativeRoute {
+    const val CHILD_OVERVIEW = "native/child-overview"
+    const val SCHOOL_CALENDAR = "native/school-calendar"
+    const val PARENT_FEES = "native/parent-fees"
     const val PAYSLIPS = "native/payslips"
     const val CLASSES = "native/classes"
     const val CLASS_WORKSPACE = "native/classes/{classId}"
