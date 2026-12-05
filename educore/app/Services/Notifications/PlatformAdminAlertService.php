@@ -25,7 +25,11 @@ final class PlatformAdminAlertService
                 'Administrator email' => $admin?->email ?: $tenant->email,
                 'Phone' => $tenant->phone ?: 'Not provided',
                 'Tenant slug' => $tenant->slug ?: 'Not available',
-                'Registration source' => $source === 'agent' ? 'Agent referral/provisioning' : 'Self-registration',
+                'Registration source' => match ($source) {
+                    'agent' => 'Agent referral/provisioning',
+                    'platform_admin' => 'Platform administrator',
+                    default => 'Self-registration',
+                },
                 'Agent' => $agent ? $agent->name.' ('.$agent->referral_code.')' : 'None',
                 'Account status' => $tenant->status ?: 'Unknown',
                 'Registered at' => ($tenant->created_at ?: now())->format('d M Y, h:i A'),
@@ -100,10 +104,14 @@ final class PlatformAdminAlertService
 
     private function recipient(): string
     {
+        $configured = trim((string) config('portal.platform_admin_alert_email', self::DEFAULT_RECIPIENT));
+        $fallback = filter_var($configured, FILTER_VALIDATE_EMAIL) ? $configured : self::DEFAULT_RECIPIENT;
+
         try {
-            return trim((string) PlatformSetting::valueFor('platform_admin_alert_email', self::DEFAULT_RECIPIENT));
+            $override = trim((string) PlatformSetting::valueFor('platform_admin_alert_email'));
+            return filter_var($override, FILTER_VALIDATE_EMAIL) ? $override : $fallback;
         } catch (\Throwable) {
-            return self::DEFAULT_RECIPIENT;
+            return $fallback;
         }
     }
 
@@ -161,4 +169,3 @@ final class PlatformAdministrativeAlert extends Notification
         ]);
     }
 }
-

@@ -65,7 +65,7 @@
 <div class="card">
     <div class="tbl"><table>
         <thead>
-            <tr><th>School</th><th>Students</th><th>Users</th><th>Status</th><th>Expires</th><th>Actions</th></tr>
+            <tr><th>School</th><th>Students</th><th>Users</th><th>Status</th><th>Onboarded</th><th>Expires</th><th>Actions</th></tr>
         </thead>
         <tbody>
             @foreach($tenants as $tenant)
@@ -80,6 +80,13 @@
                     <span class="badge badge-{{ $tenant->status === 'active' ? 'active' : ($tenant->status === 'suspended' ? 'suspended' : ($tenant->status === 'pending' ? 'pending' : 'expired')) }}">
                         {{ ucfirst(str_replace('_',' ',$tenant->status)) }}
                     </span>
+                </td>
+                <td>
+                    @if($tenant->created_at)
+                        <time datetime="{{ $tenant->created_at->toDateString() }}">{{ $tenant->created_at->format('d M Y') }}</time>
+                    @else
+                        —
+                    @endif
                 </td>
                 <td style="font-size:12px;color:{{ optional($tenant->subscription_expires_at)->isPast() ? 'var(--crimson)' : 'var(--slate)' }}">
                     {{ optional($tenant->subscription_expires_at)->format('d M Y') ?? '—' }}
