@@ -15,6 +15,8 @@ class ClassArmSubject extends BaseTenantModel
         'subject_id',
         'teacher_id',
         'session_id',
+        'term_id',
+        'is_active',
     ];
 
     public function classArm(): BelongsTo  { return $this->belongsTo(ClassArm::class); }

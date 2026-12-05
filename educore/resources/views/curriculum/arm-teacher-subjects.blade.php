@@ -47,6 +47,19 @@ select.ts-sel:focus{border-color:var(--indigo)}
     are shown. To add subjects, first update the <a href="{{ route('curriculum.level-subjects', $arm->class_level_id) }}" style="color:var(--indigo);font-weight:700">class level subject rules</a>.
 </div>
 
+@if($sessions->isNotEmpty())
+<form method="GET" action="{{ route('curriculum.arm-teachers', $arm) }}" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px">
+    <label for="allocation-session">Academic session</label>
+    <select id="allocation-session" name="session_id" class="ts-sel">
+        @if($sessionId === null)<option value="" selected>No current session</option>@endif
+        @foreach($sessions as $session)
+            <option value="{{ $session->id }}" @selected($sessionId === $session->id)>{{ $session->name }}</option>
+        @endforeach
+    </select>
+    <button type="submit" class="btn">View assignments</button>
+</form>
+@endif
+
 <div class="card">
     <div class="ch">Subject → Teacher Assignments</div>
     <div style="overflow-x:auto">
@@ -79,6 +92,7 @@ select.ts-sel:focus{border-color:var(--indigo)}
             <td>
                 <form method="POST" action="{{ route('curriculum.arm-teachers.set', $arm->id) }}">
                     @csrf
+                    <input type="hidden" name="session_id" value="{{ $sessionId }}">
                     <input type="hidden" name="subject_id" value="{{ $rule->subject_id }}">
                     <input type="hidden" name="is_active" value="1">
                     <select name="teacher_id" class="ts-sel" onchange="this.form.submit()">
@@ -92,12 +106,13 @@ select.ts-sel:focus{border-color:var(--indigo)}
                 </form>
             </td>
             <td style="font-size:12px;color:var(--slate-light)">
-                {{ optional(optional($assignment)->session)->name ?? 'All Sessions' }}
+                {{ $sessions->firstWhere('id', $sessionId)?->name ?? 'No session' }}
             </td>
             <td>
                 @if($assignment)
                 <form method="POST" action="{{ route('curriculum.arm-teachers.remove', $arm->id) }}">
                     @csrf @method('DELETE')
+                    <input type="hidden" name="session_id" value="{{ $sessionId }}">
                     <input type="hidden" name="subject_id" value="{{ $rule->subject_id }}">
                     <button class="btn btn-danger" style="padding:4px 8px;font-size:11px" onclick="return confirm('Remove allocation?')">✕</button>
                 </form>

@@ -304,6 +304,7 @@ class ClassController extends Controller
             $sessionId = $data['session_id'] ?? \App\Models\AcademicSession::where('tenant_id', $arm->tenant_id)->where('is_current', true)->value('id');
 
             $existingPivot = \Illuminate\Support\Facades\DB::table('class_arm_subjects')
+                ->where('tenant_id', $arm->tenant_id)
                 ->where('class_arm_id', $arm->id)
                 ->where('subject_id', $data['subject_id'])
                 ->where('session_id', $sessionId)

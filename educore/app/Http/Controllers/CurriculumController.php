@@ -395,8 +395,10 @@ class CurriculumController extends Controller
     // TEACHER SUBJECT ALLOCATION (class-arm level)
     // ═══════════════════════════════════════════════════════════════════
 
-    public function armTeacherSubjects(ClassArm $arm)
+    public function armTeacherSubjects(ClassArm $arm, Request $request)
     {
+        $selection = $request->validate(['session_id' => ['nullable', $this->tenantExists('academic_sessions')]]);
+        $sessionId = $this->assignmentSessionId($selection);
         $arm->load(['classLevel', 'academicTrack']);
 
         // Only show subjects that are valid for this arm's level + track
@@ -416,6 +418,7 @@ class CurriculumController extends Controller
         // Current teacher assignments for this arm
         $assignments = ClassArmSubject::where('tenant_id', $this->tid())
             ->where('class_arm_id', $arm->id)
+            ->where('session_id', $sessionId)
             ->with(['subject', 'teacher'])
             ->get()
             ->keyBy('subject_id');
@@ -428,10 +431,10 @@ class CurriculumController extends Controller
             ->orderBy('name')
             ->get();
 
-        $sessions = \App\Models\AcademicSession::where('tenant_id', $this->tid())->latest()->limit(5)->get();
+        $sessions = \App\Models\AcademicSession::where('tenant_id', $this->tid())->latest()->get();
 
         return view('curriculum.arm-teacher-subjects', compact(
-            'arm', 'eligibleRules', 'assignments', 'teachers', 'sessions'
+            'arm', 'eligibleRules', 'assignments', 'teachers', 'sessions', 'sessionId'
         ));
     }
 
@@ -462,18 +465,23 @@ class CurriculumController extends Controller
             return back()->withErrors(['error' => 'This subject is not offered for this class arm\'s curriculum.']);
         }
 
+        $sessionId = $this->assignmentSessionId($data);
+        if (!empty($data['term_id']) && !\App\Models\Term::where('tenant_id', $this->tid())
+            ->where('session_id', $sessionId)->whereKey($data['term_id'])->exists()) {
+            return back()->withErrors(['term_id' => 'The term must belong to the selected session.']);
+        }
+
         ClassArmSubject::updateOrCreate(
             [
                 'tenant_id'   => $this->tid(),
                 'class_arm_id'=> $arm->id,
                 'subject_id'  => $data['subject_id'],
+                'session_id'  => $sessionId,
             ],
             [
                 'teacher_id' => $data['teacher_id'] ?? null,
-                'session_id' => $data['session_id'] ?? null,
-                'term_id'    => $data['term_id'] ?? null,
                 'is_active'  => $data['is_active'] ?? true,
-            ]
+            ] + (array_key_exists('term_id', $data) ? ['term_id' => $data['term_id']] : [])
         );
 
         $subject = Subject::find($data['subject_id']);
@@ -483,14 +491,26 @@ class CurriculumController extends Controller
 
     public function removeArmTeacher(Request $request, ClassArm $arm)
     {
-        $data = $request->validate(['subject_id' => ['required', $this->tenantExists('subjects')]]);
+        $data = $request->validate([
+            'subject_id' => ['required', $this->tenantExists('subjects')],
+            'session_id' => ['nullable', $this->tenantExists('academic_sessions')],
+        ]);
 
         ClassArmSubject::where('tenant_id', $this->tid())
             ->where('class_arm_id', $arm->id)
             ->where('subject_id', $data['subject_id'])
+            ->where('session_id', $this->assignmentSessionId($data))
             ->delete();
 
         return back()->with('success', 'Teacher assignment removed.');
+    }
+
+    private function assignmentSessionId(array $selection): ?int
+    {
+        $sessionId = $selection['session_id'] ?? \App\Models\AcademicSession::where('tenant_id', $this->tid())
+            ->where('is_current', true)->value('id');
+
+        return $sessionId === null ? null : (int) $sessionId;
     }
 
     // ═══════════════════════════════════════════════════════════════════
