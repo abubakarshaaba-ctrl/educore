@@ -44,10 +44,12 @@ class SkillRatingController extends Controller
     public function sheet(Request $request)
     {
         SkillDefinition::ensureDefaultsForTenant($this->tenantId());
-        $request->validate([
+        $selection = $request->validate([
             'class_arm_id' => ['required', Rule::exists('class_arms', 'id')->where('tenant_id', $this->tenantId())],
             'term_id'      => ['required', Rule::exists('terms', 'id')->where('tenant_id', $this->tenantId())],
+            'category' => ['nullable', Rule::in(['psychomotor', 'affective'])],
         ]);
+        $category = $selection['category'] ?? 'psychomotor';
 
         $classArm = ClassArm::with('classLevel')->findOrFail($request->class_arm_id);
 
@@ -79,7 +81,7 @@ class SkillRatingController extends Controller
 
         return view('skills.sheet', compact(
             'classArm', 'term', 'students',
-            'psychomotorSkills', 'affectiveSkills', 'existingRatings'
+            'psychomotorSkills', 'affectiveSkills', 'existingRatings', 'category'
         ));
     }
 

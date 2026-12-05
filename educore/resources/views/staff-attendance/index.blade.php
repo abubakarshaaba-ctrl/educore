@@ -8,9 +8,6 @@
 .top-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px;min-width:0}
 .actions{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
 .stats-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px;min-width:0}
-.stat-card{background:white;border:1px solid var(--border);border-radius:10px;padding:16px;text-align:center;border-top:3px solid transparent;min-width:0}
-.stat-card.early{border-top-color:#0284C7}.stat-card.present{border-top-color:var(--emerald)}.stat-card.late{border-top-color:var(--amber)}.stat-card.absent{border-top-color:var(--crimson)}
-.stat-val{font-size:28px;font-weight:800;color:var(--midnight)}.stat-lbl{font-size:11px;font-weight:700;color:var(--slate-light);text-transform:uppercase;letter-spacing:.06em;margin-top:3px}
 .two-col{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;min-width:0}.two-col>*{min-width:0}
 .card{background:white;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04);min-width:0;max-width:100%}
 .ch{padding:13px 18px;border-bottom:1px solid var(--border);background:#F8FAFC;font-size:13px;font-weight:700;color:var(--midnight);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
@@ -45,8 +42,6 @@ tbody tr:hover td{background:#F8FAFC}
     .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px}
     .actions .btn{width:100%;min-height:42px;padding:8px 9px;text-align:center;white-space:normal;line-height:1.2}
     .stats-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:16px}
-    .stat-card{padding:13px 8px!important}
-    .stat-val{font-size:24px}.stat-lbl{font-size:10px;letter-spacing:.03em}
     .two-col{gap:12px}
     .ch{padding:12px 14px;align-items:flex-start;line-height:1.35}
     .ch .btn{flex:0 0 auto}
@@ -58,7 +53,6 @@ tbody tr:hover td{background:#F8FAFC}
 @media(max-width:420px){
     .actions{grid-template-columns:1fr 1fr}
     .stats-row{gap:7px}
-    .stat-card{padding:11px 6px!important}
     .ch .btn.btn-sm{width:100%;margin-top:2px}
 }
 

@@ -45,7 +45,7 @@
 {{-- Left: info panel --}}
 <div class="selector-card">
     <div class="selector-title">Psychomotor & Affective Skills</div>
-    <div class="selector-sub">Rate each student on practical skills and character traits. Select the class and term to open the rating sheet.</div>
+    <div class="selector-sub">Rate each student on practical skills and character traits. Select the class, term, and skill category to open the rating sheet.</div>
 
     <div class="skills-preview">
         <div class="skill-group">
@@ -100,6 +100,14 @@
                     @foreach($terms as $term)
                         <option value="{{ $term->id }}" {{ $term->is_current ? 'selected' : '' }}>{{ $term->name }} — {{ $term->session->name ?? '' }}</option>
                     @endforeach
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="skill-category">Skill category <span>*</span></label>
+                <select id="skill-category" name="category" class="form-control" required>
+                    <option value="">Select skill category</option>
+                    <option value="psychomotor" @selected(old('category') === 'psychomotor')>Psychomotor skills</option>
+                    <option value="affective" @selected(old('category') === 'affective')>Affective skills</option>
                 </select>
             </div>
             <button type="submit" class="btn btn-primary">Open Rating Sheet</button>

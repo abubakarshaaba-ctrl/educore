@@ -87,6 +87,11 @@
         .star-label { width: 25px; height: 25px; }
         .footer-bar .btn { flex: 1; justify-content: center; }
     }
+    .rating-tabs { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px; }
+    .rating-tabs[hidden],.sheet-card[hidden] { display:none; }
+    .rating-tabs button { flex:1 1 140px;min-height:44px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:white;color:var(--midnight);font:inherit;font-weight:600;cursor:pointer; }
+    .rating-tabs button[aria-selected="true"] { background:var(--midnight);color:white; }
+    .footer-bar { flex-wrap:wrap;gap:10px; }
 </style>
 
     
@@ -115,8 +120,13 @@
     <input type="hidden" name="class_arm_id" value="{{ $classArm->id }}">
     <input type="hidden" name="term_id" value="{{ $term->id }}">
 
+    <div class="rating-tabs" role="tablist" aria-label="Skill categories" hidden>
+        <button type="button" role="tab" id="tab-psychomotor" aria-controls="panel-psychomotor" aria-selected="true">Psychomotor</button>
+        <button type="button" role="tab" id="tab-affective" aria-controls="panel-affective" aria-selected="false" tabindex="-1">Affective</button>
+    </div>
+
     {{-- PSYCHOMOTOR SKILLS --}}
-    <div class="sheet-card">
+    <div class="sheet-card" id="panel-psychomotor">
         <div class="sheet-header">
             <div class="sheet-header-icon icon-psycho">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/></svg>
@@ -169,7 +179,7 @@
     </div>
 
     {{-- AFFECTIVE SKILLS --}}
-    <div class="sheet-card">
+    <div class="sheet-card" id="panel-affective">
         <div class="sheet-header">
             <div class="sheet-header-icon icon-affect">
                 <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
@@ -220,7 +230,8 @@
         </table></div>
         @if($affectiveSkills->isEmpty())<div class="empty-sheet">No affective skills are available.</div>@endif
 
-        <div class="footer-bar">
+    </div>
+    <div class="footer-bar">
             <span class="footer-count">
                 {{ $students->count() }} students ·
                 {{ $psychomotorSkills->count() + $affectiveSkills->count() }} skills per student
@@ -232,7 +243,6 @@
                     Save All Ratings
                 </button>
             </div>
-        </div>
     </div>
 </form>
 
@@ -240,6 +250,42 @@
 
 @push('scripts')
 <script>
+(() => {
+    const tabList = document.querySelector('.rating-tabs');
+    const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+    const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+
+    function activate(index, focus = false) {
+        tabs.forEach((tab, position) => {
+            const selected = position === index;
+            tab.setAttribute('aria-selected', String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+            panels[position].hidden = !selected;
+        });
+        if (focus) tabs[index].focus();
+    }
+
+    tabs.forEach((tab, index) => {
+        panels[index].setAttribute('role', 'tabpanel');
+        panels[index].setAttribute('aria-labelledby', tab.id);
+        tab.addEventListener('click', () => activate(index));
+        tab.addEventListener('keydown', event => {
+            const target = {
+                ArrowLeft: (index + tabs.length - 1) % tabs.length,
+                ArrowRight: (index + 1) % tabs.length,
+                Home: 0,
+                End: tabs.length - 1,
+            }[event.key];
+            if (typeof target !== 'number') return;
+            event.preventDefault();
+            activate(target, true);
+        });
+    });
+
+    activate(@json($category === 'affective' ? 1 : 0));
+    tabList.hidden = false;
+})();
+
 // Quick-fill all ratings in a row
 function quickFill(studentId, value) {
     document.querySelectorAll(`input[data-student="${studentId}"][value="${value}"]`).forEach(el => {

@@ -7,7 +7,7 @@
     .breadcrumb { display:flex;align-items:center;gap:8px;font-size:13px;color:var(--slate-light);margin-bottom:20px; }
     .breadcrumb a { color:var(--indigo);text-decoration:none;font-weight:500; }
     .breadcrumb svg { width:14px;height:14px; }
-    .detail-grid { display:grid;grid-template-columns:1fr 360px;gap:16px; }
+    .detail-grid { display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px; }
     .card { background:white;border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.05);overflow:hidden;margin-bottom:14px; }
     .card-header { padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between; }
     .card-title { font-size:14px;font-weight:600;color:var(--midnight); }
@@ -20,6 +20,9 @@
     .info-row:last-child { border-bottom:none; }
     .info-key { color:var(--slate);font-weight:500; }
     .info-val { color:var(--midnight);font-weight:600; }
+    .assignment-table { overflow-x:auto; }
+    .assignment-table td { overflow-wrap:anywhere; }
+    .assignment-label { display:none; }
     table { width:100%;border-collapse:collapse; }
     thead th { font-size:11px;font-weight:600;color:var(--slate-light);text-transform:uppercase;letter-spacing:0.05em;padding:10px 16px;text-align:left;background:#F8FAFC;border-bottom:1px solid var(--border); }
     tbody td { padding:11px 16px;border-bottom:1px solid var(--border);font-size:13px;color:var(--midnight); }
@@ -41,7 +44,17 @@
     .badge-success { background:#ECFDF5;color:var(--emerald); }
     .badge-error   { background:#F1F5F9;color:var(--slate); }
     .empty-state { text-align:center;padding:30px;color:var(--slate-light);font-size:13px; }
-    @media(max-width:1024px) { .detail-grid { grid-template-columns:1fr; } }
+    @media(max-width:1024px) { .detail-grid { grid-template-columns:minmax(0,1fr); } }
+    @media(max-width:640px) {
+        .assignment-table thead { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
+        .assignment-table table,.assignment-table tbody,.assignment-table tr,.assignment-table td { display:block;width:100%; }
+        .assignment-table tr { padding:10px 16px;border-bottom:1px solid var(--border); }
+        .assignment-table tr:last-child { border-bottom:0; }
+        .assignment-table td { display:grid;grid-template-columns:minmax(65px,1fr) minmax(0,2fr);gap:10px;padding:5px 0;border:0; }
+        .assignment-table td:last-child { display:block; }
+        .assignment-label { display:block;color:var(--slate);font-weight:600; }
+        .assignment-table button { min-height:44px; }
+    }
 </style>
 @endpush
 
@@ -80,15 +93,15 @@
         <div class="card">
             <div class="card-header"><span class="card-title">Class Assignments ({{ $assignments->count() }})</span></div>
             @if($assignments->count())
-            <div class="tbl"><table>
-                <thead><tr><th>Class</th><th>Session</th><th>Teacher</th><th></th></tr></thead>
-                <tbody>
+            <div class="tbl assignment-table"><table aria-label="Class assignments" role="table">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Class</th><th scope="col" role="columnheader">Session</th><th scope="col" role="columnheader">Teacher</th><th scope="col" role="columnheader">Actions</th></tr></thead>
+                <tbody role="rowgroup">
                     @foreach($assignments as $asgn)
-                    <tr>
-                        <td><strong>{{ $asgn->classArm->classLevel->name }} {{ $asgn->classArm->name }}</strong></td>
-                        <td style="font-size:12px;color:var(--slate)">{{ $asgn->session->name ?? '—' }}</td>
-                        <td>{{ optional($asgn->teacher)->name ?? '—' }}</td>
-                        <td>
+                    <tr role="row">
+                        <td role="cell"><span class="assignment-label" aria-hidden="true">Class</span><strong>{{ $asgn->classArm->classLevel->name }} {{ $asgn->classArm->name }}</strong></td>
+                        <td role="cell"><span class="assignment-label" aria-hidden="true">Session</span><span>{{ $asgn->session->name ?? '—' }}</span></td>
+                        <td role="cell"><span class="assignment-label" aria-hidden="true">Teacher</span><span>{{ optional($asgn->teacher)->name ?? '—' }}</span></td>
+                        <td role="cell">
                             <form method="POST" action="{{ route('classes.subjects.toggle', $asgn) }}" onsubmit="return confirm('Remove this assignment?')">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="btn btn-danger">Remove</button>
