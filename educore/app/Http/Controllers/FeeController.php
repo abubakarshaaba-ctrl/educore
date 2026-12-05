@@ -262,14 +262,22 @@ class FeeController extends Controller
         return view('fees.invoice-show', compact('invoice', 'invPlan', 'availablePlans'));
     }
 
-    public function printInvoice(Invoice $invoice)
+    public function printInvoice(Request $request, Invoice $invoice)
     {
         $this->loadInvoice($invoice);
+        $download = $request->query('format') === 'pdf';
+        $data = ['invoice' => $invoice, 'tenant' => $invoice->tenant, 'download' => $download];
 
-        return view('fees.invoice-print', [
-            'invoice' => $invoice,
-            'tenant' => auth()->user()->tenant,
-        ]);
+        if ($download) {
+            $number = preg_replace('/[^A-Za-z0-9_-]+/', '-', $invoice->invoice_number);
+            $response = app('dompdf.wrapper')->loadView('fees.invoice-print', $data)
+                ->setPaper('a4')->download('Invoice-'.(trim($number, '-') ?: $invoice->id).'.pdf');
+            $response->headers->set('Cache-Control', 'private, no-store');
+
+            return $response;
+        }
+
+        return response()->view('fees.invoice-print', $data)->header('Cache-Control', 'private, no-store');
     }
 
     private function loadInvoice(Invoice $invoice): void

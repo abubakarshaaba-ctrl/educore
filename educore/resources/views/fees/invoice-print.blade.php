@@ -1,132 +1,108 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Invoice {{ $invoice->invoice_number }}</title>
 <style>
-*{box-sizing:border-box}
-:root{--navy:#071E45;--gold:#D79A21;--ink:#101828;--muted:#667085;--line:#DCE3ED;--green:#16794B;--red:#B42318}
-body{margin:0;background:#EEF2F7;color:var(--ink);font-family:Arial,Helvetica,sans-serif;font-size:13px}
-.toolbar{max-width:900px;margin:20px auto 0;display:flex;justify-content:flex-end;gap:8px}
-.toolbar button{border:0;border-radius:8px;background:var(--navy);color:white;padding:10px 18px;font-weight:700;cursor:pointer}
-.sheet{width:min(900px,calc(100% - 24px));min-height:1120px;margin:12px auto 28px;background:white;padding:44px 52px;box-shadow:0 14px 40px rgba(7,30,69,.12);position:relative;overflow:hidden}
-.sheet:before{content:"";position:absolute;inset:0 0 auto;height:8px;background:linear-gradient(90deg,var(--navy) 0 72%,var(--gold) 72%)}
-.header{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-bottom:24px;border-bottom:2px solid var(--navy)}
-.brand{display:flex;align-items:center;gap:14px}
-.logo{width:64px;height:64px;border-radius:14px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;background:#F8FAFC;color:var(--navy);font-size:24px;font-weight:800}
-.logo img{width:100%;height:100%;object-fit:contain}
-.school{font-size:21px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.02em}
-.school-meta{font-size:11px;color:var(--muted);line-height:1.7;margin-top:4px;max-width:480px}
-.doc-title{text-align:right}.doc-title h1{margin:0;color:var(--navy);font-size:27px;letter-spacing:.08em}.doc-number{color:var(--gold);font-weight:800;margin-top:7px}
-.status{display:inline-block;margin-top:8px;padding:5px 10px;border-radius:20px;font-size:10px;font-weight:800;text-transform:uppercase;background:#ECFDF3;color:var(--green)}
-.status.due{background:#FFF4ED;color:var(--red)}
-.meta{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px;margin:28px 0}
-.meta-card{background:#F7F9FC;border:1px solid var(--line);border-radius:10px;padding:13px 14px;min-width:0}
-.label{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:5px}
-.value{font-size:13px;font-weight:700;color:var(--navy);line-height:1.45}
-table{width:100%;border-collapse:collapse}
-th{background:var(--navy);color:white;font-size:10px;text-transform:uppercase;letter-spacing:.08em;text-align:left;padding:12px}
-td{padding:13px 12px;border-bottom:1px solid var(--line)}
-.money{text-align:right;white-space:nowrap}
-.summary{width:360px;margin:22px 0 28px auto;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.summary-row{display:flex;justify-content:space-between;gap:20px;padding:10px 14px;background:#F8FAFC;border-bottom:1px solid var(--line)}
-.summary-row:last-child{border:0;background:var(--navy);color:white;font-size:15px;font-weight:800}
-.summary-row.paid strong{color:var(--green)}
-.payments-title{font-size:13px;color:var(--navy);font-weight:800;margin:28px 0 10px;padding-bottom:8px;border-bottom:2px solid var(--gold)}
-.payment-grid{display:grid;grid-template-columns:1.1fr 1fr .8fr .8fr;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.payment-grid>div{padding:10px;border-bottom:1px solid var(--line);font-size:11px}
-.payment-grid .head{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:800;background:#F8FAFC}
-.empty{padding:15px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);text-align:center}
-.footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;gap:20px;color:var(--muted);font-size:10px}
-.stamp{width:120px;height:58px;border:2px solid rgba(7,30,69,.28);border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;color:rgba(7,30,69,.65);font-size:9px;font-weight:800;text-transform:uppercase;transform:rotate(-5deg)}
-@media(max-width:640px){.sheet{padding:32px 20px;min-height:auto}.header{align-items:flex-start;flex-direction:column}.doc-title{text-align:left}.meta{grid-template-columns:1fr}.summary{width:100%}.payment-grid{grid-template-columns:1fr 1fr}.payment-grid .head{display:none}.toolbar{margin-right:12px}.school{font-size:17px}}
-@media print{
-    @page{size:A4;margin:9mm}
-    body{background:white}.toolbar{display:none}.sheet{width:100%;min-height:0;margin:0;padding:24px 28px;box-shadow:none}
-}
+    @page { margin: 34pt 37pt; }
+    * { box-sizing: border-box; }
+    body { margin:0; color:#162b45; font:10pt/1.45 "DejaVu Sans",sans-serif; }
+    .sheet { max-width:780px; margin:0 auto; }
+    h1,h2,p { margin:0; }
+    h1 { font-size:25pt; letter-spacing:1pt; }
+    h2 { font-size:12pt; margin:20pt 0 7pt; }
+    table { width:100%; border-collapse:collapse; }
+    thead { display:table-header-group; }
+    tr { page-break-inside:avoid; }
+    .masthead { border-top:4pt solid #c4922b; border-bottom:1pt solid #d7e1ed; margin-bottom:15pt; }
+    .masthead td { vertical-align:top; padding:14pt 0; }
+    .school { font-size:16pt; font-weight:bold; }
+    .muted { color:#485e76; }
+    .right { text-align:right; }
+    .status { color:#4d3a13; background:#fff3d8; padding:3pt 7pt; font-size:8pt; }
+    .party td { width:50%; padding:9pt; vertical-align:top; background:#f2f6fa; border:1pt solid white; }
+    .label { font-size:8pt; font-weight:bold; text-transform:uppercase; color:#485e76; }
+    .lines th,.lines td { border-bottom:1pt solid #dce5ef; padding:7pt 8pt; vertical-align:top; }
+    .lines th { background:#e8eef7; text-align:left; }
+    .lines .money { text-align:right; white-space:nowrap; }
+    .totals { width:53%; margin:12pt 0 0 auto; page-break-inside:avoid; }
+    .totals td { padding:6pt 8pt; border-bottom:1pt solid #dce5ef; }
+    .balance td { background:#102b4e; color:white; font-weight:bold; }
+    footer { border-top:1pt solid #d7e1ed; padding-top:8pt; margin-top:22pt; font-size:8pt; color:#485e76; }
+    .toolbar { margin-bottom:18px; text-align:right; }
+    .toolbar a { color:#102b4e; font-weight:bold; }
+    @media screen { body { padding:24px; } }
+    @media print { .toolbar { display:none; } }
 </style>
 </head>
 <body>
-<div class="toolbar"><button type="button" onclick="window.print()">Print / Save PDF</button></div>
 <main class="sheet">
-    <header class="header">
-        <div class="brand">
-            <div class="logo">
-                @if($tenant?->logo_path && file_exists(storage_path('app/public/'.$tenant->logo_path)))
-                    <img src="{{ asset('storage/'.$tenant->logo_path) }}" alt="">
-                @else
-                    {{ strtoupper(substr($tenant?->name ?? 'E',0,1)) }}
-                @endif
-            </div>
-            <div>
-                <div class="school">{{ $tenant?->name ?? 'School' }}</div>
-                <div class="school-meta">
-                    {{ $tenant?->address }}
-                    @if($tenant?->phone)<br>{{ $tenant->phone }}@endif
-                    @if($tenant?->email) · {{ $tenant->email }}@endif
-                </div>
-            </div>
-        </div>
-        <div class="doc-title">
-            <h1>INVOICE</h1>
-            <div class="doc-number">{{ $invoice->invoice_number }}</div>
-            <span class="status {{ $invoice->balance > 0 ? 'due' : '' }}">{{ $invoice->balance > 0 ? 'Balance Outstanding' : 'Paid in Full' }}</span>
-        </div>
-    </header>
-
-    <section class="meta">
-        <div class="meta-card">
-            <div class="label">Billed To</div>
-            <div class="value">{{ $invoice->student?->full_name }}<br>{{ $invoice->student?->admission_number }}</div>
-        </div>
-        <div class="meta-card">
-            <div class="label">Class / Term</div>
-            <div class="value">{{ $invoice->student?->currentClassArm?->classLevel?->name }} {{ $invoice->student?->currentClassArm?->name }}<br>{{ $invoice->term?->name }}</div>
-        </div>
-        <div class="meta-card">
-            <div class="label">Due Date</div>
-            <div class="value">{{ $invoice->due_date?->format('d F Y') ?? 'Not specified' }}</div>
-        </div>
-    </section>
-
-    <table>
-        <thead><tr><th>Description</th><th class="money">Amount</th></tr></thead>
+    @unless($download)
+        <div class="toolbar"><a href="{{ route('fees.invoices.print', ['invoice' => $invoice, 'format' => 'pdf']) }}">Download invoice (PDF)</a></div>
+    @endunless
+    <table class="masthead">
+        <tr>
+            <td>
+                <p class="school">{{ $tenant?->name ?? 'School' }}</p>
+                @if($tenant?->address)<p class="muted">{{ $tenant->address }}</p>@endif
+                @if($tenant?->phone)<p class="muted">{{ $tenant->phone }}</p>@endif
+                @if($tenant?->email)<p class="muted">{{ $tenant->email }}</p>@endif
+            </td>
+            <td class="right" style="width:40%">
+                <h1>Invoice</h1>
+                <p><strong>{{ $invoice->invoice_number }}</strong></p>
+                <p style="margin-top:6pt"><span class="status">{{ str($invoice->status)->replace('_', ' ')->headline() }}</span></p>
+            </td>
+        </tr>
+    </table>
+    <table class="party">
+        <tr>
+            <td>
+                <p class="label">Billed to</p>
+                <p><strong>{{ $invoice->student?->full_name ?? 'Student' }}</strong></p>
+                @if($invoice->student?->admission_number)<p>Admission no. {{ $invoice->student->admission_number }}</p>@endif
+                <p>{{ $invoice->student?->currentClassArm?->classLevel?->name }} {{ $invoice->student?->currentClassArm?->name }}</p>
+            </td>
+            <td>
+                <p class="label">Invoice details</p>
+                <p>Issued {{ $invoice->created_at?->format('d M Y') ?? 'Not recorded' }}</p>
+                <p>Due {{ $invoice->due_date?->format('d M Y') ?? 'Not specified' }}</p>
+                @if($invoice->term)<p>{{ $invoice->term->name }} {{ $invoice->session?->name ?? $invoice->term->session?->name }}</p>@endif
+            </td>
+        </tr>
+    </table>
+    <h2>Fee items</h2>
+    <table class="lines">
+        <thead><tr><th scope="col">Description</th><th scope="col" class="money">Amount (NGN)</th></tr></thead>
         <tbody>
-        @foreach($invoice->items as $item)
-            <tr><td>{{ $item->description }}</td><td class="money">₦{{ number_format($item->amount,2) }}</td></tr>
-        @endforeach
+            @forelse($invoice->items as $item)
+                <tr><td>{{ $item->description ?: $item->feeCategory?->name ?? 'Fee item' }}</td><td class="money">{{ number_format($item->amount, 2) }}</td></tr>
+            @empty
+                <tr><td colspan="2">No item breakdown is available for this invoice.</td></tr>
+            @endforelse
         </tbody>
     </table>
-
-    <div class="summary">
-        <div class="summary-row"><span>Total billed</span><strong>₦{{ number_format($invoice->total_amount,2) }}</strong></div>
-        <div class="summary-row paid"><span>Amount paid</span><strong>₦{{ number_format($invoice->amount_paid,2) }}</strong></div>
-        <div class="summary-row"><span>Unpaid balance</span><strong>₦{{ number_format($invoice->balance,2) }}</strong></div>
-    </div>
-
-    <div class="payments-title">Payment Record</div>
-    @forelse($invoice->transactions as $transaction)
-        @if($loop->first)
-        <div class="payment-grid">
-            <div class="head">Date</div><div class="head">Reference</div><div class="head">Method</div><div class="head money">Amount</div>
+    <table class="totals">
+        @if((float) $invoice->discount_amount > 0)
+            <tr><td>Discount applied</td><td class="right">{{ number_format($invoice->discount_amount, 2) }}</td></tr>
         @endif
-            <div>{{ $transaction->paid_at?->format('d M Y') }}</div>
-            <div>{{ $transaction->gateway_reference }}</div>
-            <div>{{ ucfirst(str_replace('_',' ',$transaction->gateway)) }}</div>
-            <div class="money">₦{{ number_format($transaction->amount_paid,2) }}</div>
-        @if($loop->last)</div>@endif
-    @empty
-        <div class="empty">No successful payment has been recorded on this invoice.</div>
-    @endforelse
-
-    <footer class="footer">
-        <div>
-            Generated by EduCore School ERP on {{ now()->format('d F Y, g:i a') }}.<br>
-            This document records payments received and any balance still outstanding.
-        </div>
-        <div class="stamp">{{ $tenant?->name }}<br>Accounts Copy</div>
-    </footer>
+        <tr><td>Total billed</td><td class="right">{{ number_format($invoice->total_amount, 2) }}</td></tr>
+        <tr><td>Amount paid</td><td class="right">{{ number_format($invoice->amount_paid, 2) }}</td></tr>
+        <tr class="balance"><td>Balance due (NGN)</td><td class="right">{{ number_format($invoice->balance, 2) }}</td></tr>
+    </table>
+    @if($invoice->transactions->isNotEmpty())
+        <h2>Payments received</h2>
+        <table class="lines">
+            <thead><tr><th scope="col">Date</th><th scope="col">Reference</th><th scope="col">Method</th><th scope="col" class="money">Amount (NGN)</th></tr></thead>
+            <tbody>
+                @foreach($invoice->transactions as $transaction)
+                    <tr><td>{{ $transaction->paid_at?->format('d M Y') }}</td><td>{{ $transaction->gateway_reference }}</td><td>{{ str($transaction->gateway)->replace('_', ' ')->headline() }}</td><td class="money">{{ number_format($transaction->amount_paid, 2) }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+    <footer>Generated by EduCore on {{ now()->format('d M Y') }}.</footer>
 </main>
 </body>
 </html>
