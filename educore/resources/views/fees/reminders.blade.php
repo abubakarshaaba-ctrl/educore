@@ -3,11 +3,9 @@
 @section('page-title','Fee Reminder System')
 
 @push('styles')
+@include('partials.dashboard-metric-styles')
 <style>
-    .reminder-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:18px}
     .reminder-stat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
-    .reminder-stat-label{font-size:10px;font-weight:700;color:var(--slate-light);text-transform:uppercase;letter-spacing:.05em}
-    .reminder-stat-value{margin-top:5px;font-size:23px;font-weight:800;letter-spacing:-.02em;color:var(--brand-navy)}
     .reminder-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:20px;align-items:start}
     .reminder-card{background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 24px rgba(15,23,42,.05);overflow:hidden;margin-bottom:16px}
     .reminder-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px;border-bottom:1px solid var(--border);background:var(--brand-navy-soft)}
@@ -37,7 +35,7 @@
     .empty-state{padding:40px 20px;text-align:center;color:var(--slate-light)}
     .empty-state strong{display:block;margin-bottom:4px;color:var(--slate);font-size:14px}
     @media(max-width:1024px){.reminder-grid{grid-template-columns:1fr}}
-    @media(max-width:720px){.reminder-stats{grid-template-columns:1fr}.reminder-head{align-items:flex-start;flex-direction:column}}
+    @media(max-width:720px){.reminder-head{align-items:flex-start;flex-direction:column}}
 </style>
 @endpush
 
@@ -46,20 +44,11 @@
     <div class="alert-success" role="status">{{ session('success') }}</div>
 @endif
 
-<div class="reminder-stats">
-    <div class="reminder-stat">
-        <div class="reminder-stat-label">Total Outstanding</div>
-        <div class="reminder-stat-value" style="color:var(--crimson)">₦{{ number_format($stats['total_outstanding']) }}</div>
-    </div>
-    <div class="reminder-stat">
-        <div class="reminder-stat-label">Unpaid Invoices</div>
-        <div class="reminder-stat-value" style="color:var(--amber)">{{ $stats['invoices_unpaid'] }}</div>
-    </div>
-    <div class="reminder-stat">
-        <div class="reminder-stat-label">Reminders Sent Today</div>
-        <div class="reminder-stat-value" style="color:var(--emerald)">{{ $stats['reminders_sent'] }}</div>
-    </div>
-</div>
+@include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Fee reminders summary', 'items' => [
+    ['Total outstanding', '₦'.number_format($stats['total_outstanding'], 2), 'money'],
+    ['Unpaid invoices', number_format($stats['invoices_unpaid']), 'check'],
+    ['Reminders sent today', number_format($stats['reminders_sent']), 'check'],
+]])
 
 <div class="reminder-grid">
     <div>
