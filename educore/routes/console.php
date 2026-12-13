@@ -89,3 +89,6 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+if (config('facebook.publish') || config('facebook.replies')) {
+    Schedule::command('facebook:run')->everyMinute()->withoutOverlapping(10);
+}

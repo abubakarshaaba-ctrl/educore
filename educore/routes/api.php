@@ -368,4 +368,5 @@ Route::prefix('v1')->group(function () {
         });
     });
 });
- 
+
+Route::match(['get', 'post'], 'facebook/webhook', \App\Services\FacebookWebhook::class);
