@@ -1,0 +1,34 @@
+---
+{
+  "title": "How to manage school fees online in Nigeria",
+  "slug": "school-fee-management-software-nigeria",
+  "meta_description": "A practical guide for school bursars on issuing invoices, matching bank transfers, recording instalments and checking outstanding balances in EduCore."
+}
+---
+
+To manage school fees online, issue a separate invoice for each student and term, match every confirmed payment to the right invoice, and review outstanding balances against the school’s bank records. [EduCore](https://educoreng.online/) helps Nigerian schools issue invoices, record payments and see who still owes fees.
+
+## What happens when a parent pays in instalments?
+
+Suppose a JSS 2 student owes ₦85,000 for tuition and ₦15,000 for transport. The term invoice totals ₦100,000. A confirmed transfer of ₦60,000 leaves ₦40,000 outstanding. A second transfer of ₦25,000 reduces the balance to **₦15,000**.
+
+Record each transfer separately. Keeping the two dates and references makes it easier to resolve a query than entering a single ₦85,000 payment. These amounts are illustrative school fees. [EduCore subscription pricing](/#pricing) is separate.
+
+## A termly checklist for the bursar
+
+1. **Check the class list.** Match each learner to an admission number. Confirm optional services such as transport before billing.
+2. **Issue the invoice.** Include the academic session, term, fee items, approved discounts and due date. Verify any balance brought forward.
+3. **Confirm the payment.** Check the school’s bank statement or payment provider record before crediting a transfer. A screenshot alone is insufficient.
+4. **Allocate the money.** Record the confirmed amount against the correct learner and invoice. Check the transaction reference to avoid posting it twice.
+5. **Reconcile daily.** Compare the day’s recorded transfers with bank credits. List unmatched deposits separately and assign someone to investigate them.
+6. **Follow up privately.** Share the remaining balance and due date with the authorised guardian. Keep individual debt records out of class group chats.
+
+## What if one transfer covers two siblings?
+
+For a ₦90,000 transfer, the parent might specify ₦50,000 for one child and ₦40,000 for another. Keep the bank reference with both allocations and check that the amounts add up to ₦90,000. If the split is unclear, confirm it with the parent before posting.
+
+## Can a school keep accepting bank transfers?
+
+Yes. A school can continue using its existing bank account while the bursar records verified payments in EduCore. Recording a transfer and automatically collecting money through a payment gateway are separate steps. Ask which payment options are configured for your school.
+
+[Request an EduCore demo](/#demo) and ask the presenter to work through the two instalments above. Check that the student’s outstanding balance ends at ₦15,000.
