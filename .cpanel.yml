@@ -1,0 +1,50 @@
+---
+deployment:
+  tasks:
+    # Deploy repo contents to the live docroot.
+    # - Excludes .env (server-specific secrets), storage/ (runtime data),
+    #   vendor/ (composer-managed on server), and git/deploy metadata.
+    # - index.php at the root is the custom main-domain router and is part
+    #   of this repo — deploying it is intentional and safe.
+    - /bin/sh ./educore/tools/billing-deploy-preflight.sh
+    - export DEPLOYPATH=/home/educoren/public_html
+    - /usr/bin/rsync -a --delete-excluded
+        --exclude='.git'
+        --exclude='.cpanel.yml'
+        --exclude='educore/.env'
+        --exclude='educore/storage/'
+        --exclude='educore/vendor/'
+        --exclude='educore/node_modules/'
+        --exclude='educore/bootstrap/cache/'
+        ./educore/app/ $DEPLOYPATH/educore/app/
+    - /usr/bin/rsync -a ./educore/routes/ $DEPLOYPATH/educore/routes/
+    - /usr/bin/rsync -a ./educore/resources/ $DEPLOYPATH/educore/resources/
+    - /usr/bin/rsync -a ./educore/config/ $DEPLOYPATH/educore/config/
+    - /usr/bin/rsync -a ./educore/database/ $DEPLOYPATH/educore/database/
+    - /usr/bin/rsync -a ./educore/bootstrap/app.php $DEPLOYPATH/educore/bootstrap/app.php
+    - /usr/bin/rsync -a ./educore/bootstrap/providers.php $DEPLOYPATH/educore/bootstrap/providers.php
+    - /usr/bin/rsync -a ./educore/tools/ $DEPLOYPATH/educore/tools/
+    - /usr/bin/rsync -a ./educore/public/ $DEPLOYPATH/educore/public/
+    # The shared layouts request these assets from the web root's /brand directory.
+    - /bin/mkdir -p $DEPLOYPATH/brand
+    - /usr/bin/rsync -a ./educore/public/brand/row-actions.css ./educore/public/brand/row-actions.js $DEPLOYPATH/brand/
+    - /bin/cp -f ./.htaccess $DEPLOYPATH/.htaccess
+    # Ensure every PHP-FPM/LiteSpeed worker revalidates changed route files.
+    # Without this user-level OPcache configuration, authenticated requests can
+    # keep executing stale route bytecode even after Laravel's caches are gone.
+    - /bin/cp -f ./.user.ini $DEPLOYPATH/.user.ini
+    - /bin/cp -f ./index.php $DEPLOYPATH/index.php
+    # Clear Laravel caches so the deployed code takes effect immediately.
+    # Delete cache files directly - artisan via /usr/local/bin/php proved
+    # unreliable on this host (silent failures left stale compiled views).
+    - /bin/rm -f $DEPLOYPATH/educore/storage/framework/views/*.php
+    - /bin/rm -f $DEPLOYPATH/educore/bootstrap/cache/routes-*.php
+    - /bin/rm -f $DEPLOYPATH/educore/bootstrap/cache/config.php
+    - /bin/rm -f $DEPLOYPATH/educore/bootstrap/cache/events.php
+    - /bin/rm -rf $DEPLOYPATH/educore/storage/framework/cache/data
+    # Run database migrations (safe no-op when nothing is pending)
+    # Migrations already succeeded in preflight; never ignore a migration failure.
+    # Belt and braces: also try artisan with the generic php binary
+    - php $DEPLOYPATH/educore/artisan view:clear || true
+    - php $DEPLOYPATH/educore/artisan route:clear || true
+    - php $DEPLOYPATH/educore/artisan config:clear || true
