@@ -73,4 +73,4 @@ elsewhere in the meantime.
 
 ## Getting started
 
-With [EduCore](https://educoreng.online/), a school can track applications, enrol successful applicants and maintain class and guardian records. [Request a demo](/#demo) and ask to follow a sample applicant from submission to enrolment. Check whether the admissions officer can find the application by number and spot a duplicate before opening a second record.
+With [EduCoreNG](https://educoreng.online/), a school can track applications, enrol successful applicants and maintain class and guardian records. [Request a demo](/#demo) and ask to follow a sample applicant from submission to enrolment. Check whether the admissions officer can find the application by number and spot a duplicate before opening a second record.

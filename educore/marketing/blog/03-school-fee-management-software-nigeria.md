@@ -2,17 +2,17 @@
 {
   "title": "How to manage school fees online in Nigeria",
   "slug": "school-fee-management-software-nigeria",
-  "meta_description": "A practical guide for school bursars on issuing invoices, matching bank transfers, recording instalments and checking outstanding balances in EduCore."
+  "meta_description": "A practical guide for school bursars on issuing invoices, matching bank transfers, recording instalments and checking outstanding balances in EduCoreNG."
 }
 ---
 
-To manage school fees online, issue a separate invoice for each student and term, match every confirmed payment to the right invoice, and review outstanding balances against the school’s bank records. [EduCore](https://educoreng.online/) helps Nigerian schools issue invoices, record payments and see who still owes fees.
+To manage school fees online, issue a separate invoice for each student and term, match every confirmed payment to the right invoice, and review outstanding balances against the school’s bank records. [EduCoreNG](https://educoreng.online/) helps Nigerian schools issue invoices, record payments and see who still owes fees.
 
 ## What happens when a parent pays in instalments?
 
 Suppose a JSS 2 student owes ₦85,000 for tuition and ₦15,000 for transport. The term invoice totals ₦100,000. A confirmed transfer of ₦60,000 leaves ₦40,000 outstanding. A second transfer of ₦25,000 reduces the balance to **₦15,000**.
 
-Record each transfer separately. Keeping the two dates and references makes it easier to resolve a query than entering a single ₦85,000 payment. These amounts are illustrative school fees. [EduCore subscription pricing](/#pricing) is separate.
+Record each transfer separately. Keeping the two dates and references makes it easier to resolve a query than entering a single ₦85,000 payment. These amounts are illustrative school fees. [EduCoreNG subscription pricing](/#pricing) is separate.
 
 ## A termly checklist for the bursar
 
@@ -29,6 +29,6 @@ For a ₦90,000 transfer, the parent might specify ₦50,000 for one child and �
 
 ## Can a school keep accepting bank transfers?
 
-Yes. A school can continue using its existing bank account while the bursar records verified payments in EduCore. Recording a transfer and automatically collecting money through a payment gateway are separate steps. Ask which payment options are configured for your school.
+Yes. A school can continue using its existing bank account while the bursar records verified payments in EduCoreNG. Recording a transfer and automatically collecting money through a payment gateway are separate steps. Ask which payment options are configured for your school.
 
-[Request an EduCore demo](/#demo) and ask the presenter to work through the two instalments above. Check that the student’s outstanding balance ends at ₦15,000.
+[Request an EduCoreNG demo](/#demo) and ask the presenter to work through the two instalments above. Check that the student’s outstanding balance ends at ₦15,000.
