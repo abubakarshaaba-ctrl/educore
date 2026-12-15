@@ -1,15 +1,10 @@
 ---
-title: "Best School Management Software in Nigeria (2026 Guide)"
-slug: best-school-management-software-nigeria
-target_keyword: school management software Nigeria
-meta_description: "Comparing school management software in Nigeria? See what actually matters — admissions, fees, payroll, and parent communication — and why one connected platform beats ten disconnected tools."
-suggested_publish_date: within 2 weeks of launch
-internal_links:
-  - https://educoreng.online/
-  - https://educoreng.online/get-started
+{
+  "title": "How to choose school management software in Nigeria",
+  "slug": "best-school-management-software-nigeria",
+  "meta_description": "Use an admissions, fees and reporting checklist to compare school management software for a Nigerian primary or secondary school."
+}
 ---
-
-# Best School Management Software in Nigeria (2026 Guide)
 
 Running a private or public school in Nigeria today means juggling admissions,
 attendance, fee collection, payroll, exams, and parent communication —
@@ -65,12 +60,7 @@ every feature — admissions, academics, attendance, fees, payroll, staff HR,
 exams, and communication — as one system, or are half of those locked behind
 a "Premium" upsell?
 
-[EduCore](https://educoreng.online/) is built around that principle
-specifically for the Nigerian K-12 market: one platform, every feature
-included, with Nigerian payroll (PAYE and pension), WAEC/NECO/JAMB
-registration, and SMS/Paystack integration built in rather than bolted on.
-Pricing scales with enrollment instead of feature tier, so a 30-student
-school and a 600-student school use the identical product.
+[EduCore](https://educoreng.online/) brings admissions, attendance, fees, CBT and results together for Nigerian schools. During a demo, ask the presenter to enrol a sample student, issue a term invoice and record a part payment. Then check the student's balance and confirm who can view it.
 
 ## Questions to ask before signing up for any school management software
 
@@ -86,12 +76,8 @@ school and a 600-student school use the identical product.
    implementation, or days with your existing student and staff data
    imported for you?
 
-## Getting started
+## Try one class first
 
-If your school is still running fee collection through bank alerts and
-spreadsheets, or admissions through a folder of paper forms, moving to a
-single connected platform is usually the single highest-leverage change a
-school administrator can make in a term.
+Use a fictional class list and compare the results with your own calculations. Ask one teacher and one bursar to complete their usual tasks independently. Record any step that still requires a separate spreadsheet.
 
-[Start a free EduCore trial](https://educoreng.online/get-started) — free
-for schools with up to 20 students, and every feature included from day one.
+See [EduCore pricing by enrolment](/#pricing) and [how to manage school fees online](/blog/school-fee-management-software-nigeria).

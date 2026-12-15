@@ -15,11 +15,11 @@
 <meta property="og:title" content="{{ $meta['title'] ?? '' }}">
 <meta property="og:description" content="{{ $meta['meta_description'] ?? '' }}">
 <meta property="og:url" content="https://educoreng.online/blog/{{ $slug }}">
-<meta property="og:image" content="https://educoreng.online/brand/og-image.png">
+<meta property="og:image" content="https://educoreng.online/brand/landing/dashboard-preview.webp">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ $meta['title'] ?? '' }}">
 <meta name="twitter:description" content="{{ $meta['meta_description'] ?? '' }}">
-<meta name="twitter:image" content="https://educoreng.online/brand/og-image.png">
+<meta name="twitter:image" content="https://educoreng.online/brand/landing/dashboard-preview.webp">
 
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -46,7 +46,7 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 <body>
 <nav class="nav">
     <a href="/" class="brand">Edu<span>Core</span></a>
-    <a href="/get-started">Start Free Trial →</a>
+    <a href="/get-started">Register your school →</a>
 </nav>
 <div class="wrap">
     <a href="{{ route('blog.index') }}" class="back">← All Posts</a>
@@ -55,8 +55,8 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 
     <div class="cta-box">
         <div style="font-weight:700;font-size:16px">Ready to run your school on EduCore?</div>
-        <p style="color:#475569;font-size:13px;margin-top:6px">Free for schools up to 50 students — every feature included.</p>
-        <a href="/get-started">Start Free Trial →</a>
+        <p style="color:#475569;font-size:13px;margin-top:6px"><a style="background:transparent;color:inherit;padding:0;margin:0;text-decoration:underline" href="/#pricing">Check current pricing by enrolment</a></p>
+        <a href="/get-started">Register your school →</a>
     </div>
 </div>
 <footer>&copy; {{ date('Y') }} EduCore. All rights reserved.</footer>

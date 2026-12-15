@@ -1,15 +1,10 @@
 ---
-title: "How to Digitize Student Admissions for Your Nigerian School"
-slug: online-school-admission-portal-nigeria
-target_keyword: online school admission portal Nigeria
-meta_description: "A step-by-step guide to moving your school's admission process from paper forms to an online portal — what to look for, and how it changes the parent experience."
-suggested_publish_date: within 3 weeks of launch
-internal_links:
-  - https://educoreng.online/
-  - https://educoreng.online/get-started
+{
+  "title": "How to Digitize Student Admissions for Your Nigerian School",
+  "slug": "online-school-admission-portal-nigeria",
+  "meta_description": "A step-by-step guide to moving your school's admission process from paper forms to an online portal — what to look for, and how it changes the parent experience."
+}
 ---
-
-# How to Digitize Student Admissions for Your Nigerian School
 
 Every admission season, the same bottleneck repeats: parents queue at the
 school office, fill out paper forms by hand, and staff spend days re-typing
@@ -78,11 +73,4 @@ elsewhere in the meantime.
 
 ## Getting started
 
-[EduCore's admissions module](https://educoreng.online/) includes a public,
-branded application portal, document verification, interview scheduling,
-and a customizable digital offer letter — all connected directly to the
-rest of the platform, so an admitted applicant becomes an enrolled student
-without anyone retyping a single field.
-
-[Start a free trial](https://educoreng.online/get-started) and have your
-school's own admission portal live before the next intake season.
+With [EduCore](https://educoreng.online/), a school can track applications, enrol successful applicants and maintain class and guardian records. [Request a demo](/#demo) and ask to follow a sample applicant from submission to enrolment. Check whether the admissions officer can find the application by number and spot a duplicate before opening a second record.

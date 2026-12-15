@@ -1,11 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-NG">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="EduCore brings admissions, attendance, school fees, CBT and results together for Nigerian schools.">
     <meta name="theme-color" content="#101f38">
-    <title>EduCore | School management for Nigerian schools</title>
+    <title>EduCore | School Management Software for Nigerian Schools</title>
+    <link rel="canonical" href="https://educoreng.online/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="EduCore | School Management Software for Nigerian Schools">
+    <meta property="og:description" content="Manage admissions, attendance, school fees, CBT and results with EduCore.">
+    <meta property="og:url" content="https://educoreng.online/">
+    <meta property="og:image" content="https://educoreng.online/brand/landing/dashboard-preview.webp">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "@id": "https://educoreng.online/#software",
+        "name": "EduCore",
+        "url": "https://educoreng.online/",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web browser",
+        "description": "EduCore is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
+        "screenshot": "https://educoreng.online/brand/landing/dashboard-preview.webp"
+    }
+    </script>
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/brand/educore-home.css">
 </head>
@@ -26,7 +45,7 @@
                 <div class="hero-copy">
                     <p class="kicker">School management for Nigeria</p>
                     <h1>Run your school <em>from one place.</em></h1>
-                    <p class="lead">Manage admissions, attendance, fees, exams and results in one workspace. Give staff, parents and students access to the information they need.</p>
+                    <p class="lead">EduCore is school management software for Nigerian schools. Manage admissions, attendance, fees, computer-based tests (CBT) and results in one workspace.</p>
                     <div class="actions">
                         <a class="button button-gold" href="#demo">Request a demo <span aria-hidden="true">→</span></a>
                         <a class="button button-outline" href="{{ route('school.register') }}">Register your school</a>
@@ -44,8 +63,8 @@
                 <h2>From admission to report card</h2>
             </div>
             <div class="feature-grid">
-                <article class="feature"><span class="feature-icon" aria-hidden="true">↗</span><h3>Admissions & records</h3><p>Track applications, enrol students, and keep class and guardian records up to date.</p></article>
-                <article class="feature"><span class="feature-icon" aria-hidden="true">₦</span><h3>Fees & payments</h3><p>Issue invoices, record payments, and see which students have outstanding balances.</p></article>
+                <article class="feature"><span class="feature-icon" aria-hidden="true">↗</span><h3>Admissions & records</h3><p>Track applications, enrol students, and keep class and guardian records up to date.</p><a href="/blog/online-school-admission-portal-nigeria">Plan online admissions →</a></article>
+                <article class="feature"><span class="feature-icon" aria-hidden="true">₦</span><h3>Fees & payments</h3><p>Issue invoices, record payments, and see which students have outstanding balances.</p><a href="/blog/school-fee-management-software-nigeria">How to manage school fees online →</a></article>
                 <article class="feature"><span class="feature-icon" aria-hidden="true">✓</span><h3>Exams & results</h3><p>Run computer-based tests, including supervised LAN exams, and combine objective and theory marks in Score Entry.</p></article>
                 <article class="feature"><span class="feature-icon" aria-hidden="true">◎</span><h3>Attendance & portals</h3><p>Record attendance and give staff, students and parents role-based access to their school information.</p></article>
             </div>
@@ -75,7 +94,7 @@
     </main>
     <footer class="site-footer">
         <div class="wrap footer-row"><a href="{{ route('home') }}" class="wordmark"><img src="/brand/educore-icon.svg" width="31" height="31" alt="">Edu<span>Core</span></a>
-            <nav aria-label="Footer navigation"><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
+            <nav aria-label="Footer navigation"><a href="{{ route('blog.index') }}">School guides</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
         </div>
     </footer>
 </body>

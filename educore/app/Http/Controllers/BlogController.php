@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\File;
 use League\CommonMark\CommonMarkConverter;
-use Symfony\Component\Yaml\Yaml;
 
 class BlogController extends Controller
 {
@@ -19,13 +18,17 @@ class BlogController extends Controller
         $posts = [];
 
         foreach (File::glob($this->postsPath() . '/*.md') as $path) {
-            $raw = File::get($path);
+            $raw = str_replace("\r\n", "\n", File::get($path));
 
             if (!preg_match('/^---\s*\n(.*?)\n---\s*\n(.*)$/s', $raw, $m)) {
                 continue;
             }
 
-            $meta = Yaml::parse($m[1]) ?: [];
+            // Published guides use JSON front matter so production needs no dev-only YAML package.
+            $meta = json_decode($m[1], true);
+            if (!is_array($meta) || !isset($meta['title'], $meta['slug'])) {
+                continue;
+            }
             $posts[] = [
                 'slug' => $meta['slug'] ?? pathinfo($path, PATHINFO_FILENAME),
                 'meta' => $meta,
@@ -54,7 +57,7 @@ class BlogController extends Controller
         $post = collect($this->loadPosts())->firstWhere('slug', $slug);
         abort_unless($post, 404);
 
-        $converter = new CommonMarkConverter();
+        $converter = new CommonMarkConverter(['html_input' => 'strip', 'allow_unsafe_links' => false]);
         $html = (string) $converter->convert($post['body']);
 
         // The body always starts with a duplicate H1 matching the title —

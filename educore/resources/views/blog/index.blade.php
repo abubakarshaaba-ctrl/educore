@@ -31,7 +31,7 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 <body>
 <nav class="nav">
     <a href="/" class="brand">Edu<span>Core</span></a>
-    <a href="/get-started">Start Free Trial →</a>
+    <a href="/get-started">Register your school →</a>
 </nav>
 <div class="wrap">
     <h1>EduCore Blog</h1>
