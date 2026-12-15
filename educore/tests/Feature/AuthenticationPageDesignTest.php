@@ -23,7 +23,8 @@ class AuthenticationPageDesignTest extends TestCase
 
     public function test_global_login_renders_successfully(): void
     {
-        $this->get('/login')->assertOk();
+        $this->get('/login')->assertOk()
+            ->assertSee('EDU<span style="color:var(--ec-gold)">CORENG</span>', false);
     }
 
     public function test_global_login_contains_csrf_token(): void
