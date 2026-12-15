@@ -6,6 +6,13 @@ use Tests\TestCase;
 
 class PublicGuidesTest extends TestCase
 {
+    public function test_homepage_renders_literal_json_ld(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('"@context": "https://schema.org"', false)
+            ->assertSee('href="/blog"', false);
+    }
+
     public function test_public_guides_are_discoverable_and_render_without_yaml(): void
     {
         $root = dirname(base_path());

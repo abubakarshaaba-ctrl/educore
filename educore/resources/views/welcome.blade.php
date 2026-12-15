@@ -12,6 +12,7 @@
     <meta property="og:description" content="Manage admissions, attendance, school fees, CBT and results with EduCore.">
     <meta property="og:url" content="https://educoreng.online/">
     <meta property="og:image" content="https://educoreng.online/brand/landing/dashboard-preview.webp">
+    @verbatim
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
@@ -25,6 +26,7 @@
         "screenshot": "https://educoreng.online/brand/landing/dashboard-preview.webp"
     }
     </script>
+    @endverbatim
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/brand/educore-home.css">
 </head>
@@ -94,7 +96,7 @@
     </main>
     <footer class="site-footer">
         <div class="wrap footer-row"><a href="{{ route('home') }}" class="wordmark"><img src="/brand/educore-icon.svg" width="31" height="31" alt="">Edu<span>Core</span></a>
-            <nav aria-label="Footer navigation"><a href="{{ route('blog.index') }}">School guides</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
+            <nav aria-label="Footer navigation"><a href="/blog">School guides</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
         </div>
     </footer>
 </body>
