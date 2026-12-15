@@ -17,7 +17,7 @@
     <aside class="auth-brand" aria-label="EduCoreNG CBT LAN">
         <div class="auth-brand__identity">
             <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCoreNG">
-            <span class="auth-brand__wordmark">EDU<span style="color:var(--ec-gold)">CORE</span></span>
+            @include('auth.wordmark')
         </div>
 
         <div class="auth-brand__body">
