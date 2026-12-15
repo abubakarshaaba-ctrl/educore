@@ -69,8 +69,8 @@
             <div class="feature-grid">
                 <article class="feature"><span class="feature-icon" aria-hidden="true">↗</span><h3>Admissions & records</h3><p>Track applications, enrol students, and keep class and guardian records up to date.</p><a href="/blog/online-school-admission-portal-nigeria">Plan online admissions →</a></article>
                 <article class="feature"><span class="feature-icon" aria-hidden="true">₦</span><h3>Fees & payments</h3><p>Issue invoices, record payments, and see which students have outstanding balances.</p><a href="/blog/school-fee-management-software-nigeria">How to manage school fees online →</a></article>
-                <article class="feature"><span class="feature-icon" aria-hidden="true">✓</span><h3>Exams & results</h3><p>Run computer-based tests, including supervised LAN exams, and combine objective and theory marks in Score Entry.</p></article>
-                <article class="feature"><span class="feature-icon" aria-hidden="true">◎</span><h3>Attendance & portals</h3><p>Record attendance and give staff, students and parents role-based access to their school information.</p></article>
+                <article class="feature"><span class="feature-icon" aria-hidden="true">✓</span><h3>Exams & results</h3><p>Run computer-based tests, including supervised LAN exams, and combine objective and theory marks in Score Entry.</p><a href="/blog/school-cbt-local-network-nigeria">Plan a school CBT →</a></article>
+                <article class="feature"><span class="feature-icon" aria-hidden="true">◎</span><h3>Attendance & portals</h3><p>Record attendance and give staff, students and parents role-based access to their school information.</p><a href="/blog/school-attendance-register-nigeria">Calculate weekly attendance →</a></article>
             </div>
         </section>
         <section class="pricing-section" id="pricing">
