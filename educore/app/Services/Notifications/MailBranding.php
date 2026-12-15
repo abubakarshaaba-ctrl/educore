@@ -20,8 +20,8 @@ final class MailBranding
                 'mailBrand' => self::platformBrand(),
                 'platformIconCid' => self::PLATFORM_ICON_CID,
             ])
-            ->from((string) config('mail.from.address'), 'EduCore')
-            ->salutation("Regards,\nThe EduCore Team");
+            ->from((string) config('mail.from.address'), 'EduCoreNG')
+            ->salutation("Regards,\nThe EduCoreNG Team");
 
         return self::embedPlatformIcon($mail);
     }
@@ -33,7 +33,7 @@ final class MailBranding
                 'mailBrand' => self::platformBrand(),
                 'platformIconCid' => self::PLATFORM_ICON_CID,
             ]))
-            ->from((string) config('mail.from.address'), 'EduCore');
+            ->from((string) config('mail.from.address'), 'EduCoreNG');
 
         return self::embedPlatformIcon($mail);
     }
@@ -115,7 +115,7 @@ final class MailBranding
         return [
             'context' => 'platform',
             'icon_cid' => self::PLATFORM_ICON_CID,
-            'name' => 'EduCore',
+            'name' => 'EduCoreNG',
             'tagline' => 'One Platform. Every School.',
             'home_url' => rtrim((string) config('app.url'), '/'),
             'support_email' => 'support@educoreng.online',

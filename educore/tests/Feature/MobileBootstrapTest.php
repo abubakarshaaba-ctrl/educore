@@ -244,7 +244,7 @@ class MobileBootstrapTest extends TestCase
             ->assertStatus(503)
             ->assertJsonPath(
                 'message',
-                'EduCore could not verify the school access state. Please try again.'
+                'EduCoreNG could not verify the school access state. Please try again.'
             )
             ->assertJsonStructure(['request_id'])
             ->assertJsonMissingPath('access.allowed');

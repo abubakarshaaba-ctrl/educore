@@ -127,7 +127,7 @@ class AuthController extends Controller
             ],
             'school' => [
                 'id' => $tenant?->id,
-                'name' => $tenant?->name ?? 'EduCore Platform',
+                'name' => $tenant?->name ?? 'EduCoreNG Platform',
                 'slug' => $tenant?->slug ?? 'platform',
             ],
             'permissions' => $permissions,

@@ -12,7 +12,7 @@ class IngestDataMigration extends Command
 {
     protected $signature = 'data-migration:ingest
         {migration : Batch number or database ID}
-        {--actor= : Authorised EduCore user ID}
+        {--actor= : Authorised EduCoreNG user ID}
         {--file= : Optional migration_files ID to ingest}';
 
     protected $description = 'Inspect and stream immutable structured sources into lossless staging.';

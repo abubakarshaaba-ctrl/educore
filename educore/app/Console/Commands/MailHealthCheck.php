@@ -9,7 +9,7 @@ class MailHealthCheck extends Command
 {
     protected $signature = 'mail:health {--to= : Send a live test email to this address after configuration checks pass}';
 
-    protected $description = 'Audit EduCore mail transport configuration and optionally send a live smoke-test email.';
+    protected $description = 'Audit EduCoreNG mail transport configuration and optionally send a live smoke-test email.';
 
     public function handle(): int
     {
@@ -18,7 +18,7 @@ class MailHealthCheck extends Command
         $fromAddress = (string) config('mail.from.address');
         $fromName = (string) config('mail.from.name');
 
-        $this->info('EduCore mail service health check');
+        $this->info('EduCoreNG mail service health check');
         $this->line('Environment: ' . $environment);
         $this->line('Configured mailer: ' . ($mailer ?: '(empty)'));
         $this->line('From address: ' . ($fromAddress ?: '(empty)'));
@@ -93,10 +93,10 @@ class MailHealthCheck extends Command
 
         try {
             Mail::raw(
-                'This is an EduCore email-service smoke test. If you received it, the configured platform mail transport is delivering successfully.',
+                'This is an EduCoreNG email-service smoke test. If you received it, the configured platform mail transport is delivering successfully.',
                 function ($message) use ($recipient): void {
                     $message->to($recipient)
-                        ->subject('EduCore email service test — ' . now()->format('Y-m-d H:i:s'));
+                        ->subject('EduCoreNG email service test — ' . now()->format('Y-m-d H:i:s'));
                 }
             );
         } catch (\Throwable $e) {

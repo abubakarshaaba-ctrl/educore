@@ -5,13 +5,13 @@
     <meta name="google-site-verification" content="XJRFBXWSQxFfx0bO1ApcRILJvvqh4un5rtuK29S6Juk" />
     <meta name="msvalidate.01" content="FB6182F50B0758E3013B84F7A0A07A08" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="EduCore brings admissions, attendance, school fees, CBT and results together for Nigerian schools.">
+    <meta name="description" content="EduCoreNG brings admissions, attendance, school fees, CBT and results together for Nigerian schools.">
     <meta name="theme-color" content="#101f38">
-    <title>EduCore | School Management Software for Nigerian Schools</title>
+    <title>EduCoreNG | School Management Software for Nigerian Schools</title>
     <link rel="canonical" href="https://educoreng.online/">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="EduCore | School Management Software for Nigerian Schools">
-    <meta property="og:description" content="Manage admissions, attendance, school fees, CBT and results with EduCore.">
+    <meta property="og:title" content="EduCoreNG | School Management Software for Nigerian Schools">
+    <meta property="og:description" content="Manage admissions, attendance, school fees, CBT and results with EduCoreNG.">
     <meta property="og:url" content="https://educoreng.online/">
     <meta property="og:image" content="https://educoreng.online/brand/landing/dashboard-preview.webp">
     @verbatim
@@ -20,11 +20,11 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "@id": "https://educoreng.online/#software",
-        "name": "EduCore",
+        "name": "EduCoreNG",
         "url": "https://educoreng.online/",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web browser",
-        "description": "EduCore is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
+        "description": "EduCoreNG is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
         "screenshot": "https://educoreng.online/brand/landing/dashboard-preview.webp"
     }
     </script>
@@ -36,7 +36,7 @@
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
         <div class="wrap header-row">
-            <a href="{{ route('home') }}" class="wordmark" aria-label="EduCore home"><img src="/brand/educore-icon.svg" width="34" height="34" alt="">Edu<span>Core</span></a>
+            <a href="{{ route('home') }}" class="wordmark" aria-label="EduCoreNG home"><img src="/brand/educore-icon.svg" width="34" height="34" alt="">Edu<span>CoreNG</span></a>
             <nav class="primary-nav" aria-label="Main navigation">
                 <a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#demo">Request a demo</a>
             </nav>
@@ -49,15 +49,15 @@
                 <div class="hero-copy">
                     <p class="kicker">School management for Nigeria</p>
                     <h1>Run your school <em>from one place.</em></h1>
-                    <p class="lead">EduCore is school management software for Nigerian schools. Manage admissions, attendance, fees, computer-based tests (CBT) and results in one workspace.</p>
+                    <p class="lead">EduCoreNG is school management software for Nigerian schools. Manage admissions, attendance, fees, computer-based tests (CBT) and results in one workspace.</p>
                     <div class="actions">
                         <a class="button button-gold" href="#demo">Request a demo <span aria-hidden="true">→</span></a>
                         <a class="button button-outline" href="{{ route('school.register') }}">Register your school</a>
                     </div>
                 </div>
                 <figure class="hero-product">
-                    <div class="preview-bar"><span aria-hidden="true"></span> EduCore dashboard preview</div>
-                    <img src="/brand/landing/dashboard-preview.webp" width="585" height="380" alt="EduCore dashboard showing attendance and fee collection, with a student portal on a phone.">
+                    <div class="preview-bar"><span aria-hidden="true"></span> EduCoreNG dashboard preview</div>
+                    <img src="/brand/landing/dashboard-preview.webp" width="585" height="380" alt="EduCoreNG dashboard showing attendance and fee collection, with a student portal on a phone.">
                 </figure>
             </div>
         </section>
@@ -77,13 +77,13 @@
             <div class="wrap pricing-grid">
                 <div><p class="kicker">Pricing</p><h2>Start free. Pay as you grow.</h2><p class="section-description">Pricing follows your school’s active enrolment.</p></div>
                 <div class="plans">
-                    <article class="plan"><h3>Up to {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>Free</strong><p>Get started with EduCore.</p></article>
+                    <article class="plan"><h3>Up to {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>Free</strong><p>Get started with EduCoreNG.</p></article>
                     <article class="plan"><h3>Over {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>₦{{ number_format(\App\Services\PricingService::paidRate()) }}</strong><p>Per active student, per term.</p></article>
                 </div>
             </div>
         </section>
         <section class="section wrap demo-grid" id="demo">
-            <div><p class="kicker">Request a demo</p><h2>See EduCore with your school in mind.</h2><p class="section-description">Tell us which workflows you want to see. We’ll follow up using the email you provide.</p></div>
+            <div><p class="kicker">Request a demo</p><h2>See EduCoreNG with your school in mind.</h2><p class="section-description">Tell us which workflows you want to see. We’ll follow up using the email you provide.</p></div>
             <form class="demo-form" method="POST" action="{{ route('contact.submit') }}#demo">
                 @csrf
                 <input type="hidden" name="subject" value="School demo request">
@@ -97,7 +97,7 @@
         </section>
     </main>
     <footer class="site-footer">
-        <div class="wrap footer-row"><a href="{{ route('home') }}" class="wordmark"><img src="/brand/educore-icon.svg" width="31" height="31" alt="">Edu<span>Core</span></a>
+        <div class="wrap footer-row"><a href="{{ route('home') }}" class="wordmark"><img src="/brand/educore-icon.svg" width="31" height="31" alt="">Edu<span>CoreNG</span></a>
             <nav aria-label="Footer navigation"><a href="/blog">School guides</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
         </div>
     </footer>

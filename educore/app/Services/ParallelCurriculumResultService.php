@@ -381,7 +381,7 @@ class ParallelCurriculumResultService
 
     /**
      * Adapt a standalone parallel result to the same presentation contract used
-     * by the conventional EduCore report card. This intentionally centralizes
+     * by the conventional EduCoreNG report card. This intentionally centralizes
      * report-card content so parallel and conventional outputs do not drift.
      */
     public function conventionalStyleStudentReport(

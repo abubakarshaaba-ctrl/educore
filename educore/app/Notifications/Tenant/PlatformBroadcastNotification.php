@@ -35,7 +35,7 @@ class PlatformBroadcastNotification extends Notification
         $body = $this->plainBody();
 
         $mail = (new MailMessage)
-            ->subject('EduCore Platform Broadcast — '.$this->title);
+            ->subject('EduCoreNG Platform Broadcast — '.$this->title);
 
         if ($this->imagePath) {
             try {

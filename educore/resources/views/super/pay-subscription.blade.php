@@ -75,7 +75,7 @@ body{font-family:system-ui,sans-serif;background:linear-gradient(145deg,#071E45,
         @if(!empty($paystackEnabled) || !empty($monnifyEnabled))
         <section class="method">
             <h2>Online Payment</h2>
-            <p>Pay instantly through one of the secure payment gateways enabled by EduCore.</p>
+            <p>Pay instantly through one of the secure payment gateways enabled by EduCoreNG.</p>
             <div class="online-stack">
                 @if(!empty($paystackEnabled))
                     <button class="btn" onclick="payNow()">Pay with Paystack</button>

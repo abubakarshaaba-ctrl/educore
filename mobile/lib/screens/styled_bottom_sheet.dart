@@ -143,7 +143,7 @@ class _StyledBottomSheet extends StatelessWidget {
   }
 }
 
-/// A simple confirm dialog with EduCore styling.
+/// A simple confirm dialog with EduCoreNG styling.
 Future<bool> showConfirmDialog({
   required BuildContext context,
   required String title,
@@ -190,7 +190,7 @@ Future<bool> showConfirmDialog({
   return result ?? false;
 }
 
-/// Styled SnackBar with EduCore theming.
+/// Styled SnackBar with EduCoreNG theming.
 void showStyledSnackBar(
   BuildContext context, {
   required String message,

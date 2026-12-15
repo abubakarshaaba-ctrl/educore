@@ -583,7 +583,7 @@ class _GovernanceScreen extends StatelessWidget {
           ),
         ),
         const Text(
-          'EduCore Platform · Global privileged access',
+          'EduCoreNG Platform · Global privileged access',
           textAlign: TextAlign.center,
           style: TextStyle(color: kMuted),
         ),
@@ -666,7 +666,7 @@ class _PlatformHero extends StatelessWidget {
             ),
             const SizedBox(height: 5),
             Text(
-              'Welcome, ${name.split(' ').first}. Monitor the EduCore network in real time.',
+              'Welcome, ${name.split(' ').first}. Monitor the EduCoreNG network in real time.',
               style: const TextStyle(color: Color(0xFFCFDCF0)),
             ),
             const SizedBox(height: 15),

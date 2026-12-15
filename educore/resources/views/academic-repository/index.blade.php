@@ -15,7 +15,7 @@
         <div class="reader-hero-copy">
             <span class="reader-kicker"><i></i> Academic evidence and source library</span>
             <h1>Academic Repository</h1>
-            <p>Browse the approved curriculum, scheme, syllabus and teaching resources used by EduCore for lesson planning, student notes and deterministic academic generation. Indexed source files are retained here for reference, audit and provenance.</p>
+            <p>Browse the approved curriculum, scheme, syllabus and teaching resources used by EduCoreNG for lesson planning, student notes and deterministic academic generation. Indexed source files are retained here for reference, audit and provenance.</p>
         </div>
         <div class="reader-hero-mark" aria-hidden="true">
             <svg viewBox="0 0 64 64"><path d="M12 10h31a7 7 0 0 1 7 7v37H19a7 7 0 0 1-7-7V10Z"/><path d="M19 10v44m9-32h14M28 31h14M28 40h9"/></svg>
@@ -129,7 +129,7 @@
                                                     <div class="repo-resource-copy">
                                                         <h3>{{ $source->title }}</h3>
                                                         <p>{{ $source->original_filename }} · {{ number_format($source->fragments_count) }} indexed {{ str('section')->plural($source->fragments_count) }} · {{ $fileSize }}</p>
-                                                        <small style="display:block;margin-top:4px;color:#64748b">EduCore uses the extracted content as approved academic evidence. The original file is retained for human audit and provenance.</small>
+                                                        <small style="display:block;margin-top:4px;color:#64748b">EduCoreNG uses the extracted content as approved academic evidence. The original file is retained for human audit and provenance.</small>
                                                     </div>
                                                     <div class="repo-resource-actions">
                                                         <span class="repo-button repo-button-soft" aria-label="Approved academic source">

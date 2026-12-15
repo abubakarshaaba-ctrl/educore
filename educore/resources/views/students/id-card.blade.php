@@ -43,7 +43,7 @@ body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;backgrou
 <div class="id-card">
     <div class="ch">
         <div>
-            <div class="school-name">{{ $tenant?->name ?? 'EduCore School' }}</div>
+            <div class="school-name">{{ $tenant?->name ?? 'EduCoreNG School' }}</div>
             <div class="school-tag">Student Identification</div>
         </div>
         @if($logo)<img src="{{ $logo }}" alt="Logo" style="width:26px;height:26px;border-radius:5px">@endif

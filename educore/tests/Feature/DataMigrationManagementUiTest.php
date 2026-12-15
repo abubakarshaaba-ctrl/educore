@@ -56,7 +56,7 @@ class DataMigrationManagementUiTest extends TestCase
             'migration_type' => 'full_migration',
             'source_platform' => 'Legacy database',
             'source_files' => [UploadedFile::fake()->createWithContent('students.csv', "admission_number,name\nA001,Amina Bello\n")],
-            'business_justification' => 'Replace the existing school information system with EduCore.',
+            'business_justification' => 'Replace the existing school information system with EduCoreNG.',
             'data_scope' => ['students', 'academics', 'finance'],
         ]);
 

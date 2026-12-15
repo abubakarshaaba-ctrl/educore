@@ -37,7 +37,7 @@ class PublicMarketingController extends Controller
 
         $recipient = config('portal.contact_email');
         $body = implode("\n", [
-            'New EduCore contact request',
+            'New EduCoreNG contact request',
             '',
             'Name: ' . $data['name'],
             'Email: ' . $data['email'],
@@ -46,11 +46,11 @@ class PublicMarketingController extends Controller
             $data['message'],
         ]);
 
-        if (!$this->dispatchInquiryMail($recipient, 'EduCore contact request: ' . $data['subject'], $body, $data['email'], $data['name'])) {
+        if (!$this->dispatchInquiryMail($recipient, 'EduCoreNG contact request: ' . $data['subject'], $body, $data['email'], $data['name'])) {
             return back()->withInput()->withErrors(['message' => 'We could not send your request. Please try again.']);
         }
 
-        return back()->with('contact_status', 'Thanks. Your message has been sent to EduCore.');
+        return back()->with('contact_status', 'Thanks. Your message has been sent to EduCoreNG.');
     }
 
     public function sendSchoolOnboarding(Request $request): RedirectResponse
@@ -83,9 +83,9 @@ class PublicMarketingController extends Controller
             $data['notes'] ?: 'None',
         ]);
 
-        $this->dispatchInquiryMail($recipient, 'EduCore school onboarding request: ' . $data['school_name'], $body, $data['admin_email'], $data['admin_name']);
+        $this->dispatchInquiryMail($recipient, 'EduCoreNG school onboarding request: ' . $data['school_name'], $body, $data['admin_email'], $data['admin_name']);
 
-        return back()->with('onboarding_status', 'Your school onboarding request has been sent. EduCore will follow up shortly.');
+        return back()->with('onboarding_status', 'Your school onboarding request has been sent. EduCoreNG will follow up shortly.');
     }
 
     private function dispatchInquiryMail(string $recipient, string $subject, string $body, string $replyEmail, string $replyName): bool
@@ -97,7 +97,7 @@ class PublicMarketingController extends Controller
             });
             return true;
         } catch (\Throwable $e) {
-            Log::warning('EduCore inquiry mail could not be sent', [
+            Log::warning('EduCoreNG inquiry mail could not be sent', [
                 'recipient' => $recipient,
                 'subject' => $subject,
                 'error' => $e->getMessage(),

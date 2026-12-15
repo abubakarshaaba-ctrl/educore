@@ -48,7 +48,7 @@ return [
     ],
 
     'mobile_release' => [
-        // Shared only between the live EduCore server and the protected
+        // Shared only between the live EduCoreNG server and the protected
         // Codemagic production environment. Never commit the actual token.
         'webhook_token' => env('MOBILE_RELEASE_WEBHOOK_TOKEN'),
     ],

@@ -63,7 +63,7 @@ class MobileBootstrapController extends Controller
             report($exception);
 
             return response()->json([
-                'message' => 'EduCore could not verify the school access state. Please try again.',
+                'message' => 'EduCoreNG could not verify the school access state. Please try again.',
                 'request_id' => $requestId,
             ], 503)->header('X-EduCore-Request-Id', $requestId);
         }
@@ -166,7 +166,7 @@ class MobileBootstrapController extends Controller
         }
 
         $schoolId = null;
-        $schoolName = 'EduCore Platform';
+        $schoolName = 'EduCoreNG Platform';
         $schoolSlug = 'platform';
         $primaryColor = '#071E45';
         $accentColor = '#D79A21';
@@ -174,7 +174,7 @@ class MobileBootstrapController extends Controller
         try {
             if ($tenant) {
                 $schoolId = $tenant->id;
-                $schoolName = $tenant->name ?: 'EduCore School';
+                $schoolName = $tenant->name ?: 'EduCoreNG School';
                 $schoolSlug = $tenant->slug ?: 'school';
                 $primaryColor = $tenant->theme_primary ?? $tenant->primary_color ?? $primaryColor;
                 $accentColor = $tenant->theme_accent ?? $tenant->secondary_color ?? $accentColor;
@@ -207,7 +207,7 @@ class MobileBootstrapController extends Controller
                 'contract_version' => 1,
                 'user' => [
                     'id' => (int) $user->id,
-                    'name' => (string) ($user->name ?: 'EduCore User'),
+                    'name' => (string) ($user->name ?: 'EduCoreNG User'),
                     'email' => $user->email,
                     'staff_id' => $user->staff_id,
                     'role_key' => $roleKey,
@@ -249,7 +249,7 @@ class MobileBootstrapController extends Controller
             report($exception);
 
             return response()->json([
-                'message' => 'EduCore could not prepare the school workspace. Please try again.',
+                'message' => 'EduCoreNG could not prepare the school workspace. Please try again.',
                 'request_id' => $requestId,
             ], 503)->header('X-EduCore-Request-Id', $requestId);
         }

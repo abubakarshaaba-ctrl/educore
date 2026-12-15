@@ -12,11 +12,11 @@
 <a {{ $attributes->merge([
     'class' => 'ec-brand-logo' . ($dark ? ' ec-brand-logo--light' : '') . ($compact ? ' ec-brand-logo--compact' : ''),
     'href' => url('/'),
-    'aria-label' => 'EduCore home',
+    'aria-label' => 'EduCoreNG home',
 ]) }}>
     <img
         src="{{ $src }}"
-        alt="EduCore School ERP"
+        alt="EduCoreNG School ERP"
         width="980"
         height="230"
         loading="eager"

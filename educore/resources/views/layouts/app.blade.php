@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Dashboard') — EduCore</title>
+    <title>@yield('title', 'Dashboard') — EduCoreNG</title>
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 {!! \App\Helpers\ThemeHelper::css() !!}
     <link rel="stylesheet" href="/brand/educore-brand.css">
@@ -14,7 +14,7 @@
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
 
 :root {
-    /* ── EduCore Brand ── */
+    /* ── EduCoreNG Brand ── */
     --brand-navy:  #071E45;   /* primary dark */
     --brand-gold:  #D79A21;   /* primary accent */
     --brand-gold-l:#F2C35B;   /* light gold */
@@ -586,12 +586,12 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
     {{-- Logo & Collapse button --}}
     <div class="sidebar-logo">
         @php $tenant = auth()->user()?->tenant; @endphp
-        {{-- EduCore icon --}}
+        {{-- EduCoreNG icon --}}
         <div class="logo-icon" style="background:transparent;padding:0">
-            <img src="/brand/educore-icon.svg" alt="EduCore" style="width:36px;height:36px;border-radius:8px">
+            <img src="/brand/educore-icon.svg" alt="EduCoreNG" style="width:36px;height:36px;border-radius:8px">
         </div>
         <div class="logo-text">
-            <span style="color:white;font-weight:800">{{ optional($tenant)->name ?? 'Edu<span style=&quot;color:var(--brand-gold)&quot;>Core</span>' }}</span>
+            <span style="color:white;font-weight:800">{{ optional($tenant)->name ?? 'Edu<span style=&quot;color:var(--brand-gold)&quot;>CoreNG</span>' }}</span>
             <small style="color:rgba(255,255,255,.55);font-size:9px;letter-spacing:.15em;text-transform:uppercase;font-weight:600">School ERP</small>
         </div>
         <button class="collapse-btn" id="collapseBtn" title="Collapse sidebar" onclick="toggleCollapse()">

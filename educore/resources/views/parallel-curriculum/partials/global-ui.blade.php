@@ -1,5 +1,5 @@
 <style>
-/* Parallel Curriculum — EduCore global UI compliance layer.
+/* Parallel Curriculum — EduCoreNG global UI compliance layer.
    Keeps module-specific structure while inheriting the platform's visual scale,
    brand tokens, touch targets and responsive behaviour. */
 .pc-shell,
@@ -168,7 +168,7 @@
     border-color: var(--indigo);
 }
 
-/* Buttons — matches EduCore global .btn scale */
+/* Buttons — matches EduCoreNG global .btn scale */
 .pc-shell .btn,
 .pc-assign .btn,
 .pc-results .btn,

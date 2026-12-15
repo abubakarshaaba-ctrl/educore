@@ -13,7 +13,7 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 "educore_updates",
-                "EduCore updates",
+                "EduCoreNG updates",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
                 description = "Announcements, messages, exam duties, and school updates"

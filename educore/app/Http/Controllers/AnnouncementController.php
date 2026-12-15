@@ -60,7 +60,7 @@ class AnnouncementController extends Controller
 
     public function destroy(Announcement $announcement)
     {
-        abort_if($announcement->platform_broadcast_id !== null, 403, 'Platform broadcasts are managed by EduCore.');
+        abort_if($announcement->platform_broadcast_id !== null, 403, 'Platform broadcasts are managed by EduCoreNG.');
 
         $announcement->delete();
         return back()->with('success', 'Announcement deleted.');
@@ -68,7 +68,7 @@ class AnnouncementController extends Controller
 
     public function toggle(Announcement $announcement)
     {
-        abort_if($announcement->platform_broadcast_id !== null, 403, 'Platform broadcasts are managed by EduCore.');
+        abort_if($announcement->platform_broadcast_id !== null, 403, 'Platform broadcasts are managed by EduCoreNG.');
 
         $announcement->update(['is_published' => !$announcement->is_published]);
         if ($announcement->is_published) {

@@ -14,7 +14,7 @@ Hello,
 </p>
 
 <p style="margin:0 0 15px;font-size:14px;line-height:1.55;color:#526276;">
-A new EduCore platform broadcast has been sent{{ !empty($schoolName) ? ' to '.$schoolName : ' to your school' }}.
+A new EduCoreNG platform broadcast has been sent{{ !empty($schoolName) ? ' to '.$schoolName : ' to your school' }}.
 </p>
 
 @if(!empty($messageBody))
@@ -48,12 +48,12 @@ View Platform Notices
 
 <p style="margin:15px 0 0;font-size:11.5px;line-height:1.55;color:#334155;">
 Regards,<br>
-<strong>The EduCore Team</strong>
+<strong>The EduCoreNG Team</strong>
 </p>
 
 @if(!empty($actionUrl))
 <p style="margin:13px 0 0;font-size:12px;line-height:1.45;color:#526276;">
-If the button does not open, use the secure Platform Notices page from your EduCore school account.
+If the button does not open, use the secure Platform Notices page from your EduCoreNG school account.
 </p>
 @endif
 @endsection

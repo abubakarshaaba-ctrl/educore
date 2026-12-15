@@ -43,7 +43,7 @@
         </svg>
 
         <div class="auth-brand__bottom">
-            <span>{{ $tenant->name }} — powered by EduCore</span>
+            <span>{{ $tenant->name }} — powered by EduCoreNG</span>
             <span>&copy; {{ date('Y') }}</span>
         </div>
     </aside>

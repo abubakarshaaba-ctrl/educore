@@ -72,7 +72,7 @@ class _IdCardScreenState extends State<IdCardScreen> {
       await file.writeAsBytes(data!.buffer.asUint8List(), flush: true);
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'My EduCore staff identity card',
+        text: 'My EduCoreNG staff identity card',
       );
     } catch (error) {
       if (mounted) {
@@ -216,7 +216,7 @@ class _LegacyStaffCardFront extends StatelessWidget {
                       child: Column(
                         children: [
                           Text(
-                            (school['name']?.toString() ?? 'EduCore School')
+                            (school['name']?.toString() ?? 'EduCoreNG School')
                                 .toUpperCase(),
                             textAlign: TextAlign.center,
                             maxLines: 2,
@@ -378,7 +378,7 @@ class _LegacyStaffCardBack extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        (school['name']?.toString() ?? 'EduCore School')
+                        (school['name']?.toString() ?? 'EduCoreNG School')
                             .toUpperCase(),
                         textAlign: TextAlign.center,
                         maxLines: 2,
@@ -550,7 +550,7 @@ class _StaffCardFront extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(w * .14, h * .079, w * .14, 0),
                   child: Column(children: [
                     Text(
-                      (school['name']?.toString() ?? 'EduCore School')
+                      (school['name']?.toString() ?? 'EduCoreNG School')
                           .toUpperCase(),
                       textAlign: TextAlign.center,
                       maxLines: 2,
@@ -677,7 +677,7 @@ class _StaffCardBack extends StatelessWidget {
               left: w * .10,
               right: w * .10,
               child: Text(
-                (school['name']?.toString() ?? 'EduCore School').toUpperCase(),
+                (school['name']?.toString() ?? 'EduCoreNG School').toUpperCase(),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

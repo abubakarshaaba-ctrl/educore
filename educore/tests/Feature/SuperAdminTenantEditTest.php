@@ -187,7 +187,7 @@ class SuperAdminTenantEditTest extends TestCase
         $this->post(route('super.settings.save'), $this->settingsPayload())
             ->assertRedirect();
 
-        $this->assertSame('EduCore', PlatformSetting::valueFor('platform_name'));
+        $this->assertSame('EduCoreNG', PlatformSetting::valueFor('platform_name'));
         $this->assertSame('support@educoreng.online', PlatformSetting::valueFor('support_email'));
         $this->assertSame('Abuja, FCT, Nigeria', PlatformSetting::valueFor('office_address'));
         $this->assertSame(7, PlatformSetting::valueFor('grace_period_days'));
@@ -401,7 +401,7 @@ class SuperAdminTenantEditTest extends TestCase
     {
         return [
             'settings' => [
-                'platform_name' => 'EduCore',
+                'platform_name' => 'EduCoreNG',
                 'support_email' => 'support@educoreng.online',
                 'support_phone' => '07065595768',
                 'support_whatsapp' => '+2347065595768',

@@ -372,7 +372,7 @@ body {
                     @endif
                 </div>
             </div>
-            <div class="brand">EduCore</div>
+            <div class="brand">EduCoreNG</div>
             <div class="session-badge">{{ $session->name }} · {{ $term->name }}</div>
             <h1>Student Admission</h1>
             <p>Register one or more students under the same parent/guardian. Each student can be assigned to the same or a different class/class arm. Admission numbers are generated automatically after successful submission.</p>

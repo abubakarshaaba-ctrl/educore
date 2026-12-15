@@ -13,9 +13,9 @@ class SubscriptionExpiringNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $mail = (new MailMessage)
-            ->subject("Your EduCore subscription expires in {$this->daysLeft} day".($this->daysLeft === 1 ? '' : 's'))
+            ->subject("Your EduCoreNG subscription expires in {$this->daysLeft} day".($this->daysLeft === 1 ? '' : 's'))
             ->greeting('Hi '.$notifiable->name.',')
-            ->line($this->tenant->name."'s EduCore subscription expires on {$this->expiresAt}.")
+            ->line($this->tenant->name."'s EduCoreNG subscription expires on {$this->expiresAt}.")
             ->line("Renew before then to avoid any interruption to your school's access.")
             ->action('Renew Now', route('billing.subscription'));
         return MailBranding::platform($mail);

@@ -28,7 +28,7 @@ class TeacherController extends Controller
                     'roles' => ['super_admin'],
                     'portal' => 'platform',
                 ],
-                'school' => ['id' => null, 'name' => 'EduCore Platform', 'slug' => 'platform'],
+                'school' => ['id' => null, 'name' => 'EduCoreNG Platform', 'slug' => 'platform'],
                 'current_session' => null,
                 'current_term' => null,
                 'permissions' => ['platform.access', 'platform.tenants', 'platform.billing', 'platform.plans'],

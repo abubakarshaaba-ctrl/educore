@@ -48,7 +48,7 @@
                 <x-auth.logo :compact="true" />
                 <span class="auth-provider__copy">
                     <span class="auth-provider__label">Customised and powered by</span>
-                    <span class="auth-provider__name">EduCore Enterprise School Platform</span>
+                    <span class="auth-provider__name">EduCoreNG Enterprise School Platform</span>
                 </span>
             </div>
             <span>&copy; {{ date('Y') }} {{ $tenant->name }}</span>

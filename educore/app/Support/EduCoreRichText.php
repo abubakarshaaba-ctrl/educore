@@ -5,7 +5,7 @@ namespace App\Support;
 final class EduCoreRichText
 {
     /**
-     * Render EduCore's intentionally small Markdown subset.
+     * Render EduCoreNG's intentionally small Markdown subset.
      *
      * Supported block syntax:
      * # H1, ## H2, ### H3, - bullets, 1. numbered lists.

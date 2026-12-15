@@ -136,7 +136,7 @@ class BillingWorkspaceController extends Controller
         if ($request->user()) $this->account($request, $attempt->invoice_id);
         $ok = $this->gateways->verify($reference);
         if ($request->user()) return $this->result($request, Tenant::findOrFail($attempt->tenant_id), $ok ? 'Payment verified.' : 'Payment confirmation is pending.');
-        return response($ok ? 'Payment verified. Sign in to EduCore to view your subscription.' : 'Confirmation is pending. Your payment reference has been retained for reconciliation.', $ok ? 200 : 202);
+        return response($ok ? 'Payment verified. Sign in to EduCoreNG to view your subscription.' : 'Confirmation is pending. Your payment reference has been retained for reconciliation.', $ok ? 200 : 202);
     }
 
     public function cancel(Request $request, int $invoice)
@@ -154,7 +154,7 @@ class BillingWorkspaceController extends Controller
         $account = $this->account($request, $record->invoice_id);
         $data = $request->validate(['reference' => 'required|string|min:3|max:150','reason' => 'required|string|min:10|max:2000','refund_verified' => 'accepted']);
         $this->billing->reverse($event, $request->user()->id, $data['reference'], $data['reason']);
-        return $this->result($request, $account, 'Externally confirmed reversal recorded. No money was transferred by EduCore.');
+        return $this->result($request, $account, 'Externally confirmed reversal recorded. No money was transferred by EduCoreNG.');
     }
 
     public function reconcileLegacy(Request $request, int $invoice)
@@ -191,7 +191,7 @@ class BillingWorkspaceController extends Controller
         $account=$this->account($request,$record->invoice_id);
         $data=$request->validate(['reference'=>'required|string|min:3|max:150','reason'=>'required|string|min:20|max:2000','refund_verified'=>'accepted']);
         $this->billing->recordRefund($attempt,$request->user()->id,$data['reference'],$data['reason']);
-        return $this->result($request,$account,'External refund recorded without changing valid subscription access. No money was transferred by EduCore.');
+        return $this->result($request,$account,'External refund recorded without changing valid subscription access. No money was transferred by EduCoreNG.');
     }
 
     public function result(Request $request, Tenant $account, string $message, array $payload = [])

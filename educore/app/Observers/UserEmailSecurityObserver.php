@@ -26,7 +26,7 @@ class UserEmailSecurityObserver
 
         if ($conflict) {
             throw ValidationException::withMessages([
-                'email' => 'This email address is already attached to an active EduCore account and cannot be used for another tenant or user account.',
+                'email' => 'This email address is already attached to an active EduCoreNG account and cannot be used for another tenant or user account.',
             ]);
         }
     }

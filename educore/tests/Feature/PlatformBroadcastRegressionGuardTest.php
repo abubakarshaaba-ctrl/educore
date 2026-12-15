@@ -29,11 +29,11 @@ class PlatformBroadcastRegressionGuardTest extends TestCase
         $view = file_get_contents(resource_path('views/mail/platform/broadcast.blade.php'));
 
         $this->assertStringContainsString("'mail.platform.broadcast'", $notification);
-        $this->assertStringContainsString('EduCore Platform Broadcast — ', $notification);
+        $this->assertStringContainsString('EduCoreNG Platform Broadcast — ', $notification);
         $this->assertStringNotContainsString('->line($this->title)', $notification);
         $this->assertStringContainsString('Platform Broadcast', $view);
         $this->assertStringContainsString('{{ $broadcastTitle }}', $view);
-        $this->assertStringContainsString('A new EduCore platform broadcast has been sent', $view);
+        $this->assertStringContainsString('A new EduCoreNG platform broadcast has been sent', $view);
         $this->assertStringContainsString('View Platform Notices', $view);
     }
 

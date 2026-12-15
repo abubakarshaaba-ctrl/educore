@@ -281,7 +281,7 @@ class CbtStudentAttemptService
             'fullscreen_required' => (bool) $exam->require_fullscreen,
             'focus_loss_policy' => $exam->malpractice_enabled ? $exam->focus_loss_policy : 'log',
             'max_focus_losses' => (int) $exam->max_focus_losses,
-            'message' => 'Keep EduCore visible until submission. Leaving the exam may be recorded and can automatically submit the attempt under your school’s policy.',
+            'message' => 'Keep EduCoreNG visible until submission. Leaving the exam may be recorded and can automatically submit the attempt under your school’s policy.',
         ];
     }
 }

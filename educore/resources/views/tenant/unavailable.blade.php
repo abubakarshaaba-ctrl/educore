@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('page-title', 'School Portal Unavailable - EduCore')
+@section('page-title', 'School Portal Unavailable - EduCoreNG')
 
 @section('auth-body')
 <div class="auth-shell" style="--tenant-primary: var(--ec-navy); --tenant-accent: var(--ec-gold);">
@@ -15,13 +15,13 @@
                 This school portal is <span>currently unavailable.</span>
             </h1>
             <p class="auth-brand__lead">
-                EduCore protects each school portal behind tenant resolution,
+                EduCoreNG protects each school portal behind tenant resolution,
                 subscription status, and account availability checks.
             </p>
         </div>
 
         <div class="auth-brand__bottom">
-            <span>EduCore Enterprise School Platform</span>
+            <span>EduCoreNG Enterprise School Platform</span>
             <span>Tenant-isolated access</span>
         </div>
     </aside>
@@ -36,7 +36,7 @@
                 </p>
             </header>
 
-            <a href="{{ route('home') }}" class="ec-btn">EduCore Home</a>
+            <a href="{{ route('home') }}" class="ec-btn">EduCoreNG Home</a>
 
             <div class="auth-note">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 9v4M12 17h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>

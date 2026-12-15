@@ -172,7 +172,7 @@ private fun BrandPanel(modifier: Modifier, expanded: Boolean) {
             ) {
                 androidx.compose.foundation.Image(
                     painter = painterResource(R.drawable.ic_educore_mark),
-                    contentDescription = "EduCore",
+                    contentDescription = "EduCoreNG",
                     modifier = Modifier.padding(if (expanded) 10.dp else 8.dp),
                 )
             }
@@ -184,7 +184,7 @@ private fun BrandPanel(modifier: Modifier, expanded: Boolean) {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text("Edu", color = Color.White, style = wordmarkStyle)
-                Text("Core", color = EduCoreColors.Gold400, style = wordmarkStyle)
+                Text("CoreNG", color = EduCoreColors.Gold400, style = wordmarkStyle)
                 Spacer(Modifier.width(EduCoreSpacing.Xs))
                 Text(
                     "ERP",
@@ -404,7 +404,7 @@ private fun ForgotPasswordForm(
         Text("Reset password", style = MaterialTheme.typography.headlineSmall)
     }
     Spacer(Modifier.height(EduCoreSpacing.Sm))
-    EduCoreInfoBanner("Enter the email address registered with your EduCore account.")
+    EduCoreInfoBanner("Enter the email address registered with your EduCoreNG account.")
     Spacer(Modifier.height(EduCoreSpacing.Xl))
     EduCoreTextField(
         value = email,
@@ -454,7 +454,7 @@ private fun SecureAccessFooter(modifier: Modifier = Modifier) {
         Column {
             Text("Secure access", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Navy900)
             Text(
-                "Encrypted connection to EduCore",
+                "Encrypted connection to EduCoreNG",
                 style = MaterialTheme.typography.bodySmall,
                 color = EduCoreColors.Muted500,
             )

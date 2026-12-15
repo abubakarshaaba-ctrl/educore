@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('page-title', 'Agent Application Submitted - EduCore')
+@section('page-title', 'Agent Application Submitted - EduCoreNG')
 
 @section('auth-body')
 <div class="auth-shell" style="--tenant-primary: var(--ec-navy); --tenant-accent: var(--ec-gold);">
@@ -20,7 +20,7 @@
         </div>
 
         <div class="auth-brand__bottom">
-            <span>EduCore Agent Network</span>
+            <span>EduCoreNG Agent Network</span>
             <span>Referral partner portal</span>
         </div>
     </aside>
@@ -48,7 +48,7 @@
 
             <div class="auth-split-actions">
                 <a class="ec-btn" href="{{ route('agent.portal.login') }}">Agent sign-in</a>
-                <a class="ec-btn ec-btn--secondary" href="{{ url('/') }}">EduCore Home</a>
+                <a class="ec-btn ec-btn--secondary" href="{{ url('/') }}">EduCoreNG Home</a>
             </div>
 
             <x-auth.footer />

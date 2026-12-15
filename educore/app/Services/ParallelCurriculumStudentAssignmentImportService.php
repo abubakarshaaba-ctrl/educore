@@ -51,7 +51,7 @@ class ParallelCurriculumStudentAssignmentImportService
         } catch (\Throwable) {
             throw ValidationException::withMessages([
                 'assignment_file' =>
-                    'EduCore could not read the uploaded file. Use the assignment template or a valid CSV/XLS/XLSX file.',
+                    'EduCoreNG could not read the uploaded file. Use the assignment template or a valid CSV/XLS/XLSX file.',
             ]);
         }
 

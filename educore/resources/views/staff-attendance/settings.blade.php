@@ -268,7 +268,7 @@ function useMyLocation() {
     const button = document.getElementById('useLocationBtn');
 
     if (!window.isSecureContext) {
-        setLocationStatus('Location access requires HTTPS. Open EduCore using the secure https:// address and try again.', 'var(--crimson)');
+        setLocationStatus('Location access requires HTTPS. Open EduCoreNG using the secure https:// address and try again.', 'var(--crimson)');
         return;
     }
 
@@ -295,7 +295,7 @@ function useMyLocation() {
         },
         error => {
             const messages = {
-                1: 'Location permission was denied. Allow location permission for EduCore in your browser/app settings, then try again.',
+                1: 'Location permission was denied. Allow location permission for EduCoreNG in your browser/app settings, then try again.',
                 2: 'Your device could not determine its location. Turn on Location/GPS, move to an open area and try again.',
                 3: 'Location request timed out. Check GPS and internet/location services, then try again.'
             };

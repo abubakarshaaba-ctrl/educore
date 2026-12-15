@@ -64,7 +64,7 @@
     </div>
     @else
     <div class="asc-notice info">
-        <strong>No synchronized snapshot yet.</strong> Return to the Census Workspace, select the census reference date and synchronize EduCore data before reviewing Sections C and E.
+        <strong>No synchronized snapshot yet.</strong> Return to the Census Workspace, select the census reference date and synchronize EduCoreNG data before reviewing Sections C and E.
     </div>
     @endif
 
@@ -125,7 +125,7 @@
             <div class="asc-card-head">
                 <div>
                     <h2>Reconciliation</h2>
-                    <p>Cross-check synchronized enrolment against current EduCore records.</p>
+                    <p>Cross-check synchronized enrolment against current EduCoreNG records.</p>
                 </div>
             </div>
 
@@ -148,7 +148,7 @@
         <div class="asc-card-head">
             <div>
                 <h2>Derived-Data Exceptions</h2>
-                <p>Items EduCore cannot safely infer are surfaced for explicit review instead of being guessed.</p>
+                <p>Items EduCoreNG cannot safely infer are surfaced for explicit review instead of being guessed.</p>
             </div>
         </div>
 

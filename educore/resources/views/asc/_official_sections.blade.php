@@ -15,7 +15,7 @@
     <div class="official-sections-head">
         <div>
             <div class="official-sections-title">Official Census Sections</div>
-            <div class="official-sections-subtitle">Sections C and E are derived from EduCore records; B, D, F, G and H require census-year confirmation/input.</div>
+            <div class="official-sections-subtitle">Sections C and E are derived from EduCoreNG records; B, D, F, G and H require census-year confirmation/input.</div>
         </div>
         <div class="official-sections-head-actions">
             <span class="official-mapping-badge">19-page form mapping</span>

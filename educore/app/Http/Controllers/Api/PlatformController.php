@@ -106,7 +106,7 @@ class PlatformController extends Controller
             'rate' => $tier['rate'],
             'cycle' => $tier['cycle'],
             'active' => true,
-            'features' => ['All EduCore modules', 'Role-based access', 'Unlimited staff accounts'],
+            'features' => ['All EduCoreNG modules', 'Role-based access', 'Unlimited staff accounts'],
         ]);
         return response()->json([
             'model' => 'Pay per active student',

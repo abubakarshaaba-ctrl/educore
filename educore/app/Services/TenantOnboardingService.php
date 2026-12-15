@@ -213,7 +213,7 @@ class TenantOnboardingService
         foreach (['theme_primary' => 'Primary colour', 'theme_accent' => 'Accent colour'] as $field => $label) {
             $value = $tenant->{$field};
             if (blank($value)) {
-                $warnings[] = "{$label} is using the EduCore default.";
+                $warnings[] = "{$label} is using the EduCoreNG default.";
                 continue;
             }
 

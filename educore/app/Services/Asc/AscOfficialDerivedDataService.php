@@ -41,7 +41,7 @@ class AscOfficialDerivedDataService
             'special_needs_by_grade' => $this->specialNeedsByGrade($current),
             'pupil_flow' => $this->pupilFlow($tenantId, $session),
             'unsupported_fields' => [
-                'birth_certificate_issuing_authority' => 'EduCore records whether an admission has a birth-certificate file, but does not record whether it was issued by the National Population Commission or another authority.',
+                'birth_certificate_issuing_authority' => 'EduCoreNG records whether an admission has a birth-certificate file, but does not record whether it was issued by the National Population Commission or another authority.',
                 'orphans_by_grade' => 'Guardian records do not contain deceased-parent status, so orphan counts cannot be derived reliably.',
                 'multigrade_streams' => 'Class arms do not currently record whether a stream uses multigrade teaching.',
                 'dropout_by_grade' => 'Student lifecycle statuses include left/withdrawn, but do not distinguish census-defined dropout from other reasons reliably.',

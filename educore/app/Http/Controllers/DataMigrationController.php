@@ -71,7 +71,7 @@ class DataMigrationController extends Controller
             $data['direction'],
             $data['migration_type'],
             $sourceSystem,
-            $data['destination_system'] ?? 'EduCore',
+            $data['destination_system'] ?? 'EduCoreNG',
         );
         foreach ($request->file('source_files', []) as $sourceFile) {
             $storage->preserve($migration, $sourceFile, $actor);

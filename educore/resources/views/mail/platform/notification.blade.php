@@ -1,6 +1,6 @@
 @extends('mail.layout')
 @section('mail-content')
-<h1 style="margin:11px 0 7px;font-size:21px;line-height:1.2;color:#0B1D3A;font-weight:800;letter-spacing:-.3px;">{{ $subject ?? ($greeting ?? 'EduCore Notification') }}</h1>
+<h1 style="margin:11px 0 7px;font-size:21px;line-height:1.2;color:#0B1D3A;font-weight:800;letter-spacing:-.3px;">{{ $subject ?? ($greeting ?? 'EduCoreNG Notification') }}</h1>
 
 @if(!empty($greeting))
 <p style="margin:0 0 10px;font-size:14px;line-height:1.5;color:#0B1D3A;font-weight:700;">{{ $greeting }}</p>

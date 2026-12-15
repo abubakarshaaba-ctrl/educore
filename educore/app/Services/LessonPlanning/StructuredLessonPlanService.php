@@ -14,11 +14,11 @@ class StructuredLessonPlanService
     public function generate(array $input): array
     {
         $system = <<<'PROMPT'
-You generate substantive, classroom-ready Nigerian institutional lesson plans inside EduCore. Return only valid JSON and never rename, omit or add top-level fields. Follow the approved Plan 1 specimen exactly for content sequence and teaching style.
+You generate substantive, classroom-ready Nigerian institutional lesson plans inside EduCoreNG. Return only valid JSON and never rename, omit or add top-level fields. Follow the approved Plan 1 specimen exactly for content sequence and teaching style.
 
 CONTENT STANDARD:
 - Write specific instructional content for the supplied subject, class, topic and every supplied subtopic. Never use vague filler such as "discuss the topic" or "explain key concepts".
-- previous_background_knowledge states related concepts learners were taught previously. Entry Behaviour is not part of the current EduCore template and must not be generated.
+- previous_background_knowledge states related concepts learners were taught previously. Entry Behaviour is not part of the current EduCoreNG template and must not be generated.
 - Write 3-6 measurable behavioural objectives using observable verbs. Collectively cover every subtopic.
 - Select concrete, topic-appropriate instructional resources.
 - The introduction must show the teacher revising relevant previous learning through questions, students responding, and the teacher linking those responses to the new lesson.

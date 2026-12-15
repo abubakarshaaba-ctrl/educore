@@ -18,8 +18,8 @@ class PayrollPaidNotification extends Notification
             ->line($this->schoolName.' has marked your payroll for '.$this->period->title.' as paid.')
             ->line('Net pay: ₦'.number_format($this->netPay, 2))
             ->line('Payment date: '.($this->period->payment_date ?: now()->toDateString()))
-            ->line('Sign in to EduCore to review your payroll information.')
-            ->action('Open EduCore', $this->loginUrl);
+            ->line('Sign in to EduCoreNG to review your payroll information.')
+            ->action('Open EduCoreNG', $this->loginUrl);
         return MailBranding::school($mail, isset($notifiable->tenant_id) ? (int) $notifiable->tenant_id : null, $this->schoolName);
     }
 }

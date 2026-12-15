@@ -484,7 +484,7 @@ internal fun AttendanceScreen(
         }
         if (!online) item {
             EduCoreInfoBanner(
-                message = "You can finish marking this sheet offline. When every student has a status, tap Queue attendance. EduCore will send it automatically when the connection returns.",
+                message = "You can finish marking this sheet offline. When every student has a status, tap Queue attendance. EduCoreNG will send it automatically when the connection returns.",
                 title = "Offline mode",
             )
         }
@@ -806,7 +806,7 @@ internal fun StaffAttendanceScreen(
             item {
                 EduCoreInfoBanner(
                     title = "Proxy attendance verification",
-                    message = "Select the colleague who is physically present. EduCore will require the school QR, any enabled school geofence, and a live photo captured now. The attendance record identifies who performed the proxy clock-in.",
+                    message = "Select the colleague who is physically present. EduCoreNG will require the school QR, any enabled school geofence, and a live photo captured now. The attendance record identifies who performed the proxy clock-in.",
                 )
             }
             item {

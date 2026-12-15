@@ -32,7 +32,7 @@
 
     <div class="alert alert-warning border-0 shadow-sm mb-4">
         <strong>Repository-first generation.</strong>
-        EduCore treats approved repository material as canonical evidence, consolidates it into topic knowledge, and uses that knowledge directly to create teaching content without requiring AI.
+        EduCoreNG treats approved repository material as canonical evidence, consolidates it into topic knowledge, and uses that knowledge directly to create teaching content without requiring AI.
     </div>
 
     <div class="row g-3 mb-4">

@@ -27,7 +27,7 @@ class UnifiedResetPasswordNotification extends Notification
         $expires = (int) config('auth.passwords.users.expire', 60);
 
         $mail = (new MailMessage)
-            ->subject('Reset your EduCore password');
+            ->subject('Reset your EduCoreNG password');
 
         return MailBranding::platformView(
             $mail,

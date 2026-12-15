@@ -14,16 +14,16 @@ class TenantSuspendedNotification extends Notification
     {
         if ($this->reactivated) {
             $mail = (new MailMessage)
-                ->subject('Your EduCore account has been reactivated')
+                ->subject('Your EduCoreNG account has been reactivated')
                 ->greeting('Hi '.$notifiable->name.',')
-                ->line($this->tenant->name."'s EduCore account has been reactivated. You can sign back in now.")
+                ->line($this->tenant->name."'s EduCoreNG account has been reactivated. You can sign back in now.")
                 ->action('Sign In', route('login'));
             return MailBranding::platform($mail);
         }
         $mail = (new MailMessage)
-            ->subject('Your EduCore account has been suspended')
+            ->subject('Your EduCoreNG account has been suspended')
             ->greeting('Hi '.$notifiable->name.',')
-            ->line($this->tenant->name."'s EduCore account has been suspended, and access is currently unavailable.")
+            ->line($this->tenant->name."'s EduCoreNG account has been suspended, and access is currently unavailable.")
             ->line('Contact support if you believe this is a mistake or need to resolve an outstanding issue.')
             ->line('Phone: 07065595768 · WhatsApp: +2347065595768 · support@educoreng.online');
         return MailBranding::platform($mail);

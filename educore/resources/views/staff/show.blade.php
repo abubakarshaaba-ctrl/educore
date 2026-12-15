@@ -194,7 +194,7 @@
             <div class="card-body">
                 <p class="hint" style="margin-top:0;margin-bottom:14px">
                     Use this only when the staff member cannot recover the account through the registered email.
-                    EduCore generates a temporary password, revokes existing sessions and requires a new password at the next sign-in.
+                    EduCoreNG generates a temporary password, revokes existing sessions and requires a new password at the next sign-in.
                 </p>
                 <form method="POST" action="{{ route('staff.reset-password', $staff) }}" onsubmit="return confirm('Reset this staff password and revoke all existing sessions?')">
                     @csrf

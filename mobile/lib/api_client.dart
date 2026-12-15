@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Thin client for the EduCore mobile API (routes/api.php, v1).
+/// Thin client for the EduCoreNG mobile API (routes/api.php, v1).
 class ApiClient {
   ApiClient._();
   static final ApiClient instance = ApiClient._();

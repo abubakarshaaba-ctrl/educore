@@ -286,7 +286,7 @@
                         <label class="form-label">Duration (minutes) <span class="required">*</span></label>
                         <input type="number" name="duration_minutes" class="form-control" value="{{ old('duration_minutes', 60) }}" min="5" max="1440" required>
                     </div>
-                    <div id="autoContextNote" class="auto-context-note">EduCore uses the current session/term and the active assessment template assigned to the selected class level.</div>
+                    <div id="autoContextNote" class="auto-context-note">EduCoreNG uses the current session/term and the active assessment template assigned to the selected class level.</div>
                 </div>
 
                 <div class="form-section">
@@ -376,7 +376,7 @@ function resolveAutomaticAssessmentContext(){
         templateField.value = 'Select a question bank or class';
         componentField.value = 'Waiting for class level';
         note.classList.remove('warning');
-        note.textContent = 'EduCore will select the active assessment template automatically once the class level is known.';
+        note.textContent = 'EduCoreNG will select the active assessment template automatically once the class level is known.';
         return;
     }
 

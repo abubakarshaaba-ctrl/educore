@@ -113,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         TextSpan(
                             text: 'Edu', style: TextStyle(color: Colors.white)),
-                        TextSpan(text: 'Core', style: TextStyle(color: kGold)),
+                        TextSpan(text: 'CoreNG', style: TextStyle(color: kGold)),
                       ],
                     ),
                   ),

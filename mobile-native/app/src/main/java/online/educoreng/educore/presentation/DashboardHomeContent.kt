@@ -101,7 +101,7 @@ internal fun LazyGridScope.dashboardHomeContent(
                 )
                 else -> EduCoreEmptyState(
                     title = "No dashboard data",
-                    message = "Refresh to load your current EduCore workspace.",
+                    message = "Refresh to load your current EduCoreNG workspace.",
                     actionLabel = "Refresh",
                     onAction = onRetry,
                 )

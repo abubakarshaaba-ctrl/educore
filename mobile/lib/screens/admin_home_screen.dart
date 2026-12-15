@@ -480,7 +480,7 @@ class _AdminMore extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = ApiClient.instance.user ?? const <String, dynamic>{};
     final school =
-        ApiClient.instance.school?['name']?.toString() ?? 'EduCore School';
+        ApiClient.instance.school?['name']?.toString() ?? 'EduCoreNG School';
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [

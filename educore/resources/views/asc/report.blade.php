@@ -395,7 +395,7 @@ table.asc-table tfoot td { background:#EEF2FF; font-weight:800; color:var(--indi
 
     {{-- Footer --}}
     <div style="margin-top:40px;padding-top:16px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:11px;color:var(--slate-light)">
-        <div>Generated: {{ now()->format('d M Y, H:i') }} — EduCore SaaS</div>
+        <div>Generated: {{ now()->format('d M Y, H:i') }} — EduCoreNG SaaS</div>
         <div>Academic Year: {{ $year }}/{{ $year+1 }}</div>
     </div>
 </div>

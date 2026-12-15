@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>@yield('title','Agent Portal') — EduCore</title>
+<title>@yield('title','Agent Portal') — EduCoreNG</title>
 <style>
 @font-face{font-family:Plus Jakarta Sans;src:url('{{ asset('brand/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') }}') format("woff2");font-weight:200 800;font-display:swap}
 *,*::before,*::after{box-sizing:border-box}
@@ -71,8 +71,8 @@ h2{font-size:1rem}a{color:#164b94}
 <aside class="sidebar" id="agentSidebar">
     <div class="sb-logo">
         <div class="logo-row">
-            <div class="logo-icon"><img src="/brand/educore-icon.svg" alt="EduCore" style="width:32px;height:32px;border-radius:8px"></div>
-            <div class="logo-txt">EduCore <span>Agent Portal</span></div>
+            <div class="logo-icon"><img src="/brand/educore-icon.svg" alt="EduCoreNG" style="width:32px;height:32px;border-radius:8px"></div>
+            <div class="logo-txt">EduCoreNG <span>Agent Portal</span></div>
         </div>
     </div>
     @if($currentAgent)

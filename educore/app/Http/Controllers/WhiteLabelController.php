@@ -20,7 +20,7 @@ class WhiteLabelController extends Controller
             'custom_domain'   => ['nullable', 'string', 'max:200', function ($attribute, $value, $fail) use ($hosts, $tenant) {
                 $normalized = $hosts->validateCustomDomain($value);
                 if ($value && !$normalized) {
-                    $fail('Enter a valid local custom domain that is not a central EduCore host.');
+                    $fail('Enter a valid local custom domain that is not a central EduCoreNG host.');
                     return;
                 }
 

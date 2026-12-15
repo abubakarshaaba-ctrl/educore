@@ -10,7 +10,7 @@
     @if($url)<li><strong>{{ str($label)->replace('_',' ')->title() }}:</strong> <a href="{{ $url }}" target="_blank" rel="noopener">{{ $url }}</a></li>@endif
 @endforeach
 </ul>
-<p style="color:var(--slate)">Local hostname setup is documented in <code>docs/local-tenant-hosts.md</code>. EduCore does not modify Apache or the Windows hosts file automatically.</p>
+<p style="color:var(--slate)">Local hostname setup is documented in <code>docs/local-tenant-hosts.md</code>. EduCoreNG does not modify Apache or the Windows hosts file automatically.</p>
 <a class="btn btn-primary" href="{{ route('tenant.onboarding.review') }}">Continue to Review</a>
 </div>
 </div>

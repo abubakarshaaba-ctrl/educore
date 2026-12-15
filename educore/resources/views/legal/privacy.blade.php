@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduCore Privacy Policy — How EduCore Education Technology collects, uses, shares, and protects personal data across its web and Android school-management platform.">
+<meta name="description" content="EduCoreNG Privacy Policy — How EduCore Education Technology collects, uses, shares, and protects personal data across its web and Android school-management platform.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://educoreng.online/privacy">
-<title>Privacy Policy — EduCore</title>
+<title>Privacy Policy — EduCoreNG</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800,900" rel="stylesheet">
@@ -44,9 +44,9 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
 <body>
 <nav class="nav" aria-label="Primary navigation">
     <div class="container nav-inner">
-        <a href="{{ route('home') }}" class="brand" aria-label="EduCore home">
+        <a href="{{ route('home') }}" class="brand" aria-label="EduCoreNG home">
             <img src="/brand/educore-icon.svg" alt="">
-            <span class="brand-copy"><strong class="brand-name">Edu<span>Core</span></strong><small>School ERP</small></span>
+            <span class="brand-copy"><strong class="brand-name">Edu<span>CoreNG</span></strong><small>School ERP</small></span>
         </a>
         <div class="nav-links">
             <a href="{{ route('home') }}#features">Features</a>
@@ -73,7 +73,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
     <div class="container hero-inner">
         <div class="eyebrow">Legal &amp; data protection</div>
         <h1>Privacy Policy</h1>
-        <p>How EduCore collects, uses, shares, retains, and protects personal data across our web platform, Android application, APIs, and support services.</p>
+        <p>How EduCoreNG collects, uses, shares, retains, and protects personal data across our web platform, Android application, APIs, and support services.</p>
     </div>
 </header>
 
@@ -93,11 +93,11 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
             <div class="meta-card"><span>Privacy contact</span><a href="mailto:support@educoreng.online?subject=Privacy%20Request">support@educoreng.online</a></div>
         </div>
 
-        <p>EduCore Education Technology (“EduCore”, “we”, “our”, or “us”) provides a multi-tenant school-management platform through <a href="https://educoreng.online">educoreng.online</a>, school web portals, the EduCore Android application, application programming interfaces (“APIs”), and related support services (together, the “Service”).</p>
+        <p>EduCore Education Technology (“EduCoreNG”, “we”, “our”, or “us”) provides a multi-tenant school-management platform through <a href="https://educoreng.online">educoreng.online</a>, school web portals, the EduCoreNG Android application, application programming interfaces (“APIs”), and related support services (together, the “Service”).</p>
         <p>This Privacy Policy explains how personal data is collected, used, disclosed, retained, and protected when schools, staff, students, parents or guardians, applicants, agents, and platform administrators use the Service. It is intended to reflect the Nigeria Data Protection Act 2023 (“NDP Act”), the Nigeria Data Protection Act General Application and Implementation Directive 2025 (“GAID 2025”), and other applicable Nigerian laws.</p>
 
         <div class="notice">
-            <p><strong>Important role distinction:</strong> A subscribing school generally determines why and how its school records are processed and is the data controller for those records. EduCore generally processes those records for the school as its technology service provider. EduCore acts as a controller for data collected directly for platform registration, billing, security, support, agent management, and service administration.</p>
+            <p><strong>Important role distinction:</strong> A subscribing school generally determines why and how its school records are processed and is the data controller for those records. EduCoreNG generally processes those records for the school as its technology service provider. EduCoreNG acts as a controller for data collected directly for platform registration, billing, security, support, agent management, and service administration.</p>
         </div>
 
         <h2 id="scope">1. Scope and Who This Policy Covers</h2>
@@ -146,7 +146,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
         </ul>
 
         <h2 id="rbac">5. Role-Based Access and School Separation</h2>
-        <p>EduCore is designed as a multi-tenant platform. School records are associated with the relevant school, and access is controlled through authentication, tenant checks, and role-based access control (“RBAC”). For example, teachers receive assignment-based academic access, parents receive access to linked children, accountants receive finance and payroll access without teacher-only attendance or score-entry permissions, and health records are restricted to authorised health or administrative personnel.</p>
+        <p>EduCoreNG is designed as a multi-tenant platform. School records are associated with the relevant school, and access is controlled through authentication, tenant checks, and role-based access control (“RBAC”). For example, teachers receive assignment-based academic access, parents receive access to linked children, accountants receive finance and payroll access without teacher-only attendance or score-entry permissions, and health records are restricted to authorised health or administrative personnel.</p>
         <p>School administrators are responsible for assigning, reviewing, and removing user roles promptly. No access-control system is infallible, and users must report suspected unauthorised access immediately.</p>
 
         <h2 id="sharing">6. Sharing and Disclosure</h2>
@@ -159,7 +159,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
             <li><strong>Authorities or legal claim participants:</strong> Where disclosure is required by applicable law, lawful process, regulatory request, safety needs, or the establishment, exercise, or defence of legal claims.</li>
             <li><strong>A successor organisation:</strong> In a merger, financing, reorganisation, or transfer of the Service, subject to appropriate notice and protection.</li>
         </ul>
-        <p>Payment-card or bank-channel credentials entered on a payment provider’s page are handled under that provider’s privacy terms. EduCore normally receives the payment reference, amount, status, and reconciliation details rather than full card credentials.</p>
+        <p>Payment-card or bank-channel credentials entered on a payment provider’s page are handled under that provider’s privacy terms. EduCoreNG normally receives the payment reference, amount, status, and reconciliation details rather than full card credentials.</p>
 
         <h2 id="children">7. Children and Sensitive Personal Data</h2>
         <p>The Service is built for schools and therefore processes children’s personal data. Schools must provide appropriate notices and obtain parental, guardian, or other lawful authorisation where required. Children should use the Service only through accounts issued or authorised by their school.</p>
@@ -173,7 +173,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
             <li>Backups are protected and overwritten through the applicable backup cycle; deletion from active systems may not immediately remove a record from an existing protected backup.</li>
             <li>When deletion is approved, data is deleted, de-identified, or placed beyond normal use unless continued retention is legally required or necessary to protect a claim.</li>
         </ul>
-        <p>Individual school users should first request correction, access, or deletion from their school administrator because the school controls most educational and employment records. A school administrator may contact EduCore for a school-level export or deletion request. We verify identity and authority before acting.</p>
+        <p>Individual school users should first request correction, access, or deletion from their school administrator because the school controls most educational and employment records. A school administrator may contact EduCoreNG for a school-level export or deletion request. We verify identity and authority before acting.</p>
 
         <h2 id="transfers">9. International Transfers</h2>
         <p>Some hosting, messaging, security, support, or payment providers may process data outside Nigeria. Where personal data is transferred internationally, we use or require a lawful transfer basis and appropriate protection consistent with Part VIII of the NDP Act and GAID 2025, such as an adequacy basis, approved transfer instrument, contractual protection, consent where valid, or another permitted condition.</p>
@@ -194,10 +194,10 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
                 <tr><td>Data portability</td><td>Request eligible data in a structured, commonly used, machine-readable format.</td></tr>
                 <tr><td>Withdraw consent</td><td>Withdraw consent for future processing where consent is the lawful basis.</td></tr>
                 <tr><td>Automated decisions</td><td>Request appropriate safeguards and human review where a qualifying solely automated decision has a legal or similarly significant effect.</td></tr>
-                <tr><td>Complain</td><td>Raise a complaint with the relevant school, EduCore, or the Nigeria Data Protection Commission.</td></tr>
+                <tr><td>Complain</td><td>Raise a complaint with the relevant school, EduCoreNG, or the Nigeria Data Protection Commission.</td></tr>
             </table>
         </div>
-        <p>Submit an EduCore privacy request to <a href="mailto:support@educoreng.online?subject=Privacy%20Request">support@educoreng.online</a> with the subject “Privacy Request”. For school-controlled records, we may refer the request to the relevant school. We may request information needed to verify identity, authority, and the account or school involved. We aim to respond without undue delay and within the period required by applicable law.</p>
+        <p>Submit an EduCoreNG privacy request to <a href="mailto:support@educoreng.online?subject=Privacy%20Request">support@educoreng.online</a> with the subject “Privacy Request”. For school-controlled records, we may refer the request to the relevant school. We may request information needed to verify identity, authority, and the account or school involved. We aim to respond without undue delay and within the period required by applicable law.</p>
 
         <h2>12. Third-Party Services and Links</h2>
         <p>The Service may link to payment processors, school websites, or other third-party services. Their privacy practices are governed by their own notices. Schools are responsible for integrations they choose to configure and for ensuring that users receive any additional required information.</p>
@@ -234,7 +234,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
 <footer>
     <div class="container">
         <p>EduCore Education Technology &middot; Abuja, FCT, Nigeria &middot; <a href="mailto:support@educoreng.online">support@educoreng.online</a> &middot; <a href="tel:+2347065595768">07065595768</a></p>
-        <p>&copy; {{ date('Y') }} EduCore. All rights reserved. &nbsp;|&nbsp; <a href="{{ route('legal.privacy') }}">Privacy Policy</a> &nbsp;|&nbsp; <a href="{{ route('legal.terms') }}">Terms of Service</a></p>
+        <p>&copy; {{ date('Y') }} EduCoreNG. All rights reserved. &nbsp;|&nbsp; <a href="{{ route('legal.privacy') }}">Privacy Policy</a> &nbsp;|&nbsp; <a href="{{ route('legal.terms') }}">Terms of Service</a></p>
     </div>
 </footer>
 <script>

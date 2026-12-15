@@ -54,7 +54,7 @@ class CheckEduCoreDeployment extends Command
 
             $marker = $dir . '/deployed-master.sha';
             if (trim((string) @file_get_contents($marker)) === $sha) {
-                $this->line('EduCore is up to date.');
+                $this->line('EduCoreNG is up to date.');
                 return self::SUCCESS;
             }
 
@@ -67,7 +67,7 @@ class CheckEduCoreDeployment extends Command
 
             if ($result->getStatusCode() >= 400 || ! ($data['ok'] ?? false)) {
                 $this->error('Deployment failed at step: ' . ($data['step'] ?? 'unknown'));
-                Log::error('EduCore cron deployment failed', ['step' => $data['step'] ?? 'unknown', 'status' => $data['status'] ?? null]);
+                Log::error('EduCoreNG cron deployment failed', ['step' => $data['step'] ?? 'unknown', 'status' => $data['status'] ?? null]);
                 return self::FAILURE;
             }
 
@@ -77,10 +77,10 @@ class CheckEduCoreDeployment extends Command
                 return self::FAILURE;
             }
 
-            $this->info('EduCore deployed commit ' . substr($sha, 0, 12));
+            $this->info('EduCoreNG deployed commit ' . substr($sha, 0, 12));
             return self::SUCCESS;
         } catch (\Throwable $e) {
-            Log::error('EduCore cron deployment exception', ['error' => $e->getMessage()]);
+            Log::error('EduCoreNG cron deployment exception', ['error' => $e->getMessage()]);
             $this->error('Deployment check failed; see Laravel log.');
             return self::FAILURE;
         } finally {

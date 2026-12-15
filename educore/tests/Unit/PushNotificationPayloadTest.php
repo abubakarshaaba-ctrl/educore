@@ -82,7 +82,7 @@ class PushNotificationPayloadTest extends TestCase
 
         $ok = app(PushNotificationService::class)->sendToTopic(
             'educore_app_updates',
-            'EduCore update available',
+            'EduCoreNG update available',
             'A newer build is ready.',
             ['type' => 'app_update', 'version_code' => '999'],
         );
@@ -92,7 +92,7 @@ class PushNotificationPayloadTest extends TestCase
         $this->assertArrayNotHasKey('notification', $sentMessage);
         $this->assertSame('high', $sentMessage['android']['priority']);
         $this->assertSame('app_update', $sentMessage['data']['type']);
-        $this->assertSame('EduCore update available', $sentMessage['data']['title']);
+        $this->assertSame('EduCoreNG update available', $sentMessage['data']['title']);
         $this->assertSame('A newer build is ready.', $sentMessage['data']['body']);
     }
 }

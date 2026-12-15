@@ -37,7 +37,7 @@
         <td class="seal-cell"><div class="seal">Official<br>School Seal</div></td>
         <td><div class="sign-line">{{ $signatory2 }}</div></td>
     </tr></table>
-    <div class="letter-footer">Official correspondence of {{ $tenant->name }} · Application {{ $admission->application_number }} · Generated securely by EduCore School ERP</div>
+    <div class="letter-footer">Official correspondence of {{ $tenant->name }} · Application {{ $admission->application_number }} · Generated securely by EduCoreNG School ERP</div>
 </div></div>
 </body>
 </html>

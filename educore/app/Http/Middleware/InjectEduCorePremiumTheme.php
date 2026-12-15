@@ -33,7 +33,7 @@ class InjectEduCorePremiumTheme
         $href = asset('brand/educore-brand.css').'?v='.self::THEME_VERSION;
         $stylesheet = '<link rel="stylesheet" href="'.$href.'">';
 
-        // Replace any existing unversioned/older EduCore brand stylesheet link so
+        // Replace any existing unversioned/older EduCoreNG brand stylesheet link so
         // browsers and CDN/proxy caches must request the newly deployed premium CSS.
         $pattern = '/<link\b[^>]*href=["\'][^"\']*\/brand\/educore-brand\.css(?:\?[^"\']*)?["\'][^>]*>/i';
 

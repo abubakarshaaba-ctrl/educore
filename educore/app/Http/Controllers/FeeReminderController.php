@@ -68,7 +68,7 @@ class FeeReminderController extends Controller
                 $status = 'failed';
                 if ($ch === 'email') {
                     try {
-                        $tenantName = auth()->user()->tenant?->name ?? 'EduCore';
+                        $tenantName = auth()->user()->tenant?->name ?? 'EduCoreNG';
                         Mail::send(['html' => 'mail.plain-message', 'raw' => $msg], \App\Services\Notifications\MailBranding::messageView('Outstanding Fee Balance — Action Required', $msg, auth()->user()->tenant), function ($m) use ($recipient, $tenantName) {
                             $m->to($recipient)
                               ->subject('Outstanding Fee Balance — Action Required')
@@ -126,7 +126,7 @@ class FeeReminderController extends Controller
             $status = 'failed';
             if ($data['channel'] === 'email') {
                 try {
-                    $tenantName = auth()->user()->tenant?->name ?? 'EduCore';
+                    $tenantName = auth()->user()->tenant?->name ?? 'EduCoreNG';
                     Mail::send(['html' => 'mail.plain-message', 'raw' => $bulkMsg], \App\Services\Notifications\MailBranding::messageView('Outstanding Fee Balance — Action Required', $bulkMsg, auth()->user()->tenant), function ($m) use ($recipient, $tenantName) {
                         $m->to($recipient)
                           ->subject('Outstanding Fee Balance — Action Required')

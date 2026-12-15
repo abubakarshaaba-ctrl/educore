@@ -780,7 +780,7 @@ class SelfDeployController extends Controller
         );
 
         $downloadUrl = url('/download/app');
-        $body = "EduCore {$versionName} is ready to install. Tap to update.";
+        $body = "EduCoreNG {$versionName} is ready to install. Tap to update.";
         $release = [
             'platform' => 'android',
             'version_name' => $versionName,
@@ -814,7 +814,7 @@ class SelfDeployController extends Controller
         try {
             $delivered = $push->sendToTopic(
                 'educore_app_updates',
-                'EduCore update available',
+                'EduCoreNG update available',
                 $body,
                 [
                     'type' => 'app_update',

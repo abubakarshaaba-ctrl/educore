@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Centralized haptic feedback for the EduCore mobile app.
+/// Centralized haptic feedback for the EduCoreNG mobile app.
 ///
 /// Wraps HapticFeedback so every call site is consistent and can be
 /// toggled or tested easily.

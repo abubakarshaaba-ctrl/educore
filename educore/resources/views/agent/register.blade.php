@@ -1,5 +1,5 @@
 @extends('agent.access-layout')
-@section('page-title', 'Agent Application — EduCore')
+@section('page-title', 'Agent Application — EduCoreNG')
 @section('agent-heading', 'Apply to become an agent')
 @section('agent-description', 'Submit your contact details and choose a password for your agent account.')
 @section('agent-form')

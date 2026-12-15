@@ -39,7 +39,7 @@
     <div class="note">No active students are assigned to this parallel class{{ $arm ? ' arm' : '' }} for {{ $term->session?->name }}.</div>
 @else
     @php($allLocked = $enrolments->isNotEmpty() && $lockedStudents->every(fn($locked) => (bool) $locked))
-    <div class="note">Enter each component against its template weight. Once all required parallel subjects are complete, EduCore calculates the student's programme average and distributes it into the mapped conventional subject automatically when auto-sync is enabled. Students whose parallel or conventional results are already published are locked to preserve result integrity.</div>
+    <div class="note">Enter each component against its template weight. Once all required parallel subjects are complete, EduCoreNG calculates the student's programme average and distributes it into the mapped conventional subject automatically when auto-sync is enabled. Students whose parallel or conventional results are already published are locked to preserve result integrity.</div>
 
     <form method="POST" action="{{ route('parallel-curriculum.scores.save') }}">
         @csrf

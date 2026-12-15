@@ -123,7 +123,7 @@ class AuthenticateApiToken
             // authority remain server-owned.
             $reference = 'BOOT-' . strtoupper(Str::random(8));
             return response()->json([
-                'message' => 'EduCore could not load the school workspace. Please try again.',
+                'message' => 'EduCoreNG could not load the school workspace. Please try again.',
                 'request_id' => $reference,
             ], 503)->header('X-EduCore-Request-Id', $reference);
         }

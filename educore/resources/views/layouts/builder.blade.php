@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Question Builder') — EduCore</title>
+    <title>@yield('title', 'Question Builder') — EduCoreNG</title>
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 {!! \App\Helpers\ThemeHelper::css() !!}
     <link rel="stylesheet" href="/brand/educore-brand.css">
@@ -175,9 +175,9 @@ html, body {
 <header class="builder-bar">
     <div class="builder-bar-left">
         <div class="builder-brand">
-            <img src="/brand/educore-icon.svg" alt="EduCore">
+            <img src="/brand/educore-icon.svg" alt="EduCoreNG">
             <div class="builder-brand-copy">
-                <div class="builder-brand-name">Edu<span>Core</span></div>
+                <div class="builder-brand-name">Edu<span>CoreNG</span></div>
                 <div class="builder-brand-kicker">Assessment Studio</div>
             </div>
         </div>

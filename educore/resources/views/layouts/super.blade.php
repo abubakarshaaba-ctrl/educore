@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Super Admin') — EduCore Platform</title>
+    <title>@yield('title', 'Super Admin') — EduCoreNG Platform</title>
     <style>
 *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
 :root {
@@ -274,7 +274,7 @@ table { width:100%; border-collapse:collapse; }
         <a class="logo-badge" href="{{ route('super.dashboard') }}">
             <div class="logo-icon" style="background:transparent"><img src="/brand/educore-icon.svg" alt="" style="width:36px;height:36px;border-radius:8px"></div>
             <div class="logo-text">
-                EduCore
+                EduCoreNG
                 <small>Platform Control</small>
             </div>
         </a>

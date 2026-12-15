@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EduCore Staff App — Coming Soon</title>
+<title>EduCoreNG Staff App — Coming Soon</title>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
      font-family:Inter,system-ui,sans-serif;background:linear-gradient(145deg,#061733,#071E45 60%,#0A1628);padding:20px}
@@ -20,11 +20,11 @@ a{display:inline-flex;align-items:center;gap:6px;padding:11px 24px;background:#D
 <body>
 <div class="box">
     <div class="icon">📱</div>
-    <h1>EduCore <span>Staff App</span></h1>
+    <h1>EduCoreNG <span>Staff App</span></h1>
     <p>The Android app is being prepared for release. Check back shortly —
        staff will be able to mark class attendance, clock in with the school QR,
        and follow announcements right from their phone.</p>
-    <a href="{{ url('/') }}">&larr; Back to EduCore</a>
+    <a href="{{ url('/') }}">&larr; Back to EduCoreNG</a>
 </div>
 </body>
 </html>

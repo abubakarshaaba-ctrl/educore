@@ -281,6 +281,6 @@ class ExamPeriodController extends Controller
         app(\App\Services\Notifications\PushNotificationService::class)->notifyExamSupervisionPublished($period);
         app(ActivityEmailService::class)->notifyExamSupervisionPublished($period);
 
-        return back()->with('success', 'Published. Each supervisor can now see their personal schedule on the EduCore app.');
+        return back()->with('success', 'Published. Each supervisor can now see their personal schedule on the EduCoreNG app.');
     }
 }

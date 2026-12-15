@@ -49,7 +49,7 @@ class AuthenticationPageDesignTest extends TestCase
     {
         $this->get('/login')
             ->assertOk()
-            ->assertSee('EduCore Sign In')
+            ->assertSee('EduCoreNG Sign In')
             ->assertSee('Welcome back');
     }
 

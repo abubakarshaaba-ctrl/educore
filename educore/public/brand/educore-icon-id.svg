@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">EduCore premium icon</title>
-  <desc id="desc">Rounded deep navy EduCore digital C icon with white and gold C forms and gold data blocks.</desc>
+  <title id="title">EduCoreNG premium icon</title>
+  <desc id="desc">Rounded deep navy EduCoreNG digital C icon with white and gold C forms and gold data blocks.</desc>
   <rect x="10" y="10" width="492" height="492" rx="104" fill="#071E45"/>
   <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="#163B75" stroke-width="8"/>
   <path d="M264 92a164 164 0 1 0 0 328v-82a82 82 0 1 1 0-164V92Z" fill="#FFFFFF"/>

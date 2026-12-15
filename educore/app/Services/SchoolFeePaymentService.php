@@ -90,7 +90,7 @@ class SchoolFeePaymentService
                         'We have received a payment of ₦'.number_format($amount, 2).($student ? ' for '.$student->full_name.'.' : '.'),
                         'Invoice status: '.ucfirst(str_replace('_', ' ', $invoice->status)),
                     ],
-                    smsBody: ($tenant?->name ?? 'EduCore').': Payment of ₦'.number_format($amount, 2).' received'.($student ? ' for '.$student->full_name : '').'. Thank you.',
+                    smsBody: ($tenant?->name ?? 'EduCoreNG').': Payment of ₦'.number_format($amount, 2).' received'.($student ? ' for '.$student->full_name : '').'. Thank you.',
                     schoolName: $tenant?->name,
                 );
             } catch (\Throwable $e) {

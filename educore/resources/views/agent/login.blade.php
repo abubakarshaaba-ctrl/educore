@@ -1,5 +1,5 @@
 @extends('agent.access-layout')
-@section('page-title', 'Agent Sign In — EduCore')
+@section('page-title', 'Agent Sign In — EduCoreNG')
 @section('agent-heading', 'Welcome back')
 @section('agent-description', 'Use the email address and password for your approved account.')
 @section('agent-form')

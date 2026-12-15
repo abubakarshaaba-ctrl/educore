@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('page-title', 'Sign In - EduCore')
+@section('page-title', 'Sign In - EduCoreNG')
 
 @section('auth-body')
 <div class="auth-shell auth-shell--refined" style="--tenant-primary: var(--ec-navy); --tenant-accent: var(--ec-gold);">
@@ -13,7 +13,7 @@
                     <svg viewBox="0 0 24 24" fill="none"><path d="M4 20V9l8-5 8 5v11M8 20v-7h8v7M3 20h18" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </span>
                 <span>
-                    <span class="auth-portal-context__label">EduCore Sign In</span>
+                    <span class="auth-portal-context__label">EduCoreNG Sign In</span>
                     <span class="auth-portal-context__meta">All users — one door</span>
                 </span>
             </div>

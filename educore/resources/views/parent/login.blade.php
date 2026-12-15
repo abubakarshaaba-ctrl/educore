@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('page-title', 'Parent Portal — EduCore')
+@section('page-title', 'Parent Portal — EduCoreNG')
 
 @section('auth-body')
 <div class="auth-shell" style="--tenant-primary: var(--ec-navy); --tenant-accent: var(--ec-gold);">
@@ -12,7 +12,7 @@
         </div>
 
         <div class="auth-brand__body">
-            <p class="auth-eyebrow">EduCore School Management</p>
+            <p class="auth-eyebrow">EduCoreNG School Management</p>
             <h1 class="auth-brand__title">
                 Stay close<br><span>to your child's journey.</span>
             </h1>

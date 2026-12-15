@@ -257,8 +257,8 @@ class MobilePaymentController extends Controller
             $response = Http::withToken($config->secret_key)->post('https://api.flutterwave.com/v3/payments', [
                 'tx_ref' => $log->reference, 'amount' => $amount, 'currency' => 'NGN',
                 'redirect_url' => config('app.url').'/parent/fees',
-                'customer' => ['email' => $email, 'name' => $name ?: 'EduCore Parent'],
-                'customizations' => ['title' => 'EduCore School Fees', 'description' => 'School fee payment'],
+                'customer' => ['email' => $email, 'name' => $name ?: 'EduCoreNG Parent'],
+                'customizations' => ['title' => 'EduCoreNG School Fees', 'description' => 'School fee payment'],
             ]);
             return $response->successful() && $response->json('status') === 'success' ? $response->json('data.link') : null;
         }
@@ -268,8 +268,8 @@ class MobilePaymentController extends Controller
             $token = $auth->successful() ? $auth->json('responseBody.accessToken') : null;
             if (! $token || ! filled($config->contract_code)) return null;
             $response = Http::withToken($token)->post($base.'/api/v1/merchant/transactions/init-transaction', [
-                'amount' => $amount, 'customerName' => $name ?: 'EduCore Parent', 'customerEmail' => $email,
-                'paymentReference' => $log->reference, 'paymentDescription' => 'EduCore School Fees',
+                'amount' => $amount, 'customerName' => $name ?: 'EduCoreNG Parent', 'customerEmail' => $email,
+                'paymentReference' => $log->reference, 'paymentDescription' => 'EduCoreNG School Fees',
                 'currencyCode' => 'NGN', 'contractCode' => $config->contract_code,
                 'redirectUrl' => config('app.url').'/parent/fees', 'paymentMethods' => ['CARD', 'ACCOUNT_TRANSFER'],
             ]);
