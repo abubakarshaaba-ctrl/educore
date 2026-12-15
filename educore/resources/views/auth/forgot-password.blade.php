@@ -1,12 +1,12 @@
 @extends('layouts.auth')
 
-@section('page-title', 'Forgot Password - EduCore')
+@section('page-title', 'Forgot Password - EduCoreNG')
 
 @section('auth-body')
 <div class="auth-shell auth-shell--refined" style="--tenant-primary: var(--ec-navy); --tenant-accent: var(--ec-gold);">
-    <aside class="auth-brand" aria-label="EduCore">
+    <aside class="auth-brand" aria-label="EduCoreNG">
         <div class="auth-brand__identity">
-            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCore">
+            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCoreNG">
             <span class="auth-brand__wordmark">EDU<span style="color:var(--ec-gold)">CORE</span></span>
         </div>
 
@@ -16,7 +16,7 @@
         </div>
 
         <div class="auth-brand__bottom">
-            <span><span style="color:#fff">Edu<span style="color:var(--ec-gold,#D79A21)">Core</span></span> Education Technology</span>
+            <span><span style="color:#fff">Edu<span style="color:var(--ec-gold,#D79A21)">CoreNG</span></span> Education Technology</span>
             <span>&copy; {{ date('Y') }}</span>
         </div>
     </aside>

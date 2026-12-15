@@ -56,7 +56,7 @@ fun EduCoreWordmark(
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            text = "Core",
+            text = "CoreNG",
             color = EduCoreColors.Gold400,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,

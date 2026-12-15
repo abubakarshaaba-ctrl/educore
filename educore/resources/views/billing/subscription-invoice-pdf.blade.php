@@ -14,13 +14,13 @@
         'initial' => 'New subscription',
         'renewal' => 'Subscription renewal',
         'top_up' => 'Capacity top-up',
-        default => 'EduCore school subscription',
+        default => 'EduCoreNG school subscription',
     };
 @endphp
 <table class="masthead">
     <tr>
         <td>
-            <p class="issuer">{{ $issuer['platform_name'] ?? 'EduCore' }}</p>
+            <p class="issuer">{{ $issuer['platform_name'] ?? 'EduCoreNG' }}</p>
             @if(!empty($issuer['office_address']))<p class="muted">{{ $issuer['office_address'] }}</p>@endif
             @if(!empty($issuer['support_email']))<p class="muted">{{ $issuer['support_email'] }}</p>@endif
             @if(!empty($issuer['support_phone']))<p class="muted">{{ $issuer['support_phone'] }}</p>@endif
@@ -75,6 +75,6 @@
 @if(!empty($invoice->start_on_confirmation) && $status === 'Pending')
     <p class="note">Coverage begins on payment confirmation. The listed dates are estimates.</p>
 @endif
-<footer>EduCore subscription billing · {{ $invoice->invoice_number }}</footer>
+<footer>EduCoreNG subscription billing · {{ $invoice->invoice_number }}</footer>
 </body>
 </html>

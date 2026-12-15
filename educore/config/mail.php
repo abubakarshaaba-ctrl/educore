@@ -76,14 +76,14 @@ return [
 
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'EduCore')),
+        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'EduCoreNG')),
     ],
 
     /*
     |--------------------------------------------------------------------------
     | Branded Markdown Mail
     |--------------------------------------------------------------------------
-    | All Laravel MailMessage notifications use the same responsive EduCore
+    | All Laravel MailMessage notifications use the same responsive EduCoreNG
     | components whether the action originated on the web or in the Android app.
     */
 

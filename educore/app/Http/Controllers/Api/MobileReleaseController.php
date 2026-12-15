@@ -117,7 +117,7 @@ class MobileReleaseController extends Controller
 
         $body = trim((string) ($data['message'] ?? ''));
         if ($body === '') {
-            $body = "EduCore {$versionName} is ready to install. Tap to update.";
+            $body = "EduCoreNG {$versionName} is ready to install. Tap to update.";
         }
 
         $previous = null;
@@ -176,7 +176,7 @@ class MobileReleaseController extends Controller
             'force_update' => $forceUpdate ? 'true' : 'false',
         ];
 
-        $title = $forceUpdate ? 'EduCore update required' : 'EduCore update available';
+        $title = $forceUpdate ? 'EduCoreNG update required' : 'EduCoreNG update available';
         $delivered = $push->sendToTopic(
             self::APP_UPDATES_TOPIC,
             $title,

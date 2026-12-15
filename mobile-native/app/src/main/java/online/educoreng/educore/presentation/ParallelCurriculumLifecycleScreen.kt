@@ -3364,7 +3364,7 @@ private fun ParallelTimetableCard(
     EduCoreDashboardCard(Modifier.fillMaxWidth()) {
         Text("Weekly timetable", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Teacher assignments are resolved automatically. EduCore blocks class-arm overlaps and teacher clashes with both conventional and parallel schedules.",
+            "Teacher assignments are resolved automatically. EduCoreNG blocks class-arm overlaps and teacher clashes with both conventional and parallel schedules.",
             style = MaterialTheme.typography.bodySmall,
             color = EduCoreColors.Slate600,
         )

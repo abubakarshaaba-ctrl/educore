@@ -140,7 +140,7 @@ table.tt td{padding:8px 10px;border:1px solid var(--border)}
     <div class="ch">Publish</div>
     <div class="cb" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <p style="font-size:13px;color:var(--slate-light);margin:0">
-            Publishing makes each staff member's personal supervision schedule visible on the EduCore app
+            Publishing makes each staff member's personal supervision schedule visible on the EduCoreNG app
             ("My Exam Duties") and sends them a push notification.
         </p>
         <div style="display:flex;gap:8px">

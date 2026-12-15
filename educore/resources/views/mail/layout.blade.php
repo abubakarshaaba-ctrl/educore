@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ $subject ?? 'EduCore notification' }}</title>
+<title>{{ $subject ?? 'EduCoreNG notification' }}</title>
 </head>
 <body style="margin:0;padding:0;background:#F3F6FA;font-family:Arial,Helvetica,sans-serif;color:#334155;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6FA;">

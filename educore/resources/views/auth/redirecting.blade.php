@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Signing in… – EduCore</title>
+    <title>Signing in… – EduCoreNG</title>
     <meta http-equiv="refresh" content="0;url={{ $url }}">
     <style>
         body { margin: 0; display: flex; align-items: center; justify-content: center;

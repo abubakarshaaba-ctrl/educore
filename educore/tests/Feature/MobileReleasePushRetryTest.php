@@ -103,7 +103,7 @@ class MobileReleasePushRetryTest extends TestCase
                 'version_name' => '2.0.0-alpha99',
                 'version_code' => 999,
                 'download_url' => 'https://example.test/EduCore.apk',
-                'message' => 'A newer EduCore build is ready.',
+                'message' => 'A newer EduCoreNG build is ready.',
                 'force_update' => false,
                 'sha256' => str_repeat('a', 64),
                 'source_release_tag' => 'android-v2.0.0-alpha99-code999-b1-abcdef123456',

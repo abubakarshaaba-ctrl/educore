@@ -1,12 +1,12 @@
 @extends('layouts.auth')
-@section('page-title', 'Agent password recovery — EduCore')
+@section('page-title', 'Agent password recovery — EduCoreNG')
 @section('auth-body')
 @php $resetting = isset($resetToken); @endphp
 <div class="auth-shell">
     <aside class="auth-brand">
         <div class="auth-brand__top"><x-auth.logo /></div>
         <div class="auth-brand__body">
-            <h1 class="auth-brand__title">EduCore <span>Agent Portal</span></h1>
+            <h1 class="auth-brand__title">EduCoreNG <span>Agent Portal</span></h1>
             <p class="auth-brand__lead">Recover access to your referrals, commissions and payouts.</p>
         </div>
     </aside>

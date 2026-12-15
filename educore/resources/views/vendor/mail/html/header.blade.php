@@ -3,7 +3,7 @@
 @php
     $context = $brand['context'] ?? 'platform';
     $isSchool = $context === 'school';
-    $name = trim((string) ($brand['name'] ?? ($isSchool ? 'Your School' : 'EduCore')));
+    $name = trim((string) ($brand['name'] ?? ($isSchool ? 'Your School' : 'EduCoreNG')));
     $tagline = trim((string) ($brand['tagline'] ?? 'One Platform. Every School Operation.'));
     $motto = trim((string) ($brand['motto'] ?? ''));
     $logoUrl = $brand['logo_url'] ?? null;
@@ -44,7 +44,7 @@
                         </div>
                     @else
                         <div style="font-family:Arial,Helvetica,sans-serif;font-size:23px;line-height:1.05;font-weight:850;letter-spacing:-0.03em;color:#ffffff;">
-                            <span style="color:#ffffff;font-weight:850;">Edu</span><span style="color:#F2C14E;font-weight:850;">Core</span>
+                            <span style="color:#ffffff;font-weight:850;">Edu</span><span style="color:#F2C14E;font-weight:850;">CoreNG</span>
                         </div>
                         <div style="font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.35;margin-top:3px;color:{{ $soft }};">
                             {{ $tagline }}

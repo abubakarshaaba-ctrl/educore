@@ -12,7 +12,7 @@
     <button type="button" data-rich-action="number" title="Numbered list">1. List</button>
     <button type="button" data-rich-action="link" title="Insert link">Link</button>
 </div>
-<div class="edu-rich-hint">Use H1/H2/H3 for section hierarchy. Formatting is preserved in EduCore web and mobile messages.</div>
+<div class="edu-rich-hint">Use H1/H2/H3 for section hierarchy. Formatting is preserved in EduCoreNG web and mobile messages.</div>
 
 @once
 <style>

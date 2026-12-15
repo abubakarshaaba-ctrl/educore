@@ -6,7 +6,7 @@ use App\Services\Auth\StrictWebRbacPolicy;
 class ThemeHelper
 {
     /**
-     * EduCore's fixed brand palette. Per-tenant colour customisation has
+     * EduCoreNG's fixed brand palette. Per-tenant colour customisation has
      * been removed — every school uses the same navy/gold branding.
      *
      * This also applies presentation-level RBAC to the shared web sidebar.
@@ -53,7 +53,7 @@ class ThemeHelper
         }
 
         return "<style>
-/* Canonical EduCore palette and geometry. */
+/* Canonical EduCoreNG palette and geometry. */
 html:root{
     --brand-navy:{$sidebar}!important;
     --brand-navy-hover:#0B2D63!important;

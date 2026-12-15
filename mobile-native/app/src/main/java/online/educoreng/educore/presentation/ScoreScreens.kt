@@ -84,7 +84,7 @@ internal fun ScoreAssignmentsScreen(
             Text("Score entry", style = MaterialTheme.typography.headlineSmall, color = EduCoreColors.Ink900)
             Text(listOfNotNull(assignments.termName, assignments.sessionName).joinToString(" · "), color = EduCoreColors.Slate600)
         }
-        if (assignments.isFromCache) item { EduCoreWarningBanner("Showing saved assignments while EduCore reconnects.") }
+        if (assignments.isFromCache) item { EduCoreWarningBanner("Showing saved assignments while EduCoreNG reconnects.") }
         state.errorMessage?.let { item { EduCoreErrorBanner(it) } }
         item { EduCoreSearchBar(state.search, onSearch, placeholder = "Search class or subject") }
         if (filtered.isEmpty()) item { EduCoreEmptyState("No score workspaces", "No current teaching assignment is available for score entry.") }

@@ -49,7 +49,7 @@ class AscReviewController extends Controller
                     'complete' => $available && $gapCount === 0,
                     'status' => !$ascReturn ? 'SYNC REQUIRED' : (!$available ? 'UNAVAILABLE' : ($gapCount ? 'REVIEW REQUIRED' : 'DERIVED')),
                     'detail' => !$ascReturn
-                        ? 'Synchronize EduCore records to generate the official enrolment derivations.'
+                        ? 'Synchronize EduCoreNG records to generate the official enrolment derivations.'
                         : ($gapCount ? $gapCount . ' census field(s) cannot yet be derived reliably and require review.' : 'Derived from the synchronized census snapshot.'),
                     'route' => route('asc.derived.show', ['section' => 'c', 'year' => $year]),
                 ];
@@ -66,7 +66,7 @@ class AscReviewController extends Controller
                     'complete' => $available && $gapCount === 0,
                     'status' => !$ascReturn ? 'SYNC REQUIRED' : (!$available ? 'UNAVAILABLE' : ($gapCount ? 'REVIEW REQUIRED' : 'DERIVED')),
                     'detail' => !$ascReturn
-                        ? 'Synchronize EduCore records to generate teacher qualification and main-teaching-level statistics.'
+                        ? 'Synchronize EduCoreNG records to generate teacher qualification and main-teaching-level statistics.'
                         : ($gapCount ? $gapCount . ' teacher(s) require allocation review.' : 'Derived from the synchronized census snapshot.'),
                     'route' => route('asc.derived.show', ['section' => 'e', 'year' => $year]),
                 ];

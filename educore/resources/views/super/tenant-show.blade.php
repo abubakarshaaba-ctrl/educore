@@ -181,7 +181,7 @@ tbody tr:last-child td{border-bottom:none}
     <div class="card">
       <div class="ch">Tenant Administrator Recovery</div>
       <div style="padding:14px 16px;font-size:12px;color:var(--slate);line-height:1.55;border-bottom:1px solid var(--border)">
-        Use this only when normal email recovery is unavailable. EduCore generates a temporary password, revokes existing sessions and forces the administrator to create a new password.
+        Use this only when normal email recovery is unavailable. EduCoreNG generates a temporary password, revokes existing sessions and forces the administrator to create a new password.
       </div>
       @forelse($tenantAdmins as $admin)
       <div style="padding:14px 16px;border-bottom:1px solid var(--border)">

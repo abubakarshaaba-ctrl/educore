@@ -7,15 +7,15 @@
 <div class="asc-derived-topbar">
     <div class="asc-derived-heading">
         <div class="asc-derived-title">Section {{ strtoupper($section) }} — {{ $section === 'c' ? 'Enrolment' : 'Teachers Qualification' }}</div>
-        <div class="asc-derived-subtitle">AUTO / DERIVED from EduCore operational records. Values update when the census is synchronized.</div>
+        <div class="asc-derived-subtitle">AUTO / DERIVED from EduCoreNG operational records. Values update when the census is synchronized.</div>
     </div>
     <a href="{{ route('asc.infrastructure',['year'=>$year]) }}" class="asc-back">← Census Workspace</a>
 </div>
 
 @if(!$ascReturn)
-<div class="asc-note warn"><strong>No synchronized snapshot exists for {{ $year }}/{{ $year+1 }}.</strong> Return to the Census Workspace and synchronize from EduCore first.</div>
+<div class="asc-note warn"><strong>No synchronized snapshot exists for {{ $year }}/{{ $year+1 }}.</strong> Return to the Census Workspace and synchronize from EduCoreNG first.</div>
 @elseif(empty($data))
-<div class="asc-note warn"><strong>Derived data is not present in this older snapshot.</strong> Refresh the census from EduCore to generate Section {{ strtoupper($section) }}.</div>
+<div class="asc-note warn"><strong>Derived data is not present in this older snapshot.</strong> Refresh the census from EduCoreNG to generate Section {{ strtoupper($section) }}.</div>
 @else
 <div class="asc-note asc-snapshot-note">
     <span><strong>Snapshot:</strong> {{ ucfirst($ascReturn->status) }}</span>
@@ -54,7 +54,7 @@
     <div class="asc-card">
         <div class="asc-head">C.1 / C.2 — Birth Certificate Availability</div>
         <div class="metric"><strong>{{ data_get($data,'birth_certificate.with_certificate',0) }}</strong><span>current pupils/students linked to an admission record with a birth-certificate file</span></div>
-        <div class="asc-note warn asc-inline-warning">EduCore can verify that a certificate file exists, but it does not currently record whether the issuing authority was the National Population Commission or another body.</div>
+        <div class="asc-note warn asc-inline-warning">EduCoreNG can verify that a certificate file exists, but it does not currently record whether the issuing authority was the National Population Commission or another body.</div>
     </div>
 
     <div class="asc-card">

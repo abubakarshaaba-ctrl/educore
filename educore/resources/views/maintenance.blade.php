@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Down for Maintenance — EduCore</title>
+<title>Down for Maintenance — EduCoreNG</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,600,700,800,900" rel="stylesheet">
@@ -20,7 +20,7 @@ p{color:rgba(255,255,255,.65);font-size:15px;line-height:1.7}
 <body>
 <div class="wrap">
     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-    <h1>Edu<b>Core</b> is undergoing maintenance</h1>
+    <h1>Edu<b>CoreNG</b> is undergoing maintenance</h1>
     <p>We're making some improvements and will be back shortly. Thank you for your patience.</p>
 </div>
 </body>

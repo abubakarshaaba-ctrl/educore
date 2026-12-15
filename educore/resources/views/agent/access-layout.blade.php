@@ -20,7 +20,7 @@
 @php
     $applying = request()->routeIs('agent.register*');
     $agentHighlights = $applying ? [
-        ['application', 'Submit your application', 'EduCore reviews your details before activating your account.'],
+        ['application', 'Submit your application', 'EduCoreNG reviews your details before activating your account.'],
         ['link', 'Get a personal referral link', 'Once approved, sign in to copy and share your link with schools.'],
         ['earnings', 'Earn commissions', 'Earn on qualifying subscriptions from schools you refer.'],
     ] : [
@@ -37,7 +37,7 @@
                     <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="" width="24" height="24">
                 </span>
                 <span>
-                    <span class="auth-portal-context__label">EduCore Agent Portal</span>
+                    <span class="auth-portal-context__label">EduCoreNG Agent Portal</span>
                     <span class="auth-portal-context__meta">{{ $applying ? 'Agent application' : 'Agent sign-in' }}</span>
                 </span>
             </div>
@@ -56,7 +56,7 @@
                     <a href="{{ route('agent.register') }}">Apply to become an agent</a>
                 @endif
             </div>
-            <p class="agent-access-support"><a class="ec-link" href="mailto:support@educoreng.online">Email support</a> · <a class="ec-link" href="{{ url('/') }}">EduCore home</a></p>
+            <p class="agent-access-support"><a class="ec-link" href="mailto:support@educoreng.online">Email support</a> · <a class="ec-link" href="{{ url('/') }}">EduCoreNG home</a></p>
         </section>
     </main>
 </div>

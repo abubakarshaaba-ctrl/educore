@@ -28,7 +28,7 @@
                 <x-auth.logo :compact="true" />
                 <span class="auth-provider__copy">
                     <span class="auth-provider__label">Customised and powered by</span>
-                    <span class="auth-provider__name">EduCore Enterprise School Platform</span>
+                    <span class="auth-provider__name">EduCoreNG Enterprise School Platform</span>
                 </span>
             </div>
             <span>&copy; {{ date('Y') }} {{ $tenant->name }}</span>
@@ -54,7 +54,7 @@
                         <path d="M12 9v4M12 17h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                     @endif
                 </svg>
-                <span>If this status is unexpected, contact the school administration or EduCore support. Billing details are intentionally not shown here.</span>
+                <span>If this status is unexpected, contact the school administration or EduCoreNG support. Billing details are intentionally not shown here.</span>
             </div>
 
             <div class="auth-split-actions">

@@ -23,7 +23,7 @@ body{font-family:DejaVu Sans,Arial,sans-serif;color:#10233d;background:#fff}
 @php
     $staff=$card['staff'];
     $tenant=$card['tenant'];
-    $schoolName=$tenant?->name??'EduCore School';
+    $schoolName=$tenant?->name??'EduCoreNG School';
     $motto=$tenant?->motto?:'Excellence through education';
     $logoData=null;
     if($tenant?->logo_path){
@@ -56,10 +56,10 @@ body{font-family:DejaVu Sans,Arial,sans-serif;color:#10233d;background:#fff}
     <div class="body">
         <div class="back-stack">
             <div class="back-title">About This Card</div><div class="back-rule"></div>
-            <div class="back-property">This personal QR identifies the card owner for EduCore staff attendance.<strong>If found, please return this card to {{ $schoolName }}.</strong></div>
+            <div class="back-property">This personal QR identifies the card owner for EduCoreNG staff attendance.<strong>If found, please return this card to {{ $schoolName }}.</strong></div>
             <div class="qr">@if($card['qr'])<img src="{{ $card['qr'] }}" alt="">@endif</div>
         </div>
-        <div class="powered"><span class="powered-label">Powered by</span><div class="powered-brand">@if($educoreIcon)<img class="powered-icon" src="{{ $educoreIcon }}" alt="">@endif<span class="brand-name"><span class="brand-edu">Edu</span><span class="brand-core">Core</span></span></div><span class="brand-small">One Platform. Every School Operation.</span></div>
+        <div class="powered"><span class="powered-label">Powered by</span><div class="powered-brand">@if($educoreIcon)<img class="powered-icon" src="{{ $educoreIcon }}" alt="">@endif<span class="brand-name"><span class="brand-edu">Edu</span><span class="brand-core">CoreNG</span></span></div><span class="brand-small">One Platform. Every School Operation.</span></div>
     </div><div class="corner-line"></div>
 </article>
 </section>

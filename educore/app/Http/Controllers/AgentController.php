@@ -89,7 +89,7 @@ class AgentController extends Controller
 
         $agent->update(['is_active' => !$agent->is_active]);
         if ($agent->is_active) {
-            AgentUpdateNotification::send($agent, 'Your EduCore agent account is active', 'You can now sign in to your agent portal.');
+            AgentUpdateNotification::send($agent, 'Your EduCoreNG agent account is active', 'You can now sign in to your agent portal.');
         }
 
         return back()->with('success', 'Agent status updated.');
@@ -167,7 +167,7 @@ class AgentController extends Controller
         if ($result !== true) {
             return back()->withErrors(['amount' => 'Cannot pay more than unpaid balance of NGN ' . number_format($result)]);
         }
-        if (!$agent->trashed()) AgentUpdateNotification::send($agent, 'Agent payout recorded', 'EduCore recorded a payout of ₦'.number_format($data['amount'], 2).'. See your payout history for details.', $agent->is_active);
+        if (!$agent->trashed()) AgentUpdateNotification::send($agent, 'Agent payout recorded', 'EduCoreNG recorded a payout of ₦'.number_format($data['amount'], 2).'. See your payout history for details.', $agent->is_active);
 
         return back()->with('success', '₦' . number_format($data['amount'], 2) . ' recorded as paid to ' . $agent->name . '.');
     }
@@ -199,7 +199,7 @@ class AgentController extends Controller
 
         $agent->update(['is_active' => true]);
 
-        AgentUpdateNotification::send($agent, 'Your EduCore agent account is active', 'Your account has been approved. Sign in to the Agent Portal or use Forgot your password to set your credentials.');
+        AgentUpdateNotification::send($agent, 'Your EduCoreNG agent account is active', 'Your account has been approved. Sign in to the Agent Portal or use Forgot your password to set your credentials.');
 
         return back()->with('success', "Agent {$agent->name} activated. They can now log in to the portal.");
     }
@@ -306,8 +306,8 @@ class AgentController extends Controller
             'auto_approve'            => false,
             'payment_cycle'           => 'monthly',
             'min_payout'              => 5000,
-            'programme_name'          => 'EduCore School Referral Programme',
-            'programme_description'   => 'Earn commission when a school you refer pays for its EduCore termly or annual student subscription.',
+            'programme_name'          => 'EduCoreNG School Referral Programme',
+            'programme_description'   => 'Earn commission when a school you refer pays for its EduCoreNG termly or annual student subscription.',
             'terms_text'              => '',
         ]);
     }

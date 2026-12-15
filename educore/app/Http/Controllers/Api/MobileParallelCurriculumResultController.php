@@ -1137,7 +1137,7 @@ class MobileParallelCurriculumResultController extends Controller
                     ],
                     smsBody: 'Dear Parent, '.$student->full_name."'s ".
                         ($term->name ?? 'term').' '.$programmeName.
-                        ' result is now available on the EduCore parent portal.',
+                        ' result is now available on the EduCoreNG parent portal.',
                     actionLabel: 'View Results',
                     actionUrl: route('login'),
                     schoolName: $schoolName,

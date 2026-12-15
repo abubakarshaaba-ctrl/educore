@@ -37,8 +37,8 @@
 @endphp
 
 <div class="header">
-    <h1>Annual School Census — EduCore Consolidated Return</h1>
-    <p class="muted">Census year {{ $year }}/{{ $year + 1 }} · Generated from the synchronized EduCore ASC snapshot</p>
+    <h1>Annual School Census — EduCoreNG Consolidated Return</h1>
+    <p class="muted">Census year {{ $year }}/{{ $year + 1 }} · Generated from the synchronized EduCoreNG ASC snapshot</p>
     <table class="meta">
         <tr><td><strong>School:</strong> {{ $tenant->name }}</td><td><strong>Status:</strong> {{ strtoupper($ascReturn->status) }}</td></tr>
         <tr><td><strong>State:</strong> {{ data_get($school, 'state', $infrastructure?->school_state ?? '—') }}</td><td><strong>LGA:</strong> {{ data_get($school, 'lga', $infrastructure?->school_lga ?? '—') }}</td></tr>
@@ -160,7 +160,7 @@
 </div>
 
 <div class="footer-note">
-    This document is an EduCore-generated consolidated census return/review copy based on the school's synchronized records and census-specific inputs. It does not replace any prescribed government submission format or external submission acknowledgement where those are separately required.
+    This document is an EduCoreNG-generated consolidated census return/review copy based on the school's synchronized records and census-specific inputs. It does not replace any prescribed government submission format or external submission acknowledgement where those are separately required.
 </div>
 </body>
 </html>

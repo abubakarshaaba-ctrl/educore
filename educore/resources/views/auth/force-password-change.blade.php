@@ -1,12 +1,12 @@
 @extends('layouts.auth')
 
-@section('page-title', 'Create New Password - EduCore')
+@section('page-title', 'Create New Password - EduCoreNG')
 
 @section('auth-body')
 <div class="auth-shell auth-shell--refined" style="--tenant-primary: var(--ec-navy); --tenant-accent: var(--ec-gold);">
-    <aside class="auth-brand" aria-label="EduCore">
+    <aside class="auth-brand" aria-label="EduCoreNG">
         <div class="auth-brand__identity">
-            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCore">
+            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCoreNG">
             <span class="auth-brand__wordmark">EDU<span style="color:var(--ec-gold)">CORE</span></span>
         </div>
         <div class="auth-brand__body">
@@ -14,7 +14,7 @@
             <h1 class="auth-brand__title">Secure account recovery,<br>without email dependency.</h1>
         </div>
         <div class="auth-brand__bottom">
-            <span><span style="color:#fff">Edu<span style="color:var(--ec-gold,#D79A21)">Core</span></span> Education Technology</span>
+            <span><span style="color:#fff">Edu<span style="color:var(--ec-gold,#D79A21)">CoreNG</span></span> Education Technology</span>
             <span>&copy; {{ date('Y') }}</span>
         </div>
     </aside>
@@ -23,7 +23,7 @@
         <section class="auth-card" aria-labelledby="password-required-heading">
             <header class="auth-card__header">
                 <h2 class="auth-title" id="password-required-heading">Create your new password</h2>
-                <p class="auth-subtitle">{{ $user->name }}, an administrator issued a temporary password for your account. Replace it before continuing to EduCore.</p>
+                <p class="auth-subtitle">{{ $user->name }}, an administrator issued a temporary password for your account. Replace it before continuing to EduCoreNG.</p>
             </header>
 
             @if($errors->any())

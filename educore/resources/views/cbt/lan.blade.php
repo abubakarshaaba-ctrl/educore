@@ -77,7 +77,7 @@
             with only local WiFi.
             <br><b>1. Before the exam (while online):</b> click "Export Package" on the exam below and
             download the file.
-            <br><b>2. On the exam-day laptop</b> (running this exact EduCore LAN release locally via XAMPP, offline):
+            <br><b>2. On the exam-day laptop</b> (running this exact EduCoreNG LAN release locally via XAMPP, offline):
             open this same LAN Mode page and upload that package under "Import Package". The exam,
             its questions, and the enrolled students load into the local database.
             <br><b>3. Students connect</b> to the dedicated exam network, open the student examination

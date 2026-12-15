@@ -34,7 +34,7 @@ class BrandedMailContractTest extends TestCase
         /** @var MailMessage $mail */
         $mail = (new UnifiedResetPasswordNotification('test-token'))->toMail($notifiable);
 
-        $this->assertSame('Reset your EduCore password', $mail->subject);
+        $this->assertSame('Reset your EduCoreNG password', $mail->subject);
         $this->assertSame('Reset your password', $mail->greeting);
         $this->assertSame('Reset Password', $mail->actionText);
         $this->assertStringContainsString('expires in', implode(' ', $mail->introLines));

@@ -3,7 +3,7 @@
 @php
     $context = $brand['context'] ?? 'platform';
     $isSchool = $context === 'school';
-    $name = trim((string) ($brand['name'] ?? ($isSchool ? 'Your School' : 'EduCore')));
+    $name = trim((string) ($brand['name'] ?? ($isSchool ? 'Your School' : 'EduCoreNG')));
     $address = trim((string) ($brand['address'] ?? ''));
     $phone = trim((string) ($brand['phone'] ?? ''));
     $email = trim((string) ($brand['email'] ?? ''));
@@ -28,18 +28,18 @@
             </div>
         @endif
         <div style="font-size:12px;line-height:1.5;color:#64748B;margin-top:10px;text-align:center;">
-            Powered securely by <span style="font-weight:800;color:#0B3B78;">Edu</span><span style="font-weight:800;color:#D79A21;">Core</span>
+            Powered securely by <span style="font-weight:800;color:#0B3B78;">Edu</span><span style="font-weight:800;color:#D79A21;">CoreNG</span>
         </div>
         <div style="font-size:11px;line-height:1.5;color:#94A3B8;margin-top:6px;text-align:center;">&copy; {{ date('Y') }} {{ $name }}. All rights reserved.</div>
     @else
         <div style="font-size:18px;line-height:1.3;font-weight:850;text-align:center;">
-            <span style="color:#0B3B78;font-weight:850;">Edu</span><span style="color:#D79A21;font-weight:850;">Core</span>
+            <span style="color:#0B3B78;font-weight:850;">Edu</span><span style="color:#D79A21;font-weight:850;">CoreNG</span>
         </div>
-        <div style="font-size:12px;line-height:1.5;color:#64748B;margin-top:6px;text-align:center;">Secure school communication powered by EduCore.</div>
+        <div style="font-size:12px;line-height:1.5;color:#64748B;margin-top:6px;text-align:center;">Secure school communication powered by EduCoreNG.</div>
         @if($supportEmail !== '')
             <div style="font-size:12px;line-height:1.5;color:#64748B;margin-top:4px;text-align:center;">{{ $supportEmail }}</div>
         @endif
-        <div style="font-size:11px;line-height:1.5;color:#94A3B8;margin-top:6px;text-align:center;">&copy; {{ date('Y') }} EduCore. All rights reserved.</div>
+        <div style="font-size:11px;line-height:1.5;color:#94A3B8;margin-top:6px;text-align:center;">&copy; {{ date('Y') }} EduCoreNG. All rights reserved.</div>
     @endif
 </td>
 </tr>

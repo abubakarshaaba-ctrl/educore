@@ -77,7 +77,7 @@ class AcademicRepositoryController extends Controller
 
         return redirect()
             ->route('academic-repository.index', ['view' => 'sources'])
-            ->with('warning', 'The original resource file is unavailable, but its indexed content remains available to EduCore as canonical repository knowledge.');
+            ->with('warning', 'The original resource file is unavailable, but its indexed content remains available to EduCoreNG as canonical repository knowledge.');
     }
 
     public function download(CurriculumSource $curriculumSource)

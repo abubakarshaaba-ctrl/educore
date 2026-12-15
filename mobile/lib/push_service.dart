@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'api_client.dart';
 import 'firebase_options.dart';
 
-/// Firebase Cloud Messaging service for EduCore mobile app.
+/// Firebase Cloud Messaging service for EduCoreNG mobile app.
 ///
 /// Handles:
 /// - FCM token acquisition and refresh
@@ -159,7 +159,7 @@ class PushService {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      notification.title ?? 'EduCore notification',
+                      notification.title ?? 'EduCoreNG notification',
                       style: const TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w800),
                     ),

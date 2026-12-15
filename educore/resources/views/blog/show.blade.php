@@ -6,7 +6,7 @@
 <meta name="description" content="{{ $meta['meta_description'] ?? '' }}">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://educoreng.online/blog/{{ $slug }}">
-<title>{{ $meta['title'] ?? 'EduCore Blog' }} — EduCore</title>
+<title>{{ $meta['title'] ?? 'EduCoreNG Blog' }} — EduCoreNG</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800" rel="stylesheet">
@@ -45,7 +45,7 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 </head>
 <body>
 <nav class="nav">
-    <a href="/" class="brand">Edu<span>Core</span></a>
+    <a href="/" class="brand">Edu<span>CoreNG</span></a>
     <a href="/get-started">Register your school →</a>
 </nav>
 <div class="wrap">
@@ -54,11 +54,11 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
     <article>{!! $html !!}</article>
 
     <div class="cta-box">
-        <div style="font-weight:700;font-size:16px">Ready to run your school on EduCore?</div>
+        <div style="font-weight:700;font-size:16px">Ready to run your school on EduCoreNG?</div>
         <p style="color:#475569;font-size:13px;margin-top:6px"><a style="background:transparent;color:inherit;padding:0;margin:0;text-decoration:underline" href="/#pricing">Check current pricing by enrolment</a></p>
         <a href="/get-started">Register your school →</a>
     </div>
 </div>
-<footer>&copy; {{ date('Y') }} EduCore. All rights reserved.</footer>
+<footer>&copy; {{ date('Y') }} EduCoreNG. All rights reserved.</footer>
 </body>
 </html>

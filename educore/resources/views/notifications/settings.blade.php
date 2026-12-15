@@ -20,7 +20,7 @@
 <div class="communication-workspace">
 @if(session('success'))<div class="alert-s">{{ session('success') }}</div>@endif
 <div class="info-box">
-    💡 Email and SMS delivery (payment receipts, admission updates, results, fee reminders) are handled automatically by EduCore's messaging system — there's nothing to configure here. If a parent or staff member isn't receiving messages, contact EduCore support.
+    💡 Email and SMS delivery (payment receipts, admission updates, results, fee reminders) are handled automatically by EduCoreNG's messaging system — there's nothing to configure here. If a parent or staff member isn't receiving messages, contact EduCoreNG support.
 </div>
 <div class="card">
   <div class="ch"><span>🔔</span> Push Notifications</div>

@@ -70,7 +70,7 @@ class AscController extends Controller
             );
 
             return redirect()->route('asc.infrastructure', ['year' => $validated['census_year']])
-                ->with('success', 'Census data synchronized from EduCore successfully.');
+                ->with('success', 'Census data synchronized from EduCoreNG successfully.');
         }
 
         if ($action === 'finalize') {

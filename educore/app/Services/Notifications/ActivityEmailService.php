@@ -110,7 +110,7 @@ class ActivityEmailService
         return $delivered;
     }
 
-    /** EduCore conversations are already in-app and receive push notifications. */
+    /** EduCoreNG conversations are already in-app and receive push notifications. */
     public function notifyMessageThread(MessageThread $thread, User $sender, string $body): int
     {
         return 0;

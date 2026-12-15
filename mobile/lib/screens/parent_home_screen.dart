@@ -23,7 +23,7 @@ class _ParentHomeScreenState extends State<ParentHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final school = ApiClient.instance.school?['name']?.toString() ?? 'EduCore';
+    final school = ApiClient.instance.school?['name']?.toString() ?? 'EduCoreNG';
     const titles = ['My Children', 'Payments', 'Messages', 'Reports', 'More'];
     return Scaffold(
       appBar: AppBar(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Smooth page transition helpers for EduCore mobile app.
+/// Smooth page transition helpers for EduCoreNG mobile app.
 class AppTransitions {
   AppTransitions._();
 

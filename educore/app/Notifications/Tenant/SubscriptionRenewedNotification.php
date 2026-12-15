@@ -13,9 +13,9 @@ class SubscriptionRenewedNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $mail = (new MailMessage)
-            ->subject('Your EduCore subscription has been renewed')
+            ->subject('Your EduCoreNG subscription has been renewed')
             ->greeting('Hi '.$notifiable->name.',')
-            ->line('The EduCore subscription for '.$this->tenant->name.' has been renewed.')
+            ->line('The EduCoreNG subscription for '.$this->tenant->name.' has been renewed.')
             ->line('Your school now has access through '.$this->expiresAt.'.');
         if ($this->amountPaid !== null) $mail->line('Amount: ₦'.number_format($this->amountPaid, 2));
         $mail->action('View Billing', route('billing.subscription'));

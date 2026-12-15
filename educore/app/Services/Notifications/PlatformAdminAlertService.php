@@ -163,8 +163,8 @@ final class PlatformAdministrativeAlert extends Notification
             'introLines' => $rows,
             'actionUrl' => $this->actionUrl,
             'actionText' => $this->actionText,
-            'outroLines' => ['This is an automated EduCore platform operations notification.'],
-            'salutation' => "Regards,\nThe EduCore Team",
+            'outroLines' => ['This is an automated EduCoreNG platform operations notification.'],
+            'salutation' => "Regards,\nThe EduCoreNG Team",
             'mailBrand' => MailBranding::platformBrand(),
         ]);
     }

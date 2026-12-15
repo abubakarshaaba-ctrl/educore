@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="EduCore Terms of Service — The terms governing access to and use of the EduCore web and Android school-management platform.">
+<meta name="description" content="EduCoreNG Terms of Service — The terms governing access to and use of the EduCoreNG web and Android school-management platform.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://educoreng.online/terms">
-<title>Terms of Service — EduCore</title>
+<title>Terms of Service — EduCoreNG</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800,900" rel="stylesheet">
@@ -44,9 +44,9 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
 <body>
 <nav class="nav" aria-label="Primary navigation">
     <div class="container nav-inner">
-        <a href="{{ route('home') }}" class="brand" aria-label="EduCore home">
+        <a href="{{ route('home') }}" class="brand" aria-label="EduCoreNG home">
             <img src="/brand/educore-icon.svg" alt="">
-            <span class="brand-copy"><strong class="brand-name">Edu<span>Core</span></strong><small>School ERP</small></span>
+            <span class="brand-copy"><strong class="brand-name">Edu<span>CoreNG</span></strong><small>School ERP</small></span>
         </a>
         <div class="nav-links">
             <a href="{{ route('home') }}#features">Features</a>
@@ -73,7 +73,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
     <div class="container hero-inner">
         <div class="eyebrow">Legal terms</div>
         <h1>Terms of Service</h1>
-        <p>The rules governing registration, subscriptions, authorised access, and use of the EduCore web and Android school-management platform.</p>
+        <p>The rules governing registration, subscriptions, authorised access, and use of the EduCoreNG web and Android school-management platform.</p>
     </div>
 </header>
 
@@ -93,7 +93,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
             <div class="meta-card"><span>Service contact</span><a href="mailto:support@educoreng.online?subject=Terms%20Enquiry">support@educoreng.online</a></div>
         </div>
 
-        <p>These Terms of Service (“Terms”) form an agreement between EduCore Education Technology (“EduCore”, “we”, “our”, or “us”) and the school, organisation, or individual that accesses the EduCore public website, web portals, Android application, APIs, downloads, and related support services (together, the “Service”).</p>
+        <p>These Terms of Service (“Terms”) form an agreement between EduCore Education Technology (“EduCoreNG”, “we”, “our”, or “us”) and the school, organisation, or individual that accesses the EduCoreNG public website, web portals, Android application, APIs, downloads, and related support services (together, the “Service”).</p>
         <p>Our <a href="{{ route('legal.privacy') }}">Privacy Policy</a> explains how personal data is handled and is incorporated into these Terms. Additional written order forms, invoices, school policies, or feature-specific notices may also apply. If a signed agreement conflicts with these public Terms, the signed agreement controls to the extent of that conflict.</p>
 
         <h2 id="agreement">1. Agreement, Eligibility, and Authority</h2>
@@ -105,15 +105,15 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
         </ul>
 
         <h2 id="accounts">2. Accounts, Unified Login, and Role-Based Access</h2>
-        <p>EduCore uses a unified authentication service and role-based access control (“RBAC”). A user’s visible modules and permitted actions depend on the user’s verified school, role, permissions, assignments, and linked records.</p>
+        <p>EduCoreNG uses a unified authentication service and role-based access control (“RBAC”). A user’s visible modules and permitted actions depend on the user’s verified school, role, permissions, assignments, and linked records.</p>
         <ul>
             <li>You must provide accurate registration details and keep them current.</li>
             <li>You must protect passwords, devices, reset links, API tokens, QR codes, and any other credentials issued to you.</li>
             <li>You must not share an individual account, impersonate another person, or use another role’s access.</li>
-            <li>You must notify the relevant school administrator and EduCore promptly if you suspect unauthorised access.</li>
+            <li>You must notify the relevant school administrator and EduCoreNG promptly if you suspect unauthorised access.</li>
             <li>School administrators are responsible for creating, assigning, reviewing, disabling, and deleting school user access.</li>
         </ul>
-        <p>EduCore may require password changes, verification, account recovery, or session revocation where reasonably necessary for security.</p>
+        <p>EduCoreNG may require password changes, verification, account recovery, or session revocation where reasonably necessary for security.</p>
 
         <h2 id="service">3. Current Service Scope</h2>
         <p>Depending on role, configuration, and availability, the Service may include:</p>
@@ -139,7 +139,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
             <li>training authorised users and removing access promptly when a user changes role or leaves; and</li>
             <li>maintaining any records, licences, policies, insurance, professional personnel, and regulatory approvals required for school operations.</li>
         </ul>
-        <p>A school is responsible for activity performed through its authorised accounts, except to the extent directly caused by EduCore’s breach of these Terms or applicable law.</p>
+        <p>A school is responsible for activity performed through its authorised accounts, except to the extent directly caused by EduCoreNG’s breach of these Terms or applicable law.</p>
 
         <h2 id="acceptable">5. Acceptable Use</h2>
         <p>You may use the Service only for lawful school, educational, administrative, family, support, or authorised platform purposes. You must not:</p>
@@ -150,13 +150,13 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
             <li>enter false attendance, academic, health, payroll, payment, transport, identity, or agent records;</li>
             <li>use scraping, bots, vulnerability scanning, automated extraction, or reverse engineering without prior written authorisation, except where a restriction is prohibited by law;</li>
             <li>introduce malware, disrupt the Service, overload infrastructure, or interfere with another user;</li>
-            <li>sell, sublicense, lease, copy, or commercially exploit the Service except under an authorised EduCore agent or partner arrangement; or</li>
+            <li>sell, sublicense, lease, copy, or commercially exploit the Service except under an authorised EduCoreNG agent or partner arrangement; or</li>
             <li>use children’s records, sensitive personal data, or contact information for advertising, harassment, discrimination, or unrelated profiling.</li>
         </ul>
 
         <h2 id="pricing">6. Pricing, Capacity, School Fees, and Payments</h2>
         <div class="pricing-card">
-            <div class="price-option"><span>Up to 50 active students</span><strong>Free</strong><small>All published EduCore features included</small></div>
+            <div class="price-option"><span>Up to 50 active students</span><strong>Free</strong><small>All published EduCoreNG features included</small></div>
             <div class="price-option"><span>Above 50 active students</span><strong>&#8358;{{ number_format(\App\Services\PricingService::paidRate()) }}</strong><small>for every active student, per academic term</small></div>
         </div>
         <h3>6.1 Platform subscription calculation</h3>
@@ -170,7 +170,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
             <li>We may change future pricing by publishing the new price and giving reasonable notice to affected paid schools. A change does not alter an already paid term.</li>
         </ul>
         <h3>6.3 Parent payments and school fee collection</h3>
-        <p>Schools, not EduCore, determine student fees, bills, discounts, refunds, and payment instructions. EduCore provides technology to present bills, initiate supported payments, receive provider status, and reconcile school records. Transactions may be handled by providers such as Monnify, Paystack, Flutterwave, banks, or other enabled channels and remain subject to the provider’s terms.</p>
+        <p>Schools, not EduCoreNG, determine student fees, bills, discounts, refunds, and payment instructions. EduCoreNG provides technology to present bills, initiate supported payments, receive provider status, and reconcile school records. Transactions may be handled by providers such as Monnify, Paystack, Flutterwave, banks, or other enabled channels and remain subject to the provider’s terms.</p>
         <p>A parent or payer must verify the school, student, amount, and payment reference before authorising payment. Payment disputes concerning a school charge should first be raised with the school. Processing or settlement issues may also require review by the relevant payment provider.</p>
 
         <h2 id="mobile">7. Android Application, Location, Camera, and Attendance</h2>
@@ -184,16 +184,16 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
         </ul>
 
         <h2 id="data">8. Data, Privacy, Exports, and Security</h2>
-        <p>As between EduCore and a subscribing school, the school retains its rights in the school data it lawfully submits. The school grants EduCore a limited right to host, copy, transmit, process, back up, and display that data as necessary to operate, secure, support, and improve the Service and comply with law.</p>
+        <p>As between EduCoreNG and a subscribing school, the school retains its rights in the school data it lawfully submits. The school grants EduCoreNG a limited right to host, copy, transmit, process, back up, and display that data as necessary to operate, secure, support, and improve the Service and comply with law.</p>
         <p>Personal data is handled under the <a href="{{ route('legal.privacy') }}">Privacy Policy</a>. Schools and users must use exports, downloads, reports, PDFs, photographs, and API data securely. Once data is exported or shared outside the Service, the exporting party is responsible for its protection and lawful use.</p>
         <p>We use technical and organisational safeguards, but no online service is completely risk-free. Users must maintain secure devices, current contact details, confidential credentials, and appropriate internal controls.</p>
 
-        <h2 id="ownership">9. EduCore Ownership and Limited Licence</h2>
-        <p>EduCore and its licensors own the Service, software, APIs, workflows, interfaces, documentation, brand assets, templates, and other platform materials, excluding school data and third-party materials. Subject to these Terms, we grant authorised users a limited, non-exclusive, non-transferable, revocable right to use the Service for its intended purpose during an active account.</p>
+        <h2 id="ownership">9. EduCoreNG Ownership and Limited Licence</h2>
+        <p>EduCoreNG and its licensors own the Service, software, APIs, workflows, interfaces, documentation, brand assets, templates, and other platform materials, excluding school data and third-party materials. Subject to these Terms, we grant authorised users a limited, non-exclusive, non-transferable, revocable right to use the Service for its intended purpose during an active account.</p>
         <p>Feedback may be used to improve the Service without payment or restriction, provided we do not identify the contributor publicly without permission.</p>
 
         <h2>10. Third-Party Services</h2>
-        <p>The Service may rely on hosting, email, SMS, mapping, payment, banking, device, or other third-party services. We do not control their independent systems or terms. A third-party outage, rejection, delay, policy, or error may affect a related EduCore feature. We will use reasonable efforts to diagnose supported integrations but cannot guarantee a third party’s performance.</p>
+        <p>The Service may rely on hosting, email, SMS, mapping, payment, banking, device, or other third-party services. We do not control their independent systems or terms. A third-party outage, rejection, delay, policy, or error may affect a related EduCoreNG feature. We will use reasonable efforts to diagnose supported integrations but cannot guarantee a third party’s performance.</p>
 
         <h2 id="availability">11. Availability, Maintenance, and Platform Changes</h2>
         <p>We aim to provide a reliable Service but do not promise uninterrupted or error-free availability unless a separate written service-level agreement says otherwise. We may deploy security updates, maintenance, repairs, improvements, or feature changes. Where practical, we will provide notice of planned material downtime or changes.</p>
@@ -217,11 +217,11 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
         <p>To the maximum extent permitted by law, the Service is provided “as available”. We do not warrant that every feature will meet every school’s specific policy or regulatory requirement, that third-party services will always be available, or that all user-entered data and generated outputs will be accurate. Nothing in these Terms excludes a warranty or consumer right that cannot lawfully be excluded.</p>
 
         <h2 id="liability">15. Limitation of Liability</h2>
-        <p>To the maximum extent permitted by applicable law, EduCore is not liable for indirect, incidental, special, punitive, or consequential loss; loss of profit, goodwill, opportunity, or anticipated savings; or loss caused by inaccurate school data, unauthorised role assignment, insecure exports, unsupported devices, third-party services, or decisions made without appropriate review.</p>
-        <p>EduCore’s aggregate liability arising from the Service will not exceed the amount paid by the affected school to EduCore for the Service during the 12 months immediately before the event giving rise to the claim. This limitation does not apply where liability cannot lawfully be limited, including liability arising from fraud or wilful misconduct where applicable.</p>
+        <p>To the maximum extent permitted by applicable law, EduCoreNG is not liable for indirect, incidental, special, punitive, or consequential loss; loss of profit, goodwill, opportunity, or anticipated savings; or loss caused by inaccurate school data, unauthorised role assignment, insecure exports, unsupported devices, third-party services, or decisions made without appropriate review.</p>
+        <p>EduCoreNG’s aggregate liability arising from the Service will not exceed the amount paid by the affected school to EduCoreNG for the Service during the 12 months immediately before the event giving rise to the claim. This limitation does not apply where liability cannot lawfully be limited, including liability arising from fraud or wilful misconduct where applicable.</p>
 
         <h2>16. Indemnity</h2>
-        <p>To the extent permitted by law, a school agrees to defend and indemnify EduCore against third-party claims, losses, and reasonable costs arising from the school’s unlawful data, failure to obtain required authority or consent, misuse of the Service, unauthorised roles, school fees or refunds, operational decisions, or breach of these Terms, except to the extent caused by EduCore’s own breach or unlawful conduct.</p>
+        <p>To the extent permitted by law, a school agrees to defend and indemnify EduCoreNG against third-party claims, losses, and reasonable costs arising from the school’s unlawful data, failure to obtain required authority or consent, misuse of the Service, unauthorised roles, school fees or refunds, operational decisions, or breach of these Terms, except to the extent caused by EduCoreNG’s own breach or unlawful conduct.</p>
 
         <h2>17. Changes to These Terms</h2>
         <p>We may update these Terms to reflect platform, pricing, provider, security, or legal changes. The current version will be published at this route with a revised “Last Updated” date. Material changes affecting paid schools will normally apply prospectively after reasonable notice, unless an earlier change is required by law or security needs.</p>
@@ -268,7 +268,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
 <footer>
     <div class="container">
         <p>EduCore Education Technology &middot; Abuja, FCT, Nigeria &middot; <a href="mailto:support@educoreng.online">support@educoreng.online</a> &middot; <a href="tel:+2347065595768">07065595768</a></p>
-        <p>&copy; {{ date('Y') }} EduCore. All rights reserved. &nbsp;|&nbsp; <a href="{{ route('legal.privacy') }}">Privacy Policy</a> &nbsp;|&nbsp; <a href="{{ route('legal.terms') }}">Terms of Service</a></p>
+        <p>&copy; {{ date('Y') }} EduCoreNG. All rights reserved. &nbsp;|&nbsp; <a href="{{ route('legal.privacy') }}">Privacy Policy</a> &nbsp;|&nbsp; <a href="{{ route('legal.terms') }}">Terms of Service</a></p>
     </div>
 </footer>
 <script>

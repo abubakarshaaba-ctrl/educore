@@ -3,9 +3,9 @@
 namespace App\Services\Notifications;
 
 /**
- * Canonical EduCore activity-delivery policy.
+ * Canonical EduCoreNG activity-delivery policy.
  *
- * Routine operational activity stays inside EduCore and on registered devices.
+ * Routine operational activity stays inside EduCoreNG and on registered devices.
  * Email is reserved for higher-value transactional communication handled by
  * dedicated notification classes/services.
  */

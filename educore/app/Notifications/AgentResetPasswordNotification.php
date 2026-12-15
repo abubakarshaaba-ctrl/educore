@@ -23,8 +23,8 @@ final class AgentResetPasswordNotification extends Notification
         $expires = config('auth.passwords.agents.expire');
 
         return MailBranding::platform((new MailMessage)
-            ->subject('Reset your EduCore agent password')
-            ->line('We received a request to reset the password for your EduCore agent account.')
+            ->subject('Reset your EduCoreNG agent password')
+            ->line('We received a request to reset the password for your EduCoreNG agent account.')
             ->action('Reset password', rtrim(config('app.url'), '/').$path)
             ->line("This link expires in {$expires} minutes. If you did not request it, you can ignore this email."));
     }

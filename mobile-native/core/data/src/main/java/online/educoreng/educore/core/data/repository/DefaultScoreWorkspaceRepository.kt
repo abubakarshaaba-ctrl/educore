@@ -220,7 +220,7 @@ class DefaultScoreWorkspaceRepository(
                             updatedAtEpochMs = nowEpochMs(),
                         ),
                     )
-                    AppResult.Success(sheet.copy(syncState = SyncState.QUEUED, syncMessage = "Queued securely. EduCore will retry when the connection is stable."))
+                    AppResult.Success(sheet.copy(syncState = SyncState.QUEUED, syncMessage = "Queued securely. EduCoreNG will retry when the connection is stable."))
                 }
                 is AppError.Conflict -> {
                     database.syncOperationDao().upsert(operation.copy(state = "conflict", lastError = result.error.userMessage, updatedAtEpochMs = nowEpochMs()))

@@ -78,7 +78,7 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
 @endif
 
 <div class="bcard">
-    <div class="bch">💳 Pay-per-student pricing — every EduCore feature included, no add-on packages</div>
+    <div class="bch">💳 Pay-per-student pricing — every EduCoreNG feature included, no add-on packages</div>
 
     <div style="padding:0 18px">
         @foreach(\App\Services\PricingService::tiers() as $tier)
@@ -97,7 +97,7 @@ td{padding:11px 14px;border-bottom:1px solid #F8FAFC;color:var(--midnight)}
         <div class="estimate-grid">
             <div class="estimate-copy">
                 <h2>Plan for your next enrollment</h2>
-                <p>Enter the number of students you anticipate for the coming term. EduCore calculates the payable amount immediately. Enrollment up to 50 students remains free; above 50, the rate is &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per student per term.</p>
+                <p>Enter the number of students you anticipate for the coming term. EduCoreNG calculates the payable amount immediately. Enrollment up to 50 students remains free; above 50, the rate is &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per student per term.</p>
                 <div class="estimate-field">
                     <label for="anticipatedEnrollment">Anticipated enrollment</label>
                     <input type="number" id="anticipatedEnrollment" name="anticipated_enrollment" min="{{ max(1, $studentCount) }}" max="1000000" required value="{{ old('anticipated_enrollment', max($studentCount, $capacity)) }}" inputmode="numeric">

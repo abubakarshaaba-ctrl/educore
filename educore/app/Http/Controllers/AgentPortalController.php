@@ -102,7 +102,7 @@ class AgentPortalController extends Controller
             'referral_code'   => strtoupper(\Illuminate\Support\Str::random(8)),
         ]);
 
-        AgentUpdateNotification::send($agent, 'Agent application received', 'The EduCore team will review your application and email you when your account is approved.', false);
+        AgentUpdateNotification::send($agent, 'Agent application received', 'The EduCoreNG team will review your application and email you when your account is approved.', false);
 
         return view('agent.registered', compact('agent'));
     }

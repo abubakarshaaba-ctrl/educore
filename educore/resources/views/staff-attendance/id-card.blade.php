@@ -27,13 +27,13 @@ body{margin:0;padding:26px;background:#eef1f5;color:var(--ink);font-family:Arial
 <body>
 @php
     $tenant=$staff->tenant;
-    $schoolName=$tenant?->name??'EduCore School';
+    $schoolName=$tenant?->name??'EduCoreNG School';
     $motto=$tenant?->motto?:'Excellence through education';
     $department=$staff->department_name?:($staff->currentWorkHistory?->department_name?:'School Administration');
     $schoolLogo=$tenant?->logo_path?asset('storage/'.preg_replace('#^storage/#','',ltrim($tenant->logo_path,'/'))):null;
     $educoreIcon=asset('brand/educore-icon-id.svg');
 @endphp
-<div class="toolbar"><div><strong>{{ $staff->name }} — Option 13 Staff ID</strong><span>CR80 portrait • attendance QR • school + EduCore branding</span></div><div class="actions">@if(auth()->user()->isAdmin())<a class="btn primary" href="{{ route('staff.id-card.download',$staff) }}">Download PDF</a>@endif<button class="btn" onclick="window.print()">Print card</button><a class="btn" href="{{ route('staff.show',$staff) }}">Staff profile</a></div></div>
+<div class="toolbar"><div><strong>{{ $staff->name }} — Option 13 Staff ID</strong><span>CR80 portrait • attendance QR • school + EduCoreNG branding</span></div><div class="actions">@if(auth()->user()->isAdmin())<a class="btn primary" href="{{ route('staff.id-card.download',$staff) }}">Download PDF</a>@endif<button class="btn" onclick="window.print()">Print card</button><a class="btn" href="{{ route('staff.show',$staff) }}">Staff profile</a></div></div>
 <main class="cards">
 <section class="unit"><div class="label">Front</div><article class="card front">
     <div class="side-strip"></div><div class="side-gold"></div><div class="vertical-copy">Identity • Service • Excellence</div><div class="slot"></div>
@@ -53,10 +53,10 @@ body{margin:0;padding:26px;background:#eef1f5;color:var(--ink);font-family:Arial
     <div class="back-body">
         <div class="back-stack">
             <div class="back-title">About This Card</div><div class="back-rule"></div>
-            <div class="back-property">This personal QR identifies the card owner for EduCore staff attendance.<strong>If found, please return this card to {{ $schoolName }}.</strong></div>
+            <div class="back-property">This personal QR identifies the card owner for EduCoreNG staff attendance.<strong>If found, please return this card to {{ $schoolName }}.</strong></div>
             <div class="qr">@if($qrBase64)<img src="{{ $qrBase64 }}" alt="Attendance QR">@endif</div>
         </div>
-        <div class="powered"><span class="powered-label">Powered by</span><div class="powered-brand"><img src="{{ $educoreIcon }}" alt="EduCore"><span class="brand-text"><span class="brand-edu">Edu</span><span class="brand-core">Core</span></span></div><span class="brand-small">One Platform. Every School Operation.</span></div>
+        <div class="powered"><span class="powered-label">Powered by</span><div class="powered-brand"><img src="{{ $educoreIcon }}" alt="EduCoreNG"><span class="brand-text"><span class="brand-edu">Edu</span><span class="brand-core">CoreNG</span></span></div><span class="brand-small">One Platform. Every School Operation.</span></div>
     </div><div class="corner-line"></div>
 </article></section>
 </main>

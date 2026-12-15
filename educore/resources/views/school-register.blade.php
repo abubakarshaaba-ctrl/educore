@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Start using EduCore with every feature included. Schools with up to 50 active students remain free with no expiry.">
+<meta name="description" content="Start using EduCoreNG with every feature included. Schools with up to 50 active students remain free with no expiry.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://educoreng.online/get-started">
-<title>Get Started — EduCore</title>
+<title>Get Started — EduCoreNG</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800,900" rel="stylesheet">
@@ -68,8 +68,8 @@ body{font-family:var(--font);background:var(--off);color:var(--navy);min-height:
 <body>
 <nav class="nav">
     <a href="{{ route('home') }}" class="nav-brand">
-        <img src="/brand/educore-icon.svg" alt="EduCore">
-        <span class="nav-brand-name">Edu<span>Core</span></span>
+        <img src="/brand/educore-icon.svg" alt="EduCoreNG">
+        <span class="nav-brand-name">Edu<span>CoreNG</span></span>
     </a>
     <a href="{{ route('admin.login') }}" class="login">Already have an account? Sign in</a>
 </nav>
@@ -78,7 +78,7 @@ body{font-family:var(--font);background:var(--off);color:var(--navy);min-height:
 <div class="card">
     <div class="card-head">
         <div class="trial-badge">⚡ Free for up to 50 students</div>
-        <h1>Get started with EduCore</h1>
+        <h1>Get started with EduCoreNG</h1>
         <p>Set up your school in minutes. No credit card required.</p>
     </div>
     <div class="card-body">

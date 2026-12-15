@@ -253,7 +253,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 style: TextStyle(color: Colors.white),
                               ),
                               TextSpan(
-                                text: 'Core',
+                                text: 'CoreNG',
                                 style: TextStyle(color: Color(0xFFD79A21)),
                               ),
                             ],

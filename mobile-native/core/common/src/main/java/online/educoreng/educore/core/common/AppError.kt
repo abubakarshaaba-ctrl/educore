@@ -42,7 +42,7 @@ sealed interface AppError {
     ) : AppError
 
     data class Server(
-        override val userMessage: String = "EduCore could not complete the request. Please try again.",
+        override val userMessage: String = "EduCoreNG could not complete the request. Please try again.",
         val statusCode: Int? = null,
         val requestId: String? = null,
     ) : AppError

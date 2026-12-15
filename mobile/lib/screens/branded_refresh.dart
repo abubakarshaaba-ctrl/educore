@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 
-/// Branded pull-to-refresh wrapper with EduCore styling.
+/// Branded pull-to-refresh wrapper with EduCoreNG styling.
 ///
 /// Usage:
 /// ```dart

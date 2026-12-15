@@ -134,7 +134,7 @@
                         <input type="checkbox" name="parallel_curriculum_enabled" value="1" {{ $parallelEnabled ? 'checked' : '' }} style="width:17px;height:17px;margin-top:1px;accent-color:#D79A21">
                         <span>
                             <strong style="display:block;color:#071E45;font-size:12px">Enable Parallel Curriculum Integration</strong>
-                            <span class="hint" style="display:block;margin-top:4px">When disabled, EduCore behaves exactly as before and parallel-curriculum controls stay out of the normal academic workflow.</span>
+                            <span class="hint" style="display:block;margin-top:4px">When disabled, EduCoreNG behaves exactly as before and parallel-curriculum controls stay out of the normal academic workflow.</span>
                         </span>
                     </label>
 
@@ -170,7 +170,7 @@
         </div>
         @endif
 
-        <div class="save-bar"><div><strong>Save school settings</strong><span>Changes apply to this school only and are used throughout EduCore.</span></div><button type="submit" class="save-btn">Save changes</button></div>
+        <div class="save-bar"><div><strong>Save school settings</strong><span>Changes apply to this school only and are used throughout EduCoreNG.</span></div><button type="submit" class="save-btn">Save changes</button></div>
     </form>
 </div>
 @endsection

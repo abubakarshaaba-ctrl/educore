@@ -104,7 +104,7 @@
                 </div>
                 <div class="report-step">
                     <div class="report-step-number">2</div>
-                    <div class="report-step-copy"><strong>Select class and term.</strong> EduCore computes averages, grades and positions for that scope.</div>
+                    <div class="report-step-copy"><strong>Select class and term.</strong> EduCoreNG computes averages, grades and positions for that scope.</div>
                 </div>
                 <div class="report-step">
                     <div class="report-step-number">3</div>

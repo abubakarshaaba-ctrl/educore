@@ -26,7 +26,7 @@
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div>
         <div style="font-size:18px;font-weight:800;color:var(--midnight)">School Census Data Workspace</div>
-        <div style="font-size:12px;color:var(--slate-light);margin-top:2px">Enter census-only infrastructure once; synchronize enrolment, age, staff and school data from EduCore.</div>
+        <div style="font-size:12px;color:var(--slate-light);margin-top:2px">Enter census-only infrastructure once; synchronize enrolment, age, staff and school data from EduCoreNG.</div>
     </div>
     <a href="{{ route('asc.report', ['year' => $year]) }}"
        style="display:inline-flex;align-items:center;gap:6px;background:var(--indigo);color:white;padding:9px 18px;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none">
@@ -63,7 +63,7 @@
 <div style="background:white;border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:20px">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>
-            <div style="font-size:13px;font-weight:800;color:var(--midnight)">EduCore Synchronization</div>
+            <div style="font-size:13px;font-weight:800;color:var(--midnight)">EduCoreNG Synchronization</div>
             <div style="font-size:12px;color:var(--slate-light);margin-top:3px">AUTO / DERIVED values are read from the school's existing operational records.</div>
         </div>
         <span style="padding:6px 10px;border-radius:999px;font-size:11px;font-weight:800;text-transform:uppercase;background:{{ $locked ? '#DBEAFE' : ($ascReturn ? '#FEF3C7' : '#F1F5F9') }};color:{{ $locked ? '#1D4ED8' : ($ascReturn ? '#92400E' : '#475569') }}">
@@ -125,7 +125,7 @@
                     <input type="date" name="reference_date" required class="finput" style="width:190px"
                            value="{{ old('reference_date', $ascReturn?->reference_date?->format('Y-m-d') ?? now()->toDateString()) }}">
                 </div>
-                <button type="submit" class="btn-sync">↻ {{ $ascReturn ? 'Refresh from EduCore' : 'Synchronize from EduCore' }}</button>
+                <button type="submit" class="btn-sync">↻ {{ $ascReturn ? 'Refresh from EduCoreNG' : 'Synchronize from EduCoreNG' }}</button>
             </form>
 
             @if($ascReturn)

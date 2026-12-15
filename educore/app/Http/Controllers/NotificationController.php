@@ -54,7 +54,7 @@ class NotificationController extends Controller
         $sent   = 0;
         $failed = 0;
         $channel = $validated['channel'];
-        $subject = $validated['subject'] ?? 'Message from ' . auth()->user()->tenant?->name ?? 'EduCore';
+        $subject = $validated['subject'] ?? 'Message from ' . auth()->user()->tenant?->name ?? 'EduCoreNG';
 
         foreach ($recipients as $recipient) {
             $status   = 'failed';
@@ -62,7 +62,7 @@ class NotificationController extends Controller
 
             if ($channel === 'email') {
                 try {
-                    $tenantName = auth()->user()->tenant?->name ?? 'EduCore';
+                    $tenantName = auth()->user()->tenant?->name ?? 'EduCoreNG';
                     Mail::send(['html' => 'mail.plain-message', 'raw' => $validated['message']], \App\Services\Notifications\MailBranding::messageView($subject, $validated['message'], auth()->user()->tenant), function ($msg) use ($recipient, $subject, $tenantName) {
                         $msg->to($recipient['contact'])
                             ->subject($subject)

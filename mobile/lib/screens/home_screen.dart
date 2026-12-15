@@ -44,7 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final school = ApiClient.instance.school?['name'] ?? 'EduCore';
+    final school = ApiClient.instance.school?['name'] ?? 'EduCoreNG';
     final role = ApiClient.instance.user?['role']?.toString() ?? 'Staff';
     final tabs = <_StaffTab>[
       if (_allowed(['classes.view', 'students.view', 'attendance.view']))

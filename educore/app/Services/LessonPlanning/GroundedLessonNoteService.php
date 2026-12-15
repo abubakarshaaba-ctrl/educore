@@ -57,7 +57,7 @@ class GroundedLessonNoteService
         }
 
         // Compatibility fallback: if no canonical repository evidence exists for
-        // this lesson yet, retain the existing grounded AI workflow. EduCore is
+        // this lesson yet, retain the existing grounded AI workflow. EduCoreNG is
         // therefore not dependent on AI when repository knowledge is available.
         $fragments = $this->retrieval->forLessonPlan($plan);
         $curriculumContext = $this->retrieval->compactContext($fragments);

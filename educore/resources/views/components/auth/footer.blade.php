@@ -12,7 +12,7 @@
 @endphp
 
 <div {{ $attributes->merge(['class' => 'auth-footer', 'style' => 'display:flex;flex-direction:column;align-items:stretch;gap:0;background:var(--ec-navy);border-radius:12px;padding:18px 20px;margin-top:8px']) }}>
-    <nav class="auth-footer__contacts" aria-label="EduCore support contacts" style="display:flex;flex-direction:column;align-items:flex-start;gap:9px">
+    <nav class="auth-footer__contacts" aria-label="EduCoreNG support contacts" style="display:flex;flex-direction:column;align-items:flex-start;gap:9px">
         <a href="tel:{{ $supportPhoneInternational }}" style="display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.85);font-weight:650;text-decoration:none;font-size:.8rem">
             <svg viewBox="0 0 24 24" fill="var(--ec-gold)" style="width:15px;height:15px;flex-shrink:0"><path d="M6.6 10.8c1.4 2.8 3.7 5.1 6.5 6.5l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1.1.5 1.1 1.1V20c0 .6-.5 1.1-1.1 1.1C10.9 21.1 2.9 13.1 2.9 3.2c0-.6.5-1.1 1.1-1.1h3.5c.6 0 1.1.5 1.1 1.1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>
             {{ $supportPhone }}
@@ -27,9 +27,9 @@
         </a>
     </nav>
     <div class="auth-footer__meta" style="display:flex;justify-content:flex-start;flex-wrap:wrap;gap:6px 10px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12);font-size:.73rem;color:rgba(255,255,255,.55)">
-        <span><span style="color:#fff">Edu<span style="color:var(--ec-gold)">Core</span></span>&nbsp;&copy; {{ date('Y') }}</span>
+        <span><span style="color:#fff">Edu<span style="color:var(--ec-gold)">CoreNG</span></span>&nbsp;&copy; {{ date('Y') }}</span>
         @if($tenant)
-            <span>Customised and powered by EduCore for {{ $tenant }}</span>
+            <span>Customised and powered by EduCoreNG for {{ $tenant }}</span>
         @elseif($extra)
             <span>{{ $extra }}</span>
         @else

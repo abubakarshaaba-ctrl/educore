@@ -98,22 +98,22 @@ class MailHealthController extends Controller
                 try {
                     if ($mode === 'raw') {
                         Mail::raw(
-                            'This is a live EduCore raw SMTP health test. If you received this message, the SMTP transport is working.',
+                            'This is a live EduCoreNG raw SMTP health test. If you received this message, the SMTP transport is working.',
                             function ($message) use ($to): void {
                                 $message->to($to)
-                                    ->subject('EduCore raw SMTP test — ' . now()->format('Y-m-d H:i:s'));
+                                    ->subject('EduCoreNG raw SMTP test — ' . now()->format('Y-m-d H:i:s'));
                             }
                         );
                     } else {
                         Notification::route('mail', $to)->notify(
                             new GuardianMailNotification(
-                                subject: 'EduCore notification pipeline test — ' . now()->format('Y-m-d H:i:s'),
-                                greetingName: 'EduCore User',
+                                subject: 'EduCoreNG notification pipeline test — ' . now()->format('Y-m-d H:i:s'),
+                                greetingName: 'EduCoreNG User',
                                 lines: [
-                                    'This message was sent through the same Laravel notification and branded email pipeline used by EduCore activity emails.',
+                                    'This message was sent through the same Laravel notification and branded email pipeline used by EduCoreNG activity emails.',
                                     'If you received it, the application notification pipeline and SMTP transport are both working.',
                                 ],
-                                schoolName: 'EduCore',
+                                schoolName: 'EduCoreNG',
                             )
                         );
                     }

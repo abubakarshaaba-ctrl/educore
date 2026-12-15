@@ -35,7 +35,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         if (target != null) NotificationDeepLinkStore.publish(target)
         showNotification(
             title = message.notification?.title ?: message.data["title"] ?: getString(R.string.app_name),
-            body = message.notification?.body ?: message.data["body"] ?: "You have a new EduCore update.",
+            body = message.notification?.body ?: message.data["body"] ?: "You have a new EduCoreNG update.",
             target = target,
         )
     }
@@ -49,7 +49,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "EduCore updates", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(CHANNEL_ID, "EduCoreNG updates", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "School notices, messages and important academic updates"
                 },
             )

@@ -302,7 +302,7 @@ class ReportCardPublicationService
                     ($term?->name ?? 'Term').' results for '.$student->full_name.' are now available.',
                     'Sign in to the parent portal to view the full report card.',
                 ],
-                smsBody: 'Dear Parent, '.$student->full_name.'\'s '.($term?->name ?? 'term').' results are now available on the EduCore parent portal.',
+                smsBody: 'Dear Parent, '.$student->full_name.'\'s '.($term?->name ?? 'term').' results are now available on the EduCoreNG parent portal.',
                 actionLabel: 'View Results',
                 actionUrl: route('login'),
                 schoolName: $schoolName,

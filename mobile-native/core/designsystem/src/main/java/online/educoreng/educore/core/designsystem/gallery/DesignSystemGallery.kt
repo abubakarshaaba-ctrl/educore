@@ -49,7 +49,7 @@ private fun DesignSystemGalleryContent() {
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Lg),
     ) {
         EduCoreSectionHeader(
-            title = "EduCore design system",
+            title = "EduCoreNG design system",
             supportingText = "Developer preview · not a production destination",
         )
         EduCoreSearchBar(search, { search = it }, placeholder = "Search resources")

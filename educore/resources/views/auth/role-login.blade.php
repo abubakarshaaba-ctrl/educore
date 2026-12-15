@@ -1,12 +1,12 @@
 @extends('layouts.auth')
 
-@section('page-title', $meta['eyebrow'] . ' - EduCore')
+@section('page-title', $meta['eyebrow'] . ' - EduCoreNG')
 
 @section('auth-body')
 <div class="auth-shell auth-shell--refined" style="--tenant-primary: var(--ec-navy); --tenant-accent: var(--ec-gold);">
-    <aside class="auth-brand" aria-label="EduCore">
+    <aside class="auth-brand" aria-label="EduCoreNG">
         <div class="auth-brand__identity">
-            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCore">
+            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCoreNG">
             <span class="auth-brand__wordmark">EDU<span style="color:var(--ec-gold)">CORE</span></span>
         </div>
 
@@ -48,7 +48,7 @@
                 </span>
                 <span>
                     <span class="auth-portal-context__label">{{ $meta['eyebrow'] }}</span>
-                    <span class="auth-portal-context__meta">Secure EduCore access</span>
+                    <span class="auth-portal-context__meta">Secure EduCoreNG access</span>
                 </span>
             </div>
 
@@ -100,7 +100,7 @@
                 <x-auth.submit-button>Sign in</x-auth.submit-button>
             </form>
 
-            <nav class="auth-portal-switcher" aria-label="Other EduCore portals">
+            <nav class="auth-portal-switcher" aria-label="Other EduCoreNG portals">
                 <p class="auth-portal-switcher__title">Continue through another portal</p>
                 <div class="auth-portal-switcher__links">
                     @if($surface !== 'admin')

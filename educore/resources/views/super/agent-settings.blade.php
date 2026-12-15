@@ -83,7 +83,7 @@
                     <label class="form-label">Programme Name</label>
                     <input name="programme_name" class="form-control"
                            value="{{ old('programme_name', $settings['programme_name']) }}"
-                           placeholder="e.g. EduCore Referral Programme">
+                           placeholder="e.g. EduCoreNG Referral Programme">
                 </div>
                 <div class="form-group">
                     <label class="form-label">Programme Description</label>

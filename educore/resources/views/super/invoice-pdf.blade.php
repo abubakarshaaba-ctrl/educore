@@ -37,7 +37,7 @@ td{padding:10pt 12pt;border-bottom:1pt solid #E2E8F0;font-size:11pt}
 
 <div class="header">
     <div>
-        <div class="co-name">{{ $superSettings->get('platform_name', 'EduCore') }}</div>
+        <div class="co-name">{{ $superSettings->get('platform_name', 'EduCoreNG') }}</div>
         <div class="co-sub">{{ $superSettings->get('support_email', 'support@educoreng.online') }}</div>
         <div class="co-sub">{{ $superSettings->get('office_address', 'Abuja, FCT, Nigeria') }}</div>
     </div>
@@ -56,7 +56,7 @@ td{padding:10pt 12pt;border-bottom:1pt solid #E2E8F0;font-size:11pt}
 <div class="bill-row">
     <div class="bill-box">
         <div class="bill-lbl">From</div>
-        <div class="bill-name">{{ $superSettings->get('platform_name','EduCore') }}</div>
+        <div class="bill-name">{{ $superSettings->get('platform_name','EduCoreNG') }}</div>
         <div class="bill-detail">
             School Management Software Platform<br>
             {{ $superSettings->get('support_email', 'support@educoreng.online') }}<br>
@@ -77,7 +77,7 @@ td{padding:10pt 12pt;border-bottom:1pt solid #E2E8F0;font-size:11pt}
     <tbody>
         <tr>
             <td><strong>Pay-Per-Student Subscription</strong> — {{ number_format($invoice->student_count) }} students<br>
-                <span style="font-size:9pt;color:#64748B">School Management Software — EduCore</span>
+                <span style="font-size:9pt;color:#64748B">School Management Software — EduCoreNG</span>
             </td>
             <td style="text-transform:capitalize">{{ $invoice->billing_cycle }}</td>
             <td>{{ \Carbon\Carbon::parse($invoice->due_date)->format('M Y') }}</td>
@@ -114,7 +114,7 @@ td{padding:10pt 12pt;border-bottom:1pt solid #E2E8F0;font-size:11pt}
 @endif
 
 <div class="footer">
-    <div>{{ $superSettings->get('platform_name','EduCore') }} · {{ $invoice->invoice_number }}</div>
+    <div>{{ $superSettings->get('platform_name','EduCoreNG') }} · {{ $invoice->invoice_number }}</div>
     <div>Generated: {{ now()->format('d M Y') }}</div>
     <div>{{ $superSettings->get('support_email', 'support@educoreng.online') }}</div>
 </div>

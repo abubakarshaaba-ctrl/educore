@@ -122,6 +122,6 @@ class SchoolRegistrationController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('dashboard')
-            ->with('success', 'Welcome to EduCore! Let\'s get your school set up.');
+            ->with('success', 'Welcome to EduCoreNG! Let\'s get your school set up.');
     }
 }

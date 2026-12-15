@@ -8,7 +8,7 @@ import 'firebase_options.dart';
 import 'push_service.dart';
 import 'screens/splash_screen.dart';
 
-// EduCore brand
+// EduCoreNG brand
 const kNavy = Color(0xFF071E45);
 const kGold = Color(0xFFD79A21);
 const kInk = Color(0xFF101828);
@@ -34,7 +34,7 @@ Future<void> _initializeOptionalServices() async {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
     await PushService.instance.init();
   } catch (error, stackTrace) {
-    debugPrint('EduCore optional service initialization failed: $error');
+    debugPrint('EduCoreNG optional service initialization failed: $error');
     debugPrintStack(stackTrace: stackTrace);
   }
 }
@@ -45,7 +45,7 @@ class EduCoreApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'EduCore',
+      title: 'EduCoreNG',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: PushService.instance.scaffoldMessengerKey,
       theme: ThemeData(

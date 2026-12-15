@@ -232,7 +232,7 @@ class CbtLanController extends Controller
             || (int) Auth::user()->tenant_id === (int) ($payload['tenant_id'] ?? 0), 403);
         if ((int) ($payload['package_version'] ?? 0) !== self::PACKAGE_VERSION
             || (string) ($payload['required_lan_release'] ?? '') !== self::APPLICATION_RELEASE) {
-            return back()->withErrors(['error' => 'This package requires a different EduCore LAN release. Update the LAN installation, then import the package again.']);
+            return back()->withErrors(['error' => 'This package requires a different EduCoreNG LAN release. Update the LAN installation, then import the package again.']);
         }
         if ($message = $this->packageSchemaError($payload)) {
             return back()->withErrors(['error' => $message]);
@@ -379,7 +379,7 @@ class CbtLanController extends Controller
         if ((int) ($client['package_version'] ?? 0) !== self::PACKAGE_VERSION
             || (string) ($client['application_release'] ?? '') !== self::APPLICATION_RELEASE) {
             return response()->json([
-                'message' => 'The LAN installation is not compatible with this EduCore release. Update it before synchronizing.',
+                'message' => 'The LAN installation is not compatible with this EduCoreNG release. Update it before synchronizing.',
                 'server_release' => self::APPLICATION_RELEASE,
             ], 409);
         }
@@ -585,21 +585,21 @@ class CbtLanController extends Controller
             }
             $rows = (array) ($payload['tables'][$table] ?? []);
             if (!$rows) continue;
-            if (!Schema::hasTable($table)) return "The LAN database is missing the {$table} table. Update EduCore first.";
+            if (!Schema::hasTable($table)) return "The LAN database is missing the {$table} table. Update EduCoreNG first.";
             $columns = Schema::getColumnListing($table);
             foreach ($rows as $row) {
                 $unknown = array_diff(array_keys((array) $row), $columns);
-                if ($unknown) return "The LAN database is outdated for {$table}. Update EduCore first.";
+                if ($unknown) return "The LAN database is outdated for {$table}. Update EduCoreNG first.";
             }
         }
         foreach (self::HISTORY_TABLES as $key => $table) {
             $rows = (array) ($payload['history'][$key] ?? []);
             if (!$rows) continue;
-            if (!Schema::hasTable($table)) return "The LAN database is missing the {$table} table. Update EduCore first.";
+            if (!Schema::hasTable($table)) return "The LAN database is missing the {$table} table. Update EduCoreNG first.";
             $columns = Schema::getColumnListing($table);
             foreach ($rows as $row) {
                 $unknown = array_diff(array_keys((array) $row), $columns);
-                if ($unknown) return "The LAN database is outdated for {$table}. Update EduCore first.";
+                if ($unknown) return "The LAN database is outdated for {$table}. Update EduCoreNG first.";
             }
         }
 

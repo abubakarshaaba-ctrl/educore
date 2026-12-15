@@ -65,7 +65,7 @@
 <div class="operations-hero">
     <div>
         <h1>Platform Operations Control</h1>
-        <p>Manage EduCore’s public identity, support channels, billing access window, notifications and maintenance state.</p>
+        <p>Manage EduCoreNG’s public identity, support channels, billing access window, notifications and maintenance state.</p>
     </div>
     <div class="operations-badge">RBAC · Super Admin only</div>
 </div>
@@ -78,7 +78,7 @@
             <div class="section-title">General and contact information</div>
             <div class="form-group">
                 <label class="form-label">Platform Name</label>
-                <input class="form-control" type="text" name="settings[platform_name]" value="{{ old('settings.platform_name', $val('platform_name', 'EduCore')) }}" required>
+                <input class="form-control" type="text" name="settings[platform_name]" value="{{ old('settings.platform_name', $val('platform_name', 'EduCoreNG')) }}" required>
             </div>
             <div class="form-group">
                 <label class="form-label">Support Email</label>

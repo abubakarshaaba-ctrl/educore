@@ -24,7 +24,7 @@
 <div class="panel"><h3>Uploaded source files</h3><table class="report-table"><thead><tr><th>File</th><th>Format</th><th>Size</th><th>Integrity</th><th>Uploaded</th></tr></thead><tbody>@forelse($migration->files as $file)<tr><td class="file-name">{{ $file->original_filename }}</td><td>{{ strtoupper($file->detected_file_type ?: 'Pending inspection') }}</td><td>{{ number_format($file->file_size / 1024, 1) }} KB</td><td>SHA-256 verified</td><td>{{ $file->uploaded_at?->format('d M Y, H:i') }}</td></tr>@empty<tr><td colspan="5">No source files uploaded.</td></tr>@endforelse</tbody></table></div>
 
 @if($migration->files->isNotEmpty() && in_array($migration->status->value,['uploaded','failed']))
-<div class="ingest-callout"><div><strong>Ready to inspect and stage</strong><p>EduCore will verify file signatures, discover datasets, and stage every source row without writing to live school records.</p></div><form method="POST" action="{{ $platform ? route('super.migrations.ingest',$migration) : route('migrations.ingest',$migration) }}">@csrf<button class="btn btn-primary">Inspect &amp; stage files</button></form></div>
+<div class="ingest-callout"><div><strong>Ready to inspect and stage</strong><p>EduCoreNG will verify file signatures, discover datasets, and stage every source row without writing to live school records.</p></div><form method="POST" action="{{ $platform ? route('super.migrations.ingest',$migration) : route('migrations.ingest',$migration) }}">@csrf<button class="btn btn-primary">Inspect &amp; stage files</button></form></div>
 @endif
 
 @if($migrationRequest && in_array($migrationRequest->status,['awaiting_school_approval','awaiting_platform_approval']))

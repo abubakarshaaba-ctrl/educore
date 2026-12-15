@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Temporary, read-only EduCore production diagnostic.
+ * Temporary, read-only EduCoreNG production diagnostic.
  *
  * URL:
  *   /brand/educore-diagnostic.php?token=<DEPLOY_TOKEN>

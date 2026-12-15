@@ -311,7 +311,7 @@ class SuperAdminController extends Controller
 
                 $normalized = $hosts->validateCustomDomain($value);
                 if (!$normalized) {
-                    $fail('Enter a valid local custom domain that is not a central EduCore host.');
+                    $fail('Enter a valid local custom domain that is not a central EduCoreNG host.');
                     return;
                 }
 

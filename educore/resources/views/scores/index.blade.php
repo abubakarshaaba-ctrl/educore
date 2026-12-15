@@ -174,7 +174,7 @@
     </form>
 
     <div class="info-box">
-        ℹ️ EduCore loads the <strong>Assessment Template</strong> assigned to the selected class level and session. If none is assigned, the existing school fallback configuration remains available.
+        ℹ️ EduCoreNG loads the <strong>Assessment Template</strong> assigned to the selected class level and session. If none is assigned, the existing school fallback configuration remains available.
     </div>
 </div>
 

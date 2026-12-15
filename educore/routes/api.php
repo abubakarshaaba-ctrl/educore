@@ -50,7 +50,7 @@ Route::post('lan/sync', [\App\Http\Controllers\CbtLanController::class, 'apiSync
 
 /*
 |--------------------------------------------------------------------------
-| Mobile API (v1) — EduCore Staff App
+| Mobile API (v1) — EduCoreNG Staff App
 |--------------------------------------------------------------------------
 | Bearer-token auth via AuthenticateApiToken (see ApiToken model).
 | All data access is tenant-scoped through the authenticated user.

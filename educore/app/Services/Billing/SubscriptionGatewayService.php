@@ -65,7 +65,7 @@ class SubscriptionGatewayService
             $response = Http::timeout(20)->withToken($token)->post($keys['base'].'/api/v1/merchant/transactions/init-transaction', [
                 'amount' => $attempt->amount_minor / 100, 'currencyCode' => $attempt->currency,
                 'customerName' => Tenant::findOrFail($attempt->tenant_id)->name, 'customerEmail' => $email,
-                'paymentReference' => $attempt->reference, 'paymentDescription' => 'EduCore invoice '.$invoice->invoice_number,
+                'paymentReference' => $attempt->reference, 'paymentDescription' => 'EduCoreNG invoice '.$invoice->invoice_number,
                 'contractCode' => $keys['monnify_contract_code'], 'redirectUrl' => $callback, 'paymentMethods' => ['CARD','ACCOUNT_TRANSFER'],
             ]);
             $url = $response->successful() && $response->json('requestSuccessful') === true ? $response->json('responseBody.checkoutUrl') : null;

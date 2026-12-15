@@ -25,7 +25,7 @@
 <div class="health-header">
     <div>
         <h1>System Health</h1>
-        <p>Live infrastructure and application checks for the EduCore platform. No secrets are displayed.</p>
+        <p>Live infrastructure and application checks for the EduCoreNG platform. No secrets are displayed.</p>
     </div>
     <div class="health-actions">
         <a href="{{ route('super.system-health') }}" class="btn btn-ghost">Refresh checks</a>

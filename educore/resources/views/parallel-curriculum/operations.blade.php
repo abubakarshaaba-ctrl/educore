@@ -163,7 +163,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
                 @if(!$selfParallelRecord?->clock_in_time)
                     <div class="hint">
-                        Scan your normal staff attendance QR once. EduCore will use that same arrival time for conventional attendance and automatically evaluate this parallel curriculum against its own resumption time.
+                        Scan your normal staff attendance QR once. EduCoreNG will use that same arrival time for conventional attendance and automatically evaluate this parallel curriculum against its own resumption time.
                     </div>
                 @elseif(!$selfParallelRecord?->clock_out_time)
                     <span class="chip">
@@ -171,7 +171,7 @@
                         · {{ ucfirst($selfParallelRecord->status) }}
                     </span>
                     <div class="hint">
-                        No second parallel scan is required. Use the normal staff attendance clock-out when you finally leave; EduCore will reconcile the departure here automatically.
+                        No second parallel scan is required. Use the normal staff attendance clock-out when you finally leave; EduCoreNG will reconcile the departure here automatically.
                     </div>
                 @else
                     <span class="chip">

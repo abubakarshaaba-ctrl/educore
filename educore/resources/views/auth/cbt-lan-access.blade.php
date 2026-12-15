@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('page-title', 'CBT LAN Access - EduCore')
+@section('page-title', 'CBT LAN Access - EduCoreNG')
 
 @push('auth-styles')
 <style>
@@ -14,9 +14,9 @@
 
 @section('auth-body')
 <div class="auth-shell auth-shell--refined" style="--tenant-primary:var(--ec-navy);--tenant-accent:var(--ec-gold)">
-    <aside class="auth-brand" aria-label="EduCore CBT LAN">
+    <aside class="auth-brand" aria-label="EduCoreNG CBT LAN">
         <div class="auth-brand__identity">
-            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCore">
+            <img src="{{ asset('assets/brand/educore-icon.svg') }}" alt="EduCoreNG">
             <span class="auth-brand__wordmark">EDU<span style="color:var(--ec-gold)">CORE</span></span>
         </div>
 
@@ -28,7 +28,7 @@
         </div>
 
         <div class="auth-brand__bottom">
-            <span>EduCore Examination Services</span>
+            <span>EduCoreNG Examination Services</span>
             <span>Private LAN access</span>
         </div>
     </aside>

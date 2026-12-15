@@ -32,7 +32,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final school = ApiClient.instance.school?['name']?.toString() ?? 'EduCore';
+    final school = ApiClient.instance.school?['name']?.toString() ?? 'EduCoreNG';
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_tab]),
@@ -381,7 +381,7 @@ class _StudentMore extends StatelessWidget {
         const _StudentMenuTile(
           icon: Icons.badge_outlined,
           title: 'Student ID',
-          subtitle: 'Your EduCore identity',
+          subtitle: 'Your EduCoreNG identity',
         ),
         const _StudentMenuTile(
           icon: Icons.notifications_outlined,

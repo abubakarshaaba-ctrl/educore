@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 /**
  * Sends push notifications through Firebase Cloud Messaging HTTP v1.
  *
- * EduCore Android pushes use a data-only, high-priority FCM contract.
+ * EduCoreNG Android pushes use a data-only, high-priority FCM contract.
  *
  * The native FirebaseMessagingService is the single notification renderer for
  * foreground, background and terminated-process delivery. Keeping rendering
@@ -146,7 +146,7 @@ class PushNotificationService
             $this->sendToUser(
                 $user,
                 'Exam Supervision Schedule',
-                "You have {$count} supervision ".($count === 1 ? 'duty' : 'duties')." for {$period->title}. Open EduCore to view.",
+                "You have {$count} supervision ".($count === 1 ? 'duty' : 'duties')." for {$period->title}. Open EduCoreNG to view.",
                 ['type' => 'exam_supervision', 'exam_period_id' => (string) $period->id],
             );
         }
