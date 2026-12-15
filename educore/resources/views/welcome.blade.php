@@ -2,6 +2,7 @@
 <html lang="en-NG">
 <head>
     <meta charset="utf-8">
+    <meta name="google-site-verification" content="XJRFBXWSQxFfx0bO1ApcRILJvvqh4un5rtuK29S6Juk" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="EduCore brings admissions, attendance, school fees, CBT and results together for Nigerian schools.">
     <meta name="theme-color" content="#101f38">
