@@ -35,4 +35,4 @@ If a pupil joined on Wednesday, remove the four earlier sessions from that pupil
 3. Record excused absences separately and apply the school’s agreed reporting policy consistently.
 4. Match the class totals against the individual registers before sending a summary to the academic office.
 
-[EduCore](https://educoreng.online/) helps teachers record attendance and gives school users access according to their roles. [Request a demonstration](/#demo) using a sample class with one late admission and one missed morning. For enrolment checks, see the [online admissions guide](/blog/online-school-admission-portal-nigeria).
+[EduCoreNG](https://educoreng.online/) helps teachers record attendance and gives school users access according to their roles. [Request a demonstration](/#demo) using a sample class with one late admission and one missed morning. For enrolment checks, see the [online admissions guide](/blog/online-school-admission-portal-nigeria).

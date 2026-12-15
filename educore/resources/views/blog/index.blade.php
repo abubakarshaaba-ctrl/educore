@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-NG">
 <head>
 <meta charset="UTF-8">
+<meta property="og:site_name" content="EduCoreNG">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Guides on school management, admissions, fees, and running a Nigerian K-12 school more efficiently — from the EduCoreNG team.">
 <meta name="robots" content="index, follow">

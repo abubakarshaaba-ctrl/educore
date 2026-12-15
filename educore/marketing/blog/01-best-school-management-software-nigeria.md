@@ -60,7 +60,7 @@ every feature — admissions, academics, attendance, fees, payroll, staff HR,
 exams, and communication — as one system, or are half of those locked behind
 a "Premium" upsell?
 
-[EduCore](https://educoreng.online/) brings admissions, attendance, fees, CBT and results together for Nigerian schools. During a demo, ask the presenter to enrol a sample student, issue a term invoice and record a part payment. Then check the student's balance and confirm who can view it.
+[EduCoreNG](https://educoreng.online/) brings admissions, attendance, fees, CBT and results together for Nigerian schools. During a demo, ask the presenter to enrol a sample student, issue a term invoice and record a part payment. Then check the student's balance and confirm who can view it.
 
 ## Questions to ask before signing up for any school management software
 
@@ -80,4 +80,4 @@ a "Premium" upsell?
 
 Use a fictional class list and compare the results with your own calculations. Ask one teacher and one bursar to complete their usual tasks independently. Record any step that still requires a separate spreadsheet.
 
-See [EduCore pricing by enrolment](/#pricing) and [how to manage school fees online](/blog/school-fee-management-software-nigeria).
+See [EduCoreNG pricing by enrolment](/#pricing) and [how to manage school fees online](/blog/school-fee-management-software-nigeria).

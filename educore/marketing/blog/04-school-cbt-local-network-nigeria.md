@@ -8,7 +8,7 @@
 
 Before running a computer-based test (CBT), rehearse the full exam with every seat occupied. A successful login from the teacher’s laptop tells you little about what will happen when 30 students start together.
 
-[EduCore](https://educoreng.online/) supports supervised local area network (LAN) exams. A LAN connects devices within the school. Whether the entire exam can run without internet access depends on the setup. Test that requirement before exam day.
+[EduCoreNG](https://educoreng.online/) supports supervised local area network (LAN) exams. A LAN connects devices within the school. Whether the entire exam can run without internet access depends on the setup. Test that requirement before exam day.
 
 ## What should a 30-seat rehearsal cover?
 
@@ -23,7 +23,7 @@ Give each laptop a seat number and use 30 fictitious student accounts. Prepare a
 
 Suppose a student earns 32 out of 40 on objective questions and 16 out of 20 on theory. The combined score is 48 out of 60. If the exam contributes 70 marks, the weighted score is 48 ÷ 60 × 70 = **56 out of 70**. With 24 out of 30 for continuous assessment, the term score is **80 out of 100**.
 
-In EduCore, check the objective and theory marks in Score Entry. Make sure theory marking is complete and the exam weighting is applied only once. Your school’s approved assessment policy determines the weights.
+In EduCoreNG, check the objective and theory marks in Score Entry. Make sure theory marking is complete and the exam weighting is applied only once. Your school’s approved assessment policy determines the weights.
 
 ## When is the room ready?
 

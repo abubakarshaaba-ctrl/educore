@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#101f38">
     <title>EduCoreNG | School Management Software for Nigerian Schools</title>
     <link rel="canonical" href="https://educoreng.online/">
+    <meta property="og:site_name" content="EduCoreNG">
     <meta property="og:type" content="website">
     <meta property="og:title" content="EduCoreNG | School Management Software for Nigerian Schools">
     <meta property="og:description" content="Manage admissions, attendance, school fees, CBT and results with EduCoreNG.">
@@ -26,6 +27,17 @@
         "operatingSystem": "Web browser",
         "description": "EduCoreNG is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
         "screenshot": "https://educoreng.online/brand/landing/dashboard-preview.webp"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": "https://educoreng.online/#website",
+        "name": "EduCoreNG",
+        "url": "https://educoreng.online/",
+        "inLanguage": "en-NG",
+        "about": { "@id": "https://educoreng.online/#software" }
     }
     </script>
     @endverbatim
