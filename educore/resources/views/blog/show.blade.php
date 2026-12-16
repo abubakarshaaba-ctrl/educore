@@ -53,6 +53,17 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
     <a href="{{ route('blog.index') }}" class="back">← All Posts</a>
     <h1>{{ $meta['title'] ?? '' }}</h1>
     <article>{!! $html !!}</article>
+    <nav aria-label="Related features">
+        <h2>Explore EduCoreNG</h2>
+        @php
+            $products = require resource_path('product-pages.php');
+        @endphp
+        @foreach ($products as $path => $product)
+            @if ($product['guide'] === $slug)
+                <p><a href="/{{ $path }}">{{ $product['title'] }}</a></p>
+            @endif
+        @endforeach
+    </nav>
 
     <div class="cta-box">
         <div style="font-weight:700;font-size:16px">Ready to run your school on EduCoreNG?</div>

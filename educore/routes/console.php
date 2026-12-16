@@ -89,3 +89,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+
+// Public marketing changes only. Never make outbound calls in a visitor request.
+Schedule::call(new \App\Support\MarketingIndex())
+    ->name('educoreng-marketing-indexnow')
+    ->hourly()
+    ->withoutOverlapping(10);
