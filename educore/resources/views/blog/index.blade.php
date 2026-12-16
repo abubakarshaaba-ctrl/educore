@@ -7,7 +7,7 @@
 <meta name="description" content="Guides on school management, admissions, fees, and running a Nigerian K-12 school more efficiently — from the EduCoreNG team.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://educoreng.online/blog">
-<title>Blog — EduCoreNG</title>
+<title>School guides and calculators | EduCoreNG</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800" rel="stylesheet">
@@ -35,8 +35,8 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
     <a href="/get-started">Register your school →</a>
 </nav>
 <div class="wrap">
-    <h1>EduCoreNG Blog</h1>
-    <p class="sub">Practical guides on running a school in Nigeria — admissions, fees, payroll, and more.</p>
+    <h1>School guides and calculators</h1>
+    <p class="sub">Practical guides and free calculators for Nigerian schools. Check a score, plan a CBT sitting or reconcile fees using sample figures.</p>
 
     @forelse($posts as $post)
     <a href="{{ route('blog.show', $post['slug']) }}" class="post">

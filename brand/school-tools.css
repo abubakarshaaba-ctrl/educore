@@ -1,0 +1,9 @@
+.school-tool{background:#102441;color:#fff;padding:clamp(18px,4vw,32px);border-radius:12px;margin:24px 0}
+.school-tool h2{font-size:24px;margin-bottom:6px;color:#fff}
+.school-tool p{font-size:14px;color:#d6e1f3}
+.tool-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:16px;margin-block:20px}
+.tool-fields label{font-size:14px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+.tool-fields input{width:100%;padding:12px;color:#102441;font:inherit;font-size:16px;border:1px solid #b4c6da;border-radius:6px;background:white}
+.school-tool output{display:block;color:#ffda82;font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.school-tool button{font:inherit;font-size:14px;cursor:pointer;padding:10px 0;background:none;border:0;color:white;text-decoration:underline}
+.school-tool :focus-visible{outline:3px solid #ffda82;outline-offset:3px}

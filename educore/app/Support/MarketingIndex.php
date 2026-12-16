@@ -72,6 +72,11 @@ final class MarketingIndex
         ]);
         if (in_array($response->status(), [200, 202], true)) {
             file_put_contents($file, json_encode($current, JSON_THROW_ON_ERROR), LOCK_EX);
+            file_put_contents(storage_path('app/indexnow-last-response.json'), json_encode([
+                'accepted_at' => now()->toIso8601String(),
+                'status' => $response->status(),
+                'url_count' => count($changed),
+            ], JSON_THROW_ON_ERROR), LOCK_EX);
             Log::info('IndexNow accepted marketing URLs', ['count' => count($changed), 'status' => $response->status()]);
         } else {
             Log::warning('IndexNow declined submission', ['status' => $response->status()]);

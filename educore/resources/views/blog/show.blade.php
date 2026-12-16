@@ -43,6 +43,22 @@ article a{color:#1A56DB}
 .cta-box a{display:inline-block;margin-top:12px;background:#1A56DB;color:white;padding:11px 24px;border-radius:9px;text-decoration:none;font-weight:700;font-size:14px}
 footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 </style>
+@php
+    $articleSchema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'Article',
+        'headline' => $meta['title'],
+        'description' => $meta['meta_description'] ?? '',
+        'mainEntityOfPage' => 'https://educoreng.online/blog/'.$slug,
+        'inLanguage' => 'en-NG',
+        'publisher' => ['@type' => 'Organization', 'name' => 'EduCoreNG', 'url' => 'https://educoreng.online/'],
+    ];
+@endphp
+<script type="application/ld+json">{!! json_encode($articleSchema, JSON_HEX_TAG | JSON_THROW_ON_ERROR) !!}</script>
+@if (isset($meta['calculator']))
+    <link rel="stylesheet" href="/brand/school-tools.css">
+    <script src="/brand/school-tools.js" defer></script>
+@endif
 </head>
 <body>
 <nav class="nav">
@@ -53,13 +69,26 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
     <a href="{{ route('blog.index') }}" class="back">← All Posts</a>
     <h1>{{ $meta['title'] ?? '' }}</h1>
     <article>{!! $html !!}</article>
+    @if (isset($meta['calculator'], $meta['fields']))
+        <section class="school-tool" data-calculator="{{ $meta['calculator'] }}" hidden>
+            <h2>Try your figures</h2>
+            <p>Use counts or marks only. This calculator works in your browser.</p>
+            <div class="tool-fields">
+                @foreach ($meta['fields'] as $field)
+                    <label>{{ $field['label'] }}<input type="number" min="0" step="any" value="{{ $field['value'] }}" required></label>
+                @endforeach
+            </div>
+            <output aria-live="polite"></output>
+            <button type="button">Restore example</button>
+        </section>
+    @endif
     <nav aria-label="Related features">
         <h2>Explore EduCoreNG</h2>
         @php
             $products = require resource_path('product-pages.php');
         @endphp
         @foreach ($products as $path => $product)
-            @if ($product['guide'] === $slug)
+            @if ($product['guide'] === $slug || ($meta['product'] ?? null) === $path)
                 <p><a href="/{{ $path }}">{{ $product['title'] }}</a></p>
             @endif
         @endforeach

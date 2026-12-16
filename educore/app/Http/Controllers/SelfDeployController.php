@@ -253,6 +253,7 @@ class SelfDeployController extends Controller
         return response()->json([
             'ok'       => true,
             'deploy_mode' => 'zip-stream',
+            'indexnow_last_accepted' => json_decode((string) @file_get_contents(storage_path('app/indexnow-last-response.json')), true),
             'copied'   => $copied,
             'removed'  => $removed,
             'apk'      => $apk,
