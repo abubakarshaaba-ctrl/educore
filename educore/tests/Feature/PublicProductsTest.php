@@ -32,6 +32,25 @@ class PublicProductsTest extends TestCase
         }
     }
 
+    public function test_homepage_identifies_the_same_publisher_for_the_site_and_application(): void
+    {
+        $html = $this->get('/')->assertOk()->assertSeeText('Xpress Deals Integrated')
+            ->assertSeeText('About EduCoreNG')->getContent();
+        preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches);
+        $entities = [];
+        foreach ($matches[1] as $json) {
+            $entity = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+            $entities[$entity['@type']] = $entity;
+        }
+        $site = $entities['WebSite'];
+        $app = $entities['WebApplication'];
+        $this->assertSame('EduCoreNG', $app['name']);
+        $this->assertSame($app['@id'], $site['about']['@id']);
+        $this->assertSame('Organization', $site['publisher']['@type']);
+        $this->assertSame('Xpress Deals Integrated', $site['publisher']['name']);
+        $this->assertSame($site['publisher']['@id'], $app['publisher']['@id']);
+    }
+
     public function test_public_indexnow_key_matches(): void
     {
         $response = $this->get('/'.MarketingIndex::KEY.'.txt')->assertOk();
