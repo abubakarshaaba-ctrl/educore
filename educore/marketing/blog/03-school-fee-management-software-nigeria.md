@@ -31,4 +31,4 @@ For a ₦90,000 transfer, the parent might specify ₦50,000 for one child and �
 
 Yes. A school can continue using its existing bank account while the bursar records verified payments in EduCoreNG. Recording a transfer and automatically collecting money through a payment gateway are separate steps. Ask which payment options are configured for your school.
 
-[Request an EduCoreNG demo](/#demo) and ask the presenter to work through the two instalments above. Check that the student’s outstanding balance ends at ₦15,000.
+Record both instalments in [EduCoreNG’s school fee management system](/school-fees-management). Check that the student’s outstanding balance ends at ₦15,000.

@@ -59,7 +59,7 @@
                 <nav aria-label="Breadcrumb"><a href="/">Home</a> &nbsp; / &nbsp; <span aria-current="page">{{ $page['label'] }}</span></nav>
                 <h1>{{ $page['title'] }}</h1>
                 <p class="lead">{{ $page['description'] }}</p>
-                <div class="actions"><a class="button button-gold" href="/#demo">Request a demo →</a><a class="button button-outline" href="/#pricing">See pricing</a></div>
+                <div class="actions"><a class="button button-gold" href="{{ route('school.register') }}">Register your school →</a><a class="button button-outline" href="/#pricing">See pricing</a></div>
             </div>
             <aside class="example">
                 <p class="kicker">School example</p>

@@ -29,4 +29,4 @@ In EduCoreNG, check the objective and theory marks in Score Entry. Make sure the
 
 Proceed when all seats can submit, every attempt is accounted for and the sample result matches the independent calculation. Record the recovery steps for invigilators. If a seat fails, repeat the rehearsal after correcting the issue.
 
-[Request a demonstration](/#demo) of a supervised exam and score entry, or use the [school software checklist](/blog/best-school-management-software-nigeria) to compare systems.
+Explore [EduCoreNG’s CBT exam software](/cbt-exam-software) for supervised exams and score entry, or use the [school software checklist](/blog/best-school-management-software-nigeria) to compare systems.

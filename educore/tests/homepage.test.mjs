@@ -43,3 +43,11 @@ test('free enrolment limit and termly rate use the pricing service', () => {
     assert.match(pricing, /<p[^>]*>[^<]*PricingService::FREE_THRESHOLD[^<]*<\/p>/);
     assert.match(pricing, /PricingService::paidRate\(\)/);
 });
+
+test('homepage offers school registration without a demo form', () => {
+    assert.doesNotMatch(home, /#demo|id="demo"|demo-form|request a demo/i);
+    assert.ok(home.includes("route('school.register')"));
+    assert.ok(home.includes('id="about"'));
+    const product = read('resources/views/product.blade.php');
+    assert.doesNotMatch(product, /#demo/);
+});

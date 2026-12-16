@@ -59,7 +59,7 @@
         <div class="wrap header-row">
             <a href="{{ route('home') }}" class="wordmark" aria-label="EduCoreNG home"><img src="/brand/educore-icon.svg" width="34" height="34" alt="">Edu<span>CoreNG</span></a>
             <nav class="primary-nav" aria-label="Main navigation">
-                <a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#demo">Request a demo</a>
+                <a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#about">About</a>
             </nav>
             <a class="button sign-in" href="{{ route('login') }}">Sign in</a>
         </div>
@@ -72,8 +72,7 @@
                     <h1>Run your school <em>from one place.</em></h1>
                     <p class="lead">EduCoreNG is school management software for Nigerian schools. Manage admissions, attendance, fees, computer-based tests (CBT) and results in one workspace.</p>
                     <div class="actions">
-                        <a class="button button-gold" href="#demo">Request a demo <span aria-hidden="true">→</span></a>
-                        <a class="button button-outline" href="{{ route('school.register') }}">Register your school</a>
+                        <a class="button button-gold" href="{{ route('school.register') }}">Register your school</a>
                     </div>
                 </div>
                 <figure class="hero-product">
@@ -118,19 +117,6 @@
             <h2 id="about-title">About EduCoreNG</h2>
             <p class="section-description">Xpress Deals Integrated publishes EduCoreNG for Nigerian primary and secondary schools. Administrators manage school records on the web. Staff can also use the Android app to record attendance.</p>
             <p class="section-description">Schools running <a href="/islamic-school-management">conventional and Islamic programmes</a> can assign different teachers and set separate timetables for each programme.</p>
-        </section>
-        <section class="section wrap demo-grid" id="demo">
-            <div><p class="kicker">Request a demo</p><h2>See EduCoreNG with your school in mind.</h2><p class="section-description">Tell us which workflows you want to see. We’ll follow up using the email you provide.</p></div>
-            <form class="demo-form" method="POST" action="{{ route('contact.submit') }}#demo">
-                @csrf
-                <input type="hidden" name="subject" value="School demo request">
-                @if(session('contact_status'))<p role="status" class="notice">{{ session('contact_status') }}</p>@endif
-                @if($errors->any())<p role="alert" class="notice notice-error">{{ $errors->first() }}</p>@endif
-                <label for="demo-name">Your name</label><input id="demo-name" name="name" value="{{ old('name') }}" autocomplete="name" maxlength="120" required>
-                <label for="demo-email">Work email</label><input id="demo-email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" maxlength="180" required>
-                <label for="demo-details">School name and what you’d like to see</label><textarea id="demo-details" name="message" rows="3" maxlength="2000" required>{{ old('message') }}</textarea>
-                <button class="button button-gold" type="submit">Send demo request <span aria-hidden="true">→</span></button>
-            </form>
         </section>
     </main>
     <footer class="site-footer">

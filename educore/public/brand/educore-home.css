@@ -28,17 +28,14 @@ h1 em{display:block;color:#ffcf69;font-style:normal}
 .feature-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.feature{min-width:0;padding:21px 19px;border:1px solid var(--line);border-radius:12px}
 .feature-icon{display:grid;place-items:center;width:35px;height:35px;margin-bottom:14px;border-radius:8px;background:#fdf2d4;color:#704907;font-size:18px;font-weight:800}
 .feature p,.plan p,.section-description{margin-top:9px;color:var(--muted)}
-.pricing-section{padding-block:58px;background:var(--soft)}.pricing-grid,.demo-grid{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1fr);gap:42px;align-items:center}
+.pricing-section{padding-block:58px;background:var(--soft)}.pricing-grid{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1fr);gap:42px;align-items:center}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:12px}.plan{padding:19px;border:1px solid var(--line);border-radius:12px;background:white}.plan strong{display:block;font-size:34px}.plan h3{font-size:15px}.plan p{margin:0}
-.demo-form{display:grid;gap:7px;padding:20px;border:1px solid var(--line);border-radius:12px;background:#f9fbfd}
-.demo-form label{font-size:14px;font-weight:750}.demo-form input,.demo-form textarea{width:100%;min-height:42px;padding:9px 10px;border:1px solid #a9b8cc;border-radius:7px;background:white;color:var(--ink);font:inherit}
-.demo-form textarea{resize:vertical}.demo-form button{justify-self:start;margin-top:8px}.notice{padding:9px;background:#def6e9}.notice-error{background:#fce6e6}
 .site-footer{border-top:1px solid var(--line)}.footer-row{display:flex;justify-content:space-between;gap:16px;align-items:center;padding-block:24px}
 @media(max-width:900px){.hero-grid{gap:26px;min-height:auto;padding-block:50px}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){
   .wrap{width:calc(100% - 36px)}.header-row{min-height:62px;flex-wrap:wrap;gap:8px;padding-block:9px}
   .primary-nav{order:3;flex-basis:100%;justify-content:space-between;gap:10px;padding-top:8px;border-top:1px solid var(--line)}
-  .hero-grid,.pricing-grid,.demo-grid{grid-template-columns:1fr;gap:23px}.hero-grid{padding-block:34px}.section,.pricing-section{padding-block:38px}
+  .hero-grid,.pricing-grid{grid-template-columns:1fr;gap:23px}.hero-grid{padding-block:34px}.section,.pricing-section{padding-block:38px}
   .feature-grid{gap:9px}.feature{padding:14px}.feature h3{font-size:17px}.feature p{font-size:14px}
   .footer-row{align-items:flex-start;flex-direction:column}.site-footer nav{gap:20px}
 }
