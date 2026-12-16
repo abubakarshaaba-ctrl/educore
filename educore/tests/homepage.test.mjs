@@ -51,3 +51,12 @@ test('homepage offers school registration without a demo form', () => {
     const product = read('resources/views/product.blade.php');
     assert.doesNotMatch(product, /#demo/);
 });
+
+test('hero links to Android beside registration and agents have a separate sign-up section', () => {
+    const hero = home.match(/<section class="hero">([\s\S]*?)<\/section>/)[1];
+    assert.match(hero, /school\.register[\s\S]*?<\/a>\s*<a[^>]*app\.download/);
+    const agents = home.match(/<section[^>]*id="agent-partnership"[^>]*>([\s\S]*?)<\/section>/)[1];
+    assert.ok(agents.includes("route('agent.register')"));
+    assert.ok(home.indexOf('id="agent-partnership"') > home.indexOf('id="about"'));
+    assert.doesNotMatch(hero, /agent\.register/);
+});
