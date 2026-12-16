@@ -23,9 +23,12 @@
         "@id": "https://educoreng.online/#software",
         "name": "EduCoreNG",
         "url": "https://educoreng.online/",
+        "publisher": { "@id": "https://educoreng.online/#publisher" },
+        "image": "https://educoreng.online/brand/educore-icon.svg",
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web browser",
         "description": "EduCoreNG is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
+        "featureList": ["Online admissions", "Student attendance", "School fee tracking", "Computer-based testing", "Report cards", "Parallel curriculum timetables"],
         "screenshot": "https://educoreng.online/brand/landing/dashboard-preview.webp"
     }
     </script>
@@ -37,6 +40,11 @@
         "name": "EduCoreNG",
         "url": "https://educoreng.online/",
         "inLanguage": "en-NG",
+        "publisher": {
+            "@type": "Organization",
+            "@id": "https://educoreng.online/#publisher",
+            "name": "Xpress Deals Integrated"
+        },
         "about": { "@id": "https://educoreng.online/#software" }
     }
     </script>
@@ -99,12 +107,17 @@
         </section>
         <section class="pricing-section" id="pricing">
             <div class="wrap pricing-grid">
-                <div><p class="kicker">Pricing</p><h2>Start free. Pay as you grow.</h2><p class="section-description">Pricing follows your school’s active enrolment.</p></div>
+                <div><p class="kicker">Pricing</p><h2>Start free. Pay as you grow.</h2><p class="section-description">Schools with up to {{ \App\Services\PricingService::FREE_THRESHOLD }} active students use all features free. Above that limit, the termly rate applies to every active student.</p></div>
                 <div class="plans">
-                    <article class="plan"><h3>Up to {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>Free</strong><p>Get started with EduCoreNG.</p></article>
+                    <article class="plan"><h3>Up to {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>Free</strong><p>All features included.</p></article>
                     <article class="plan"><h3>Over {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>₦{{ number_format(\App\Services\PricingService::paidRate()) }}</strong><p>Per active student, per term.</p></article>
                 </div>
             </div>
+        </section>
+        <section class="section wrap" id="about" aria-labelledby="about-title">
+            <h2 id="about-title">About EduCoreNG</h2>
+            <p class="section-description">Xpress Deals Integrated publishes EduCoreNG for Nigerian primary and secondary schools. Administrators manage school records on the web. Staff can also use the Android app to record attendance.</p>
+            <p class="section-description">Schools running <a href="/islamic-school-management">conventional and Islamic programmes</a> can assign different teachers and set separate timetables for each programme.</p>
         </section>
         <section class="section wrap demo-grid" id="demo">
             <div><p class="kicker">Request a demo</p><h2>See EduCoreNG with your school in mind.</h2><p class="section-description">Tell us which workflows you want to see. We’ll follow up using the email you provide.</p></div>
@@ -122,7 +135,7 @@
     </main>
     <footer class="site-footer">
         <div class="wrap footer-row"><a href="{{ route('home') }}" class="wordmark"><img src="/brand/educore-icon.svg" width="31" height="31" alt="">Edu<span>CoreNG</span></a>
-            <nav aria-label="Footer navigation"><a href="/blog">Guides &amp; calculators</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
+            <nav aria-label="Footer navigation"><a href="#about">About</a><a href="/blog">Guides &amp; calculators</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
         </div>
     </footer>
 </body>
