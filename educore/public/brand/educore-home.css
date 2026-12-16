@@ -40,3 +40,15 @@ h1 em{display:block;color:#ffcf69;font-style:normal}
   .footer-row{align-items:flex-start;flex-direction:column}.site-footer nav{gap:20px}
 }
 @media(max-width:360px){.feature-grid,.plans{grid-template-columns:1fr}.actions a{width:100%}}
+
+.agent-band{background:var(--soft);padding-block:42px}
+.agent-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:22px}
+.agent-row h2{font-size:clamp(26px,3vw,36px)}
+.hero .actions .button-outline{gap:7px}
+@media(max-width:850px){
+  .hero .actions{gap:8px}
+  .hero .actions .button{padding-inline:8px;font-size:12px}
+}
+@media(min-width:651px) and (max-width:800px), (max-width:380px){
+  .hero .actions .button{width:100%}
+}
