@@ -73,6 +73,10 @@
                     <p class="lead">EduCoreNG is school management software for Nigerian schools. Manage admissions, attendance, fees, computer-based tests (CBT) and results in one workspace.</p>
                     <div class="actions">
                         <a class="button button-gold" href="{{ route('school.register') }}">Register your school</a>
+                        <a class="button button-outline" href="{{ route('app.download') }}" download>
+                            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+                            Download Android app
+                        </a>
                     </div>
                 </div>
                 <figure class="hero-product">
@@ -117,6 +121,16 @@
             <h2 id="about-title">About EduCoreNG</h2>
             <p class="section-description">Xpress Deals Integrated publishes EduCoreNG for Nigerian primary and secondary schools. Administrators manage school records on the web. Staff can also use the Android app to record attendance.</p>
             <p class="section-description">Schools running <a href="/islamic-school-management">conventional and Islamic programmes</a> can assign different teachers and set separate timetables for each programme.</p>
+        </section>
+        <section class="agent-band" id="agent-partnership" aria-labelledby="agent-title">
+            <div class="wrap agent-row">
+                <div>
+                    <p class="kicker">Agent partnership</p>
+                    <h2 id="agent-title">Introduce schools to EduCoreNG</h2>
+                    <p class="section-description">Earn commission on qualifying subscriptions from schools you refer.</p>
+                </div>
+                <a class="button button-gold" href="{{ route('agent.register') }}">Become an agent <span aria-hidden="true">→</span></a>
+            </div>
         </section>
     </main>
     <footer class="site-footer">
