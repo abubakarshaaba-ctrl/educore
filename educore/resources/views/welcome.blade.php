@@ -43,6 +43,7 @@
     @endverbatim
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/brand/educore-home.css">
+    <link rel="stylesheet" href="/brand/products.css">
 </head>
 <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -69,7 +70,7 @@
                 </div>
                 <figure class="hero-product">
                     <div class="preview-bar"><span aria-hidden="true"></span> EduCoreNG dashboard preview</div>
-                    <img src="/brand/landing/dashboard-preview.webp" width="585" height="380" alt="EduCoreNG dashboard showing attendance and fee collection, with a student portal on a phone.">
+                    <img src="/brand/landing/dashboard-preview.webp" fetchpriority="high" decoding="async" width="585" height="380" alt="EduCoreNG dashboard showing attendance and fee collection, with a student portal on a phone.">
                 </figure>
             </div>
         </section>
@@ -84,6 +85,17 @@
                 <article class="feature"><span class="feature-icon" aria-hidden="true">✓</span><h3>Exams & results</h3><p>Run computer-based tests, including supervised LAN exams, and combine objective and theory marks in Score Entry.</p><a href="/blog/school-cbt-local-network-nigeria">Plan a school CBT →</a></article>
                 <article class="feature"><span class="feature-icon" aria-hidden="true">◎</span><h3>Attendance & portals</h3><p>Record attendance and give staff, students and parents role-based access to their school information.</p><a href="/blog/school-attendance-register-nigeria">Calculate weekly attendance →</a></article>
             </div>
+            <nav class="product-links" aria-label="Explore EduCoreNG">
+                <a href="/school-management-software-nigeria">School management</a>
+                <a href="/school-fees-management">School fees</a>
+                <a href="/student-attendance-software">Student attendance</a>
+                <a href="/online-school-admissions">Admissions</a>
+                <a href="/cbt-exam-software">CBT exams</a>
+                <a href="/parent-student-portal">Parent and student portals</a>
+                <a href="/school-result-management">Results and reports</a>
+                <a href="/school-timetable-software">Timetables</a>
+                <a href="/islamic-school-management">Islamic schools</a>
+            </nav>
         </section>
         <section class="pricing-section" id="pricing">
             <div class="wrap pricing-grid">

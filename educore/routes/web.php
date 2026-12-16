@@ -110,6 +110,16 @@ Route::domain('{customSubdomain}.{customDomain}.{customTld}')
 
 // â”€â”€ Authentication â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 Route::get('/', [PublicMarketingController::class, 'index'])->name('home');
+Route::view('/school-management-software-nigeria', 'product', ['slug' => 'school-management-software-nigeria']);
+Route::view('/school-fees-management', 'product', ['slug' => 'school-fees-management']);
+Route::view('/student-attendance-software', 'product', ['slug' => 'student-attendance-software']);
+Route::view('/online-school-admissions', 'product', ['slug' => 'online-school-admissions']);
+Route::view('/cbt-exam-software', 'product', ['slug' => 'cbt-exam-software']);
+Route::view('/parent-student-portal', 'product', ['slug' => 'parent-student-portal']);
+Route::view('/school-result-management', 'product', ['slug' => 'school-result-management']);
+Route::view('/school-timetable-software', 'product', ['slug' => 'school-timetable-software']);
+Route::view('/islamic-school-management', 'product', ['slug' => 'islamic-school-management']);
+Route::get('/85ccd7e40a47840546ebf08719f892a8.txt', [\App\Support\MarketingIndex::class, 'key']);
 Route::get('/privacy', [PublicMarketingController::class, 'privacy'])->name('legal.privacy');
 Route::get('/terms', [PublicMarketingController::class, 'terms'])->name('legal.terms');
 Route::get('/blog', [\App\Http\Controllers\BlogController::class, 'index'])->name('blog.index');
