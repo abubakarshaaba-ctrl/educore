@@ -69,7 +69,7 @@ test('homepage presents four operations and the two programmes under the EduCore
 });
 
 test('production web root and Laravel serve identical homepage styles and school photo', () => {
-    for (const asset of ['educore-home.css', 'landing/lagos-college.webp']) {
+    for (const asset of ['educore-home.css', 'landing/school-administrator.webp']) {
         assert.ok(home.includes('/brand/' + asset + '?v='), 'Missing versioned URL for ' + asset);
         const live = readFileSync(new URL('../../brand/' + asset, import.meta.url));
         const local = readFileSync(new URL('../public/brand/' + asset, import.meta.url));
