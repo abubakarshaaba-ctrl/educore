@@ -73,7 +73,7 @@
 <form method="GET" action="{{ route('attendance.sheet') }}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
     <input type="hidden" name="class_arm_id" value="{{ $classArm->id }}">
     <label for="register-date">Register date</label>
-    <input type="date" id="register-date" name="date" value="{{ $date }}" min="{{ $term->start_date->toDateString() }}" max="{{ today()->toDateString() }}" required>
+    <input type="date" id="register-date" name="date" value="{{ $date }}" min="{{ $term->start_date->toDateString() }}" max="{{ min(today()->toDateString(), $term->end_date->toDateString()) }}" required>
     <button type="submit" class="btn btn-ghost">Open date</button>
     <small>Save any changes before switching dates.</small>
 </form>

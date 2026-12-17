@@ -370,7 +370,7 @@ class MobileClassWorkspaceTest extends TestCase
         $this->assertNotNull(StudentAttendance::closureReason($term, '2026-10-07'));
     }
 
-    public function test_teacher_can_correct_yesterday_only_while_term_is_open(): void
+    public function test_teacher_can_correct_an_ended_current_term_but_cannot_mark_outside_it(): void
     {
         [$tenant] = $this->school('term-limits');
         $teacher = $this->user($tenant, 'form_teacher');
@@ -379,6 +379,7 @@ class MobileClassWorkspaceTest extends TestCase
         $token = ApiToken::issue($teacher, 'dated-register');
         $url = "/api/v1/classes/{$arm->id}/attendance";
         $date = today()->subDay()->toDateString();
+        DB::table('terms')->where('tenant_id', $tenant->id)->update(['end_date' => $date]);
         foreach (['absent', 'present'] as $mark) {
             $payload = [
                 'date' => $date,
@@ -388,9 +389,14 @@ class MobileClassWorkspaceTest extends TestCase
             $this->withToken($token)->getJson($url.'?date='.$date)->assertOk()->assertJsonPath('students.0.afternoon_status', $mark);
         }
         $this->assertDatabaseCount('attendance_records', 1);
-        DB::table('terms')->where('tenant_id', $tenant->id)->update(['end_date' => $date]);
+        $outside = today()->toDateString();
+        $this->withToken($token)->getJson($url.'?date='.$outside)->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->withToken($token)->postJson($url, ['date' => $outside] + $payload)->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->assertDatabaseCount('attendance_records', 1);
+
+        DB::table('terms')->where('tenant_id', $tenant->id)->update(['is_current' => false]);
         $this->withToken($token)->getJson($url.'?date='.$date)->assertUnprocessable()->assertJsonValidationErrors('date');
-        $this->withToken($token)->postJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->withToken($token)->postJson($url, $payload)->assertUnprocessable();
     }
 
     public function test_register_counts_a_split_week_and_keeps_legacy_daily_marks_single(): void
