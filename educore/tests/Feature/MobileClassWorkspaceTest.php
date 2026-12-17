@@ -14,6 +14,9 @@ use App\Models\Term;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use App\Services\StudentAttendance;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class MobileClassWorkspaceTest extends TestCase
@@ -27,7 +30,7 @@ class MobileClassWorkspaceTest extends TestCase
         }
 
         foreach ([
-            'guardian_student', 'guardians', 'mobile_idempotency_keys', 'api_tokens', 'attendance_records', 'class_arm_subjects', 'students', 'subjects',
+            'calendar_events', 'student_enrollments', 'guardian_student', 'guardians', 'mobile_idempotency_keys', 'api_tokens', 'attendance_records', 'class_arm_subjects', 'students', 'subjects',
             'class_arms', 'academic_tracks', 'class_levels', 'terms', 'academic_sessions', 'users', 'tenants',
         ] as $table) {
             Schema::dropIfExists($table);
@@ -73,7 +76,22 @@ class MobileClassWorkspaceTest extends TestCase
             $table->boolean('is_current')->default(false);
             $table->timestamps();
         });
+        Schema::create('calendar_events', function (Blueprint $table): void {
+            $table->unsignedBigInteger('tenant_id');
+            $table->string('type');
+            $table->date('start_date');
+            $table->date('end_date')->nullable();
+        });
+        Schema::create('student_enrollments', function (Blueprint $table): void {
+            foreach (['student_id', 'tenant_id', 'class_arm_id', 'session_id'] as $column) {
+                $table->unsignedBigInteger($column);
+            }
+            $table->date('start_date')->nullable();
+            $table->date('end_date')->nullable();
+        });
         Schema::create('terms', function (Blueprint $table): void {
+            $table->date('start_date')->nullable();
+            $table->date('end_date')->nullable();
             $table->id();
             $table->unsignedBigInteger('tenant_id');
             $table->unsignedBigInteger('session_id');
@@ -285,6 +303,55 @@ class MobileClassWorkspaceTest extends TestCase
                 ->assertJsonPath('students.0.afternoon_status', $pm);
             $version = $response->json('version');
         }
+    }
+
+    public function test_unmarked_sessions_do_not_reduce_the_report_rate(): void
+    {
+        [$tenant, $session] = $this->school('coverage');
+        $term = Term::where('tenant_id', $tenant->id)->firstOrFail();
+        $arm = $this->classArm($tenant, null);
+        $a = $this->student($tenant, $arm, 'A');
+        $b = $this->student($tenant, $arm, 'B');
+        $students = collect([$a, $b]);
+        $base = ['tenant_id' => $tenant->id, 'term_id' => $term->id, 'class_arm_id' => $arm->id];
+        foreach (range(1, 5) as $day) {
+            foreach ($students as $student) {
+                if ($student->id === $b->id && $day === 1) {
+                    continue;
+                }
+                DB::table('attendance_records')->insert($base + [
+                    'student_id' => $student->id, 'attendance_date' => "2026-06-0{$day}",
+                    'status' => 'present', 'afternoon_status' => 'present',
+                ]);
+            }
+        }
+        $reports = fn () => StudentAttendance::reports($tenant->id, $arm->id, $term->id);
+        $gaps = fn () => StudentAttendance::gaps($tenant->id, $arm->id, $term, $students);
+        $this->assertSame(100.0, $reports()[$b->id]['rate']);
+        $this->assertSame(8, $reports()[$b->id]['days_open']);
+        $this->assertSame([$b->id => 2], $gaps()['missing']);
+        DB::table('student_enrollments')->insert([
+            'tenant_id' => $tenant->id, 'student_id' => $b->id, 'session_id' => $session->id,
+            'class_arm_id' => $arm->id, 'start_date' => '2026-06-03',
+        ]);
+        $this->assertSame([], $gaps()['missing']);
+        $this->assertSame(6, $reports()[$b->id]['days_open']);
+        DB::table('calendar_events')->insert([
+            'tenant_id' => $tenant->id, 'type' => 'holiday', 'start_date' => '2026-06-03', 'end_date' => '2026-06-04',
+        ]);
+        $this->assertSame(2, $reports()[$b->id]['days_open']);
+        $this->assertSame(6, $reports()[$a->id]['days_open']);
+        $this->expectException(ValidationException::class);
+        StudentAttendance::checkDate($term, '2026-06-04');
+    }
+
+    public function test_out_of_term_date_is_rejected_even_if_it_is_in_the_past(): void
+    {
+        $term = new Term(['start_date' => '2025-09-01', 'end_date' => '2025-12-12']);
+        StudentAttendance::checkDate($term, '2025-09-01');
+        StudentAttendance::checkDate($term, '2025-12-12');
+        $this->expectException(ValidationException::class);
+        StudentAttendance::checkDate($term, '2025-12-13');
     }
 
     public function test_register_counts_a_split_week_and_keeps_legacy_daily_marks_single(): void

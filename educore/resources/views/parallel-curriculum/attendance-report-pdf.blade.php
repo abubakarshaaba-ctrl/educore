@@ -41,7 +41,7 @@ table.report{width:100%;border-collapse:collapse}table.report th{background:#071
 <td class="num">{{ $row['present'] }}</td>
 <td class="num">{{ $row['absent'] }}</td>
 <td class="num">{{ $row['total'] }}</td>
-<td class="num">{{ number_format((float)$row['rate'],1) }}%</td>
+<td class="num">{{ $row['rate'] === null ? '—' : number_format($row['rate'], 1).'%' }}</td>
 </tr>
 @empty
 <tr><td colspan="7" style="text-align:center;padding:14px">No learners found for this report.</td></tr>

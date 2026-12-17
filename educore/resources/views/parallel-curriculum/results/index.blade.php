@@ -17,6 +17,19 @@
 @endpush
 
 @section('content')
+@if(!empty($attendanceGaps['empty']) || !empty($attendanceGaps['missing']))
+    <div role="alert" class="note warning">
+        Review attendance before publishing. Unmarked sessions are excluded from rates.
+        @if($attendanceGaps['empty']) At least one class arm has no register for this term. @endif
+        <ul>
+            @foreach($report['results'] as $entry)
+                @if(isset($attendanceGaps['missing'][$entry['student']->id]))
+                    <li>{{ $entry['student']->full_name }} — {{ $attendanceGaps['missing'][$entry['student']->id] }} unmarked</li>
+                @endif
+            @endforeach
+        </ul>
+    </div>
+@endif
 <div class="pc-results">
     @if(session('success'))<div class="note" style="background:#ECFDF3;color:#067647;border-color:#ABEFC6;margin-bottom:12px">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="note error" style="margin-bottom:12px">{{ $errors->first() }}</div>@endif

@@ -12,10 +12,10 @@
         @php
             $present = $records->where('status','present')->count();
             $total   = $records->count();
-            $rate    = $total > 0 ? round(($present/$total)*100) : 0;
+            $rate    = $stats['rate'];
         @endphp
         <div style="display:flex;gap:20px;margin-bottom:16px;flex-wrap:wrap">
-            <div style="text-align:center"><div style="font-size:28px;font-weight:800;color:var(--emerald)">{{ $rate }}%</div><div style="font-size:11px;color:var(--slate-light)">Attendance Rate</div></div>
+            <div style="text-align:center"><div style="font-size:28px;font-weight:800;color:var(--emerald)">{{ $rate === null ? '—' : $rate.'%' }}</div><div style="font-size:11px;color:var(--slate-light)">Attendance Rate</div></div>
             <div style="text-align:center"><div style="font-size:28px;font-weight:800">{{ $present }}</div><div style="font-size:11px;color:var(--slate-light)">Sessions Present</div></div>
             <div style="text-align:center"><div style="font-size:28px;font-weight:800;color:var(--crimson)">{{ $total - $present }}</div><div style="font-size:11px;color:var(--slate-light)">Sessions Absent</div></div>
         </div>

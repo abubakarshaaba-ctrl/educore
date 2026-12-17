@@ -19,6 +19,21 @@
 @endpush
 
 @section('content')
+@if($attendanceGaps['empty'] ?? false)
+    <div role="alert" class="alert alert-warning">No attendance recorded for this class and term. Check the register before publishing.</div>
+@elseif(!empty($attendanceGaps['missing']))
+    <div role="alert" class="alert alert-warning">
+        {{ count($attendanceGaps['missing']) }} student(s) have missing attendance marks. Review the register before publishing.
+        Unmarked sessions are excluded from attendance rates.
+        <ul>
+            @foreach($summaries as $entry)
+                @if(isset($attendanceGaps['missing'][$entry->student_id]))
+                    <li>{{ $entry->student?->full_name }} — {{ $attendanceGaps['missing'][$entry->student_id] }} unmarked</li>
+                @endif
+            @endforeach
+        </ul>
+    </div>
+@endif
 @if(session('success'))<div class="alert-success">{{ session('success') }}</div>@endif
 
 <div class="page-header">

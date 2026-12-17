@@ -397,7 +397,7 @@ internal fun StudentProfileScreen(state: ClassesUiState, onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
                 EduCoreMetricCard(
                     "Attendance",
-                    "${profile.attendance.rate}%",
+                    if (profile.attendance.total > 0) "${profile.attendance.rate}%" else "—",
                     Modifier.weight(1f),
                     Icons.Default.CheckCircle,
                     "${profile.attendance.present} present",

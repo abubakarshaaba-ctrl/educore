@@ -188,7 +188,7 @@ private fun AttendanceSummaryBlock(stats: PortalAttendanceSummary) {
         SummaryLine("Recorded sessions", stats.total.toString())
         SummaryLine("Present", stats.present.toString())
         SummaryLine("Absent", stats.absent.toString())
-        SummaryLine("Attendance rate", "${stats.rate}%")
+        SummaryLine("Attendance rate", if (stats.total > 0) "${stats.rate}%" else "—")
     }
 }
 

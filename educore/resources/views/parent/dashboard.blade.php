@@ -94,7 +94,7 @@
             <div class="stat-lbl">Class Position</div>
         </div>
         <div class="stat-card">
-            @php $att = $attendance ? ($attendance->total > 0 ? round(($attendance->present/$attendance->total)*100) : 0) : null; @endphp
+            @php $att = \App\Services\StudentAttendance::rate((int) $attendance?->present, (int) $attendance?->total); @endphp
             <div class="stat-val" style="color:{{ $att && $att >= 75 ? 'var(--emerald)':'var(--crimson)' }}">{{ $att !== null ? $att.'%' : '—' }}</div>
             <div class="stat-lbl">Attendance Rate</div>
         </div>

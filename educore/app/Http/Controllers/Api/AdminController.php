@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\Admission;
@@ -57,7 +59,7 @@ class AdminController extends Controller
                 'students' => Student::where('tenant_id', $tenantId)->where('status', Student::STATUS_ACTIVE)->count(),
                 'staff' => User::where('tenant_id', $tenantId)->where('is_active', true)
                     ->whereNotIn('role', ['student', 'parent'])->count(),
-                'attendance_rate' => $attendanceTotal > 0 ? round(($present / $attendanceTotal) * 100, 1) : null,
+                'attendance_rate' => StudentAttendance::rate($present, $attendanceTotal),
                 'pending_admissions' => Admission::where('tenant_id', $tenantId)->where('status', 'pending')->count(),
             ],
             'operations' => [

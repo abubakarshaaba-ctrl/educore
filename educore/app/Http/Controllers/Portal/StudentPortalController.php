@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Portal;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\Student;
@@ -315,9 +317,7 @@ class StudentPortalController extends Controller
             'absent'  => $records->where('status', 'absent')->count(),
         ];
 
-        $stats['rate'] = $stats['total'] > 0
-            ? round(($stats['present'] / $stats['total']) * 100, 1)
-            : 0;
+        $stats['rate'] = StudentAttendance::rate($stats['present'], $stats['total']);
 
         $parallelAttendance = app(ParallelCurriculumPortalService::class)
             ->attendanceForStudent($student, $termId ? (int) $termId : null);

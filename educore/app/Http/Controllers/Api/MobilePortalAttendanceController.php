@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\Guardian;
@@ -60,9 +62,7 @@ class MobilePortalAttendanceController extends Controller
             'present' => $records->where('status', 'present')->count(),
             'absent' => $records->where('status', 'absent')->count(),
         ];
-        $stats['rate'] = $stats['total'] > 0
-            ? round(($stats['present'] / $stats['total']) * 100, 1)
-            : 0.0;
+        $stats['rate'] = StudentAttendance::rate($stats['present'], $stats['total']) ?? 0.0;
 
         $parallel = $this->parallelPortal
             ->attendanceForStudent($student, $termId ?: null)

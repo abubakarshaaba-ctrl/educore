@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\AttendanceRecord;
@@ -64,9 +66,7 @@ class MobileAnalyticsController extends Controller
                 ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as present")
                 ->first()
             : null;
-        $attendanceRate = ($attendance?->total ?? 0) > 0
-            ? round(((int) $attendance->present / (int) $attendance->total) * 100, 1)
-            : null;
+        $attendanceRate = StudentAttendance::rate((int) $attendance?->present, (int) $attendance?->total);
 
         $metrics = [
             $this->metric('students', 'Active students', (string) $activeStudents, 'number', 'navy'),

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\StudentAttendance;
+
 use App\Models\AssessmentType;
 use App\Models\ClassArm;
 use App\Models\GradingSystem;
@@ -351,7 +353,10 @@ class ReportCardController extends Controller
             }
         }
 
+        $attendanceGaps = StudentAttendance::gaps($tid, $classArm->id, $term, $summaries->pluck('student')->filter());
+
         return view('reports.preview', compact(
+            'attendanceGaps',
             'classArm', 'term', 'session', 'summaries',
             'assessmentTypes', 'subjectScores', 'subjectClassStats'
         ));
@@ -464,29 +469,9 @@ class ReportCardController extends Controller
             $summary->refresh();
         }
 
-        // Attendance summary
-        $attendanceSummary = [];
-        if (class_exists('\App\Models\AttendanceRecord')) {
-            $present = \App\Models\AttendanceRecord::sessionMarks()->where('student_id', $student->id)
-                ->where('class_arm_id', $classArm->id)
-                ->where('term_id', $term->id)
-                ->where('status', 'present')->count();
-            $absent  = \App\Models\AttendanceRecord::sessionMarks()->where('student_id', $student->id)
-                ->where('class_arm_id', $classArm->id)
-                ->where('term_id', $term->id)
-                ->where('status', 'absent')->count();
-            $daysOpen = \App\Models\AttendanceRecord::sessionMarks()->where('class_arm_id', $classArm->id)
-                ->where('term_id', $term->id)
-                ->countRegisterSessions();
-            $attendanceSummary = [
-                'days_open'    => $daysOpen ?: '—',
-                'days_present' => $present,
-                'days_absent'  => $absent,
-                'rate'         => $daysOpen > 0 ? round(($present / $daysOpen) * 100) : '—',
-            ];
-        }
+        $attendanceSummary = StudentAttendance::reports($student->tenant_id, $summary->class_arm_id ?? $classArm->id, $term->id, $student->id)
+            ->get($student->id, StudentAttendance::report());
 
-        // Class average summary (across all students)
         $classSummaries = \App\Models\TermlySummary::where('class_arm_id', $classArm->id)
             ->where('term_id', $term->id)->get();
         $summaries_class_avg = $classSummaries->count() > 0
@@ -564,10 +549,13 @@ class ReportCardController extends Controller
         $affectiveSkills   = \App\Models\SkillDefinition::affective()->where('tenant_id', $tenant->id)->get();
         $skillRatings      = StudentSkillRating::where('student_id', $student->id)->where('term_id', $term->id)->get();
 
+        $attendanceSummary = StudentAttendance::reports($student->tenant_id, $summary->class_arm_id ?? $classArm->id, $term->id, $student->id)
+            ->get($student->id, StudentAttendance::report());
+
         $pdf      = Pdf::loadView('reports.pdf', compact(
             'student', 'classArm', 'term', 'session', 'tenant',
             'summary', 'isThirdTerm', 'assessmentTypes', 'subjectRows',
-            'gradingSystem', 'psychomotorSkills', 'affectiveSkills', 'skillRatings'
+            'gradingSystem', 'psychomotorSkills', 'affectiveSkills', 'skillRatings', 'attendanceSummary'
         ))->setPaper('a4', $orientation);
 
         $filename = 'ReportCard_' . str_replace(' ', '_', $student->full_name) . '_' . str_replace(' ', '_', $term->name) . '.pdf';
@@ -602,6 +590,7 @@ class ReportCardController extends Controller
         $classmateIds    = $summaries->pluck('student_id');
         $classScores     = Score::whereIn('student_id', $classmateIds)->where('term_id', $term->id)->get();
 
+        $attendanceByStudent = StudentAttendance::reports($tid, $classArm->id, $term->id);
         $studentData = [];
         foreach ($summaries as $summary) {
             $student   = $summary->student;
@@ -669,7 +658,8 @@ class ReportCardController extends Controller
             }
 
             $skillRatings = StudentSkillRating::where('student_id', $student->id)->where('term_id', $term->id)->get();
-            $studentData[] = compact('student', 'summary', 'subjectRows', 'skillRatings');
+            $attendanceSummary = $attendanceByStudent->get($student->id, StudentAttendance::report());
+            $studentData[] = compact('attendanceSummary', 'student', 'summary', 'subjectRows', 'skillRatings');
         }
 
         $pdf = Pdf::loadView('reports.pdf-class', compact(

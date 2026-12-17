@@ -206,7 +206,7 @@
                 <div class="panel-title">Attendance Record</div>
                 <table class="attendance-table">
                     <tbody>
-                        <tr><th>Sessions held</th><td>{{ $attendanceSummary['days_open'] ?? '—' }}</td></tr>
+                        <tr><th>Recorded sessions</th><td>{{ $attendanceSummary['days_open'] ?? '—' }}</td></tr>
                         <tr><th>Sessions Present</th><td class="good">{{ $attendanceSummary['days_present'] ?? '—' }}</td></tr>
                         <tr><th>Sessions Absent</th><td class="risk">{{ $attendanceSummary['days_absent'] ?? '—' }}</td></tr>
                         <tr><th>Attendance Rate</th><td>{{ $attendanceSummary['rate'] ?? '—' }}{{ is_numeric($attendanceSummary['rate'] ?? null) ? '%' : '' }}</td></tr>
