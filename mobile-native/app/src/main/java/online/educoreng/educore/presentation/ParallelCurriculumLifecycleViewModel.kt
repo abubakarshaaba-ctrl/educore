@@ -329,8 +329,9 @@ class ParallelCurriculumLifecycleViewModel @Inject constructor(
         val sheet = operations.attendance
             ?: return failLocal("Load the parallel attendance sheet first.")
         if (records.isEmpty()) return failLocal("There are no learner attendance rows to save.")
-        if (records.any { it.status !in setOf("present", "absent", "late", "excused") }) {
-            return failLocal("Every learner must have a valid attendance status.")
+        val marks = setOf("present", "absent")
+        if (records.any { it.status !in marks || it.afternoonStatus !in marks }) {
+            return failLocal("Mark both sessions for every learner.")
         }
 
         mutateOperations {

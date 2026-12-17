@@ -236,7 +236,8 @@ class MobileParallelCurriculumOperationsController extends Controller
                         'student_id' => $enrolment->student_id,
                         'name' => $enrolment->student?->full_name ?? 'Student',
                         'admission_number' => $enrolment->student?->admission_number,
-                        'status' => $record?->status,
+                        'status' => $record?->morningMark(),
+                        'afternoon_status' => $record?->afternoon_status,
                         'remark' => $record?->remark,
                     ];
                 })->values(),
@@ -596,9 +597,7 @@ class MobileParallelCurriculumOperationsController extends Controller
                     'student_name',
                     'present',
                     'absent',
-                    'late',
-                    'excused',
-                    'recorded_days',
+                    'recorded_sessions',
                     'attendance_rate_percent',
                 ]);
                 foreach ($report['rows'] as $row) {
@@ -607,8 +606,6 @@ class MobileParallelCurriculumOperationsController extends Controller
                         $row['student_name'],
                         $row['present'],
                         $row['absent'],
-                        $row['late'],
-                        $row['excused'],
                         $row['total'],
                         $row['rate'],
                     ]);
@@ -639,9 +636,12 @@ class MobileParallelCurriculumOperationsController extends Controller
             'attendance_date' => ['required', 'date', 'before_or_equal:today'],
             'version' => ['nullable', 'string', 'max:64'],
             'records' => ['required', 'array'],
-            'records.*.enrolment_id' => ['required', 'integer'],
-            'records.*.status' => ['required', Rule::in(['present','absent','late','excused'])],
+            'records.*.enrolment_id' => ['required', 'integer', 'distinct'],
+            'records.*.status' => ['required', Rule::in(['present','absent'])],
+            'records.*.afternoon_status' => ['required', Rule::in(['present','absent'])],
             'records.*.remark' => ['nullable', 'string', 'max:200'],
+        ], [
+            'records.*.afternoon_status.required' => 'Both morning and afternoon marks are required. Update the app or use the web register.',
         ]);
 
         $result = $this->operations->saveAttendance(

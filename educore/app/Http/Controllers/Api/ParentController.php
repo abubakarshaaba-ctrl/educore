@@ -31,7 +31,7 @@ class ParentController extends Controller
         }
 
         $records = $student && $term
-            ? AttendanceRecord::where('student_id', $student->id)->where('term_id', $term->id)->get(['status'])
+            ? AttendanceRecord::sessionMarks()->where('student_id', $student->id)->where('term_id', $term->id)->get(['status'])
             : collect();
         $present = $records->where('status', 'present')->count();
         $rate = $records->isNotEmpty() ? round(($present / $records->count()) * 100, 1) : 0;
@@ -121,13 +121,14 @@ class ParentController extends Controller
         }
 
         $records = $student
-            ? AttendanceRecord::where('student_id', $student->id)
+            ? AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                 ->when($term, fn ($query) => $query->where('term_id', $term->id))
                 ->orderByDesc('attendance_date')
-                ->limit(366)
-                ->get(['attendance_date', 'status', 'remark'])
+                ->orderBy('slot')->limit(732)
+                ->get(['attendance_date', 'mark_session', 'status', 'remark'])
                 ->map(fn (AttendanceRecord $record) => [
                     'date' => $record->attendance_date?->toDateString(),
+                    'mark_session' => $record->mark_session,
                     'status' => (string) $record->status,
                     'remark' => $record->remark,
                 ])
@@ -152,9 +153,8 @@ class ParentController extends Controller
                 'total' => $records->count(),
                 'present' => $records->where('status', 'present')->count(),
                 'absent' => $records->where('status', 'absent')->count(),
-                'late' => $records->where('status', 'late')->count(),
                 'rate' => $records->isNotEmpty()
-                    ? round(($records->whereIn('status', ['present', 'late'])->count() / $records->count()) * 100, 1)
+                    ? round(($records->where('status', 'present')->count() / $records->count()) * 100, 1)
                     : 0,
             ],
             'generated_at' => now()->toIso8601String(),

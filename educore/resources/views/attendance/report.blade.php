@@ -75,11 +75,9 @@
             <tr>
                 <th>#</th>
                 <th>Student</th>
-                <th>School Days</th>
+                <th>Sessions</th>
                 <th>Present</th>
                 <th>Absent</th>
-                <th>Late</th>
-                <th>Excused</th>
                 <th>Attendance Rate</th>
             </tr>
         </thead>
@@ -91,8 +89,6 @@
                 <td>{{ $row['school_days'] }}</td>
                 <td style="color:var(--emerald);font-weight:600">{{ $row['present'] }}</td>
                 <td style="color:var(--crimson);font-weight:600">{{ $row['absent'] }}</td>
-                <td style="color:var(--amber);font-weight:600">{{ $row['late'] }}</td>
-                <td style="color:var(--indigo);font-weight:600">{{ $row['excused'] }}</td>
                 <td>
                     <span style="font-weight:700;color:{{ $row['rate'] >= 80 ? 'var(--emerald)' : ($row['rate'] >= 60 ? 'var(--amber)' : 'var(--crimson)') }}">
                         {{ $row['rate'] }}%

@@ -27,7 +27,7 @@ class MobileClassWorkspaceTest extends TestCase
         }
 
         foreach ([
-            'mobile_idempotency_keys', 'api_tokens', 'attendance_records', 'class_arm_subjects', 'students', 'subjects',
+            'guardian_student', 'guardians', 'mobile_idempotency_keys', 'api_tokens', 'attendance_records', 'class_arm_subjects', 'students', 'subjects',
             'class_arms', 'academic_tracks', 'class_levels', 'terms', 'academic_sessions', 'users', 'tenants',
         ] as $table) {
             Schema::dropIfExists($table);
@@ -145,6 +145,18 @@ class MobileClassWorkspaceTest extends TestCase
             $table->timestamps();
             $table->softDeletes();
         });
+        Schema::create('guardians', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->softDeletes();
+        });
+        Schema::create('guardian_student', function (Blueprint $table): void {
+            $table->unsignedBigInteger('guardian_id');
+            $table->unsignedBigInteger('student_id');
+            $table->boolean('is_primary_contact')->default(false);
+            $table->timestamps();
+        });
         Schema::create('attendance_records', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('tenant_id');
@@ -153,6 +165,7 @@ class MobileClassWorkspaceTest extends TestCase
             $table->unsignedBigInteger('term_id');
             $table->unsignedBigInteger('marked_by')->nullable();
             $table->date('attendance_date');
+            $table->string('afternoon_status')->nullable();
             $table->string('status');
             $table->string('remark')->nullable();
             $table->timestamps();
@@ -235,8 +248,64 @@ class MobileClassWorkspaceTest extends TestCase
             'records' => [[
                 'student_id' => $student->id,
                 'status' => 'present',
+                'afternoon_status' => 'absent',
             ]],
         ])->assertOk()->assertJsonPath('saved', 1);
+    }
+
+    public function test_both_marks_are_required_and_corrections_replace_the_same_daily_row(): void
+    {
+        [$tenant] = $this->school('two-marks');
+        $teacher = $this->user($tenant, 'form_teacher');
+        $arm = $this->classArm($tenant, $teacher);
+        $student = $this->student($tenant, $arm, 'PAIR001');
+        $token = ApiToken::issue($teacher, 'paired-register');
+        $url = "/api/v1/classes/{$arm->id}/attendance";
+        $date = today()->toDateString();
+        $version = 'empty';
+        foreach ([['late', 'present'], ['present', 'excused'], ['present', null], [null, 'absent']] as [$am, $pm]) {
+            $this->withToken($token)->postJson($url, [
+                'date' => $date,
+                'records' => [array_filter(['student_id' => $student->id, 'status' => $am, 'afternoon_status' => $pm])],
+            ])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('attendance_records', 0);
+        foreach ([
+            ['present', 'present', 2], ['present', 'absent', 1],
+            ['absent', 'present', 1], ['absent', 'absent', 0],
+        ] as [$am, $pm, $present]) {
+            $response = $this->withToken($token)->postJson($url, [
+                'date' => $date, 'version' => $version,
+                'records' => [['student_id' => $student->id, 'status' => $am, 'afternoon_status' => $pm]],
+            ])->assertOk()->assertJsonPath('summary.present', $present)
+                ->assertJsonPath('summary.absent', 2 - $present);
+            $this->assertDatabaseCount('attendance_records', 1);
+            $this->withToken($token)->getJson($url.'?date='.$date)
+                ->assertOk()->assertJsonPath('students.0.status', $am)
+                ->assertJsonPath('students.0.afternoon_status', $pm);
+            $version = $response->json('version');
+        }
+    }
+
+    public function test_register_counts_a_split_week_and_keeps_legacy_daily_marks_single(): void
+    {
+        $base = ['tenant_id' => 1, 'class_arm_id' => 1, 'term_id' => 1, 'student_id' => 1];
+        $table = \Illuminate\Support\Facades\DB::table('attendance_records');
+        foreach (range(1, 5) as $day) {
+            $table->insert($base + [
+                'attendance_date' => "2026-06-0{$day}",
+                'status' => $day === 3 ? 'absent' : 'present',
+                'afternoon_status' => 'present',
+            ]);
+        }
+        $query = fn () => \App\Models\AttendanceRecord::withoutTenantScope()->sessionMarks()->where('tenant_id', 1);
+        $this->assertSame(10, $query()->countRegisterSessions());
+        $this->assertSame(9, $query()->where('status', 'present')->count());
+        $this->assertSame('morning', $query()->where('status', 'absent')->first()->mark_session);
+        $table->insert($base + ['attendance_date' => '2026-05-29', 'status' => 'late']);
+        $this->assertSame(11, $query()->countRegisterSessions());
+        $this->assertSame('present', $query()->where('mark_session', 'daily')->first()->status);
+        $this->assertDatabaseHas('attendance_records', ['status' => 'late', 'afternoon_status' => null]);
     }
 
     public function test_administrator_can_save_attendance_and_stale_version_is_rejected(): void
@@ -259,6 +328,7 @@ class MobileClassWorkspaceTest extends TestCase
             'records' => [[
                 'student_id' => $student->id,
                 'status' => 'present',
+                'afternoon_status' => 'absent',
                 'remark' => null,
             ]],
         ];

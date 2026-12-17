@@ -3567,7 +3567,8 @@ private fun ParallelAttendanceCard(
                 attendance.students.map {
                     ParallelAttendanceDraft(
                         enrolmentId = it.enrolmentId,
-                        status = it.status ?: "present",
+                        status = it.status.orEmpty(),
+                        afternoonStatus = it.afternoonStatus,
                         remark = it.remark,
                     )
                 }
@@ -3588,7 +3589,7 @@ private fun ParallelAttendanceCard(
 
         attendance.students.forEach { student ->
             val current = drafts.firstOrNull { it.enrolmentId == student.enrolmentId }
-                ?: ParallelAttendanceDraft(student.enrolmentId, "present")
+                ?: ParallelAttendanceDraft(student.enrolmentId, "")
             Spacer(Modifier.height(EduCoreSpacing.Md))
             HorizontalDivider()
             Spacer(Modifier.height(EduCoreSpacing.Md))
@@ -3599,22 +3600,23 @@ private fun ParallelAttendanceCard(
                 color = EduCoreColors.Slate600,
             )
             Spacer(Modifier.height(EduCoreSpacing.Sm))
-            StringLifecycleMenu(
-                label = "Status",
-                current = current.status.replaceFirstChar { it.uppercase() },
-                options = listOf(
-                    "present" to "Present",
-                    "absent" to "Absent",
-                    "late" to "Late",
-                    "excused" to "Excused",
-                ),
-                enabled = !state.isMutating,
-                onSelect = { status ->
-                    drafts = drafts.map {
-                        if (it.enrolmentId == student.enrolmentId) it.copy(status = status) else it
-                    }
-                },
-            )
+            listOf("Morning" to current.status, "Afternoon" to current.afternoonStatus.orEmpty()).forEachIndexed { index, (label, mark) ->
+                StringLifecycleMenu(
+                    label = label,
+                    current = mark.ifBlank { "Select" }.replaceFirstChar { it.uppercase() },
+                    options = listOf("present" to "Present", "absent" to "Absent"),
+                    enabled = !state.isMutating,
+                    onSelect = { status ->
+                        drafts = drafts.map {
+                            when {
+                                it.enrolmentId != student.enrolmentId -> it
+                                index == 0 -> it.copy(status = status)
+                                else -> it.copy(afternoonStatus = status)
+                            }
+                        }
+                    },
+                )
+            }
             Spacer(Modifier.height(EduCoreSpacing.Sm))
             EduCoreTextField(
                 value = current.remark.orEmpty(),

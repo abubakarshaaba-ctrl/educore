@@ -144,7 +144,7 @@ class DashboardController extends Controller
 
         // ── Attendance (today) ────────────────────────────────────────
         $today           = today()->toDateString();
-        $todayAttendance = AttendanceRecord::whereDate('attendance_date', $today)->get();
+        $todayAttendance = AttendanceRecord::sessionMarks()->whereDate('attendance_date', $today)->get();
         $presentToday    = $todayAttendance->where('status', 'present')->count();
         $absentToday     = $todayAttendance->where('status', '!=', 'present')->count();
         $attendanceRate  = ($presentToday + $absentToday) > 0
@@ -152,7 +152,7 @@ class DashboardController extends Controller
                            : null;
 
         // ── Weekly Attendance Trend (last 7 days) ─────────────────────
-        $attendanceTrend = AttendanceRecord::selectRaw(
+        $attendanceTrend = AttendanceRecord::sessionMarks()->selectRaw(
             "DATE(attendance_date) as recorded_day, COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as present"
         )
         ->where('attendance_date', '>=', now()->subDays(6)->toDateString())

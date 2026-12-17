@@ -32,7 +32,7 @@ If a pupil joined on Wednesday, remove the four earlier sessions from that pupil
 
 1. Confirm the opening days and any officially cancelled sessions.
 2. Check that each enrolled pupil has a mark for every expected session. Investigate blank entries before calculating percentages.
-3. Record excused absences separately and apply the school’s agreed reporting policy consistently.
+3. Choose Present or Absent for each morning and afternoon. Save both marks together in the daily class register.
 4. Match the class totals against the individual registers before sending a summary to the academic office.
 
 [EduCoreNG](https://educoreng.online/) helps teachers record attendance and gives school users access according to their roles. Test [student attendance tracking](/student-attendance-software) with a sample class with one late admission and one missed morning. For enrolment checks, see the [online admissions guide](/blog/online-school-admission-portal-nigeria).

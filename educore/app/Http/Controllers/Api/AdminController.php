@@ -38,10 +38,10 @@ class AdminController extends Controller
         $tenantId = $user->tenant_id;
         $session = AcademicSession::where('tenant_id', $tenantId)->where('is_current', true)->first();
         $term = Term::where('tenant_id', $tenantId)->where('is_current', true)->first();
-        $attendance = AttendanceRecord::where('tenant_id', $tenantId)
+        $attendance = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
             ->whereDate('attendance_date', today());
         $attendanceTotal = (clone $attendance)->count();
-        $present = (clone $attendance)->whereIn('status', ['present', 'late'])->count();
+        $present = (clone $attendance)->where('status', 'present')->count();
 
         $data = [
             'administrator' => [

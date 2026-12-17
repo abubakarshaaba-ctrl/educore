@@ -67,7 +67,7 @@ class AnalyticsController extends Controller
             ->first();
 
         // Attendance overview
-        $attendanceRate = AttendanceRecord::when($terms->count(), fn($q) => $q->whereIn('term_id', $terms->pluck('id')))
+        $attendanceRate = AttendanceRecord::sessionMarks()->when($terms->count(), fn($q) => $q->whereIn('term_id', $terms->pluck('id')))
             ->select(
                 DB::raw('COUNT(*) as total'),
                 DB::raw("SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) as present")

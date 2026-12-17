@@ -54,7 +54,8 @@ class AttendanceController extends Controller
                     'id' => $st->id,
                     'name' => $st->full_name,
                     'admission_number' => $st->admission_number,
-                    'status' => $rec?->status,
+                    'status' => $rec?->morningMark(),
+                    'afternoon_status' => $rec?->afternoon_status,
                     'remark' => $rec?->remark,
                 ];
             });
@@ -83,9 +84,12 @@ class AttendanceController extends Controller
             'version' => ['nullable', 'string', 'max:64'],
             'request_id' => ['nullable', 'uuid'],
             'records' => ['required', 'array', 'min:1'],
-            'records.*.student_id' => ['required', 'integer'],
-            'records.*.status' => ['required', Rule::in(['present', 'absent', 'late', 'excused'])],
+            'records.*.student_id' => ['required', 'integer', 'distinct'],
+            'records.*.status' => ['required', Rule::in(['present','absent'])],
+            'records.*.afternoon_status' => ['required', Rule::in(['present','absent'])],
             'records.*.remark' => ['nullable', 'string', 'max:200'],
+        ], [
+            'records.*.afternoon_status.required' => 'Both morning and afternoon marks are required. Update the app or use the web register.',
         ]);
 
         $term = Term::current()->first();
@@ -126,8 +130,9 @@ class AttendanceController extends Controller
 
                     foreach ($data['records'] as $record) {
                         $studentId = (int) $record['student_id'];
-                        $previousStatus = $current->get($studentId)?->status;
+                        $previous = $current->get($studentId) ?? new AttendanceRecord();
                         $status = (string) $record['status'];
+                        $afternoon = (string) $record['afternoon_status'];
 
                         AttendanceRecord::updateOrCreate(
                             [
@@ -139,17 +144,16 @@ class AttendanceController extends Controller
                                 'term_id' => $term->id,
                                 'marked_by' => $user->id,
                                 'status' => $status,
+                                'afternoon_status' => $afternoon,
                                 'remark' => $record['remark'] ?? null,
                             ]
                         );
 
-                        if (
-                            in_array($status, ['absent', 'late'], true)
-                            && ! in_array($previousStatus, ['absent', 'late'], true)
-                        ) {
+                        if ($previous->newlyAbsent($status, $afternoon)) {
                             $notificationCandidates[] = [
                                 'student_id' => $studentId,
-                                'status' => $status,
+                                'status' => 'absent',
+                                'session' => $status === $afternoon ? 'both sessions' : ($status === 'absent' ? 'the morning' : 'the afternoon'),
                             ];
                         }
                     }
@@ -163,12 +167,7 @@ class AttendanceController extends Controller
                         'saved' => count($data['records']),
                         'version' => $this->sheetVersion($savedRecords),
                         'notification_candidates' => $notificationCandidates,
-                        'summary' => [
-                            'present' => $savedRecords->where('status', 'present')->count(),
-                            'absent' => $savedRecords->where('status', 'absent')->count(),
-                            'late' => $savedRecords->where('status', 'late')->count(),
-                            'excused' => $savedRecords->where('status', 'excused')->count(),
-                        ],
+                        'summary' => AttendanceRecord::sessionTotals($savedRecords),
                     ];
                 });
 
@@ -190,7 +189,8 @@ class AttendanceController extends Controller
                             $activityNotifications->notifyAttendanceStatus(
                                 $student,
                                 $candidate['status'],
-                                $data['date']
+                                $data['date'],
+                                $candidate['session']
                             );
                         }
                     }
@@ -221,6 +221,7 @@ class AttendanceController extends Controller
             return implode(':', [
                 $record->student_id,
                 $record->status,
+                $record->afternoon_status ?? '',
                 $record->remark ?? '',
                 $record->updated_at?->format('Y-m-d H:i:s.u') ?? '',
             ]);

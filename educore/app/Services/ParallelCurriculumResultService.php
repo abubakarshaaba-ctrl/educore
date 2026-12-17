@@ -609,7 +609,7 @@ class ParallelCurriculumResultService
         ];
 
         if (Schema::hasTable('parallel_curriculum_attendance_records')) {
-            $attendanceBase = ParallelCurriculumAttendanceRecord::withoutTenantScope()
+            $attendanceBase = ParallelCurriculumAttendanceRecord::withoutTenantScope()->sessionMarks()
                 ->where('tenant_id', $tenantId)
                 ->where('parallel_curriculum_class_id', $class->id)
                 ->where('term_id', $term->id);
@@ -619,14 +619,13 @@ class ParallelCurriculumResultService
             }
 
             $daysOpen = (clone $attendanceBase)
-                ->distinct('attendance_date')
-                ->count('attendance_date');
+                ->countRegisterSessions();
 
             $studentAttendance = (clone $attendanceBase)
                 ->where('student_id', $student->id);
 
             $present = (clone $studentAttendance)
-                ->whereIn('status', ['present', 'late'])
+                ->where('status', 'present')
                 ->count();
             $absent = (clone $studentAttendance)
                 ->where('status', 'absent')

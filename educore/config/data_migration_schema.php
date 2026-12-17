@@ -106,7 +106,7 @@ return [
         'attendance' => ['fields' => [
             'student_admission_number' => $reference('student', ['admission number', 'student id']), 'class_arm' => $reference('class_arm', ['class']),
             'term' => $reference('term', ['term name']), 'attendance_date' => ['type' => 'date', 'required' => true, 'nullable' => false, 'aliases' => ['date']],
-            'status' => ['type' => 'string', 'required' => true, 'values' => ['present', 'absent', 'late', 'excused']], 'remark' => ['type' => 'string'],
+            'status' => ['type' => 'string', 'required' => true, 'values' => ['present', 'absent']], 'remark' => ['type' => 'string'],
         ]],
         'termly_summary' => ['fields' => [
             'student_admission_number' => $reference('student', ['admission number', 'student id']), 'class_arm' => $reference('class_arm', ['class']),

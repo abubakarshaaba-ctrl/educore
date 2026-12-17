@@ -345,6 +345,7 @@ class MobileParallelCurriculumOperationsTest extends TestCase
                 'records' => [[
                     'enrolment_id' => $enrolment->id,
                     'status' => 'present',
+                    'afternoon_status' => 'absent',
                     'remark' => null,
                 ]],
             ])
@@ -704,20 +705,23 @@ class MobileParallelCurriculumOperationsTest extends TestCase
                 'version' => $version,
                 'records' => [[
                     'enrolment_id' => $enrolment->id,
-                    'status' => 'late',
-                    'remark' => 'Arrived after opening exercise',
+                    'status' => 'absent',
+                    'afternoon_status' => 'present',
+                    'remark' => 'Returned after lunch',
                 ]],
             ])
             ->assertOk()
             ->assertJsonPath('saved', 1)
-            ->assertJsonPath('summary.late', 1);
+            ->assertJsonPath('summary.present', 1)
+            ->assertJsonPath('summary.absent', 1);
 
         $this->assertDatabaseHas('parallel_curriculum_attendance_records', [
             'tenant_id' => $context['tenant']->id,
             'parallel_curriculum_enrolment_id' => $enrolment->id,
             'student_id' => $student->id,
             'attendance_date' => '2026-09-21',
-            'status' => 'late',
+            'status' => 'absent',
+            'afternoon_status' => 'present',
         ]);
 
         $this->assertDatabaseHas('attendance_records', [

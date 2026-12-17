@@ -87,7 +87,7 @@ class ParallelOperationsDtoMapperTest {
                         studentId = 90,
                         name = "Amina Bello",
                         admissionNumber = "STU001",
-                        status = "late",
+                        status = "absent", afternoonStatus = "present",
                         remark = "Traffic",
                     ),
                 ),
@@ -102,7 +102,8 @@ class ParallelOperationsDtoMapperTest {
         assertEquals("Teacher One", workspace.periods.single().teacher)
         assertEquals("09:00", workspace.periods.single().startTime)
         assertEquals("Amina Bello", workspace.attendance?.students?.single()?.name)
-        assertEquals("late", workspace.attendance?.students?.single()?.status)
+        assertEquals("absent", workspace.attendance?.students?.single()?.status)
+        assertEquals("present", workspace.attendance?.students?.single()?.afternoonStatus)
         assertEquals("version-1", workspace.attendance?.version)
     }
 }

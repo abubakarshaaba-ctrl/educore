@@ -48,19 +48,17 @@ class MobilePortalAttendanceController extends Controller
             ? $requestedTermId
             : (int) optional($terms->firstWhere('is_current', true) ?? $terms->first())->id;
 
-        $records = AttendanceRecord::query()
+        $records = AttendanceRecord::sessionMarks()
             ->where('tenant_id', $tenantId)
             ->where('student_id', $student->id)
             ->when($termId, fn ($query) => $query->where('term_id', $termId))
-            ->orderByDesc('attendance_date')
+            ->orderByDesc('attendance_date')->orderBy('slot')
             ->get();
 
         $stats = [
             'total' => $records->count(),
             'present' => $records->where('status', 'present')->count(),
             'absent' => $records->where('status', 'absent')->count(),
-            'late' => $records->where('status', 'late')->count(),
-            'excused' => $records->where('status', 'excused')->count(),
         ];
         $stats['rate'] = $stats['total'] > 0
             ? round(($stats['present'] / $stats['total']) * 100, 1)
@@ -77,6 +75,7 @@ class MobilePortalAttendanceController extends Controller
                 'records' => $programme['records']->map(fn ($record) => [
                     'date' => $record->attendance_date?->toDateString(),
                     'status' => $record->status,
+                    'mark_session' => $record->mark_session,
                     'remark' => $record->remark,
                 ])->values(),
             ])
@@ -111,6 +110,7 @@ class MobilePortalAttendanceController extends Controller
                 'records' => $records->map(fn (AttendanceRecord $record) => [
                     'date' => $record->attendance_date?->toDateString(),
                     'status' => $record->status,
+                    'mark_session' => $record->mark_session,
                     'remark' => $record->remark,
                 ])->values(),
             ],

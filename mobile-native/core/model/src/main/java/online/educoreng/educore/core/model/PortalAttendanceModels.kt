@@ -32,8 +32,6 @@ data class PortalAttendanceSummary(
     val total: Int,
     val present: Int,
     val absent: Int,
-    val late: Int,
-    val excused: Int,
     val rate: Double,
 )
 
@@ -41,6 +39,7 @@ data class PortalAttendanceRecord(
     val date: String?,
     val status: String,
     val remark: String? = null,
+    val markSession: String? = null,
 )
 
 data class PortalAttendanceSection(

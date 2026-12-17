@@ -141,14 +141,15 @@ class DtoMappersTest {
             date = "2026-08-29",
             version = "sheet-v1",
             students = listOf(
-                AttendanceStudentDto(1, "Amina Bello", "STU0001", status = "late"),
+                AttendanceStudentDto(1, "Amina Bello", "STU0001", status = "present", afternoonStatus = "absent"),
                 AttendanceStudentDto(2, "Musa Haruna", "STU0002"),
             ),
         )
 
         val sheet = response.toDomain()
 
-        assertEquals(AttendanceStatus.LATE, sheet.students.first().status)
+        assertEquals(AttendanceStatus.PRESENT, sheet.students.first().status)
+        assertEquals(AttendanceStatus.ABSENT, sheet.students.first().afternoonStatus)
         assertEquals(null, sheet.students.last().status)
         assertEquals("sheet-v1", sheet.version)
     }

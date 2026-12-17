@@ -16,8 +16,8 @@
         @endphp
         <div style="display:flex;gap:20px;margin-bottom:16px;flex-wrap:wrap">
             <div style="text-align:center"><div style="font-size:28px;font-weight:800;color:var(--emerald)">{{ $rate }}%</div><div style="font-size:11px;color:var(--slate-light)">Attendance Rate</div></div>
-            <div style="text-align:center"><div style="font-size:28px;font-weight:800">{{ $present }}</div><div style="font-size:11px;color:var(--slate-light)">Days Present</div></div>
-            <div style="text-align:center"><div style="font-size:28px;font-weight:800;color:var(--crimson)">{{ $total - $present }}</div><div style="font-size:11px;color:var(--slate-light)">Days Absent</div></div>
+            <div style="text-align:center"><div style="font-size:28px;font-weight:800">{{ $present }}</div><div style="font-size:11px;color:var(--slate-light)">Sessions Present</div></div>
+            <div style="text-align:center"><div style="font-size:28px;font-weight:800;color:var(--crimson)">{{ $total - $present }}</div><div style="font-size:11px;color:var(--slate-light)">Sessions Absent</div></div>
         </div>
         <div class="tbl"><table style="width:100%;border-collapse:collapse;font-size:13px">
             <thead><tr>
@@ -31,7 +31,7 @@
                 <td style="padding:9px 12px;border-bottom:1px solid var(--border)">{{ \Carbon\Carbon::parse($rec->attendance_date)->format('d M Y') }}</td>
                 <td style="padding:9px 12px;border-bottom:1px solid var(--border)">
                     <span style="display:inline-flex;font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;background:{{ $rec->status==='present'?'#ECFDF5':'#FEF2F2' }};color:{{ $rec->status==='present'?'#059669':'#DC2626' }}">
-                        {{ ucfirst($rec->status) }}
+                        {{ ucfirst($rec->mark_session) }} · {{ ucfirst($rec->status) }}
                     </span>
                 </td>
                 <td style="padding:9px 12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--slate-light)">{{ $rec->note ?? '—' }}</td>

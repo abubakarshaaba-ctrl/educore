@@ -82,7 +82,7 @@ class RiskFlagController extends Controller
                     ->groupBy('subject_id');
 
         // Attendance this term
-        $attendance = AttendanceRecord::where('student_id', $student->id)
+        $attendance = AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                         ->where('term_id', $flag->term_id)
                         ->selectRaw("status, COUNT(*) as count")
                         ->groupBy('status')
@@ -284,7 +284,7 @@ class RiskFlagController extends Controller
         $subjectsFailed = $summary ? (int) $summary->subjects_failed : 0;
 
         // ── 2. Attendance risk ──────────────────────────────────────────
-        $att = AttendanceRecord::where('student_id', $student->id)
+        $att = AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                 ->where('term_id', $term->id)
                 ->selectRaw("status, COUNT(*) as count")
                 ->groupBy('status')

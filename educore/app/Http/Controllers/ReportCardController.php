@@ -467,15 +467,17 @@ class ReportCardController extends Controller
         // Attendance summary
         $attendanceSummary = [];
         if (class_exists('\App\Models\AttendanceRecord')) {
-            $present = \App\Models\AttendanceRecord::where('student_id', $student->id)
+            $present = \App\Models\AttendanceRecord::sessionMarks()->where('student_id', $student->id)
+                ->where('class_arm_id', $classArm->id)
                 ->where('term_id', $term->id)
-                ->whereIn('status', ['present', 'late'])->count();
-            $absent  = \App\Models\AttendanceRecord::where('student_id', $student->id)
+                ->where('status', 'present')->count();
+            $absent  = \App\Models\AttendanceRecord::sessionMarks()->where('student_id', $student->id)
+                ->where('class_arm_id', $classArm->id)
                 ->where('term_id', $term->id)
                 ->where('status', 'absent')->count();
-            $daysOpen = \App\Models\AttendanceRecord::where('class_arm_id', $classArm->id)
+            $daysOpen = \App\Models\AttendanceRecord::sessionMarks()->where('class_arm_id', $classArm->id)
                 ->where('term_id', $term->id)
-                ->distinct('attendance_date')->count('attendance_date');
+                ->countRegisterSessions();
             $attendanceSummary = [
                 'days_open'    => $daysOpen ?: '—',
                 'days_present' => $present,

@@ -17,7 +17,7 @@
     .student-name { font-weight:600;color:var(--midnight); }
     .student-adm  { font-size:11px;color:var(--slate-light); }
 
-    .status-options { display:flex;gap:6px;flex-wrap:wrap;min-width:0;border:0;padding:0; }
+    .status-options { margin:5px 0;display:flex;gap:6px;flex-wrap:wrap;min-width:0;border:0;padding:0; }
     .status-radio,.status-options legend { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
     .status-radio:focus-visible + .status-label { outline:2px solid var(--indigo);outline-offset:2px; }
     .status-label { padding:5px 10px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);color:var(--slate);transition:background 150ms;min-height:36px;display:inline-flex;align-items:center;white-space:nowrap; }
@@ -63,7 +63,7 @@
 <div class="context-bar">
     <div class="context-info">
         <h2>{{ $classArm->classLevel->name }} {{ $classArm->name }} — {{ date('l, d F Y', strtotime($date)) }}</h2>
-        <p>{{ $students->count() }} students · Mark each student's attendance status</p>
+        <p>{{ $students->count() }} students · Mark both sessions, then save once</p>
     </div>
     <div style="display:flex;gap:8px">
         <a href="{{ route('attendance.index') }}" class="btn btn-ghost" style="font-size:12px;padding:7px 12px">← Back</a>
@@ -93,25 +93,24 @@
                         <div class="student-adm">{{ $student->admission_number }}</div>
                     </td>
                     <td>
+                        @if($rec && $rec->afternoon_status === null)
+                        <small>Historical daily mark. Saving replaces it with two sessions.</small>
+                        @endif
+                        @foreach(['morning' => $rec?->morningMark(), 'afternoon' => $rec?->afternoon_status] as $session => $saved)
                         <fieldset class="status-options">
-                            <legend>Attendance for {{ $student->full_name }}</legend>
-                            @if($rec && !in_array($rec->status, $attendanceStatuses, true))
-                                <span class="student-adm" style="grid-column:1/-1;width:100%">Previously marked {{ strtolower($rec->status) }}</span>
-                            @endif
+                            <legend>{{ ucfirst($session) }} for {{ $student->full_name }}</legend>
+                            <strong style="grid-column:1/-1;flex-basis:100%" aria-hidden="true">{{ ucfirst($session) }}</strong>
                             @foreach($attendanceStatuses as $status)
-                            <input
-                                type="radio"
-                                class="status-radio {{ $status }}"
-                                name="attendance[{{ $student->id }}]"
-                                id="att_{{ $student->id }}_{{ $status }}"
-                                value="{{ $status }}"
-                                {{ ($rec && $rec->status === $status) || (!$rec && $status === 'present') ? 'checked' : '' }}
-                            >
-                            <label for="att_{{ $student->id }}_{{ $status }}" class="status-label">
+                            <input type="radio" required class="status-radio {{ $status }}"
+                                name="attendance[{{ $student->id }}][{{ $session }}]"
+                                id="att_{{ $student->id }}_{{ $session }}_{{ $status }}"
+                                value="{{ $status }}" @checked(old("attendance.{$student->id}.{$session}", $saved) === $status)>
+                            <label for="att_{{ $student->id }}_{{ $session }}_{{ $status }}" class="status-label">
                                 {{ ucfirst($status) }}
                             </label>
                             @endforeach
                         </fieldset>
+                        @endforeach
                     </td>
                 </tr>
                 @empty
@@ -122,14 +121,14 @@
 
         <div class="sheet-footer">
             <div class="bulk-actions">
-                <span style="font-size:12px;color:var(--slate);margin-right:4px">Mark all:</span>
+                <span style="font-size:12px;color:var(--slate);margin-right:4px">Both sessions for all:</span>
                 @foreach($attendanceStatuses as $status)
                 <button type="button" class="bulk-btn" onclick="markAll('{{ $status }}')">{{ ucfirst($status) }}</button>
                 @endforeach
             </div>
             <button type="submit" class="btn btn-primary">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
-                Save Attendance
+                Save both sessions
             </button>
         </div>
     </div>

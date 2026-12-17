@@ -71,8 +71,6 @@ data class ClassStudentsResponseDto(
 data class AttendanceSummaryDto(
     val present: Int = 0,
     val absent: Int = 0,
-    val late: Int = 0,
-    val excused: Int = 0,
     val total: Int = 0,
     val rate: Double = 0.0,
 )
@@ -102,6 +100,7 @@ data class AttendanceStudentDto(
     @param:Json(name = "admission_number") val admissionNumber: String,
     val status: String? = null,
     val remark: String? = null,
+    @param:Json(name = "afternoon_status") val afternoonStatus: String? = null,
 )
 
 data class AttendanceSheetResponseDto(
@@ -117,6 +116,7 @@ data class AttendanceRecordRequestDto(
     @param:Json(name = "student_id") val studentId: Long,
     val status: String,
     val remark: String? = null,
+    @param:Json(name = "afternoon_status") val afternoonStatus: String? = null,
 )
 
 data class SaveAttendanceRequestDto(

@@ -12,7 +12,7 @@ class MobileAttendanceNotificationContractTest extends TestCase
 
         $this->assertStringContainsString('ActivityEmailService', $source);
         $this->assertStringContainsString('notifyAttendanceStatus(', $source);
-        $this->assertStringContainsString("['absent', 'late']", $source);
+        $this->assertStringContainsString('newlyAbsent(', $source);
     }
 
     public function test_native_parallel_attendance_dispatches_activity_notifications(): void
@@ -21,6 +21,6 @@ class MobileAttendanceNotificationContractTest extends TestCase
 
         $this->assertStringContainsString('ActivityEmailService', $source);
         $this->assertStringContainsString('notifyAttendanceStatus(', $source);
-        $this->assertStringContainsString("['absent', 'late']", $source);
+        $this->assertStringContainsString('newlyAbsent(', $source);
     }
 }

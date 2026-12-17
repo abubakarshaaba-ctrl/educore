@@ -270,8 +270,9 @@ class ParallelCurriculumOperationsService
             foreach ($records as $record) {
                 /** @var ParallelCurriculumEnrolment $enrolment */
                 $enrolment = $valid->get((int) $record['enrolment_id']);
-                $previousStatus = $current->get($enrolment->id)?->status;
+                $previous = $current->get($enrolment->id) ?? new ParallelCurriculumAttendanceRecord();
                 $status = (string) $record['status'];
+                $afternoon = (string) $record['afternoon_status'];
 
                 ParallelCurriculumAttendanceRecord::updateOrCreate(
                     [
@@ -287,17 +288,16 @@ class ParallelCurriculumOperationsService
                         'term_id' => $term->id,
                         'marked_by' => $user->id,
                         'status' => $status,
+                        'afternoon_status' => $afternoon,
                         'remark' => $record['remark'] ?? null,
                     ]
                 );
 
-                if (
-                    in_array($status, ['absent', 'late'], true)
-                    && ! in_array($previousStatus, ['absent', 'late'], true)
-                ) {
+                if ($previous->newlyAbsent($status, $afternoon)) {
                     $notificationCandidates[] = [
                         'student_id' => (int) $enrolment->student_id,
-                        'status' => $status,
+                        'status' => 'absent',
+                        'session' => $status === $afternoon ? 'both sessions' : ($status === 'absent' ? 'the morning' : 'the afternoon'),
                     ];
                 }
             }
@@ -314,12 +314,7 @@ class ParallelCurriculumOperationsService
                 'saved' => count($records),
                 'version' => $this->attendanceVersion($saved),
                 'notification_candidates' => $notificationCandidates,
-                'summary' => [
-                    'present' => $saved->where('status', 'present')->count(),
-                    'absent' => $saved->where('status', 'absent')->count(),
-                    'late' => $saved->where('status', 'late')->count(),
-                    'excused' => $saved->where('status', 'excused')->count(),
-                ],
+                'summary' => ParallelCurriculumAttendanceRecord::sessionTotals($saved),
             ];
         });
 
@@ -342,7 +337,8 @@ class ParallelCurriculumOperationsService
                     $activityNotifications->notifyAttendanceStatus(
                         $student,
                         $candidate['status'],
-                        $date
+                        $date,
+                        $candidate['session']
                     );
                 }
             }
@@ -407,7 +403,7 @@ class ParallelCurriculumOperationsService
             ->sortBy(fn (ParallelCurriculumEnrolment $enrolment) => strtolower((string) $enrolment->student?->full_name))
             ->values();
 
-        $records = ParallelCurriculumAttendanceRecord::query()
+        $records = ParallelCurriculumAttendanceRecord::sessionMarks()
             ->where('tenant_id', $tenantId)
             ->where('parallel_curriculum_class_arm_id', $arm->id)
             ->where('term_id', $term->id)
@@ -427,8 +423,6 @@ class ParallelCurriculumOperationsService
                 'student_name' => $enrolment->student?->full_name ?? 'Student',
                 'present' => $present,
                 'absent' => $studentRecords->where('status', 'absent')->count(),
-                'late' => $studentRecords->where('status', 'late')->count(),
-                'excused' => $studentRecords->where('status', 'excused')->count(),
                 'total' => $total,
                 'rate' => $total > 0 ? round(($present / $total) * 100, 1) : 0.0,
             ];
@@ -447,8 +441,6 @@ class ParallelCurriculumOperationsService
                 'records' => $allRecords->count(),
                 'present' => $allRecords->where('status', 'present')->count(),
                 'absent' => $allRecords->where('status', 'absent')->count(),
-                'late' => $allRecords->where('status', 'late')->count(),
-                'excused' => $allRecords->where('status', 'excused')->count(),
             ],
         ];
     }
@@ -731,6 +723,7 @@ class ParallelCurriculumOperationsService
             fn (ParallelCurriculumAttendanceRecord $record): string => implode(':', [
                 $record->parallel_curriculum_enrolment_id,
                 $record->status,
+                $record->afternoon_status ?? '',
                 $record->remark ?? '',
                 $record->updated_at?->format('Y-m-d H:i:s.u') ?? '',
             ])

@@ -109,7 +109,8 @@ class DefaultClassWorkspaceRepository(
                     classId = sheet.classId,
                     attendanceDate = sheet.date,
                     studentId = row.student.id,
-                    status = row.status?.wireValue,
+                    // Single-field Room drafts from older installs have no afternoon delimiter.
+                    status = row.status?.wireValue.orEmpty() + "|" + row.afternoonStatus?.wireValue.orEmpty(),
                     remark = row.remark,
                     serverVersion = sheet.version,
                     updatedAtEpochMs = updatedAt,
@@ -140,10 +141,10 @@ class DefaultClassWorkspaceRepository(
                     AppError.Conflict("This draft is based on an older attendance sheet. Reload before saving."),
                 )
             }
-            if (sheet.students.any { it.status == null }) {
+            if (sheet.students.any { it.status == null || it.afternoonStatus == null }) {
                 return@withContext AppResult.Failure(
                     AppError.Validation(
-                        userMessage = "Choose an attendance status for every student before saving.",
+                        userMessage = "Choose both morning and afternoon marks for every student before saving.",
                         fieldErrors = mapOf("attendance" to listOf("Some students do not have a status.")),
                     ),
                 )
@@ -157,6 +158,7 @@ class DefaultClassWorkspaceRepository(
                     AttendanceRecordRequestDto(
                         studentId = row.student.id,
                         status = requireNotNull(row.status).wireValue,
+                        afternoonStatus = requireNotNull(row.afternoonStatus).wireValue,
                         remark = row.remark,
                     )
                 },
@@ -303,7 +305,11 @@ class DefaultClassWorkspaceRepository(
         return sheet.copy(
             students = sheet.students.map { row ->
                 val saved = draftByStudent[row.student.id] ?: return@map row
-                row.copy(status = AttendanceStatus.fromWire(saved.status), remark = saved.remark)
+                row.copy(
+                    status = AttendanceStatus.fromWire(saved.status?.substringBefore('|')),
+                    afternoonStatus = AttendanceStatus.fromWire(saved.status?.substringAfter('|', "")),
+                    remark = saved.remark,
+                )
             },
             hasLocalDraft = true,
             isDraftStale = baseVersion != sheet.version,

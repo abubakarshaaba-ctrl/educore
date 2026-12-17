@@ -203,6 +203,7 @@ class DefaultParallelCurriculumLifecycleRepository(
                     ParallelAttendanceRecordRequestDto(
                         enrolmentId = it.enrolmentId,
                         status = it.status,
+                        afternoonStatus = it.afternoonStatus,
                         remark = it.remark,
                     )
                 },

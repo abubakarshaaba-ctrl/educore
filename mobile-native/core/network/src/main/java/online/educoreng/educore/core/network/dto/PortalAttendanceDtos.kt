@@ -42,8 +42,6 @@ data class PortalAttendanceSummaryDto(
     val total: Int = 0,
     val present: Int = 0,
     val absent: Int = 0,
-    val late: Int = 0,
-    val excused: Int = 0,
     val rate: Double = 0.0,
 )
 
@@ -51,6 +49,7 @@ data class PortalAttendanceRecordDto(
     val date: String? = null,
     val status: String,
     val remark: String? = null,
+    @param:Json(name = "mark_session") val markSession: String? = null,
 )
 
 data class PortalAttendanceSectionDto(
@@ -102,7 +101,7 @@ fun PortalAttendanceResponseDto.toDomain(fromCache: Boolean = false): PortalAtte
     )
 
 private fun PortalAttendanceSummaryDto.toDomain() =
-    PortalAttendanceSummary(total, present, absent, late, excused, rate)
+    PortalAttendanceSummary(total, present, absent, rate)
 
 private fun PortalAttendanceRecordDto.toDomain() =
-    PortalAttendanceRecord(date, status, remark)
+    PortalAttendanceRecord(date, status, remark, markSession)
