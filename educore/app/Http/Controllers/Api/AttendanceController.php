@@ -34,23 +34,22 @@ class AttendanceController extends Controller
         abort_unless($this->access->canMarkAttendance($user, $classArmId), 403, 'Only an authorized school administrator or the assigned form teacher can manage student attendance.');
 
         $data = $request->validate([
-            'date' => ['nullable', 'date'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
         ]);
         $date = $data['date'] ?? now()->toDateString();
 
         $arm = ClassArm::with('classLevel')->findOrFail($classArmId);
 
+        $term = Term::current()->where('tenant_id', $user->tenant_id)->first();
+        $roster = $arm->students();
+        StudentAttendance::checkDate($term, $date);
         $existing = AttendanceRecord::where('class_arm_id', $classArmId)
+            ->where('term_id', $term->id)
             ->whereDate('attendance_date', $date)
             ->get()
             ->keyBy('student_id');
 
-        $term = Term::current()->where('tenant_id', $user->tenant_id)->first();
-        $roster = $arm->students();
-        if ($term) {
-            StudentAttendance::checkDate($term, $date);
-            StudentAttendance::roster($roster, $term, $arm->id, $date);
-        }
+        StudentAttendance::roster($roster, $term, $arm->id, $date);
         $students = $roster
             ->where('status', 'active')
             ->orderBy('first_name')
@@ -88,7 +87,7 @@ class AttendanceController extends Controller
         abort_unless($this->access->canMarkAttendance($user, $classArmId), 403, 'Only an authorized school administrator or the assigned form teacher can manage student attendance.');
 
         $data = $request->validate([
-            'date' => ['required', 'date', 'before_or_equal:today'],
+            'date' => ['required', 'date_format:Y-m-d'],
             'version' => ['nullable', 'string', 'max:64'],
             'request_id' => ['nullable', 'uuid'],
             'records' => ['required', 'array', 'min:1'],

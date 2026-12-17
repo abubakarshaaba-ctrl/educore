@@ -347,11 +347,50 @@ class MobileClassWorkspaceTest extends TestCase
 
     public function test_out_of_term_date_is_rejected_even_if_it_is_in_the_past(): void
     {
-        $term = new Term(['start_date' => '2025-09-01', 'end_date' => '2025-12-12']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2025-12-12 12:00'));
+        $term = new Term(['is_current' => true, 'start_date' => '2025-09-01', 'end_date' => '2025-12-12']);
         StudentAttendance::checkDate($term, '2025-09-01');
         StudentAttendance::checkDate($term, '2025-12-12');
         $this->expectException(ValidationException::class);
         StudentAttendance::checkDate($term, '2025-12-13');
+    }
+
+    public function test_date_picker_only_accepts_school_days_in_an_active_term(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-10-07 12:00'));
+        $term = new Term(['tenant_id' => 1, 'is_current' => true, 'start_date' => '2026-09-14', 'end_date' => '2026-12-13']);
+        $this->assertNull(StudentAttendance::closureReason($term, '2026-09-14'));
+        $this->assertNull(StudentAttendance::closureReason($term, '2026-10-07'));
+        $this->assertNotNull(StudentAttendance::closureReason(null, '2026-10-07'));
+        $this->assertNotNull(StudentAttendance::closureReason($term, '2026-09-11'));
+        $this->assertNotNull(StudentAttendance::closureReason($term, '2026-10-08'));
+        DB::table('calendar_events')->insert(['tenant_id' => 1, 'type' => 'holiday', 'start_date' => '2026-10-01']);
+        $this->assertNotNull(StudentAttendance::closureReason($term, '2026-10-01'));
+        $term->is_current = false;
+        $this->assertNotNull(StudentAttendance::closureReason($term, '2026-10-07'));
+    }
+
+    public function test_teacher_can_correct_yesterday_only_while_term_is_open(): void
+    {
+        [$tenant] = $this->school('term-limits');
+        $teacher = $this->user($tenant, 'form_teacher');
+        $arm = $this->classArm($tenant, $teacher);
+        $student = $this->student($tenant, $arm, 'TERM001');
+        $token = ApiToken::issue($teacher, 'dated-register');
+        $url = "/api/v1/classes/{$arm->id}/attendance";
+        $date = today()->subDay()->toDateString();
+        foreach (['absent', 'present'] as $mark) {
+            $payload = [
+                'date' => $date,
+                'records' => [['student_id' => $student->id, 'status' => 'present', 'afternoon_status' => $mark]],
+            ];
+            $this->withToken($token)->postJson($url, $payload)->assertOk();
+            $this->withToken($token)->getJson($url.'?date='.$date)->assertOk()->assertJsonPath('students.0.afternoon_status', $mark);
+        }
+        $this->assertDatabaseCount('attendance_records', 1);
+        DB::table('terms')->where('tenant_id', $tenant->id)->update(['end_date' => $date]);
+        $this->withToken($token)->getJson($url.'?date='.$date)->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->withToken($token)->postJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors('date');
     }
 
     public function test_register_counts_a_split_week_and_keeps_legacy_daily_marks_single(): void
@@ -446,6 +485,8 @@ class MobileClassWorkspaceTest extends TestCase
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
+            'start_date' => today()->subYears(2),
+            'end_date' => today()->addYears(2),
             'is_current' => true,
         ]);
 

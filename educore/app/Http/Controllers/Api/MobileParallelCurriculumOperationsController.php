@@ -220,7 +220,9 @@ class MobileParallelCurriculumOperationsController extends Controller
             ? $this->operations->canMarkAttendance($user, $arm)
             : false;
 
+        $attendanceClosure = \App\Services\StudentAttendance::closureReason($terms->firstWhere('id', $termId), $date);
         $attendance = null;
+        $canSaveAttendance = $canSaveAttendance && !$attendanceClosure;
         if ($arm && $termId && $canSaveAttendance) {
             $sheet = $this->operations->attendanceSheet($user, $arm->id, $termId, $date);
             $canSaveAttendance = (bool) $sheet['can_save'];
@@ -245,6 +247,7 @@ class MobileParallelCurriculumOperationsController extends Controller
         }
 
         return response()->json([
+            'attendance_closed_reason' => $attendanceClosure,
             'contract_version' => 2,
             'generated_at' => now()->toIso8601String(),
             'selected' => [

@@ -219,11 +219,12 @@ class ParallelCurriculumOperationsController extends Controller
                 ->get();
         }
 
+        $attendanceClosure = \App\Services\StudentAttendance::closureReason($terms->firstWhere('id', $termId), $date);
         $attendance = null;
         $canMarkAttendance = false;
         if ($selectedArm && $termId) {
             $canMarkAttendance = $this->operations->canMarkAttendance($user, $selectedArm);
-            if ($canMarkAttendance) {
+            if ($canMarkAttendance && !$attendanceClosure) {
                 $attendance = $this->operations->attendanceSheet(
                     $user,
                     (int) $selectedArm->id,
@@ -247,6 +248,7 @@ class ParallelCurriculumOperationsController extends Controller
             'armId' => $armId,
             'date' => $date,
             'periods' => $periods,
+            'attendanceClosure' => $attendanceClosure,
             'attendance' => $attendance,
             'canManageOperations' => $canManageOperations,
             'canManageTimetable' => $this->operations->canManageTimetable($user),

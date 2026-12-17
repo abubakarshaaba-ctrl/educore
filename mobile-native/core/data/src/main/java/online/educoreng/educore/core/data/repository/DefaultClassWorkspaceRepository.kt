@@ -347,6 +347,10 @@ class DefaultClassWorkspaceRepository(
                 AppResult.Success(domain(result.value, cachedAt, false))
             }
             is AppResult.Failure -> {
+                // A rejected or closed register must never be reopened from cache.
+                if (cacheKey.startsWith("attendance:") && result.error !is AppError.NetworkUnavailable && result.error !is AppError.Timeout) {
+                    return result
+                }
                 val cache = database.classWorkspaceDao().cache(scope.tenantKey, scope.userId, cacheKey)
                 val dto = cache?.let { runCatching { adapter.fromJson(it.payloadJson) }.getOrNull() }
                 if (cache != null && dto != null) {
