@@ -110,6 +110,7 @@ data class AttendanceSheetResponseDto(
     val date: String,
     val version: String,
     val students: List<AttendanceStudentDto> = emptyList(),
+    @param:Json(name = "read_only_reason") val readOnlyReason: String? = null,
 )
 
 data class AttendanceRecordRequestDto(

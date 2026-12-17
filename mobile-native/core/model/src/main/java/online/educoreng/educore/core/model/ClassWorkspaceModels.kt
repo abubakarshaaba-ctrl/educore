@@ -98,6 +98,7 @@ data class AttendanceSheet(
     val draftUpdatedAtEpochMs: Long? = null,
     val syncState: SyncState = SyncState.NONE,
     val syncMessage: String? = null,
+    val readOnlyReason: String? = null,
 )
 
 data class StaffAttendanceCounts(

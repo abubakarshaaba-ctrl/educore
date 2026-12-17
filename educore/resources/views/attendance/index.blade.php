@@ -168,6 +168,9 @@
 @endpush
 
 @section('content')
+@if($errors->any())
+    <div role="alert" class="alert alert-danger">{{ $errors->first() }}</div>
+@endif
 @if(!empty($weeklyTrend) && $weeklyTrend->count())
     <div class="attendance-analytics">
         <section class="ec-card" aria-labelledby="attendance-trend-title">
@@ -278,7 +281,7 @@
                     </div>
                     <div class="fg">
                         <label class="fl" for="attendance-date">Date <span aria-hidden="true">*</span></label>
-                        <input id="attendance-date" type="date" name="date" class="fc" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required>
+                        <input id="attendance-date" type="date" name="date" class="fc" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required>
                     </div>
                 </div>
                 <div class="ec-actions" style="margin-top:18px">

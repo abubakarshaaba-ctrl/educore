@@ -156,8 +156,8 @@ class AttendanceController extends Controller
 
         $term = Term::current()->where('tenant_id', $this->tenantId())->first();
         $roster = Student::where('current_class_arm_id', $classArm->id);
-        if ($term) {
-            StudentAttendance::checkDate($term, $date);
+        $readOnlyReason = StudentAttendance::readOnlyReason($term, $date);
+        if ($readOnlyReason === null) {
             StudentAttendance::roster($roster, $term, $classArm->id, $date);
         }
         $students = $roster
@@ -167,6 +167,7 @@ class AttendanceController extends Controller
 
         // Load existing records for this date
         $existing = AttendanceRecord::whereIn('student_id', $students->pluck('id'))
+                                    ->where('class_arm_id', $classArm->id)
                                     ->whereDate('attendance_date', $date)
                                     ->get()
                                     ->keyBy('student_id');
@@ -178,7 +179,7 @@ class AttendanceController extends Controller
 
         $currentTermId = $term?->id;
         return view('attendance.sheet', compact(
-            'classArm', 'date', 'students', 'existing', 'classArms', 'currentTermId'
+            'classArm', 'date', 'students', 'existing', 'classArms', 'currentTermId', 'readOnlyReason', 'term'
         ) + ['attendanceStatuses' => self::ATTENDANCE_STATUSES]);
     }
 

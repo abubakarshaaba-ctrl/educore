@@ -54,17 +54,31 @@ final class StudentAttendance
 
     public static function checkDate(Term $term, string $date, string $field = 'date'): void
     {
+        $reason = self::readOnlyReason($term, $date);
+        if ($reason !== null) {
+            throw ValidationException::withMessages([$field => $reason]);
+        }
+    }
+
+    public static function readOnlyReason(?Term $term, string $date): ?string
+    {
+        if (!$term) {
+            return 'No current term is set. Ask the school administrator to select one in Academic Session.';
+        }
+
         $day = Carbon::parse($date)->toDateString();
         if ($day > today()->toDateString() || ($term->start_date && $day < $term->start_date->toDateString())
             || ($term->end_date && $day > $term->end_date->toDateString())) {
-            throw ValidationException::withMessages([$field => 'Choose a date within the selected term, up to today.']);
+            return 'Choose a date within the current term, up to today.';
         }
 
         if (DB::table('calendar_events')->where('tenant_id', $term->tenant_id)
             ->where('type', 'holiday')->where('start_date', '<=', $day)
             ->whereRaw('COALESCE(end_date, start_date) >= ?', [$day])->exists()) {
-            throw ValidationException::withMessages([$field => 'Attendance cannot be taken on a school holiday.']);
+            return 'This date is a school holiday. Choose a school day.';
         }
+
+        return null;
     }
 
     /** Only dates actually registered by this class establish expected slots.

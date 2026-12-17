@@ -245,6 +245,27 @@ class MobileClassWorkspaceTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_closed_date_opens_read_only_and_cannot_be_saved(): void
+    {
+        [$tenant] = $this->school('closed-day');
+        $teacher = $this->user($tenant, 'form_teacher');
+        $arm = $this->classArm($tenant, $teacher);
+        $student = $this->student($tenant, $arm, 'CLOSED001');
+        $token = ApiToken::issue($teacher, 'closed-day-test');
+        $date = today()->toDateString();
+        DB::table('terms')->where('tenant_id', $tenant->id)->update(['end_date' => today()->subDay()->toDateString()]);
+        $url = "/api/v1/classes/{$arm->id}/attendance";
+        $this->withToken($token)->getJson($url.'?date='.$date)
+            ->assertOk()->assertJsonPath('capabilities.save', false)
+            ->assertJsonPath('students.0.id', $student->id)
+            ->assertJsonStructure(['read_only_reason']);
+        $this->withToken($token)->postJson($url, [
+            'date' => $date,
+            'records' => [['student_id' => $student->id, 'status' => 'present', 'afternoon_status' => 'absent']],
+        ])->assertUnprocessable()->assertJsonValidationErrors('date');
+        $this->assertDatabaseCount('attendance_records', 0);
+    }
+
     public function test_assigned_form_teacher_can_load_and_save_own_class_attendance(): void
     {
         [$tenant] = $this->school('form-attendance-school');

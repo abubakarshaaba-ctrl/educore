@@ -102,6 +102,7 @@ fun StudentProfileResponseDto.toDomain(): StudentProfile = StudentProfile(
 )
 
 fun AttendanceSheetResponseDto.toDomain(): AttendanceSheet = AttendanceSheet(
+    readOnlyReason = readOnlyReason,
     classId = classIdentity.id,
     className = classIdentity.name,
     date = date,

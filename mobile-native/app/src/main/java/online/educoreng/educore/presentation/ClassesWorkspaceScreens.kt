@@ -452,13 +452,17 @@ internal fun AttendanceScreen(
         return
     }
     val incompleteCount = sheet.students.count { it.status == null || it.afternoonStatus == null }
-    val complete = incompleteCount == 0
+    val editable = sheet.readOnlyReason == null
+    val complete = sheet.students.isNotEmpty() && incompleteCount == 0
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(eduCoreScreenPadding()),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
         item { FeatureBackHeader("Student attendance", "${sheet.className} · ${sheet.date}", onBack) }
+        sheet.readOnlyReason?.let { reason ->
+            item { EduCoreWarningBanner(reason, title = "View only") }
+        }
         if (sheet.isDraftStale) item {
             EduCoreWarningBanner(
                 message = "The server sheet changed after this draft was started. Discard the draft and reload before saving.",
@@ -467,7 +471,7 @@ internal fun AttendanceScreen(
         } else if (sheet.hasLocalDraft) item {
             EduCoreInfoBanner("Draft saved safely on this device. Submission remains explicit.", title = "Local draft")
         }
-        if (!complete && !sheet.isDraftStale) item {
+        if (editable && !complete && !sheet.isDraftStale) item {
             EduCoreInfoBanner(
                 message = "$incompleteCount ${if (incompleteCount == 1) "student still needs" else "students still need"} both marks. Choose Present or Absent for each session.",
                 title = "Attendance incomplete",
@@ -482,14 +486,14 @@ internal fun AttendanceScreen(
             }
             if (sheet.syncState == SyncState.QUEUED || sheet.syncState == SyncState.SYNCING) EduCoreInfoBanner(message, title = "Sync pending") else EduCoreWarningBanner(message, title = "Sync needs attention")
         }
-        if (!online) item {
+        if (editable && !online) item {
             EduCoreInfoBanner(
                 message = "You can finish marking this sheet offline. When both sessions are complete, tap Queue attendance. EduCoreNG will send it automatically when the connection returns.",
                 title = "Offline mode",
             )
         }
         state.errorMessage?.let { error -> item { EduCoreErrorBanner(error) } }
-        item {
+        if (editable) item {
             Row(horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
                 EduCoreSecondaryButton("All present (both)", onMarkAllPresent, Modifier.weight(1f), !sheet.isDraftStale)
                 if (sheet.hasLocalDraft) {
@@ -498,11 +502,11 @@ internal fun AttendanceScreen(
             }
         }
         items(sheet.students, key = { it.student.id }) { row ->
-            AttendanceStudentCard(row.student, row.status, row.afternoonStatus, sheet.syncState == SyncState.NONE) { status, afternoon ->
+            AttendanceStudentCard(row.student, row.status, row.afternoonStatus, editable && sheet.syncState == SyncState.NONE) { status, afternoon ->
                 onStatus(row.student.id, status, afternoon)
             }
         }
-        item {
+        if (editable) item {
             EduCorePrimaryButton(
                 text = when {
                     sheet.syncState == SyncState.FAILED -> "Retry sync"

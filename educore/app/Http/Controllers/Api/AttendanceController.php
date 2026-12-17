@@ -47,8 +47,8 @@ class AttendanceController extends Controller
 
         $term = Term::current()->where('tenant_id', $user->tenant_id)->first();
         $roster = $arm->students();
-        if ($term) {
-            StudentAttendance::checkDate($term, $date);
+        $readOnlyReason = StudentAttendance::readOnlyReason($term, $date);
+        if ($readOnlyReason === null) {
             StudentAttendance::roster($roster, $term, $arm->id, $date);
         }
         $students = $roster
@@ -74,7 +74,8 @@ class AttendanceController extends Controller
             'class' => ['id' => $arm->id, 'name' => trim(optional($arm->classLevel)->name.' '.$arm->name)],
             'date' => $date,
             'version' => $this->sheetVersion($existing),
-            'capabilities' => ['save' => true],
+            'capabilities' => ['save' => $readOnlyReason === null],
+            'read_only_reason' => $readOnlyReason,
             'students' => $students,
         ]);
     }

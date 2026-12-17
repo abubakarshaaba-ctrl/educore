@@ -54,21 +54,31 @@
     @endforeach
 </div>
 @endif
-@if(empty($currentTermId))
+@if($readOnlyReason !== null)
 <div class="alert-error" style="background:#FFFBEB;border:1px solid #FCD34D;color:#92400E;padding:12px 16px;border-radius:8px;margin-bottom:16px;font-size:13px">
-    ⚠️ No academic term is marked as "current" — attendance cannot be saved until one is set in Academic Cycle settings.
+    <strong>View only.</strong> {{ $readOnlyReason }}
+    @if($term?->start_date && $term?->end_date)
+        Current term runs from {{ $term->start_date->format('j M Y') }} to {{ $term->end_date->format('j M Y') }}.
+    @endif
 </div>
 @endif
 
 <div class="context-bar">
     <div class="context-info">
         <h2>{{ $classArm->classLevel->name }} {{ $classArm->name }} — {{ date('l, d F Y', strtotime($date)) }}</h2>
-        <p>{{ $students->count() }} students · Mark both sessions, then save once</p>
+        <p>{{ $students->count() }} students · {{ $readOnlyReason === null ? 'Mark both sessions, then save once' : 'View only' }}</p>
     </div>
     <div style="display:flex;gap:8px">
         <a href="{{ route('attendance.index') }}" class="btn btn-ghost" style="font-size:12px;padding:7px 12px">← Back</a>
     </div>
 </div>
+
+<form method="GET" action="{{ route('attendance.sheet') }}" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+    <input type="hidden" name="class_arm_id" value="{{ $classArm->id }}">
+    <label for="register-date">Register date</label>
+    <input type="date" id="register-date" name="date" value="{{ $date }}" max="{{ today()->toDateString() }}" required>
+    <button type="submit" class="btn btn-ghost">Open date</button>
+</form>
 
 <form id="attendance-register" method="POST" action="{{ route('attendance.save') }}">
     @csrf
@@ -94,10 +104,10 @@
                     </td>
                     <td>
                         @if($rec && $rec->afternoon_status === null)
-                        <small>Historical daily mark. Saving replaces it with two sessions.</small>
+                        <small>Historical daily mark · {{ ucfirst($rec->status) }}@if($readOnlyReason === null) · Saving replaces it with two sessions.@endif</small>
                         @endif
                         @foreach(['morning' => $rec?->morningMark(), 'afternoon' => $rec?->afternoon_status] as $session => $saved)
-                        <fieldset class="status-options">
+                        <fieldset class="status-options" @disabled($readOnlyReason !== null)>
                             <legend>{{ ucfirst($session) }} for {{ $student->full_name }}</legend>
                             <strong style="grid-column:1/-1;flex-basis:100%" aria-hidden="true">{{ ucfirst($session) }}</strong>
                             @foreach($attendanceStatuses as $status)
@@ -119,6 +129,7 @@
             </tbody>
         </table></div>
 
+        @if($readOnlyReason === null && $students->isNotEmpty())
         <div class="sheet-footer">
             <div class="bulk-actions">
                 <span style="font-size:12px;color:var(--slate);margin-right:4px">Both sessions for all:</span>
@@ -131,6 +142,7 @@
                 Save both sessions
             </button>
         </div>
+        @endif
     </div>
 </form>
 
