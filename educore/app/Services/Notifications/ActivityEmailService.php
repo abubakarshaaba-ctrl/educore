@@ -30,9 +30,9 @@ class ActivityEmailService
      * Attendance is explicitly excluded from email. Deliver it to the relevant
      * portal accounts through FCM and persist an in-app notification log.
      */
-    public function notifyAttendanceStatus(Student $student, string $status, string|Carbon $date): int
+    public function notifyAttendanceStatus(Student $student, string $status, string|Carbon $date, ?string $session = null): int
     {
-        if (! in_array($status, ['absent', 'late'], true)) {
+        if ($status !== 'absent') {
             return 0;
         }
 
@@ -46,13 +46,9 @@ class ActivityEmailService
         $formattedDate = $date->format('d M Y');
         $studentName = $student->full_name;
 
-        if ($status === 'absent') {
-            $title = 'Attendance notice';
-            $message = "{$studentName} was marked absent on {$formattedDate}.";
-        } else {
-            $title = 'Attendance notice';
-            $message = "{$studentName} was marked late on {$formattedDate}.";
-        }
+        $title = 'Attendance notice';
+        $period = $session ? " for {$session}" : '';
+        $message = "{$studentName} was marked absent{$period} on {$formattedDate}.";
 
         $recipientIds = collect([$student->user_id])
             ->merge($student->guardians->pluck('user_id'))

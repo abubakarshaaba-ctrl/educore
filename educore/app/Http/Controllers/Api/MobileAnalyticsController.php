@@ -58,10 +58,10 @@ class MobileAnalyticsController extends Controller
             : null;
 
         $attendance = Schema::hasTable('attendance_records')
-            ? AttendanceRecord::query()
+            ? AttendanceRecord::sessionMarks()
                 ->where('tenant_id', $tenantId)
                 ->when($termIds->isNotEmpty(), fn ($query) => $query->whereIn('term_id', $termIds))
-                ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status IN ('present','late') THEN 1 ELSE 0 END) as present")
+                ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END) as present")
                 ->first()
             : null;
         $attendanceRate = ($attendance?->total ?? 0) > 0

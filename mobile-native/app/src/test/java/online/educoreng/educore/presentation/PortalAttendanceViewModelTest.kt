@@ -109,7 +109,7 @@ class PortalAttendanceViewModelTest {
         ),
         selectedTermId = selectedTermId,
         conventional = PortalAttendanceSection(
-            stats = PortalAttendanceSummary(1, 1, 0, 0, 0, 100.0),
+            stats = PortalAttendanceSummary(1, 1, 0, 100.0),
             records = emptyList(),
         ),
         parallelProgrammes = emptyList(),

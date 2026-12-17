@@ -36,7 +36,7 @@ class StudentController extends Controller
         }
 
         $attendance = $term
-            ? AttendanceRecord::where('student_id', $student->id)
+            ? AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                 ->where('term_id', $term->id)
                 ->get(['status'])
             : collect();
@@ -136,11 +136,11 @@ class StudentController extends Controller
             abort_unless($term, 422, 'The selected term is not available for this school.');
         }
 
-        $records = AttendanceRecord::where('student_id', $student->id)
+        $records = AttendanceRecord::sessionMarks()->where('student_id', $student->id)
             ->when($term, fn ($query) => $query->where('term_id', $term->id))
             ->orderByDesc('attendance_date')
-            ->limit(150)
-            ->get(['attendance_date', 'status', 'remark']);
+            ->orderBy('slot')->limit(732)
+            ->get(['attendance_date', 'mark_session', 'status', 'remark']);
 
         return response()->json([
             'student' => $this->studentPayload($student->loadMissing('currentClassArm.classLevel')),
@@ -155,9 +155,8 @@ class StudentController extends Controller
                 'total' => $records->count(),
                 'present' => $records->where('status', 'present')->count(),
                 'absent' => $records->where('status', 'absent')->count(),
-                'late' => $records->where('status', 'late')->count(),
                 'rate' => $records->isNotEmpty()
-                    ? round(($records->whereIn('status', ['present', 'late'])->count() / $records->count()) * 100, 1)
+                    ? round(($records->where('status', 'present')->count() / $records->count()) * 100, 1)
                     : 0,
             ],
         ]);

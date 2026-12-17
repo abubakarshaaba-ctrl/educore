@@ -249,10 +249,8 @@
 @endif
 
 @include('agent.metrics', ['gridClass' => 'school-kpi-grid', 'summaryLabel' => 'Student attendance today', 'items' => [
-    ['Present today', $todaySummary['present'] ?? 0, 'check'],
-    ['Absent today', $todaySummary['absent'] ?? 0, 'people'],
-    ['Late today', $todaySummary['late'] ?? 0, 'people'],
-    ['Excused today', $todaySummary['excused'] ?? 0, 'people'],
+    ['Present sessions today', $todaySummary['present'] ?? 0, 'check'],
+    ['Absent sessions today', $todaySummary['absent'] ?? 0, 'people'],
 ]])
 
 <section class="ec-card" aria-labelledby="mark-attendance-title">

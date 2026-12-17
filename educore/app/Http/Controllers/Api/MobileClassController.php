@@ -97,10 +97,10 @@ class MobileClassController extends Controller
         abort_unless($this->access->canViewClass($request->user(), $classArm), 403, 'You are not assigned to this class.');
         $student = $classArm->students()->active()->findOrFail($studentId);
         $termId = Term::current()->value('id');
-        $records = AttendanceRecord::where('student_id', $student->id)
+        $records = AttendanceRecord::sessionMarks()->where('student_id', $student->id)
             ->when($termId, fn ($builder, int $id) => $builder->where('term_id', $id))
             ->get();
-        $present = $records->whereIn('status', ['present', 'late'])->count();
+        $present = $records->where('status', 'present')->count();
 
         return response()->json([
             'contract_version' => 2,
@@ -116,8 +116,6 @@ class MobileClassController extends Controller
                 'attendance' => [
                     'present' => $present,
                     'absent' => $records->where('status', 'absent')->count(),
-                    'late' => $records->where('status', 'late')->count(),
-                    'excused' => $records->where('status', 'excused')->count(),
                     'total' => $records->count(),
                     'rate' => $records->isNotEmpty() ? round(($present / $records->count()) * 100, 1) : 0,
                 ],

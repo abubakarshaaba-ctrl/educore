@@ -185,11 +185,9 @@ private fun AttendanceSectionCard(
 @Composable
 private fun AttendanceSummaryBlock(stats: PortalAttendanceSummary) {
     Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs)) {
-        SummaryLine("Recorded days", stats.total.toString())
+        SummaryLine("Recorded sessions", stats.total.toString())
         SummaryLine("Present", stats.present.toString())
         SummaryLine("Absent", stats.absent.toString())
-        SummaryLine("Late", stats.late.toString())
-        SummaryLine("Excused", stats.excused.toString())
         SummaryLine("Attendance rate", "${stats.rate}%")
     }
 }
@@ -209,7 +207,7 @@ private fun AttendanceRecordRow(record: PortalAttendanceRecord) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(record.date ?: "Date unavailable", style = MaterialTheme.typography.bodyMedium)
+            Text(listOfNotNull(record.date, record.markSession?.replaceFirstChar { it.uppercase() }).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
             record.remark?.takeIf(String::isNotBlank)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
             }

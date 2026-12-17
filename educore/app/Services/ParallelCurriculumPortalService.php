@@ -111,12 +111,12 @@ class ParallelCurriculumPortalService
             return collect();
         }
 
-        $records = ParallelCurriculumAttendanceRecord::query()
+        $records = ParallelCurriculumAttendanceRecord::sessionMarks()
             ->with(['curriculum', 'curriculumClass', 'classArm'])
             ->where('tenant_id', $student->tenant_id)
             ->where('student_id', $student->id)
             ->when($termId, fn ($query) => $query->where('term_id', $termId))
-            ->orderByDesc('attendance_date')
+            ->orderByDesc('attendance_date')->orderBy('slot')
             ->get();
 
         return $placements
@@ -131,8 +131,6 @@ class ParallelCurriculumPortalService
                     'total' => $programmeRecords->count(),
                     'present' => $programmeRecords->where('status', 'present')->count(),
                     'absent' => $programmeRecords->where('status', 'absent')->count(),
-                    'late' => $programmeRecords->where('status', 'late')->count(),
-                    'excused' => $programmeRecords->where('status', 'excused')->count(),
                 ];
                 $stats['rate'] = $stats['total'] > 0
                     ? round(($stats['present'] / $stats['total']) * 100, 1)

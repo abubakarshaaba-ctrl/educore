@@ -28,12 +28,10 @@ table.report{width:100%;border-collapse:collapse}table.report th{background:#071
 <td><b>{{ $report['summary']['records'] }}</b><span>Recorded entries</span></td>
 <td><b>{{ $report['summary']['present'] }}</b><span>Present</span></td>
 <td><b>{{ $report['summary']['absent'] }}</b><span>Absent</span></td>
-<td><b>{{ $report['summary']['late'] }}</b><span>Late</span></td>
-<td><b>{{ $report['summary']['excused'] }}</b><span>Excused</span></td>
 </tr>
 </table>
 <table class="report">
-<thead><tr><th>#</th><th>Admission No.</th><th>Learner</th><th>Present</th><th>Absent</th><th>Late</th><th>Excused</th><th>Recorded Days</th><th>Rate</th></tr></thead>
+<thead><tr><th>#</th><th>Admission No.</th><th>Learner</th><th>Present</th><th>Absent</th><th>Recorded Sessions</th><th>Rate</th></tr></thead>
 <tbody>
 @forelse($report['rows'] as $index=>$row)
 <tr>
@@ -42,13 +40,11 @@ table.report{width:100%;border-collapse:collapse}table.report th{background:#071
 <td>{{ $row['student_name'] }}</td>
 <td class="num">{{ $row['present'] }}</td>
 <td class="num">{{ $row['absent'] }}</td>
-<td class="num">{{ $row['late'] }}</td>
-<td class="num">{{ $row['excused'] }}</td>
 <td class="num">{{ $row['total'] }}</td>
 <td class="num">{{ number_format((float)$row['rate'],1) }}%</td>
 </tr>
 @empty
-<tr><td colspan="9" style="text-align:center;padding:14px">No learners found for this report.</td></tr>
+<tr><td colspan="7" style="text-align:center;padding:14px">No learners found for this report.</td></tr>
 @endforelse
 </tbody>
 </table>

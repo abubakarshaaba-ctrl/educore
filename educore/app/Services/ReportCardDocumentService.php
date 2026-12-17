@@ -329,21 +329,22 @@ class ReportCardDocumentService
             return [];
         }
 
-        $present = AttendanceRecord::where('tenant_id', $tenantId)
+        $present = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
             ->where('student_id', $studentId)
+            ->where('class_arm_id', $classArmId)
             ->where('term_id', $termId)
-            ->whereIn('status', ['present', 'late'])
+            ->where('status', 'present')
             ->count();
-        $absent = AttendanceRecord::where('tenant_id', $tenantId)
+        $absent = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
             ->where('student_id', $studentId)
+            ->where('class_arm_id', $classArmId)
             ->where('term_id', $termId)
             ->where('status', 'absent')
             ->count();
-        $daysOpen = AttendanceRecord::where('tenant_id', $tenantId)
+        $daysOpen = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
             ->where('class_arm_id', $classArmId)
             ->where('term_id', $termId)
-            ->distinct('attendance_date')
-            ->count('attendance_date');
+            ->countRegisterSessions();
 
         return [
             'days_open' => $daysOpen ?: '—',

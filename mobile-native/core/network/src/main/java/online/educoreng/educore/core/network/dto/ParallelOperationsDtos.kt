@@ -148,6 +148,7 @@ data class ParallelOperationsAttendanceStudentDto(
     @param:Json(name = "admission_number") val admissionNumber: String? = null,
     val status: String? = null,
     val remark: String? = null,
+    @param:Json(name = "afternoon_status") val afternoonStatus: String? = null,
 )
 
 data class ParallelPeriodMutationRequestDto(
@@ -178,6 +179,7 @@ data class ParallelAttendanceRecordRequestDto(
     @param:Json(name = "enrolment_id") val enrolmentId: Long,
     val status: String,
     val remark: String? = null,
+    @param:Json(name = "afternoon_status") val afternoonStatus: String? = null,
 )
 
 data class ParallelAttendanceMutationResponseDto(
@@ -278,6 +280,7 @@ fun ParallelOperationsResponseDto.toDomain(): ParallelOperationsWorkspace =
                         name = it.name,
                         admissionNumber = it.admissionNumber,
                         status = it.status,
+                        afternoonStatus = it.afternoonStatus,
                         remark = it.remark,
                     )
                 },

@@ -57,8 +57,6 @@ data class ClassStudentsSnapshot(
 data class AttendanceSummary(
     val present: Int,
     val absent: Int,
-    val late: Int,
-    val excused: Int,
     val total: Int,
     val rate: Double,
 )
@@ -74,9 +72,7 @@ data class StudentProfile(
 
 enum class AttendanceStatus(val wireValue: String) {
     PRESENT("present"),
-    ABSENT("absent"),
-    LATE("late"),
-    EXCUSED("excused");
+    ABSENT("absent");
 
     companion object {
         fun fromWire(value: String?): AttendanceStatus? = entries.firstOrNull { it.wireValue == value }
@@ -87,6 +83,7 @@ data class AttendanceStudent(
     val student: StudentSummary,
     val status: AttendanceStatus?,
     val remark: String?,
+    val afternoonStatus: AttendanceStatus? = null,
 )
 
 data class AttendanceSheet(

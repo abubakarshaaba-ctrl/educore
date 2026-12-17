@@ -153,7 +153,7 @@ class MobileRiskController extends Controller
             'resolvedBy:id,name',
         ]);
 
-        $attendance = AttendanceRecord::query()
+        $attendance = AttendanceRecord::sessionMarks()
             ->where('tenant_id', $tenantId)
             ->where('student_id', $record->student_id)
             ->where('term_id', $record->term_id)
@@ -490,7 +490,7 @@ class MobileRiskController extends Controller
         }
 
         $subjectsFailed = $summary ? (int) $summary->subjects_failed : 0;
-        $attendance = AttendanceRecord::query()
+        $attendance = AttendanceRecord::sessionMarks()
             ->where('tenant_id', $tenantId)
             ->where('student_id', $student->id)
             ->where('term_id', $term->id)

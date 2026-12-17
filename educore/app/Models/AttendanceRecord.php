@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AttendanceRecord extends BaseTenantModel
 {
+    use Concerns\HasStudentSessions;
+
     protected $fillable = [
         'tenant_id', 'student_id', 'class_arm_id', 'term_id',
-        'marked_by', 'attendance_date', 'status', 'remark',
+        'marked_by', 'attendance_date', 'status', 'afternoon_status', 'remark',
     ];
 
     protected function casts(): array

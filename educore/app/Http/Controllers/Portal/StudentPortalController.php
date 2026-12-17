@@ -81,20 +81,6 @@ class StudentPortalController extends Controller
     }
 
     /**
-     * Use the correct attendance date column based on the installed schema.
-     */
-    private function attendanceOrderColumn(): string
-    {
-        foreach (['date', 'attendance_date', 'recorded_at', 'created_at'] as $column) {
-            if (Schema::hasColumn('attendance_records', $column)) {
-                return $column;
-            }
-        }
-
-        return 'created_at';
-    }
-
-    /**
      * Use publish_date when available, otherwise fall back to created_at.
      */
     private function announcementOrderColumn(): string
@@ -119,7 +105,7 @@ class StudentPortalController extends Controller
 
         // Attendance this term
         $attendance = $currentTerm
-            ? AttendanceRecord::where('student_id', $student->id)
+            ? AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                 ->where('term_id', $currentTerm->id)
                 ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) as present")
                 ->first()
@@ -318,16 +304,15 @@ class StudentPortalController extends Controller
         $termId      = $request->get('term_id', $currentTerm?->id);
         $terms       = Term::with('session')->latest()->get();
 
-        $records = AttendanceRecord::where('student_id', $student->id)
+        $records = AttendanceRecord::sessionMarks()->where('student_id', $student->id)
             ->when($termId, fn ($q) => $q->where('term_id', $termId))
-            ->orderByDesc($this->attendanceOrderColumn())
+            ->orderByDesc('attendance_date')->orderBy('slot')
             ->get();
 
         $stats = [
             'total'   => $records->count(),
             'present' => $records->where('status', 'present')->count(),
             'absent'  => $records->where('status', 'absent')->count(),
-            'late'    => $records->where('status', 'late')->count(),
         ];
 
         $stats['rate'] = $stats['total'] > 0

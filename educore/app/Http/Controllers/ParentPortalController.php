@@ -122,7 +122,7 @@ class ParentPortalController extends Controller
 
         if ($student && $currentTerm) {
             $summary = TermlySummary::where('student_id',$student->id)->where('term_id',$currentTerm->id)->first();
-            $attendance = AttendanceRecord::where('student_id',$student->id)->where('term_id',$currentTerm->id)
+            $attendance = AttendanceRecord::sessionMarks()->where('student_id',$student->id)->where('term_id',$currentTerm->id)
                 ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) as present")->first();
         }
 

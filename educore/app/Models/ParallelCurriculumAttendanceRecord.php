@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ParallelCurriculumAttendanceRecord extends BaseTenantModel
 {
+    use Concerns\HasStudentSessions;
+
     protected $fillable = [
         'tenant_id',
         'parallel_curriculum_id',
@@ -16,7 +18,7 @@ class ParallelCurriculumAttendanceRecord extends BaseTenantModel
         'term_id',
         'marked_by',
         'attendance_date',
-        'status',
+        'status', 'afternoon_status',
         'remark',
     ];
 

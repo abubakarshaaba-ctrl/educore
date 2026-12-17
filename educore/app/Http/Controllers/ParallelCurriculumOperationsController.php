@@ -466,9 +466,7 @@ class ParallelCurriculumOperationsController extends Controller
                     'student_name',
                     'present',
                     'absent',
-                    'late',
-                    'excused',
-                    'recorded_days',
+                    'recorded_sessions',
                     'attendance_rate_percent',
                 ]);
                 foreach ($report['rows'] as $row) {
@@ -477,8 +475,6 @@ class ParallelCurriculumOperationsController extends Controller
                         $row['student_name'],
                         $row['present'],
                         $row['absent'],
-                        $row['late'],
-                        $row['excused'],
                         $row['total'],
                         $row['rate'],
                     ]);
@@ -509,8 +505,9 @@ class ParallelCurriculumOperationsController extends Controller
             'attendance_date' => ['required', 'date', 'before_or_equal:today'],
             'version' => ['nullable', 'string', 'max:64'],
             'records' => ['required', 'array'],
-            'records.*.enrolment_id' => ['required', 'integer'],
-            'records.*.status' => ['required', Rule::in(['present','absent','late','excused'])],
+            'records.*.enrolment_id' => ['required', 'integer', 'distinct'],
+            'records.*.status' => ['required', Rule::in(['present','absent'])],
+            'records.*.afternoon_status' => ['required', Rule::in(['present','absent'])],
             'records.*.remark' => ['nullable', 'string', 'max:200'],
         ]);
 

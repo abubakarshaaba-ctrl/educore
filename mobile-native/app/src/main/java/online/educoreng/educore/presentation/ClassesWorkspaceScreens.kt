@@ -404,8 +404,8 @@ internal fun StudentProfileScreen(state: ClassesUiState, onBack: () -> Unit) {
                     EduCoreTone.Success,
                 )
                 EduCoreMetricCard(
-                    "Late / absent",
-                    "${profile.attendance.late} / ${profile.attendance.absent}",
+                    "Absent sessions",
+                    profile.attendance.absent.toString(),
                     Modifier.weight(1f),
                     Icons.Default.Schedule,
                     "Current term",
@@ -437,7 +437,7 @@ internal fun AttendanceScreen(
     state: ClassesUiState,
     online: Boolean,
     onBack: () -> Unit,
-    onStatus: (Long, AttendanceStatus) -> Unit,
+    onStatus: (Long, AttendanceStatus, Boolean) -> Unit,
     onMarkAllPresent: () -> Unit,
     onDiscardDraft: () -> Unit,
     onSubmit: () -> Unit,
@@ -451,7 +451,7 @@ internal fun AttendanceScreen(
         EduCoreErrorState(state.errorMessage ?: "Attendance sheet is unavailable.", Modifier.fillMaxSize())
         return
     }
-    val incompleteCount = sheet.students.count { it.status == null }
+    val incompleteCount = sheet.students.count { it.status == null || it.afternoonStatus == null }
     val complete = incompleteCount == 0
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -469,7 +469,7 @@ internal fun AttendanceScreen(
         }
         if (!complete && !sheet.isDraftStale) item {
             EduCoreInfoBanner(
-                message = "$incompleteCount ${if (incompleteCount == 1) "student still needs" else "students still need"} an attendance status. Mark every student Present, Absent, Late or Excused before submitting.",
+                message = "$incompleteCount ${if (incompleteCount == 1) "student still needs" else "students still need"} both marks. Choose Present or Absent for each session.",
                 title = "Attendance incomplete",
             )
         }
@@ -484,21 +484,23 @@ internal fun AttendanceScreen(
         }
         if (!online) item {
             EduCoreInfoBanner(
-                message = "You can finish marking this sheet offline. When every student has a status, tap Queue attendance. EduCoreNG will send it automatically when the connection returns.",
+                message = "You can finish marking this sheet offline. When both sessions are complete, tap Queue attendance. EduCoreNG will send it automatically when the connection returns.",
                 title = "Offline mode",
             )
         }
         state.errorMessage?.let { error -> item { EduCoreErrorBanner(error) } }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
-                EduCoreSecondaryButton("Mark all present", onMarkAllPresent, Modifier.weight(1f), !sheet.isDraftStale)
+                EduCoreSecondaryButton("All present (both)", onMarkAllPresent, Modifier.weight(1f), !sheet.isDraftStale)
                 if (sheet.hasLocalDraft) {
                     EduCoreSecondaryButton("Discard draft", onDiscardDraft, Modifier.weight(1f))
                 }
             }
         }
         items(sheet.students, key = { it.student.id }) { row ->
-            AttendanceStudentCard(row.student, row.status, sheet.syncState == SyncState.NONE) { status -> onStatus(row.student.id, status) }
+            AttendanceStudentCard(row.student, row.status, row.afternoonStatus, sheet.syncState == SyncState.NONE) { status, afternoon ->
+                onStatus(row.student.id, status, afternoon)
+            }
         }
         item {
             EduCorePrimaryButton(
@@ -522,8 +524,9 @@ internal fun AttendanceScreen(
 private fun AttendanceStudentCard(
     student: StudentSummary,
     status: AttendanceStatus?,
+    afternoonStatus: AttendanceStatus?,
     enabled: Boolean,
-    onStatus: (AttendanceStatus) -> Unit,
+    onStatus: (AttendanceStatus, Boolean) -> Unit,
 ) {
     EduCoreDashboardCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -531,20 +534,22 @@ private fun AttendanceStudentCard(
                 Text(student.name, style = MaterialTheme.typography.titleSmall)
                 Text(student.admissionNumber, style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Slate600)
             }
-            if (status != null) EduCoreStatusBadge(status.wireValue.roleLabel(), status.tone())
         }
-        Spacer(Modifier.height(EduCoreSpacing.Sm))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
-        ) {
-            AttendanceStatus.entries.forEach { option ->
-                EduCoreFilterChip(
-                    label = option.wireValue.roleLabel(),
-                    selected = status == option,
-                    onClick = { onStatus(option) },
-                    enabled = enabled,
-                )
+        listOf("Morning" to status, "Afternoon" to afternoonStatus).forEachIndexed { index, (session, mark) ->
+            Spacer(Modifier.height(EduCoreSpacing.Sm))
+            Text(session, style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
+            ) {
+                AttendanceStatus.entries.forEach { option ->
+                    EduCoreFilterChip(
+                        label = option.wireValue.roleLabel(),
+                        selected = mark == option,
+                        onClick = { onStatus(option, index == 1) },
+                        enabled = enabled,
+                    )
+                }
             }
         }
     }
@@ -883,7 +888,6 @@ private fun FeatureBackHeader(title: String, subtitle: String, onBack: () -> Uni
 
 private fun AttendanceStatus.tone(): EduCoreTone = when (this) {
     AttendanceStatus.PRESENT -> EduCoreTone.Success
-    AttendanceStatus.LATE, AttendanceStatus.EXCUSED -> EduCoreTone.Warning
     AttendanceStatus.ABSENT -> EduCoreTone.Danger
 }
 

@@ -86,7 +86,7 @@ return [
             ],
             [
                 'Record each session',
-                'Mark attendance for the morning and afternoon separately. Follow school policy for excused absences.',
+                'Choose Present or Absent independently for the morning and afternoon, then save the class register once.',
             ],
             [
                 'Review the week',

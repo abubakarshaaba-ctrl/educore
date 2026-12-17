@@ -82,7 +82,7 @@ class ParentPortalController extends Controller
             }
 
             $attendance = $currentTerm
-                ? AttendanceRecord::where('student_id', $student->id)
+                ? AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                     ->where('term_id', $currentTerm->id)
                     ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) as present")
                     ->first()
@@ -301,16 +301,15 @@ class ParentPortalController extends Controller
         $terms       = Term::with('session')->latest()->get();
 
         $records = $student
-            ? AttendanceRecord::where('student_id', $student->id)
+            ? AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                 ->when($termId, fn($q) => $q->where('term_id', $termId))
-                ->orderByDesc('attendance_date')->get()
+                ->orderByDesc('attendance_date')->orderBy('slot')->get()
             : collect();
 
         $stats = [
             'total'   => $records->count(),
             'present' => $records->where('status', 'present')->count(),
             'absent'  => $records->where('status', 'absent')->count(),
-            'late'    => $records->where('status', 'late')->count(),
         ];
         $stats['rate'] = $stats['total'] > 0
             ? round(($stats['present'] / $stats['total']) * 100, 1) : 0;

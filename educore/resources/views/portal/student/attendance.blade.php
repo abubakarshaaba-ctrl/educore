@@ -35,10 +35,9 @@
 </div>
 
 <div class="kpi-row">
-    <div class="kpi"><div class="kv">{{ $stats['total'] }}</div><div class="kl">School Days</div></div>
+    <div class="kpi"><div class="kv">{{ $stats['total'] }}</div><div class="kl">Sessions</div></div>
     <div class="kpi"><div class="kv" style="color:#059669">{{ $stats['present'] }}</div><div class="kl">Present</div></div>
     <div class="kpi"><div class="kv" style="color:#DC2626">{{ $stats['absent'] }}</div><div class="kl">Absent</div></div>
-    <div class="kpi"><div class="kv" style="color:#D97706">{{ $stats['late'] }}</div><div class="kl">Late</div></div>
     <div class="kpi">
         <div class="kv" style="color:{{ $stats['rate']>=80?'#059669':($stats['rate']>=60?'#D97706':'#DC2626') }}">{{ $stats['rate'] }}%</div>
         <div class="kl">Rate</div>
@@ -49,21 +48,21 @@
 </div>
 
 <div class="card">
-    <div class="ch">Daily Records</div>
+    <div class="ch">Attendance sessions</div>
     <div class="attendance-table">
     <table>
         <thead><tr><th>Date</th><th>Day</th><th>Status</th><th>Note</th></tr></thead>
         <tbody>
         @forelse($records as $r)
         <tr>
-            <td style="font-weight:600">{{ \Carbon\Carbon::parse($r->date)->format('d M Y') }}</td>
-            <td style="color:var(--muted)">{{ \Carbon\Carbon::parse($r->date)->format('l') }}</td>
+            <td style="font-weight:600">{{ \Carbon\Carbon::parse($r->attendance_date)->format('d M Y') }}</td>
+            <td style="color:var(--muted)">{{ \Carbon\Carbon::parse($r->attendance_date)->format('l') }}</td>
             <td>
                 <span class="badge {{ $r->status==='present'?'b-g':($r->status==='absent'?'b-r':'b-a') }}">
-                    {{ ucfirst($r->status) }}
+                    {{ ucfirst($r->mark_session) }} · {{ ucfirst($r->status) }}
                 </span>
             </td>
-            <td style="font-size:12px;color:var(--muted)">{{ $r->note ?? '—' }}</td>
+            <td style="font-size:12px;color:var(--muted)">{{ $r->remark ?? '—' }}</td>
         </tr>
         @empty
         <tr><td colspan="4" class="empty">No attendance records found.</td></tr>
@@ -85,11 +84,9 @@
         @endif
     </div>
     <div class="kpi-row" style="padding:14px 14px 0">
-        <div class="kpi"><div class="kv">{{ $ps['total'] }}</div><div class="kl">Days</div></div>
+        <div class="kpi"><div class="kv">{{ $ps['total'] }}</div><div class="kl">Sessions</div></div>
         <div class="kpi"><div class="kv" style="color:#059669">{{ $ps['present'] }}</div><div class="kl">Present</div></div>
         <div class="kpi"><div class="kv" style="color:#DC2626">{{ $ps['absent'] }}</div><div class="kl">Absent</div></div>
-        <div class="kpi"><div class="kv" style="color:#D97706">{{ $ps['late'] }}</div><div class="kl">Late</div></div>
-        <div class="kpi"><div class="kv">{{ $ps['excused'] }}</div><div class="kl">Excused</div></div>
         <div class="kpi"><div class="kv">{{ $ps['rate'] }}%</div><div class="kl">Rate</div></div>
     </div>
     <div class="attendance-table">
@@ -100,7 +97,7 @@
             <tr>
                 <td style="font-weight:600">{{ $r->attendance_date?->format('d M Y') }}</td>
                 <td style="color:var(--muted)">{{ $r->attendance_date?->format('l') }}</td>
-                <td><span class="badge {{ $r->status==='present'?'b-g':($r->status==='absent'?'b-r':'b-a') }}">{{ ucfirst($r->status) }}</span></td>
+                <td><span class="badge {{ $r->status==='present'?'b-g':($r->status==='absent'?'b-r':'b-a') }}">{{ ucfirst($r->mark_session) }} · {{ ucfirst($r->status) }}</span></td>
                 <td style="font-size:12px;color:var(--muted)">{{ $r->remark ?? '—' }}</td>
             </tr>
             @empty

@@ -287,11 +287,11 @@
                 <div class="empty">Select a valid term and date to load attendance.</div>
             @else
                 @php($existing=$attendance['records'])
+                @php($totals=\App\Models\ParallelCurriculumAttendanceRecord::sessionTotals($existing))
                 <div class="att-summary">
                     <span class="chip">{{ $attendance['enrolments']->count() }} learners</span>
-                    <span class="chip">{{ $existing->where('status','present')->count() }} present</span>
-                    <span class="chip">{{ $existing->where('status','absent')->count() }} absent</span>
-                    <span class="chip">{{ $existing->where('status','late')->count() }} late</span>
+                    <span class="chip">{{ $totals['present'] }} present</span>
+                    <span class="chip">{{ $totals['absent'] }} absent</span>
                 </div>
                 @if($canExportAttendance)
                 @php($selectedTerm=$terms->firstWhere('id',(int)$termId))
@@ -319,17 +319,25 @@
                     <input type="hidden" name="version" value="{{ $attendance['version'] }}">
                     <div class="att-table-wrap">
                         <table class="att learner-att-table">
-                            <thead><tr><th>Learner</th><th>Status</th><th>Remark</th></tr></thead>
+                            <thead><tr><th>Learner</th><th>Morning</th><th>Afternoon</th><th>Remark</th></tr></thead>
                             <tbody>
                             @forelse($attendance['enrolments'] as $index=>$enrolment)
                                 @php($record=$existing->get($enrolment->id))
                                 <tr>
                                     <td><span class="name">{{ $enrolment->student?->full_name }}</span><br><span class="hint">{{ $enrolment->student?->admission_number }}</span><input type="hidden" name="records[{{ $index }}][enrolment_id]" value="{{ $enrolment->id }}"></td>
-                                    <td><select class="fc" name="records[{{ $index }}][status]" required>@foreach(['present'=>'Present','absent'=>'Absent','late'=>'Late','excused'=>'Excused'] as $value=>$label)<option value="{{ $value }}" @selected(($record?->status ?? 'present')===$value)>{{ $label }}</option>@endforeach</select></td>
+                                    @foreach(['status' => $record?->morningMark(), 'afternoon_status' => $record?->afternoon_status] as $field => $saved)
+                                    <td><select class="fc" name="records[{{ $index }}][{{ $field }}]" required
+                                            aria-label="{{ $enrolment->student?->full_name }} {{ $field === 'status' ? 'morning' : 'afternoon' }}">
+                                        <option value="">Select</option>
+                                        @foreach(['present'=>'Present','absent'=>'Absent'] as $value=>$label)
+                                            <option value="{{ $value }}" @selected(old("records.{$index}.{$field}", $saved)===$value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select></td>
+                                    @endforeach
                                     <td><input class="fc" name="records[{{ $index }}][remark]" maxlength="200" value="{{ $record?->remark }}" placeholder="Optional"></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3"><div class="empty">No active learner is assigned to this arm for the selected term's session.</div></td></tr>
+                                <tr><td colspan="4"><div class="empty">No active learner is assigned to this arm for the selected term's session.</div></td></tr>
                             @endforelse
                             </tbody>
                         </table>

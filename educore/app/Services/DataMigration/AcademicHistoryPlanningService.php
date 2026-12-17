@@ -177,7 +177,7 @@ class AcademicHistoryPlanningService
         if ($entity === 'termly_summary' && isset($p['final_average']) && ($p['final_average'] < 0 || $p['final_average'] > 100)) {
             return 'Final average must be between 0 and 100.';
         }
-        if ($entity === 'attendance' && isset($p['status']) && ! in_array($p['status'], ['present', 'absent', 'late', 'excused'], true)) {
+        if ($entity === 'attendance' && isset($p['status']) && ! in_array($p['status'], ['present', 'absent'], true)) {
             return 'Attendance status is invalid.';
         }
 

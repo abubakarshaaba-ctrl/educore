@@ -88,13 +88,13 @@ class AttendanceController extends Controller
         }
 
         // Today's summary across all classes
-        $todaySummary = AttendanceRecord::whereDate('attendance_date', today())
+        $todaySummary = AttendanceRecord::sessionMarks()->whereDate('attendance_date', today())
             ->selectRaw('status, COUNT(*) as count')
             ->groupBy('status')
             ->pluck('count', 'status');
 
         // ── Weekly trend (last 7 days) ───────────────────────────────
-        $weeklyTrend = \App\Models\AttendanceRecord::selectRaw(
+        $weeklyTrend = \App\Models\AttendanceRecord::sessionMarks()->selectRaw(
                 "attendance_date, COUNT(*) as total, SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) as present"
             )
             ->where('attendance_date', '>=', now()->subDays(6)->toDateString())
@@ -109,7 +109,7 @@ class AttendanceController extends Controller
             ]);
 
         // ── Class breakdown (today) ────────────────────────────────────
-        $classBreakdown = \App\Models\AttendanceRecord::whereDate('attendance_date', today())
+        $classBreakdown = \App\Models\AttendanceRecord::sessionMarks()->whereDate('attendance_date', today())
             ->with('classArm.classLevel')
             ->selectRaw("class_arm_id, COUNT(*) as total, SUM(CASE WHEN status='present' THEN 1 ELSE 0 END) as present")
             ->groupBy('class_arm_id')
@@ -181,10 +181,12 @@ class AttendanceController extends Controller
     {
         $request->validate([
             'class_arm_id' => ['required', Rule::exists('class_arms', 'id')->where('tenant_id', $this->tenantId())],
-            'date'         => ['required', 'date'],
+            'date'         => ['required', 'date', 'before_or_equal:today'],
             'term_id'      => ['required', Rule::exists('terms', 'id')->where('tenant_id', $this->tenantId())],
             'attendance'   => ['required', 'array'],
-            'attendance.*' => ['required', Rule::in(self::ATTENDANCE_STATUSES)],
+            'attendance.*' => ['required', 'array:morning,afternoon'],
+            'attendance.*.morning' => ['required', Rule::in(self::ATTENDANCE_STATUSES)],
+            'attendance.*.afternoon' => ['required', Rule::in(self::ATTENDANCE_STATUSES)],
         ]);
 
         $classArm = ClassArm::findOrFail($request->class_arm_id);
@@ -206,18 +208,21 @@ class AttendanceController extends Controller
         DB::transaction(function () use ($request, $allowedStudentIds, &$notificationCandidates) {
             $attendanceDate = Carbon::parse($request->date)->startOfDay();
 
-            foreach ($request->attendance as $studentId => $status) {
+            foreach ($request->attendance as $studentId => $marks) {
+                $status = $marks['morning'];
+                $afternoon = $marks['afternoon'];
                 $studentId = (int) $studentId;
                 abort_unless(in_array($studentId, $allowedStudentIds, true), 403);
 
                 $existing = AttendanceRecord::where('student_id', $studentId)
                     ->whereDate('attendance_date', $attendanceDate)
                     ->first();
-                $previousStatus = $existing?->status;
+                $notify = ($existing ?? new AttendanceRecord())->newlyAbsent($status, $afternoon);
                 $attributes = [
                     'class_arm_id' => $request->class_arm_id,
                     'term_id'      => $request->term_id,
                     'status'       => $status,
+                    'afternoon_status' => $afternoon,
                     'marked_by'    => Auth::id(),
                 ];
 
@@ -230,11 +235,11 @@ class AttendanceController extends Controller
                     ], $attributes);
                 }
 
-                if ($status === 'absent'
-                    && !in_array($previousStatus, ['absent', 'late'], true)) {
+                if ($notify) {
                     $notificationCandidates[] = [
                         'student_id' => $studentId,
-                        'status' => $status,
+                        'status' => 'absent',
+                        'session' => $status === $afternoon ? 'both sessions' : ($status === 'absent' ? 'the morning' : 'the afternoon'),
                     ];
                 }
             }
@@ -250,7 +255,7 @@ class AttendanceController extends Controller
             foreach ($notificationCandidates as $candidate) {
                 $student = $students->get($candidate['student_id']);
                 if ($student) {
-                    $emailService->notifyAttendanceStatus($student, $candidate['status'], $request->date);
+                    $emailService->notifyAttendanceStatus($student, $candidate['status'], $request->date, $candidate['session']);
                 }
             }
         }
@@ -293,31 +298,27 @@ class AttendanceController extends Controller
                            ->get();
 
         // Get all attendance records for this class/term
-        $records = AttendanceRecord::whereIn('student_id', $students->pluck('id'))
+        $records = AttendanceRecord::sessionMarks()->whereIn('student_id', $students->pluck('id'))
+                                   ->where('class_arm_id', $classArm->id)
                                    ->where('term_id', $term->id)
                                    ->get();
 
-        // Total school days in term (days where at least one record exists)
-        $schoolDays = AttendanceRecord::where('class_arm_id', $classArm->id)
+        // Count each register slot once, regardless of class size.
+        $schoolDays = AttendanceRecord::sessionMarks()->where('class_arm_id', $classArm->id)
                                       ->where('term_id', $term->id)
-                                      ->distinct('attendance_date')
-                                      ->count('attendance_date');
+                                      ->countRegisterSessions();
 
         // Build summary per student
         $summary = $students->map(function ($student) use ($records, $schoolDays) {
             $studentRecords = $records->where('student_id', $student->id);
-            $present  = $studentRecords->whereIn('status', ['present', 'late'])->count();
+            $present  = $studentRecords->where('status', 'present')->count();
             $absent   = $studentRecords->where('status', 'absent')->count();
-            $late     = $studentRecords->where('status', 'late')->count();
-            $excused  = $studentRecords->where('status', 'excused')->count();
             $rate     = $schoolDays > 0 ? round(($present / $schoolDays) * 100) : 0;
 
             return [
                 'student'    => $student,
                 'present'    => $present,
                 'absent'     => $absent,
-                'late'       => $late,
-                'excused'    => $excused,
                 'school_days'=> $schoolDays,
                 'rate'       => $rate,
             ];
@@ -336,16 +337,14 @@ class AttendanceController extends Controller
         $terms   = Term::with('session')->latest()->get();
         $termId  = $request->term_id ?? Term::where('is_current', true)->value('id');
 
-        $records = AttendanceRecord::where('student_id', $student->id)
+        $records = AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                                    ->when($termId, fn($q) => $q->where('term_id', $termId))
                                    ->orderBy('attendance_date', 'desc')
                                    ->get();
 
         $stats = [
-            'present' => $records->whereIn('status', ['present', 'late'])->count(),
+            'present' => $records->where('status', 'present')->count(),
             'absent'  => $records->where('status', 'absent')->count(),
-            'late'    => $records->where('status', 'late')->count(),
-            'excused' => $records->where('status', 'excused')->count(),
             'total'   => $records->count(),
         ];
 
