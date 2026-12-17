@@ -258,9 +258,15 @@
         <h2 id="mark-attendance-title" class="ec-card__title">Mark Attendance</h2>
     </div>
     <div class="ec-card__body">
-        <p class="hint" style="margin-top:0">Select an assigned class and attendance date to open the register.</p>
+        <p class="hint" style="margin-top:0">Choose an assigned class and a school day in the current term to view or correct both sessions.</p>
 
-        @if($classArms->isEmpty())
+        @if($errors->any())
+            <div class="alert-warning" role="alert">{{ $errors->first() }}</div>
+        @endif
+        @if($termClosure)
+            <div class="alert-warning" role="status"><strong>Attendance register closed.</strong> {{ $termClosure }}</div>
+            <a href="{{ route('attendance.report') }}" class="btn btn-secondary">View Reports</a>
+        @elseif($classArms->isEmpty())
             <div class="alert-warning" role="status">
                 You are not assigned as form tutor of any class yet. Contact your administrator for an assignment.
             </div>
@@ -278,7 +284,7 @@
                     </div>
                     <div class="fg">
                         <label class="fl" for="attendance-date">Date <span aria-hidden="true">*</span></label>
-                        <input id="attendance-date" type="date" name="date" class="fc" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required>
+                        <input id="attendance-date" type="date" name="date" class="fc" value="{{ today()->toDateString() }}" min="{{ $currentTerm->start_date->toDateString() }}" max="{{ today()->toDateString() }}" required>
                     </div>
                 </div>
                 <div class="ec-actions" style="margin-top:18px">

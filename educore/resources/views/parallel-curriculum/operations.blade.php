@@ -279,10 +279,12 @@
     @endif
 
     <section id="learner-attendance" class="panel" data-collapsible-item>
-        <div class="head"><div><strong>Daily parallel attendance</strong><br><span>{{ $selectedClass->name }} {{ $selectedArm->name }} · {{ $date }}</span></div><span>{{ $canMarkAttendance?'Editable':'View restricted' }}</span></div>
+        <div class="head"><div><strong>Daily parallel attendance</strong><br><span>{{ $selectedClass->name }} {{ $selectedArm->name }} · {{ $date }}</span></div><span>{{ $attendanceClosure ? 'Closed' : ($canMarkAttendance ? 'Editable' : 'View restricted') }}</span></div>
         <div class="body">
             @if(!$canMarkAttendance)
                 <div class="alert err" style="margin:0">Attendance can be marked by authorized administrators or a teacher effectively assigned to this parallel arm.</div>
+            @elseif($attendanceClosure)
+                <div class="alert err" role="status">Attendance register closed. {{ $attendanceClosure }}</div>
             @elseif(!$attendance)
                 <div class="empty">Select a valid term and date to load attendance.</div>
             @else

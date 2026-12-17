@@ -428,8 +428,10 @@ internal fun AuthorizedShell(
                         composable(
                             route = NativeRoute.ATTENDANCE,
                             arguments = listOf(navArgument("classId") { type = NavType.LongType }),
-                        ) {
+                        ) { entry ->
+                            val attendanceClassId = requireNotNull(entry.arguments).getLong("classId")
                             AttendanceScreen(
+                                onOpenDate = { date -> classesViewModel.openAttendance(attendanceClassId, date) },
                                 state = classesState,
                                 online = online,
                                 onBack = navController::popBackStack,

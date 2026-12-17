@@ -52,18 +52,46 @@ final class StudentAttendance
                     ->where(fn ($d) => $d->whereNull('e.end_date')->orWhere('e.end_date', '>=', $day))));
     }
 
-    public static function checkDate(Term $term, string $date, string $field = 'date'): void
+    public static function termClosure(?Term $term): ?string
     {
-        $day = Carbon::parse($date)->toDateString();
-        if ($day > today()->toDateString() || ($term->start_date && $day < $term->start_date->toDateString())
-            || ($term->end_date && $day > $term->end_date->toDateString())) {
-            throw ValidationException::withMessages([$field => 'Choose a date within the selected term, up to today.']);
+        if (!$term || !$term->is_current) {
+            return 'Select the current term or ask the administrator to activate it.';
+        }
+        if (!$term->start_date || !$term->end_date) {
+            return 'Ask the administrator to set the current term dates.';
+        }
+        if (today()->lt($term->start_date)) {
+            return 'The current term begins on '.$term->start_date->format('j F Y').'.';
+        }
+        if (today()->gt($term->end_date)) {
+            return 'The current term ended on '.$term->end_date->format('j F Y').'. Previous records are available in attendance reports.';
         }
 
+        return null;
+    }
+
+    public static function closureReason(?Term $term, string $date): ?string
+    {
+        if ($reason = self::termClosure($term)) {
+            return $reason;
+        }
+        $day = Carbon::parse($date)->toDateString();
+        if ($day > today()->toDateString() || $day < $term->start_date->toDateString()) {
+            return 'Choose a school day from '.$term->start_date->format('j F Y').' to '.today()->format('j F Y').'.';
+        }
         if (DB::table('calendar_events')->where('tenant_id', $term->tenant_id)
             ->where('type', 'holiday')->where('start_date', '<=', $day)
             ->whereRaw('COALESCE(end_date, start_date) >= ?', [$day])->exists()) {
-            throw ValidationException::withMessages([$field => 'Attendance cannot be taken on a school holiday.']);
+            return 'The selected date is a school holiday. Choose another day within the current term.';
+        }
+
+        return null;
+    }
+
+    public static function checkDate(?Term $term, string $date, string $field = 'date'): void
+    {
+        if ($reason = self::closureReason($term, $date)) {
+            throw ValidationException::withMessages([$field => 'Attendance register closed. '.$reason]);
         }
     }
 

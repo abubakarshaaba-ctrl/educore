@@ -161,14 +161,7 @@ class ParallelCurriculumOperationsService
             ->findOrFail($termId);
 
         $attendanceDate = Carbon::parse($date)->startOfDay();
-        if (
-            ($term->start_date && $attendanceDate->lt($term->start_date->startOfDay())) ||
-            ($term->end_date && $attendanceDate->gt($term->end_date->startOfDay()))
-        ) {
-            throw ValidationException::withMessages([
-                'attendance_date' => 'The attendance date must fall within the selected academic term.',
-            ]);
-        }
+        StudentAttendance::checkDate($term, $date, 'attendance_date');
 
         $curriculumId = (int) $arm->curriculumClass->parallel_curriculum_id;
         $attendanceDay = strtolower($attendanceDate->format('l'));
@@ -223,7 +216,6 @@ class ParallelCurriculumOperationsService
         /** @var Term $term */
         $term = $sheet['term'];
 
-        StudentAttendance::checkDate($term, $date, 'attendance_date');
         if (! $sheet['can_save']) {
             $attendanceDay = strtolower(Carbon::parse($date)->format('l'));
             throw ValidationException::withMessages([

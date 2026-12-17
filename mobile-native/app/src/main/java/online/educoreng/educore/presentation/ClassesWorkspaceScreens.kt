@@ -434,6 +434,7 @@ private fun ProfileLine(label: String, value: String) {
 
 @Composable
 internal fun AttendanceScreen(
+    onOpenDate: (String) -> Unit,
     state: ClassesUiState,
     online: Boolean,
     onBack: () -> Unit,
@@ -447,8 +448,28 @@ internal fun AttendanceScreen(
         EduCoreLoadingState(Modifier.fillMaxSize(), "Preparing attendance sheet")
         return
     }
+    val context = LocalContext.current
+    val chooseDate: () -> Unit = {
+        val start = java.util.Calendar.getInstance()
+        sheet?.date?.split("-")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 3 }?.let {
+            start.set(it[0], it[1] - 1, it[2])
+        }
+        android.app.DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val date = String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month + 1, day)
+                if (date != sheet?.date) onOpenDate(date)
+            },
+            start.get(java.util.Calendar.YEAR),
+            start.get(java.util.Calendar.MONTH),
+            start.get(java.util.Calendar.DAY_OF_MONTH),
+        ).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
+    }
     if (sheet == null) {
-        EduCoreErrorState(state.errorMessage ?: "Attendance sheet is unavailable.", Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize().padding(eduCoreScreenPadding())) {
+            EduCoreSecondaryButton("Choose register date", chooseDate, Modifier.fillMaxWidth())
+            EduCoreErrorState(state.errorMessage ?: "Attendance sheet is unavailable.", Modifier.fillMaxSize())
+        }
         return
     }
     val incompleteCount = sheet.students.count { it.status == null || it.afternoonStatus == null }
@@ -459,6 +480,9 @@ internal fun AttendanceScreen(
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
         item { FeatureBackHeader("Student attendance", "${sheet.className} · ${sheet.date}", onBack) }
+        item {
+            EduCoreSecondaryButton("Choose register date", chooseDate, Modifier.fillMaxWidth(), !state.isSaving)
+        }
         if (sheet.isDraftStale) item {
             EduCoreWarningBanner(
                 message = "The server sheet changed after this draft was started. Discard the draft and reload before saving.",

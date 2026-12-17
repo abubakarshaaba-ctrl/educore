@@ -47,10 +47,12 @@ class AttendanceController extends Controller
         }
         $terms     = Term::with('session')->latest()->get();
 
+        $currentTerm = $terms->first(fn ($term) => $term->is_current && (int) $term->tenant_id === (int) $this->tenantId());
+        $termClosure = StudentAttendance::termClosure($currentTerm);
         $parallelFormClasses = collect();
         $parallelService = app(\App\Services\ParallelCurriculumService::class);
         if ($parallelService->enabledForTenant($this->tenantId())) {
-            $currentTerm = $terms->firstWhere('is_current', true);
+
 
             $parallelFormClasses = $parallelService
                 ->formTeacherArmsForUser($user)
@@ -124,6 +126,7 @@ class AttendanceController extends Controller
             ])->sortByDesc('rate');
 
         return view('attendance.index', compact(
+            'termClosure', 'currentTerm',
             'weeklyTrend',
             'classBreakdown',
             'classArms',
@@ -140,7 +143,7 @@ class AttendanceController extends Controller
     {
         $request->validate([
             'class_arm_id' => ['required', Rule::exists('class_arms', 'id')->where('tenant_id', $this->tenantId())],
-            'date'         => ['required', 'date', 'before_or_equal:today'],
+            'date'         => ['required', 'date_format:Y-m-d'],
         ]);
 
         $classArm = ClassArm::with('classLevel')->findOrFail($request->class_arm_id);
@@ -156,10 +159,8 @@ class AttendanceController extends Controller
 
         $term = Term::current()->where('tenant_id', $this->tenantId())->first();
         $roster = Student::where('current_class_arm_id', $classArm->id);
-        if ($term) {
-            StudentAttendance::checkDate($term, $date);
-            StudentAttendance::roster($roster, $term, $classArm->id, $date);
-        }
+        StudentAttendance::checkDate($term, $date);
+        StudentAttendance::roster($roster, $term, $classArm->id, $date);
         $students = $roster
                   ->where('status', Student::STATUS_ACTIVE)
                            ->orderBy('last_name')
@@ -167,6 +168,8 @@ class AttendanceController extends Controller
 
         // Load existing records for this date
         $existing = AttendanceRecord::whereIn('student_id', $students->pluck('id'))
+                                    ->where('class_arm_id', $classArm->id)
+                                    ->where('term_id', $term->id)
                                     ->whereDate('attendance_date', $date)
                                     ->get()
                                     ->keyBy('student_id');
@@ -178,7 +181,7 @@ class AttendanceController extends Controller
 
         $currentTermId = $term?->id;
         return view('attendance.sheet', compact(
-            'classArm', 'date', 'students', 'existing', 'classArms', 'currentTermId'
+            'classArm', 'date', 'students', 'existing', 'classArms', 'currentTermId', 'term'
         ) + ['attendanceStatuses' => self::ATTENDANCE_STATUSES]);
     }
 
@@ -189,7 +192,7 @@ class AttendanceController extends Controller
     {
         $request->validate([
             'class_arm_id' => ['required', Rule::exists('class_arms', 'id')->where('tenant_id', $this->tenantId())],
-            'date'         => ['required', 'date', 'before_or_equal:today'],
+            'date'         => ['required', 'date_format:Y-m-d'],
             'term_id'      => ['required', Rule::exists('terms', 'id')->where('tenant_id', $this->tenantId())],
             'attendance'   => ['required', 'array'],
             'attendance.*' => ['required', 'array:morning,afternoon'],
