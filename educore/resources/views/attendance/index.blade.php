@@ -271,6 +271,9 @@
                 You are not assigned as form tutor of any class yet. Contact your administrator for an assignment.
             </div>
         @else
+            @if(today()->gt($currentTerm->end_date))
+                <p class="hint" role="status">The term ended on {{ $currentTerm->end_date->format('j F Y') }}. Select a school day within this term to review or correct attendance.</p>
+            @endif
             <form method="GET" action="{{ route('attendance.sheet') }}">
                 <div class="attendance-launch-grid">
                     <div class="fg">
@@ -284,7 +287,7 @@
                     </div>
                     <div class="fg">
                         <label class="fl" for="attendance-date">Date <span aria-hidden="true">*</span></label>
-                        <input id="attendance-date" type="date" name="date" class="fc" value="{{ today()->toDateString() }}" min="{{ $currentTerm->start_date->toDateString() }}" max="{{ today()->toDateString() }}" required>
+                        <input id="attendance-date" type="date" name="date" class="fc" value="{{ today()->gt($currentTerm->end_date) ? '' : today()->toDateString() }}" min="{{ $currentTerm->start_date->toDateString() }}" max="{{ min(today()->toDateString(), $currentTerm->end_date->toDateString()) }}" required>
                     </div>
                 </div>
                 <div class="ec-actions" style="margin-top:18px">

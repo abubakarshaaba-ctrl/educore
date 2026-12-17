@@ -63,9 +63,8 @@ final class StudentAttendance
         if (today()->lt($term->start_date)) {
             return 'The current term begins on '.$term->start_date->format('j F Y').'.';
         }
-        if (today()->gt($term->end_date)) {
-            return 'The current term ended on '.$term->end_date->format('j F Y').'. Previous records are available in attendance reports.';
-        }
+        // A term can remain current during the break for corrections.
+        // Validate the register date against its end date below.
 
         return null;
     }
@@ -76,8 +75,9 @@ final class StudentAttendance
             return $reason;
         }
         $day = Carbon::parse($date)->toDateString();
-        if ($day > today()->toDateString() || $day < $term->start_date->toDateString()) {
-            return 'Choose a school day from '.$term->start_date->format('j F Y').' to '.today()->format('j F Y').'.';
+        $lastDay = min(today()->toDateString(), $term->end_date->toDateString());
+        if ($day > $lastDay || $day < $term->start_date->toDateString()) {
+            return 'Choose a school day from '.$term->start_date->format('j F Y').' to '.Carbon::parse($lastDay)->format('j F Y').'.';
         }
         if (DB::table('calendar_events')->where('tenant_id', $term->tenant_id)
             ->where('type', 'holiday')->where('start_date', '<=', $day)
