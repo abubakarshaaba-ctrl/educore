@@ -22,18 +22,18 @@ test('site and app share a publisher identified in visible copy', () => {
     assert.equal(site.publisher['@type'], 'Organization');
     assert.ok(site.publisher['@id']);
     assert.equal(app.publisher['@id'], site.publisher['@id']);
-    assert.equal(site.publisher.name, 'Xpress Deals Integrated');
+    assert.equal(site.publisher.name, 'EduCoreNG');
     const about = home.match(/<section[^>]*id="about"[^>]*>([\s\S]*?)<\/section>/);
     assert.ok(about?.[1].includes(site.publisher.name));
     assert.ok(home.includes('href="#about"'));
 });
 
-test('homepage links to each product in the sitemap', () => {
+test('homepage links to all general products and keeps specialist pages in the sitemap', () => {
     const sitemap = read('public/sitemap.xml');
     const products = [...read('resources/product-pages.php').matchAll(/^    '([\w-]+)' => \[/gm)];
     assert.ok(products.length > 0);
     for (const [, slug] of products) {
-        assert.ok(home.includes('href="/' + slug + '"'), 'Missing homepage link for ' + slug);
+        if (slug !== 'islamic-school-management') assert.ok(home.includes('href="/' + slug + '"'), 'Missing homepage link for ' + slug);
         assert.ok(sitemap.includes('<loc>' + base + slug + '</loc>'), 'Missing sitemap entry for ' + slug);
     }
 });
@@ -59,4 +59,13 @@ test('hero links to Android beside registration and agents have a separate sign-
     assert.ok(agents.includes("route('agent.register')"));
     assert.ok(home.indexOf('id="agent-partnership"') > home.indexOf('id="about"'));
     assert.doesNotMatch(hero, /agent\.register/);
+});
+
+test('homepage presents four operations and the two programmes under the EduCoreNG brand', () => {
+    assert.doesNotMatch(home, /xpress deals|islamic/i);
+    assert.equal(home.match(/class="feature"/g)?.length, 4);
+    assert.equal(home.match(/class="operation-guide"/g)?.length, 4);
+    assert.match(home, /conventional and parallel programmes/);
+    assert.match(home, /src="\/brand\/landing\/lagos-college.webp"/);
+    assert.equal(read('public/brand/landing/lagos-college.webp').slice(0, 4), 'RIFF');
 });

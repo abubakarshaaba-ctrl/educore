@@ -52,3 +52,40 @@ h1 em{display:block;color:#ffcf69;font-style:normal}
 @media(min-width:651px) and (max-width:800px), (max-width:380px){
   .hero .actions .button{width:100%}
 }
+
+/* School operations */
+#features .kicker,.about-panel .kicker{display:flex;align-items:center;gap:12px}
+#features .kicker::before,.about-panel .kicker::before{content:"";width:28px;height:3px;background:var(--gold)}
+.feature{display:flex;flex-direction:column;position:relative;border-radius:16px;box-shadow:0 6px 15px #10244208}
+.feature .feature-icon{width:48px;height:48px;border-radius:13px;color:var(--navy)}
+.feature:nth-child(even) .feature-icon{background:#e8f1fb}
+.feature h3 a,.operation-guide,.operations-nav a,.about-link{text-decoration:none}
+.feature h3 svg{position:absolute;top:24px;right:14px;color:#607388}
+.feature h3 a::after{content:"";position:absolute;inset:0;border-radius:16px}
+.feature:hover,.feature:focus-within{border-color:#c89631}
+.feature p{margin-bottom:18px}
+.operation-guide,.operations-nav a,.about-link{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;min-height:44px}
+.operation-guide{position:relative;margin-top:auto;border-top:1px solid var(--line);justify-content:space-between}
+.operation-guide svg,.operations-nav svg{color:#946509;flex:none}
+.operations-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 32px;margin-top:20px}
+.operation-guide:hover,.operations-nav a:hover,.about-link:hover{text-decoration:underline}
+.about-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:36px;background:#102442;color:#fff;padding:clamp(24px,4vw,54px);border-radius:24px}
+.about-panel .kicker,.about-panel h2 span,.about-link{color:#ffd375}
+.about-panel h2{font-size:clamp(29px,3.2vw,43px);text-wrap:balance}
+.about-panel p:not(.kicker){margin-top:15px;color:#e0e8f3}
+.about-link{margin-top:12px;width:fit-content}
+.about-panel figure{margin:0}
+.about-panel img{width:100%;height:auto;border-radius:15px}
+.about-panel figcaption{font-size:12px;color:#d4dfeb;margin-top:9px}
+@media(max-width:900px){
+  .about-panel{grid-template-columns:1fr;gap:18px}
+}
+@media(max-width:650px){
+  .feature{padding:14px 11px 4px}
+  .feature .feature-icon{width:39px;height:39px}
+  .feature-icon svg{width:22px}
+  .feature p{line-height:1.48}
+  .operation-guide,.operations-nav a{font-size:12px;gap:4px}
+  .operations-nav{column-gap:18px}
+  .about-panel{padding:26px 19px 18px;font-size:15px;border-radius:18px}
+}
