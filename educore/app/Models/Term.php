@@ -83,6 +83,53 @@ class Term extends BaseTenantModel
         return $this->belongsTo(AcademicSession::class, 'session_id');
     }
 
+    /** Resolve from the report's calendar, even before the next term is activated. */
+    public function nextReportTermStart(): ?\Illuminate\Support\Carbon
+    {
+        $number = $this->termNumber();
+        if (!$number || !$this->end_date || !$this->tenant_id || !$this->session_id) {
+            return null;
+        }
+
+        $candidates = self::query()
+            ->where('tenant_id', $this->tenant_id)
+            ->where('start_date', '>', $this->end_date->toDateString())
+            ->orderBy('start_date');
+
+        if ($number === 3) {
+            $candidates->where('session_id', '!=', $this->session_id)->with('session');
+        } else {
+            $candidates->where('session_id', $this->session_id);
+        }
+
+        $next = $candidates->first();
+        if (!$next || $next->termNumber() !== ($number % 3) + 1) {
+            return null;
+        }
+
+        // Do not jump over a missing academic year when sessions have year labels.
+        if ($number === 3
+            && preg_match('/\b(\d{4})\b/', (string) $this->session?->name, $currentYear)
+            && preg_match('/\b(\d{4})\b/', (string) $next->session?->name, $nextYear)
+            && (int) $nextYear[1] !== (int) $currentYear[1] + 1) {
+            return null;
+        }
+
+        return $next->start_date;
+    }
+
+    private function termNumber(): ?int
+    {
+        $name = strtolower(trim($this->name));
+
+        return match (true) {
+            (bool) preg_match('/\b(first|1st|one|1)\b/', $name) => 1,
+            (bool) preg_match('/\b(second|2nd|two|2)\b/', $name) => 2,
+            (bool) preg_match('/\b(third|3rd|three|3)\b/', $name) => 3,
+            default => null,
+        };
+    }
+
     public function assessmentTypes(): HasMany
     {
         return $this->hasMany(AssessmentType::class);
