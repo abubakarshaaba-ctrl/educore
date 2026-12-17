@@ -109,7 +109,8 @@ class DefaultClassWorkspaceRepository(
                     classId = sheet.classId,
                     attendanceDate = sheet.date,
                     studentId = row.student.id,
-                    status = row.status?.wireValue,
+                    // Single-field Room drafts from older installs have no afternoon delimiter.
+                    status = row.status?.wireValue.orEmpty() + "|" + row.afternoonStatus?.wireValue.orEmpty(),
                     remark = row.remark,
                     serverVersion = sheet.version,
                     updatedAtEpochMs = updatedAt,
@@ -140,10 +141,10 @@ class DefaultClassWorkspaceRepository(
                     AppError.Conflict("This draft is based on an older attendance sheet. Reload before saving."),
                 )
             }
-            if (sheet.students.any { it.status == null }) {
+            if (sheet.students.any { it.status == null || it.afternoonStatus == null }) {
                 return@withContext AppResult.Failure(
                     AppError.Validation(
-                        userMessage = "Choose an attendance status for every student before saving.",
+                        userMessage = "Choose both morning and afternoon marks for every student before saving.",
                         fieldErrors = mapOf("attendance" to listOf("Some students do not have a status.")),
                     ),
                 )
@@ -157,6 +158,7 @@ class DefaultClassWorkspaceRepository(
                     AttendanceRecordRequestDto(
                         studentId = row.student.id,
                         status = requireNotNull(row.status).wireValue,
+                        afternoonStatus = requireNotNull(row.afternoonStatus).wireValue,
                         remark = row.remark,
                     )
                 },
@@ -303,7 +305,11 @@ class DefaultClassWorkspaceRepository(
         return sheet.copy(
             students = sheet.students.map { row ->
                 val saved = draftByStudent[row.student.id] ?: return@map row
-                row.copy(status = AttendanceStatus.fromWire(saved.status), remark = saved.remark)
+                row.copy(
+                    status = AttendanceStatus.fromWire(saved.status?.substringBefore('|')),
+                    afternoonStatus = AttendanceStatus.fromWire(saved.status?.substringAfter('|', "")),
+                    remark = saved.remark,
+                )
             },
             hasLocalDraft = true,
             isDraftStale = baseVersion != sheet.version,
@@ -341,6 +347,10 @@ class DefaultClassWorkspaceRepository(
                 AppResult.Success(domain(result.value, cachedAt, false))
             }
             is AppResult.Failure -> {
+                // A rejected or closed register must never be reopened from cache.
+                if (cacheKey.startsWith("attendance:") && result.error !is AppError.NetworkUnavailable && result.error !is AppError.Timeout) {
+                    return result
+                }
                 val cache = database.classWorkspaceDao().cache(scope.tenantKey, scope.userId, cacheKey)
                 val dto = cache?.let { runCatching { adapter.fromJson(it.payloadJson) }.getOrNull() }
                 if (cache != null && dto != null) {

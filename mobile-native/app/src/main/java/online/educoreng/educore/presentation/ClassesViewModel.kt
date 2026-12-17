@@ -172,11 +172,15 @@ class ClassesViewModel @Inject constructor(
         }
     }
 
-    fun updateAttendanceStatus(studentId: Long, status: AttendanceStatus) {
+    fun updateAttendanceStatus(studentId: Long, status: AttendanceStatus, afternoon: Boolean) {
         val sheet = _uiState.value.attendanceSheet ?: return
         val updated = sheet.copy(
             students = sheet.students.map { row ->
-                if (row.student.id == studentId) row.copy(status = status) else row
+                when {
+                    row.student.id != studentId -> row
+                    afternoon -> row.copy(afternoonStatus = status)
+                    else -> row.copy(status = status)
+                }
             },
             hasLocalDraft = true,
         )
@@ -187,7 +191,7 @@ class ClassesViewModel @Inject constructor(
     fun markAllPresent() {
         val sheet = _uiState.value.attendanceSheet ?: return
         val updated = sheet.copy(
-            students = sheet.students.map { row -> row.copy(status = AttendanceStatus.PRESENT) },
+            students = sheet.students.map { row -> row.copy(status = AttendanceStatus.PRESENT, afternoonStatus = AttendanceStatus.PRESENT) },
             hasLocalDraft = true,
         )
         _uiState.update { it.copy(attendanceSheet = updated) }

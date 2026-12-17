@@ -130,10 +130,12 @@ data class ParallelOperationsAttendanceStudent(
     val admissionNumber: String? = null,
     val status: String? = null,
     val remark: String? = null,
+    val afternoonStatus: String? = null,
 )
 
 data class ParallelAttendanceDraft(
     val enrolmentId: Long,
     val status: String,
     val remark: String? = null,
+    val afternoonStatus: String? = null,
 )

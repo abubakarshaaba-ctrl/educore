@@ -96,8 +96,6 @@ fun StudentProfileResponseDto.toDomain(): StudentProfile = StudentProfile(
     attendance = AttendanceSummary(
         present = student.attendance.present,
         absent = student.attendance.absent,
-        late = student.attendance.late,
-        excused = student.attendance.excused,
         total = student.attendance.total,
         rate = student.attendance.rate,
     ),
@@ -118,6 +116,7 @@ fun AttendanceSheetResponseDto.toDomain(): AttendanceSheet = AttendanceSheet(
                 initials = item.name.initials(),
             ),
             status = AttendanceStatus.fromWire(item.status),
+            afternoonStatus = AttendanceStatus.fromWire(item.afternoonStatus),
             remark = item.remark,
         )
     },
