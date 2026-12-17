@@ -43,7 +43,7 @@
         "publisher": {
             "@type": "Organization",
             "@id": "https://educoreng.online/#publisher",
-            "name": "Xpress Deals Integrated"
+            "name": "EduCoreNG"
         },
         "about": { "@id": "https://educoreng.online/#software" }
     }
@@ -73,6 +73,10 @@
                     <p class="lead">EduCoreNG is school management software for Nigerian schools. Manage admissions, attendance, fees, computer-based tests (CBT) and results in one workspace.</p>
                     <div class="actions">
                         <a class="button button-gold" href="{{ route('school.register') }}">Register your school</a>
+                        <a class="button button-outline" href="{{ route('app.download') }}" download>
+                            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+                            Download Android app
+                        </a>
                     </div>
                 </div>
                 <figure class="hero-product">
@@ -87,21 +91,35 @@
                 <h2>From admission to report card</h2>
             </div>
             <div class="feature-grid">
-                <article class="feature"><span class="feature-icon" aria-hidden="true">↗</span><h3>Admissions & records</h3><p>Track applications, enrol students, and keep class and guardian records up to date.</p><a href="/blog/online-school-admission-portal-nigeria">Plan online admissions →</a></article>
-                <article class="feature"><span class="feature-icon" aria-hidden="true">₦</span><h3>Fees & payments</h3><p>Issue invoices, record payments, and see which students have outstanding balances.</p><a href="/blog/school-fee-management-software-nigeria">How to manage school fees online →</a></article>
-                <article class="feature"><span class="feature-icon" aria-hidden="true">✓</span><h3>Exams & results</h3><p>Run computer-based tests, including supervised LAN exams, and combine objective and theory marks in Score Entry.</p><a href="/blog/school-cbt-local-network-nigeria">Plan a school CBT →</a></article>
-                <article class="feature"><span class="feature-icon" aria-hidden="true">◎</span><h3>Attendance & portals</h3><p>Record attendance and give staff, students and parents role-based access to their school information.</p><a href="/blog/school-attendance-register-nigeria">Calculate weekly attendance →</a></article>
+                <article class="feature">
+                    <span class="feature-icon"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M16 22a4 4 0 0 0-8 0"/><circle cx="12" cy="15" r="3"/></svg></span>
+                    <h3><a href="/online-school-admissions">Admissions<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></h3>
+                    <p>Track applications, enrol students and update family records.</p>
+                    <a class="operation-guide" href="/blog/online-school-admission-portal-nigeria">Admission guide<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+                    <h3><a href="/school-fees-management">School fees<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></h3>
+                    <p>Issue invoices, record payments and check outstanding balances.</p>
+                    <a class="operation-guide" href="/blog/school-fee-management-software-nigeria">Fee guide<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg></span>
+                    <h3><a href="/student-attendance-software">Attendance<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></h3>
+                    <p>Mark morning and afternoon registers and review weekly totals.</p>
+                    <a class="operation-guide" href="/blog/school-attendance-register-nigeria">Attendance guide<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg></span>
+                    <h3><a href="/school-result-management">Exams &amp; results<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></a></h3>
+                    <p>Run CBT exams, combine scores and prepare report cards.</p>
+                    <a class="operation-guide" href="/blog/school-cbt-local-network-nigeria">CBT guide<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+                </article>
             </div>
-            <nav class="product-links" aria-label="Explore EduCoreNG">
-                <a href="/school-management-software-nigeria">School management</a>
-                <a href="/school-fees-management">School fees</a>
-                <a href="/student-attendance-software">Student attendance</a>
-                <a href="/online-school-admissions">Admissions</a>
-                <a href="/cbt-exam-software">CBT exams</a>
-                <a href="/parent-student-portal">Parent and student portals</a>
-                <a href="/school-result-management">Results and reports</a>
-                <a href="/school-timetable-software">Timetables</a>
-                <a href="/islamic-school-management">Islamic schools</a>
+            <nav class="operations-nav" aria-label="More school operations">
+                <a href="/cbt-exam-software"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 10 2 2 4-4"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>CBT exams</a>
+                <a href="/parent-student-portal"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>Parent &amp; student portals</a>
+                <a href="/school-timetable-software"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>Timetables</a>
             </nav>
         </section>
         <section class="pricing-section" id="pricing">
@@ -114,9 +132,29 @@
             </div>
         </section>
         <section class="section wrap" id="about" aria-labelledby="about-title">
-            <h2 id="about-title">About EduCoreNG</h2>
-            <p class="section-description">Xpress Deals Integrated publishes EduCoreNG for Nigerian primary and secondary schools. Administrators manage school records on the web. Staff can also use the Android app to record attendance.</p>
-            <p class="section-description">Schools running <a href="/islamic-school-management">conventional and Islamic programmes</a> can assign different teachers and set separate timetables for each programme.</p>
+            <div class="about-panel">
+                <div>
+                    <p class="kicker">About EduCoreNG</p>
+                    <h2 id="about-title">Built for the way<br> <span>Nigerian schools</span> work.</h2>
+                    <p>EduCoreNG brings school records, fees and results together. Administrators manage the school on the web, while teachers can take attendance on Android.</p>
+                    <p>Run conventional and parallel programmes side by side, each with its own teachers and timetable.</p>
+                    <a class="about-link" href="/school-management-software-nigeria">Explore EduCoreNG <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+                </div>
+                <figure>
+                    <img src="/brand/landing/lagos-college.webp" width="1100" height="734" loading="lazy" decoding="async" alt="Trees beside a classroom block at Lagos Government College">
+                    <figcaption><a href="https://commons.wikimedia.org/wiki/File:Classroom_Block_of_Lagos_Government_College.jpg">Lagos Government College by Lutarchitecture</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> (resized)</figcaption>
+                </figure>
+            </div>
+        </section>
+        <section class="agent-band" id="agent-partnership" aria-labelledby="agent-title">
+            <div class="wrap agent-row">
+                <div>
+                    <p class="kicker">Agent partnership</p>
+                    <h2 id="agent-title">Introduce schools to EduCoreNG</h2>
+                    <p class="section-description">Earn commission on qualifying subscriptions from schools you refer.</p>
+                </div>
+                <a class="button button-gold" href="{{ route('agent.register') }}">Become an agent <span aria-hidden="true">→</span></a>
+            </div>
         </section>
     </main>
     <footer class="site-footer">

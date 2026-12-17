@@ -15,7 +15,9 @@ class PublicProductsTest extends TestCase
         $map = file_get_contents(base_path('public/sitemap.xml'));
         foreach ($catalog as $slug => $page) {
             $url = 'https://educoreng.online/'.$slug;
-            $home->assertSee('href="/'.$slug.'"', false);
+            if ($slug !== 'islamic-school-management') {
+                $home->assertSee('href="/'.$slug.'"', false);
+            }
             $this->assertStringContainsString('<loc>'.$url.'</loc>', $map);
             $this->get('/blog/'.$page['guide'])->assertOk()->assertSee('href="/'.$slug.'"', false);
             $body = $this->get('/'.$slug)->assertOk()->assertSee($page['title'])
@@ -34,7 +36,10 @@ class PublicProductsTest extends TestCase
 
     public function test_homepage_identifies_the_same_publisher_for_the_site_and_application(): void
     {
-        $html = $this->get('/')->assertOk()->assertSeeText('Xpress Deals Integrated')
+        $html = $this->get('/')->assertOk()->assertDontSee('Xpress Deals Integrated')
+            ->assertDontSee('islamic-school-management')
+            ->assertSeeText('conventional and parallel programmes')
+            ->assertSee(route('agent.register'))->assertSee(route('app.download'))
             ->assertSeeText('About EduCoreNG')->getContent();
         preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $html, $matches);
         $entities = [];
@@ -47,7 +52,7 @@ class PublicProductsTest extends TestCase
         $this->assertSame('EduCoreNG', $app['name']);
         $this->assertSame($app['@id'], $site['about']['@id']);
         $this->assertSame('Organization', $site['publisher']['@type']);
-        $this->assertSame('Xpress Deals Integrated', $site['publisher']['name']);
+        $this->assertSame('EduCoreNG', $site['publisher']['name']);
         $this->assertSame($site['publisher']['@id'], $app['publisher']['@id']);
     }
 
