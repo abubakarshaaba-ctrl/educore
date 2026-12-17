@@ -618,27 +618,9 @@ class ParallelCurriculumResultService
                 $attendanceBase->where('parallel_curriculum_class_arm_id', $armId);
             }
 
-            $daysOpen = (clone $attendanceBase)
-                ->countRegisterSessions();
-
-            $studentAttendance = (clone $attendanceBase)
-                ->where('student_id', $student->id);
-
-            $present = (clone $studentAttendance)
-                ->where('status', 'present')
-                ->count();
-            $absent = (clone $studentAttendance)
-                ->where('status', 'absent')
-                ->count();
-
-            $attendanceSummary = [
-                'days_open' => $daysOpen ?: '—',
-                'days_present' => $present,
-                'days_absent' => $absent,
-                'rate' => $daysOpen > 0
-                    ? round(($present / $daysOpen) * 100)
-                    : '—',
-            ];
+            $counts = $attendanceBase->where('student_id', $student->id)
+                ->selectRaw('status, COUNT(*) as marks')->groupBy('status')->pluck('marks', 'status');
+            $attendanceSummary = StudentAttendance::report((int) $counts->get('present', 0), (int) $counts->get('absent', 0));
         }
 
         $psychomotorSkills = SkillDefinition::withoutTenantScope()

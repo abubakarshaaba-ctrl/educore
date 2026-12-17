@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\ClassArm;
@@ -117,7 +119,7 @@ class MobileClassController extends Controller
                     'present' => $present,
                     'absent' => $records->where('status', 'absent')->count(),
                     'total' => $records->count(),
-                    'rate' => $records->isNotEmpty() ? round(($present / $records->count()) * 100, 1) : 0,
+                    'rate' => StudentAttendance::rate($present, $records->count()) ?? 0.0,
                 ],
             ]),
         ]);

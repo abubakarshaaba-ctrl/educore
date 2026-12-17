@@ -132,9 +132,7 @@ class ParallelCurriculumPortalService
                     'present' => $programmeRecords->where('status', 'present')->count(),
                     'absent' => $programmeRecords->where('status', 'absent')->count(),
                 ];
-                $stats['rate'] = $stats['total'] > 0
-                    ? round(($stats['present'] / $stats['total']) * 100, 1)
-                    : 0.0;
+                $stats['rate'] = StudentAttendance::rate($stats['present'], $stats['total']) ?? 0.0;
 
                 return [
                     'curriculum_id' => (int) $curriculumId,

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\StudentAttendance;
+
 use App\Models\AcademicSession;
 use App\Models\ParallelCurriculumClass;
 use App\Models\ParallelCurriculumClassArm;
@@ -75,7 +77,10 @@ class ParallelCurriculumResultController extends Controller
 
         $report = ($term && $class) ? $this->results->classReport($class, $term) : null;
 
+        $attendanceGaps = $report ? StudentAttendance::parallelGaps($tenantId, $report) : null;
+
         return view('parallel-curriculum.results.index', compact(
+            'attendanceGaps',
             'terms',
             'classes',
             'currentTerm',

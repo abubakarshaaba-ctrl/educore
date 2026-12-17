@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\Announcement;
@@ -41,9 +43,7 @@ class StudentController extends Controller
                 ->get(['status'])
             : collect();
         $present = $attendance->where('status', 'present')->count();
-        $attendanceRate = $attendance->isNotEmpty()
-            ? round(($present / $attendance->count()) * 100, 1)
-            : 0;
+        $attendanceRate = StudentAttendance::rate($present, $attendance->count()) ?? 0.0;
 
         $upcoming = collect();
         if ($student->status === Student::STATUS_ACTIVE) {
@@ -155,9 +155,7 @@ class StudentController extends Controller
                 'total' => $records->count(),
                 'present' => $records->where('status', 'present')->count(),
                 'absent' => $records->where('status', 'absent')->count(),
-                'rate' => $records->isNotEmpty()
-                    ? round(($records->where('status', 'present')->count() / $records->count()) * 100, 1)
-                    : 0,
+                'rate' => StudentAttendance::rate($records->where('status', 'present')->count(), $records->count()) ?? 0,
             ],
         ]);
     }

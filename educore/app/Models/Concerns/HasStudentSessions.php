@@ -23,6 +23,34 @@ trait HasStudentSessions
             ->selectRaw("CASE WHEN slot = 2 THEN afternoon_status
                 WHEN status IN ('present','late') THEN 'present' ELSE 'absent' END AS status");
 
+        // Keep the original register intact. Exclude ineligible dates on every read,
+        // including older rows and subsequently declared holidays.
+        $marks->whereNotExists(fn ($q) => $q->from('calendar_events as h')
+            ->whereColumn('h.tenant_id', "$table.tenant_id")->where('h.type', 'holiday')
+            ->whereColumn('h.start_date', '<=', "$table.attendance_date")
+            ->whereRaw("COALESCE(h.end_date, h.start_date) >= $table.attendance_date"))
+            ->whereNotExists(fn ($q) => $q->from('students as pupil')
+                ->whereColumn('pupil.id', "$table.student_id")
+                ->whereColumn('pupil.tenant_id', "$table.tenant_id")
+                ->whereColumn('pupil.admission_date', '>', "$table.attendance_date"))
+            ->whereNotExists(fn ($q) => $q->from('terms as t')
+                ->whereColumn('t.id', "$table.term_id")->whereColumn('t.tenant_id', "$table.tenant_id")
+                ->where(fn ($d) => $d->whereColumn('t.start_date', '>', "$table.attendance_date")
+                    ->orWhereColumn('t.end_date', '<', "$table.attendance_date")));
+
+        if ($table === 'attendance_records') {
+            $window = fn ($q) => $q->from('student_enrollments as e')
+                ->join('terms as cycle', 'cycle.session_id', '=', 'e.session_id')
+                ->whereColumn('cycle.id', "$table.term_id")
+                ->whereColumn('e.tenant_id', "$table.tenant_id")
+                ->whereColumn('e.student_id', "$table.student_id")
+                ->whereColumn('e.class_arm_id', "$table.class_arm_id");
+            $marks->where(fn ($q) => $q->whereNotExists($window)
+                ->orWhereExists(fn ($e) => $window($e)
+                    ->where(fn ($d) => $d->whereNull('e.start_date')->orWhereColumn('e.start_date', '<=', "$table.attendance_date"))
+                    ->where(fn ($d) => $d->whereNull('e.end_date')->orWhereColumn('e.end_date', '>=', "$table.attendance_date"))));
+        }
+
         return $query->fromSub($marks, $table);
     }
 

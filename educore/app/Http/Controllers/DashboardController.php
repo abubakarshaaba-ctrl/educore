@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\StudentAttendance;
+
 use App\Models\Admission;
 use App\Models\Announcement;
 use App\Models\AttendanceRecord;
@@ -147,9 +149,7 @@ class DashboardController extends Controller
         $todayAttendance = AttendanceRecord::sessionMarks()->whereDate('attendance_date', $today)->get();
         $presentToday    = $todayAttendance->where('status', 'present')->count();
         $absentToday     = $todayAttendance->where('status', '!=', 'present')->count();
-        $attendanceRate  = ($presentToday + $absentToday) > 0
-                           ? round(($presentToday / ($presentToday + $absentToday)) * 100, 1)
-                           : null;
+        $attendanceRate = StudentAttendance::rate($presentToday, $presentToday + $absentToday);
 
         // ── Weekly Attendance Trend (last 7 days) ─────────────────────
         $attendanceTrend = AttendanceRecord::sessionMarks()->selectRaw(
@@ -161,7 +161,7 @@ class DashboardController extends Controller
         ->get()
         ->map(fn($r) => [
             'date'    => Carbon::parse($r->recorded_day)->format('D'),
-            'rate'    => $r->total > 0 ? round(($r->present / $r->total) * 100) : 0,
+            'rate'    => StudentAttendance::rate($r->present, $r->total),
             'present' => $r->present,
             'total'   => $r->total,
         ]);
@@ -197,7 +197,7 @@ class DashboardController extends Controller
                 return [
                     'present' => $present,
                     'absent' => $records->count() - $present,
-                    'rate' => $records->isNotEmpty() ? round(100 * $present / $records->count(), 1) : null,
+                    'rate' => StudentAttendance::rate($present, $records->count()),
                     'label' => optional($a->classLevel)->name . ' ' . $a->name,
                     'count' => $a->student_count,
                 ];

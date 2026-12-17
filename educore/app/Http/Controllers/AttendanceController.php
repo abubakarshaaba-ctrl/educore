@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\StudentAttendance;
+
 use App\Models\AcademicSession;
 use App\Models\AttendanceRecord;
 use App\Models\ClassArm;
@@ -103,7 +105,7 @@ class AttendanceController extends Controller
             ->get()
             ->map(fn($r) => [
                 'date'    => \Carbon\Carbon::parse($r->attendance_date)->format('D d/m'),
-                'rate'    => $r->total > 0 ? round(($r->present/$r->total)*100) : 0,
+                'rate'    => StudentAttendance::rate($r->present, $r->total),
                 'present' => $r->present,
                 'total'   => $r->total,
             ]);
@@ -116,7 +118,7 @@ class AttendanceController extends Controller
             ->get()
             ->map(fn($r) => [
                 'class' => optional(optional($r->classArm)->classLevel)->name . ' ' . optional($r->classArm)->name,
-                'rate'  => $r->total > 0 ? round(($r->present/$r->total)*100) : 0,
+                'rate'  => StudentAttendance::rate($r->present, $r->total),
                 'present'=> $r->present,
                 'total' => $r->total,
             ])->sortByDesc('rate');
@@ -152,7 +154,13 @@ class AttendanceController extends Controller
 
         $date     = $request->date;
 
-        $students = Student::where('current_class_arm_id', $classArm->id)
+        $term = Term::current()->where('tenant_id', $this->tenantId())->first();
+        $roster = Student::where('current_class_arm_id', $classArm->id);
+        if ($term) {
+            StudentAttendance::checkDate($term, $date);
+            StudentAttendance::roster($roster, $term, $classArm->id, $date);
+        }
+        $students = $roster
                   ->where('status', Student::STATUS_ACTIVE)
                            ->orderBy('last_name')
                            ->get();
@@ -168,7 +176,7 @@ class AttendanceController extends Controller
             ? ClassArm::with('classLevel')->get()
             : ClassArm::with('classLevel')->where('form_tutor_id', $attendanceUser->id)->get();
 
-        $currentTermId = \App\Models\Term::where('is_current', true)->value('id');
+        $currentTermId = $term?->id;
         return view('attendance.sheet', compact(
             'classArm', 'date', 'students', 'existing', 'classArms', 'currentTermId'
         ) + ['attendanceStatuses' => self::ATTENDANCE_STATUSES]);
@@ -197,7 +205,11 @@ class AttendanceController extends Controller
             abort_if((int) $classArm->form_tutor_id !== (int) $saveUser->id, 403, 'You can only save attendance for your assigned form class.');
         }
 
-        $allowedStudentIds = Student::where('current_class_arm_id', $classArm->id)
+        $term = Term::where('tenant_id', $this->tenantId())->findOrFail($request->term_id);
+        StudentAttendance::checkDate($term, $request->date);
+        $allowedStudentIds = StudentAttendance::roster(
+            Student::where('current_class_arm_id', $classArm->id), $term, $classArm->id, $request->date
+        )
             ->where('status', Student::STATUS_ACTIVE)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
@@ -217,6 +229,9 @@ class AttendanceController extends Controller
                 $existing = AttendanceRecord::where('student_id', $studentId)
                     ->whereDate('attendance_date', $attendanceDate)
                     ->first();
+                abort_if($existing && ((int) $existing->term_id !== (int) $request->term_id
+                    || (int) $existing->class_arm_id !== (int) $request->class_arm_id),
+                    409, 'This register already belongs to another term or class.');
                 $notify = ($existing ?? new AttendanceRecord())->newlyAbsent($status, $afternoon);
                 $attributes = [
                     'class_arm_id' => $request->class_arm_id,
@@ -290,7 +305,7 @@ class AttendanceController extends Controller
             abort_if($classArm->form_tutor_id !== $reportUser->id, 403, 'You can only view the attendance report for your assigned form class.');
         }
 
-        $term     = Term::findOrFail($request->term_id);
+        $term     = Term::where('tenant_id', $this->tenantId())->findOrFail($request->term_id);
 
         $students = Student::where('current_class_arm_id', $classArm->id)
                   ->where('status', Student::STATUS_ACTIVE)
@@ -303,29 +318,27 @@ class AttendanceController extends Controller
                                    ->where('term_id', $term->id)
                                    ->get();
 
-        // Count each register slot once, regardless of class size.
-        $schoolDays = AttendanceRecord::sessionMarks()->where('class_arm_id', $classArm->id)
-                                      ->where('term_id', $term->id)
-                                      ->countRegisterSessions();
+        $gaps = StudentAttendance::gaps($this->tenantId(), $classArm->id, $term, $students);
 
         // Build summary per student
-        $summary = $students->map(function ($student) use ($records, $schoolDays) {
+        $summary = $students->map(function ($student) use ($records, $gaps) {
             $studentRecords = $records->where('student_id', $student->id);
             $present  = $studentRecords->where('status', 'present')->count();
             $absent   = $studentRecords->where('status', 'absent')->count();
-            $rate     = $schoolDays > 0 ? round(($present / $schoolDays) * 100) : 0;
+            $rate     = StudentAttendance::rate($present, $present + $absent);
 
             return [
                 'student'    => $student,
                 'present'    => $present,
                 'absent'     => $absent,
-                'school_days'=> $schoolDays,
+                'school_days'=> $present + $absent,
+                'unmarked' => $gaps['missing'][$student->id] ?? 0,
                 'rate'       => $rate,
             ];
         })->sortByDesc('rate');
 
         return view('attendance.report', compact(
-            'classArms', 'terms', 'classArm', 'term', 'summary', 'schoolDays'
+            'classArms', 'terms', 'classArm', 'term', 'summary', 'gaps'
         ));
     }
 
@@ -348,8 +361,7 @@ class AttendanceController extends Controller
             'total'   => $records->count(),
         ];
 
-        $stats['rate'] = $stats['total'] > 0
-            ? round(($stats['present'] / $stats['total']) * 100) : 0;
+        $stats['rate'] = StudentAttendance::rate($stats['present'], $stats['total']);
 
         return view('attendance.student', compact('student', 'records', 'stats', 'terms', 'termId'));
     }

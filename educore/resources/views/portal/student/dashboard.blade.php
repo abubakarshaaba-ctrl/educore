@@ -66,8 +66,7 @@
     <div class="family-metric">
         @php
             $hasAttendance = ($attendance?->total ?? 0) > 0;
-            $attPct = $hasAttendance
-                ? round(($attendance->present / $attendance->total) * 100) : 0;
+            $attPct = \App\Services\StudentAttendance::rate((int) $attendance?->present, (int) $attendance?->total);
         @endphp
         <div class="kv" style="color:{{ $attPct>=80?'#059669':($attPct>=60?'#D97706':'#DC2626') }}">
             {{ $hasAttendance ? $attPct.'%' : '—' }}

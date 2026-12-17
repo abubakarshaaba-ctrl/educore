@@ -329,29 +329,8 @@ class ReportCardDocumentService
             return [];
         }
 
-        $present = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
-            ->where('student_id', $studentId)
-            ->where('class_arm_id', $classArmId)
-            ->where('term_id', $termId)
-            ->where('status', 'present')
-            ->count();
-        $absent = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
-            ->where('student_id', $studentId)
-            ->where('class_arm_id', $classArmId)
-            ->where('term_id', $termId)
-            ->where('status', 'absent')
-            ->count();
-        $daysOpen = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
-            ->where('class_arm_id', $classArmId)
-            ->where('term_id', $termId)
-            ->countRegisterSessions();
-
-        return [
-            'days_open' => $daysOpen ?: '—',
-            'days_present' => $present,
-            'days_absent' => $absent,
-            'rate' => $daysOpen > 0 ? round(($present / $daysOpen) * 100) : '—',
-        ];
+        return StudentAttendance::reports($tenantId, $classArmId, $termId, $studentId)
+            ->get($studentId, StudentAttendance::report());
     }
 
     private function classAverage(int $tenantId, int $classArmId, int $termId): ?string

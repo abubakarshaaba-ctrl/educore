@@ -70,12 +70,17 @@
 
 @if(isset($summary))
 <div class="card">
+    @if($gaps['empty'] ?? false)
+        <p role="alert">No register has been recorded for this class and term.</p>
+    @elseif(!empty($gaps['missing']))
+        <p role="alert">Unmarked sessions are excluded from attendance rates. Check incomplete registers before publishing results.</p>
+    @endif
     <div class="tbl"><table>
         <thead>
             <tr>
                 <th>#</th>
                 <th>Student</th>
-                <th>Sessions</th>
+                <th>Recorded sessions</th><th>Unmarked</th>
                 <th>Present</th>
                 <th>Absent</th>
                 <th>Attendance Rate</th>
@@ -86,15 +91,15 @@
             <tr>
                 <td style="color:var(--slate-light);font-size:12px">{{ $i + 1 }}</td>
                 <td><div class="student-name">{{ $row['student']->full_name }}</div></td>
-                <td>{{ $row['school_days'] }}</td>
+                <td>{{ $row['school_days'] }}</td><td>{{ $row['unmarked'] }}</td>
                 <td style="color:var(--emerald);font-weight:600">{{ $row['present'] }}</td>
                 <td style="color:var(--crimson);font-weight:600">{{ $row['absent'] }}</td>
                 <td>
                     <span style="font-weight:700;color:{{ $row['rate'] >= 80 ? 'var(--emerald)' : ($row['rate'] >= 60 ? 'var(--amber)' : 'var(--crimson)') }}">
-                        {{ $row['rate'] }}%
+                        {{ $row['rate'] === null ? '—' : $row['rate'].'%' }}
                     </span>
                     <span class="rate-bar-wrap">
-                        <span class="rate-bar" style="width:{{ $row['rate'] }}%;background:{{ $row['rate'] >= 80 ? 'var(--emerald)' : ($row['rate'] >= 60 ? 'var(--amber)' : 'var(--crimson)') }}"></span>
+                        <span class="rate-bar" style="width:{{ $row['rate'] ?? 0 }}%;background:{{ $row['rate'] >= 80 ? 'var(--emerald)' : ($row['rate'] >= 60 ? 'var(--amber)' : 'var(--crimson)') }}"></span>
                     </span>
                 </td>
             </tr>

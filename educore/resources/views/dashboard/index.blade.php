@@ -335,7 +335,7 @@
             ['label' => 'Active staff', 'tone' => 'violet', 'value' => number_format($totalStaff), 'note' => $currentTerm ? number_format($newStaffThisTerm).' new this term' : 'Current headcount'],
             ['label' => 'Class arms', 'tone' => 'blue', 'value' => number_format($totalClasses), 'note' => 'Across the school'],
             ['label' => 'Fees collected', 'tone' => 'amber', 'value' => '₦'.number_format($totalCollected), 'note' => $collectionRate.'% of fees billed'],
-            ['label' => 'Attendance today', 'tone' => is_null($attendanceRate) ? 'neutral' : ($attendanceRate >= 75 ? 'green' : 'red'), 'value' => is_null($attendanceRate) ? '—' : $attendanceRate.'%', 'note' => is_null($attendanceRate) ? 'Attendance not recorded yet' : number_format($presentToday).' present · '.number_format($absentToday).' absent',
+            ['label' => 'Attendance today', 'tone' => is_null($attendanceRate) ? 'neutral' : ($attendanceRate >= 75 ? 'green' : 'red'), 'value' => is_null($attendanceRate) ? '—' : $attendanceRate.'%', 'note' => is_null($attendanceRate) ? 'Attendance not recorded yet' : number_format($presentToday).' present sessions · '.number_format($absentToday).' absent sessions',
                 'history' => $attendanceTrend->pluck('rate'), 'historyLabel' => 'Recorded days in the past week', 'unit' => ' pp'],
         ];
     @endphp
@@ -411,7 +411,7 @@
             <div class="card-head"><div><h2 class="card-title">Attendance today</h2><p class="card-meta">{{ $studentsByClass->whereNotNull('rate')->count() }} classes with records</p></div></div>
             <div class="dashboard-attendance-summary">
                 <div class="dashboard-attendance-ring" style="--present:{{ $attendanceRate ?? 0 }}%;--absence-color:{{ is_null($attendanceRate) ? '#e5eaf1' : '#c64b64' }}"><strong>{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</strong></div>
-                <dl><div><dt>Present</dt><dd>{{ number_format($presentToday) }}</dd></div><div><dt>Absent</dt><dd>{{ number_format($absentToday) }}</dd></div></dl>
+                <dl><div><dt>Present sessions</dt><dd>{{ number_format($presentToday) }}</dd></div><div><dt>Absent sessions</dt><dd>{{ number_format($absentToday) }}</dd></div></dl>
             </div>
         </section>
         <section class="dash-card">
@@ -547,14 +547,14 @@
             </div>
             <div class="overview-table">
                 <table>
-                    <thead><tr><th scope="col">Class</th><th scope="col">Enrolment</th><th scope="col">Present</th><th scope="col">Absent</th><th scope="col">Attendance</th></tr></thead>
+                    <thead><tr><th scope="col">Class</th><th scope="col">Enrolment</th><th scope="col">Present sessions</th><th scope="col">Absent sessions</th><th scope="col">Attendance</th></tr></thead>
                     <tbody>
                         @forelse($studentsByClass->take(6) as $class)
                             <tr>
                                 <th scope="row">{{ $class['label'] }}</th>
                                 <td data-label="Enrolment">{{ number_format($class['count']) }}</td>
-                                <td data-label="Present">{{ is_null($class['rate']) ? '—' : number_format($class['present']) }}</td>
-                                <td data-label="Absent">{{ is_null($class['rate']) ? '—' : number_format($class['absent']) }}</td>
+                                <td data-label="Present sessions">{{ is_null($class['rate']) ? '—' : number_format($class['present']) }}</td>
+                                <td data-label="Absent sessions">{{ is_null($class['rate']) ? '—' : number_format($class['absent']) }}</td>
                                 <td data-label="Attendance">
                                     @if(is_null($class['rate']))
                                         Unmarked
@@ -567,7 +567,7 @@
                             <tr><td colspan="5">No classes with active students.</td></tr>
                         @endforelse
                         @if($studentsByClass->isNotEmpty())
-                            <tr class="overview-total"><th scope="row">School total</th><td data-label="Enrolment">{{ number_format($totalStudents) }}</td><td data-label="Present">{{ number_format($presentToday) }}</td><td data-label="Absent">{{ number_format($absentToday) }}</td><td data-label="Attendance">{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</td></tr>
+                            <tr class="overview-total"><th scope="row">School total</th><td data-label="Enrolment">{{ number_format($totalStudents) }}</td><td data-label="Present sessions">{{ number_format($presentToday) }}</td><td data-label="Absent sessions">{{ number_format($absentToday) }}</td><td data-label="Attendance">{{ is_null($attendanceRate) ? '—' : $attendanceRate.'%' }}</td></tr>
                         @endif
                     </tbody>
                 </table>

@@ -183,7 +183,8 @@ class ParallelCurriculumOperationsService
             ->where('parallel_curriculum_class_id', $arm->parallel_curriculum_class_id)
             ->where('session_id', $term->session_id)
             ->where('is_active', true)
-            ->whereHas('student', fn ($query) => $query->where('status', 'active'))
+            ->whereHas('student', fn ($query) => $query->where('status', 'active')
+                ->where(fn ($q) => $q->whereNull('admission_date')->orWhere('admission_date', '<=', $attendanceDate->toDateString())))
             ->get()
             ->sortBy(fn (ParallelCurriculumEnrolment $enrolment) => strtolower((string) $enrolment->student?->full_name))
             ->values();
@@ -222,6 +223,7 @@ class ParallelCurriculumOperationsService
         /** @var Term $term */
         $term = $sheet['term'];
 
+        StudentAttendance::checkDate($term, $date, 'attendance_date');
         if (! $sheet['can_save']) {
             $attendanceDay = strtolower(Carbon::parse($date)->format('l'));
             throw ValidationException::withMessages([
@@ -424,7 +426,7 @@ class ParallelCurriculumOperationsService
                 'present' => $present,
                 'absent' => $studentRecords->where('status', 'absent')->count(),
                 'total' => $total,
-                'rate' => $total > 0 ? round(($present / $total) * 100, 1) : 0.0,
+                'rate' => StudentAttendance::rate($present, $total),
             ];
         })->values();
 

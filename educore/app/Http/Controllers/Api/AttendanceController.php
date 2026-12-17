@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\ClassArm;
@@ -43,7 +45,13 @@ class AttendanceController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        $students = $arm->students()
+        $term = Term::current()->where('tenant_id', $user->tenant_id)->first();
+        $roster = $arm->students();
+        if ($term) {
+            StudentAttendance::checkDate($term, $date);
+            StudentAttendance::roster($roster, $term, $arm->id, $date);
+        }
+        $students = $roster
             ->where('status', 'active')
             ->orderBy('first_name')
             ->get()
@@ -92,13 +100,14 @@ class AttendanceController extends Controller
             'records.*.afternoon_status.required' => 'Both morning and afternoon marks are required. Update the app or use the web register.',
         ]);
 
-        $term = Term::current()->first();
+        $term = Term::current()->where('tenant_id', $user->tenant_id)->first();
         if (! $term) {
             return response()->json(['message' => 'No current term is set for this school.'], 422);
         }
 
         $arm = ClassArm::findOrFail($classArmId);
-        $validStudentIds = $arm->students()->active()->pluck('id')->map(fn ($id) => (int) $id);
+        StudentAttendance::checkDate($term, $data['date']);
+        $validStudentIds = StudentAttendance::roster($arm->students()->active(), $term, $arm->id, $data['date'])->pluck('id')->map(fn ($id) => (int) $id);
         $submittedStudentIds = collect($data['records'])->pluck('student_id')->map(fn ($id) => (int) $id);
         $invalidIds = $submittedStudentIds->diff($validStudentIds)->values();
         if ($invalidIds->isNotEmpty()) {
@@ -126,6 +135,8 @@ class AttendanceController extends Controller
                         abort(409, 'Attendance changed on the server. Reload the sheet before saving your draft.');
                     }
 
+                    abort_if($current->contains(fn ($r) => (int) $r->term_id !== (int) $term->id),
+                        409, 'This register belongs to a different term.');
                     $notificationCandidates = [];
 
                     foreach ($data['records'] as $record) {

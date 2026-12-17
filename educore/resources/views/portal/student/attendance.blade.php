@@ -39,10 +39,10 @@
     <div class="kpi"><div class="kv" style="color:#059669">{{ $stats['present'] }}</div><div class="kl">Present</div></div>
     <div class="kpi"><div class="kv" style="color:#DC2626">{{ $stats['absent'] }}</div><div class="kl">Absent</div></div>
     <div class="kpi">
-        <div class="kv" style="color:{{ $stats['rate']>=80?'#059669':($stats['rate']>=60?'#D97706':'#DC2626') }}">{{ $stats['rate'] }}%</div>
+        <div class="kv" style="color:{{ $stats['rate']>=80?'#059669':($stats['rate']>=60?'#D97706':'#DC2626') }}">{{ $stats['total'] ? $stats['rate'].'%' : '—' }}</div>
         <div class="kl">Rate</div>
         <div class="att-bar" style="margin-top:6px">
-            <div class="att-fill" style="width:{{ $stats['rate'] }}%;background:{{ $stats['rate']>=80?'#059669':($stats['rate']>=60?'#D97706':'#DC2626') }}"></div>
+            <div class="att-fill" style="width:{{ $stats['rate'] ?? 0 }}%;background:{{ $stats['rate']>=80?'#059669':($stats['rate']>=60?'#D97706':'#DC2626') }}"></div>
         </div>
     </div>
 </div>
@@ -87,7 +87,7 @@
         <div class="kpi"><div class="kv">{{ $ps['total'] }}</div><div class="kl">Sessions</div></div>
         <div class="kpi"><div class="kv" style="color:#059669">{{ $ps['present'] }}</div><div class="kl">Present</div></div>
         <div class="kpi"><div class="kv" style="color:#DC2626">{{ $ps['absent'] }}</div><div class="kl">Absent</div></div>
-        <div class="kpi"><div class="kv">{{ $ps['rate'] }}%</div><div class="kl">Rate</div></div>
+        <div class="kpi"><div class="kv">{{ $ps['total'] ? $ps['rate'].'%' : '—' }}</div><div class="kl">Rate</div></div>
     </div>
     <div class="attendance-table">
         <table>

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\Announcement;
 use App\Models\AttendanceRecord;
@@ -34,7 +36,7 @@ class ParentController extends Controller
             ? AttendanceRecord::sessionMarks()->where('student_id', $student->id)->where('term_id', $term->id)->get(['status'])
             : collect();
         $present = $records->where('status', 'present')->count();
-        $rate = $records->isNotEmpty() ? round(($present / $records->count()) * 100, 1) : 0;
+        $rate = StudentAttendance::rate($present, $records->count()) ?? 0.0;
 
         $outstanding = $student
             ? (float) (Invoice::where('student_id', $student->id)
@@ -153,9 +155,7 @@ class ParentController extends Controller
                 'total' => $records->count(),
                 'present' => $records->where('status', 'present')->count(),
                 'absent' => $records->where('status', 'absent')->count(),
-                'rate' => $records->isNotEmpty()
-                    ? round(($records->where('status', 'present')->count() / $records->count()) * 100, 1)
-                    : 0,
+                'rate' => StudentAttendance::rate($records->where('status', 'present')->count(), $records->count()) ?? 0,
             ],
             'generated_at' => now()->toIso8601String(),
         ]);

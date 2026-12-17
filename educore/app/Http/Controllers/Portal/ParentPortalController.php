@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Portal;
 
+use App\Services\StudentAttendance;
+
 use App\Http\Controllers\Controller;
 use App\Models\AssessmentType;
 use App\Models\ClassArm;
@@ -311,8 +313,7 @@ class ParentPortalController extends Controller
             'present' => $records->where('status', 'present')->count(),
             'absent'  => $records->where('status', 'absent')->count(),
         ];
-        $stats['rate'] = $stats['total'] > 0
-            ? round(($stats['present'] / $stats['total']) * 100, 1) : 0;
+        $stats['rate'] = StudentAttendance::rate($stats['present'], $stats['total']);
 
         $parallelAttendance = $student
             ? app(ParallelCurriculumPortalService::class)
