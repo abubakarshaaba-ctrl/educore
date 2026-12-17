@@ -66,6 +66,20 @@ test('homepage presents four operations and the two programmes under the EduCore
     assert.equal(home.match(/class="feature"/g)?.length, 4);
     assert.equal(home.match(/class="operation-guide"/g)?.length, 4);
     assert.match(home, /conventional and parallel programmes/);
-    assert.match(home, /src="\/brand\/landing\/lagos-college.webp"/);
-    assert.equal(read('public/brand/landing/lagos-college.webp').slice(0, 4), 'RIFF');
+});
+
+test('production web root and Laravel serve identical homepage styles and school photo', () => {
+    for (const asset of ['educore-home.css', 'landing/lagos-college.webp']) {
+        assert.ok(home.includes('/brand/' + asset + '?v='), 'Missing versioned URL for ' + asset);
+        const live = readFileSync(new URL('../../brand/' + asset, import.meta.url));
+        const local = readFileSync(new URL('../public/brand/' + asset, import.meta.url));
+        assert.ok(live.equals(local), 'Outdated production asset: ' + asset);
+        if (asset.endsWith('.webp')) {
+            assert.equal(live.toString('ascii', 8, 12), 'WEBP');
+        } else {
+            for (const selector of ['.operations-nav', '.about-panel', '.agent-band']) {
+                assert.ok(live.toString().includes(selector), 'Missing ' + selector);
+            }
+        }
+    }
 });
