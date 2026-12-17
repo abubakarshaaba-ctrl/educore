@@ -50,7 +50,7 @@
     </script>
     @endverbatim
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/brand/educore-home.css">
+    <link rel="stylesheet" href="/brand/educore-home.css?v=operations-2">
     <link rel="stylesheet" href="/brand/products.css">
 </head>
 <body>
@@ -141,7 +141,7 @@
                     <a class="about-link" href="/school-management-software-nigeria">Explore EduCoreNG <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
                 </div>
                 <figure>
-                    <img src="/brand/landing/lagos-college.webp" width="1100" height="734" loading="lazy" decoding="async" alt="Trees beside a classroom block at Lagos Government College">
+                    <img src="/brand/landing/lagos-college.webp?v=2" width="1100" height="734" loading="lazy" decoding="async" alt="Trees beside a classroom block at Lagos Government College">
                     <figcaption><a href="https://commons.wikimedia.org/wiki/File:Classroom_Block_of_Lagos_Government_College.jpg">Lagos Government College by Lutarchitecture</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> (resized)</figcaption>
                 </figure>
             </div>
