@@ -233,7 +233,7 @@
 
         <footer class="report-footer {{ $isThirdTerm ? 'third' : '' }}">
             <div class="footer-cell"><span class="label">Form Teacher</span><span class="value">{{ $formTeacherName ?: '—' }}</span></div>
-            <div class="footer-cell"><span class="label">Next Term Begins</span><span class="value">{{ $term->next_term_begins ? \Carbon\Carbon::parse($term->next_term_begins)->format('d M Y') : 'To be announced' }}</span></div>
+            <div class="footer-cell"><span class="label">Next Term Begins</span><span class="value">{{ $term->nextReportTermStart()?->format('l, j F Y') ?? 'To be announced' }}</span></div>
             @if($isActualThirdTerm ?? false)
                 <div class="footer-cell">
                     <span class="label">Promotion Decision</span>

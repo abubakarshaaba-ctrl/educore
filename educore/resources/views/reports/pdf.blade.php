@@ -478,7 +478,7 @@ table { border-collapse: collapse; }
 </td>
 <td>
     <span class="label">Next Term Begins</span><br>
-    <span class="value">{{ $term->next_term_begins ? \Carbon\Carbon::parse($term->next_term_begins)->format('d M Y') : 'To be announced' }}</span>
+    <span class="value">{{ $nextTermLabel ?? $term->nextReportTermStart()?->format('l, j F Y') ?? 'To be announced' }}</span>
 </td>
 @if($isActualThirdTerm ?? $isThird)
 <td>

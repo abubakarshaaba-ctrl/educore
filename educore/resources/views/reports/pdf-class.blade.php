@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 </head>
 <body>
+@php
+    $nextTermLabel = $term->nextReportTermStart()?->format('l, j F Y') ?? 'To be announced';
+@endphp
 @foreach($studentData as $data)
     @php
         $student = $data['student'];
