@@ -27,7 +27,7 @@ return [
                 'Pricing follows active enrolment. Check the current free threshold and per-student term rate on our pricing page.',
             ],
             [
-                'What should we bring to a demo?',
+                'How can a private school test EduCoreNG?',
                 'Bring a sample timetable, a blank report card and a fee schedule. Fictional learner names are enough to test a complete term.',
             ],
         ],
@@ -35,6 +35,9 @@ return [
         'related' => [
             'online-school-admissions',
             'school-fees-management',
+            'staff-attendance-management',
+            'school-timetable-software',
+            'exam-timetable-generation',
         ],
     ],
     'school-fees-management' => [
@@ -177,6 +180,7 @@ return [
         ],
         'guide' => 'school-cbt-local-network-nigeria',
         'related' => [
+            'exam-timetable-generation',
             'school-result-management',
             'school-timetable-software',
         ],
@@ -253,10 +257,46 @@ return [
             'parent-student-portal',
         ],
     ],
+    'staff-attendance-management' => [
+        'label' => 'Staff attendance',
+        'title' => 'School management software with staff attendance',
+        'description' => 'Use EduCoreNG to record staff arrival and departure by QR code, review attendance by date and check monthly records for teachers and other staff.',
+        'example' => 'A missing clock-out',
+        'story' => 'A teacher signed in at 7:35 am, but the register has no departure time. Check for an offline scan and confirm the time with the teacher before closing the monthly report.',
+        'steps' => [
+            ['Set attendance hours', 'Confirm the expected arrival and closing times. Check the location settings where staff will scan the school QR code.'],
+            ['Record both scans', 'Staff use the Android app to scan on arrival and again before leaving. Check that offline records have synced once the connection returns.'],
+            ['Review exceptions', 'Compare the daily register with approved leave and any pending scans. Resolve missing entries before sharing the monthly summary.'],
+        ],
+        'questions' => [
+            ['Does a staff scan mark pupils present?', 'No. Class teachers record pupil attendance separately for the morning and afternoon. A staff scan records only the staff member’s own attendance.'],
+            ['What should we test in a school management system with staff attendance?', 'Try a normal day, a missing departure and a scan without internet. Compare the daily entries with the monthly report for the same staff member.'],
+        ],
+        'guide' => 'school-software-pilot',
+        'related' => ['student-attendance-software', 'school-timetable-software', 'school-management-software-nigeria'],
+    ],
+    'exam-timetable-generation' => [
+        'label' => 'Exam timetable and supervision',
+        'title' => 'Exam timetable generation and exam supervision',
+        'description' => 'Schedule papers by class, date and session in EduCoreNG. Assign invigilators, check for uncovered sittings and share the exam timetable with staff.',
+        'example' => 'Three papers, two supervisors',
+        'story' => 'JSS 1, JSS 2 and JSS 3 each have a paper on Monday morning. With only two available invigilators, one sitting needs cover. Add another available staff member or move a paper to a free session.',
+        'steps' => [
+            ['Count available sessions', 'List the exam dates and sessions. Five days with two sessions each give a class ten slots. A class with eleven papers needs another slot.'],
+            ['Generate the exam timetable', 'Check the subjects assigned to each class and review any papers left out. Finalise the timetable before assigning supervisors.'],
+            ['Plan exam supervision', 'Select the staff pool and generate assignments. Review uncovered papers and distribute the duty roster alongside the final timetable.'],
+        ],
+        'questions' => [
+            ['Can one teacher supervise two papers at the same time?', 'The planner avoids assigning the same person twice on the same date and session. It favours staff with fewer duties and avoids the subject teacher when another suitable person is available.'],
+            ['What happens if we regenerate the timetable?', 'Generating a new timetable replaces the previous entries and clears their supervisor assignments. Save a copy of the old roster first, then generate and review supervision again.'],
+        ],
+        'guide' => 'cbt-batch-planner',
+        'related' => ['school-timetable-software', 'cbt-exam-software', 'school-result-management'],
+    ],
     'school-timetable-software' => [
         'label' => 'Timetables',
-        'title' => 'School timetable software for lessons and exams',
-        'description' => 'Build lesson and examination timetables in EduCoreNG. Plan periods, breaks, teacher assignments and room use before publishing the schedule.',
+        'title' => 'School management software with timetable generation',
+        'description' => 'Plan weekly lessons in EduCoreNG. School timetable generation uses periods, breaks and teaching assignments to build a schedule you can check by class and teacher.',
         'example' => 'One teacher, two classes',
         'story' => 'A Biology teacher handles SS 1 and SS 2. Both classes need a double period in the laboratory. Allocate separate slots and check the teacher and room across both classes before printing.',
         'steps' => [
@@ -279,12 +319,14 @@ return [
                 'Yes. Use the exam timetable for papers and sittings, then review hall availability and supervision separately.',
             ],
             [
-                'What if the timetable cannot fit all lessons?',
+                'How can a school management system with timetable generation help us spot overload?',
                 'Compare requested periods with actual capacity. Check teachers shared across classes and rooms required by several subjects.',
             ],
         ],
-        'guide' => 'school-cbt-local-network-nigeria',
+        'guide' => 'teacher-workload-timetable',
         'related' => [
+            'exam-timetable-generation',
+            'staff-attendance-management',
             'student-attendance-software',
             'islamic-school-management',
         ],

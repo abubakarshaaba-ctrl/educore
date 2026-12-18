@@ -118,6 +118,8 @@ Route::view('/cbt-exam-software', 'product', ['slug' => 'cbt-exam-software']);
 Route::view('/parent-student-portal', 'product', ['slug' => 'parent-student-portal']);
 Route::view('/school-result-management', 'product', ['slug' => 'school-result-management']);
 Route::view('/school-timetable-software', 'product', ['slug' => 'school-timetable-software']);
+Route::view('/staff-attendance-management', 'product', ['slug' => 'staff-attendance-management']);
+Route::view('/exam-timetable-generation', 'product', ['slug' => 'exam-timetable-generation']);
 Route::view('/islamic-school-management', 'product', ['slug' => 'islamic-school-management']);
 Route::get('/85ccd7e40a47840546ebf08719f892a8.txt', [\App\Support\MarketingIndex::class, 'key']);
 Route::get('/privacy', [PublicMarketingController::class, 'privacy'])->name('legal.privacy');

@@ -83,3 +83,16 @@ test('production web root and Laravel serve identical homepage styles and school
         }
     }
 });
+
+test('school operations are discoverable through both sitemaps and public routes', () => {
+    const routes = read('routes/web.php');
+    const catalog = read('resources/product-pages.php');
+    const sitemap = read('public/sitemap.xml');
+    assert.equal(read('../sitemap.xml'), sitemap);
+    assert.match(home, /<h1>School management software/i);
+    for (const slug of ['staff-attendance-management', 'school-timetable-software', 'exam-timetable-generation']) {
+        assert.ok(catalog.includes("'" + slug + "' => ["));
+        assert.ok(routes.includes("Route::view('/" + slug + "', 'product', ['slug' => '" + slug + "'])"));
+        assert.equal(sitemap.split('<loc>' + base + slug + '</loc>').length, 2);
+    }
+});
