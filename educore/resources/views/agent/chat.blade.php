@@ -61,10 +61,10 @@
 #agent-conversation .chat-bubble {width:fit-content;min-width:0;flex:none;max-width:min(88%,40rem)}
 #agent-conversation .chat-time {text-align:right}
 .chat-day {align-self:center;padding:.15rem .65rem;border-radius:1rem;background:#e1e8ec;color:#435868;font-size:.75rem}
-#agent-conversation .chat-fields {display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:end;gap:2px}
+#agent-conversation .chat-fields {display:grid;grid-template-columns:44px 44px minmax(0,1fr) 44px;align-items:end;gap:2px}
 #agent-conversation .chat-fields textarea {width:100%;min-width:0;height:44px;min-height:44px!important;max-height:112px;resize:none;margin:0;padding:10px 12px;border-radius:18px;line-height:22px;overflow-y:auto}
 #agent-conversation .chat-fields .chat-icon {width:44px!important;min-width:44px;height:44px;padding:0;border-radius:50%;align-self:end}
-#agent-conversation .chat-fields .chat-icon:last-child,#agent-conversation #voice-record {grid-column:3;grid-row:1}
+#agent-conversation .chat-fields .chat-icon:last-child,#agent-conversation #voice-record {grid-column:4;grid-row:1}
 #agent-conversation #voice-record {background:#163951;color:white}
 #agent-conversation #voice-record.recording {background:#fbe5de}
 #agent-conversation [hidden] {display:none!important}
@@ -74,6 +74,14 @@
 @media(max-width:600px) {
     #agent-conversation .chat-room {height:var(--chat-available,calc(100dvh - 10rem))}
 }
+.chat-photo {display:block;width:clamp(8rem,52vw,19rem);max-width:100%}
+.chat-photo img {display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:8px}
+#chat-photo-draft {width:52px;height:52px;object-fit:cover;border-radius:6px}
+#chat-photo-viewer {box-sizing:border-box;max-width:100vw;max-height:100dvh;width:fit-content;padding:.65rem;border:0;border-radius:10px;background:#142e46;color:white}
+#chat-photo-viewer::backdrop {background:rgba(6,19,31,.9)}
+#chat-photo-viewer form {display:flex;justify-content:flex-end;margin:0 0 .4rem}
+#chat-photo-viewer button {min-height:44px;padding:0 1rem;border:0;border-radius:6px}
+#chat-photo-viewer img {display:block;max-width:100%;max-height:80vh;max-height:80dvh;object-fit:contain}
 </style>
 @endpush
 @section('content')
@@ -105,16 +113,20 @@
         <form class="chat-compose" enctype="multipart/form-data" method="post" action="{{ url()->current() }}">
             @csrf
             <div class="voice-actions" id="chat-file-choice" hidden>
+                <img id="chat-photo-draft" hidden alt="Selected photo">
                 <span id="chat-file-name" role="status"></span>
                 <button id="chat-file-clear" type="button">Remove file</button>
             </div>
             @error('attachment')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
             @include('agent.voice-recorder')
             <div class="chat-fields">
-                <label class="chat-icon chat-file" title="Attach a file (up to 10 MB)">
+                <label class="chat-icon chat-file" title="Choose a photo">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                    <input type="file" name="attachment" aria-label="Attach a file (up to 10 MB)" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.webm,.ogg,.m4a">
+                    <input type="file" name="attachment" aria-label="Choose a photo from your gallery (JPEG, PNG or WebP)" accept="image/*">
                 </label>
+                <button type="button" id="chat-document" class="chat-icon" aria-label="Attach a document or audio file" title="Attach a document or audio file">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7l9-9"/><path d="m7 15 8-8"/></svg>
+                </button>
                 <textarea id="chat-body" name="body" maxlength="4000" rows="1" aria-label="Message" placeholder="Write a message…">{{ old('body') }}</textarea>
                 <button type="button" id="voice-record" class="chat-icon" aria-label="Record voice note" title="Record voice note" hidden><span class="mic-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6"/></svg></span><span class="stop-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></span></button>
                 <button type="submit" class="chat-icon chat-send" aria-label="Send message" title="Send message"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-8-6 18-3-8-9-2Zm9 2 9-10"/></svg></button>
@@ -122,6 +134,10 @@
             @error('body')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
         </form>
     </section>
+    <dialog id="chat-photo-viewer" aria-label="Chat photo">
+        <form method="dialog"><button type="submit" autofocus>Close</button></form>
+        <img alt="">
+    </dialog>
 </div>
 @endsection
 @push('scripts')
@@ -129,6 +145,17 @@
 (() => {
     const history = document.getElementById('chat-history');
     if (!history) return;
+    const viewer = document.getElementById('chat-photo-viewer');
+    history.addEventListener('click', event => {
+        const link = event.target.closest('a.chat-photo');
+        if (!link || !viewer.showModal || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        const photo = viewer.querySelector('img');
+        photo.src = link.href;
+        photo.alt = link.querySelector('img').alt;
+        viewer.showModal();
+    });
+    viewer.addEventListener('close', () => viewer.querySelector('img').removeAttribute('src'));
     const room = history.closest('.chat-room');
     function fitRoom() {
         const viewport = window.visualViewport;

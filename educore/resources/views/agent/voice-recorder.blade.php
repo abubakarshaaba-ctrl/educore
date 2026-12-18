@@ -18,6 +18,20 @@
     const clear = document.getElementById('chat-file-clear');
     const field = form.elements.body;
     const fileChoice = document.getElementById('chat-file-choice');
+    const documentPicker = document.getElementById('chat-document');
+    const draft = document.getElementById('chat-photo-draft');
+    let draftUrl;
+    let nextPickerType = 'image/*';
+    attachment.addEventListener('click', () => {
+        attachment.accept = nextPickerType;
+        nextPickerType = 'image/*';
+    });
+    function pickOther(types) {
+        if (attachment.disabled) return;
+        nextPickerType = types;
+        attachment.click();
+    }
+    documentPicker.addEventListener('click', () => pickOther('.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.webm,.ogg,.m4a'));
     let voiceReady = false;
     function syncAction() {
         const ready = Boolean(field.value.trim() || attachment.files.length || voiceReady);
@@ -33,6 +47,15 @@
     resizeField();
     function selectedFile() {
         const file = attachment.files[0];
+        if (draftUrl) URL.revokeObjectURL(draftUrl);
+        draftUrl = null;
+        draft.removeAttribute('src');
+        draft.hidden = true;
+        if (file && ['image/jpeg','image/png','image/webp'].includes(file.type)) {
+            draftUrl = URL.createObjectURL(file);
+            draft.src = draftUrl;
+            draft.hidden = false;
+        }
         fileName.textContent = file?.name || '';
         fileChoice.hidden = !file;
         syncAction();
@@ -57,10 +80,7 @@
         record.title = 'Attach a voice recording';
         record.setAttribute('aria-label', record.title);
         record.addEventListener('click', () => {
-            const accept = attachment.accept;
-            attachment.accept = '.webm,.ogg,.m4a';
-            attachment.click();
-            attachment.accept = accept;
+            pickOther('.webm,.ogg,.m4a');
         });
         return;
     }
@@ -80,7 +100,7 @@
         preview.removeAttribute('src');
         preview.load();
         preview.hidden = discard.hidden = true;
-        record.hidden = record.disabled = attachment.disabled = send.disabled = false;
+        record.hidden = record.disabled = documentPicker.disabled = attachment.disabled = send.disabled = false;
         voiceReady = false;
         syncAction();
         recording(false);
@@ -96,7 +116,7 @@
             recorder.stop();
             return;
         }
-        record.disabled = send.disabled = attachment.disabled = true;
+        record.disabled = send.disabled = documentPicker.disabled = attachment.disabled = true;
         status.textContent = 'Waiting for microphone…';
         try {
             stream = await navigator.mediaDevices.getUserMedia({audio:true});

@@ -108,6 +108,25 @@ class AgentChatTest extends TestCase
         $this->assertDatabaseMissing('agent_chat_push_devices', ['agent_id' => $second->id]);
     }
 
+    public function test_private_photo_renders_inline_and_remains_scoped_to_its_agent(): void
+    {
+        Storage::fake('local');
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $other = PlatformAgent::create(['name' => 'Other', 'password' => 'two']);
+        $this->enterPortal($sender);
+        $photo = UploadedFile::fake()->image('photo.jpg');
+        $this->post(route('agent.portal.chat.send', 'private'), ['attachment' => $photo, 'body' => 'Sample caption'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $id = DB::table('agent_chat_messages')->max('id');
+        $url = route('agent.portal.chat.download', ['private', $id]);
+        $this->get(route('agent.portal.chat.show', 'private'), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertSee('class="chat-photo"', false)->assertSee($url)->assertSee('Sample caption');
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->enterPortal($other);
+        $this->get($url)->assertNotFound();
+        $this->get(route('agent.portal.chat.download', ['group', $id]))->assertNotFound();
+    }
+
     private function enterPortal(PlatformAgent $agent): void
     {
         $this->withSession(['agent_id' => $agent->id, 'agent_password_version' => hash('sha256', $agent->password)]);
