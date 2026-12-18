@@ -10,7 +10,16 @@
     @endphp
     <article id="chat-message-{{ $entry->id }}" data-message class="chat-bubble {{ $own ? 'is-own' : '' }}">
         <div class="chat-author">{{ $own ? 'You' : ($entry->sender_admin_id ? 'Superadmin' : $entry->sender_name) }}</div>
-        <p class="chat-text">{{ $entry->body }}</p>
+        @if($entry->body !== '')<p class="chat-text">{{ $entry->body }}</p>@endif
+        @if($entry->attachment_path)
+            @php
+                $params = ['channel' => $recipient ? 'private' : 'group', 'message' => $entry->id];
+                if (!$agent && $recipient) {
+                    $params['agent'] = $recipient->id;
+                }
+            @endphp
+            <a class="chat-download" href="{{ route($agent ? 'agent.portal.chat.download' : 'super.agents.chat.download', $params) }}">Download {{ $entry->attachment_name }}</a>
+        @endif
         <time class="chat-time" datetime="{{ $sent->toIso8601String() }}">{{ $sent->format('j M Y · g:i a') }}</time>
     </article>
 @empty

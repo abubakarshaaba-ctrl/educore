@@ -33,6 +33,10 @@
 .chat-fields textarea {flex:1;min-width:0;resize:vertical;max-height:8rem;min-height:44px;padding:.7rem;border:1px solid #a5b5c1;border-radius:7px;background:white;color:var(--ink);font:inherit;font-size:16px;line-height:1.3}
 .chat-send {display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:0 .95rem;border:0;border-radius:7px;background:#e5b53e;color:#192d3c;font:inherit;font-weight:700;cursor:pointer}
 .chat-page :focus-visible {outline:3px solid #3684b6;outline-offset:2px}
+.chat-attachment {display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;font-size:.86rem;font-weight:600}
+.chat-attachment input {min-width:0;max-width:100%}
+#attachment-help {display:block;margin:.25rem 0 .55rem;color:var(--muted)}
+.chat-download {display:block;padding:.4rem 0;overflow-wrap:anywhere;color:var(--ink);text-decoration:underline}
 .chat-error {margin:.4rem 0 0;color:#932621}
 @media(max-width:600px) {
     .chat-room {height:clamp(16rem,calc(100dvh - 9.5rem),52rem)}
@@ -66,10 +70,15 @@
             </div>
         </header>
         <div id="chat-history" class="chat-history" tabindex="0" role="region" aria-label="Conversation history">@include('agent.chat-history')</div>
-        <form class="chat-compose" method="post" action="{{ url()->current() }}">
+        <form class="chat-compose" enctype="multipart/form-data" method="post" action="{{ url()->current() }}">
             @csrf
+            <label class="chat-attachment">Attach a file
+                <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" aria-describedby="attachment-help">
+            </label>
+            <small id="attachment-help">Image, PDF, Office document or text file · 10 MB max</small>
+            @error('attachment')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
             <div class="chat-fields">
-                <textarea id="chat-body" name="body" required maxlength="4000" rows="1" aria-label="Message" placeholder="Write a message…">{{ old('body') }}</textarea>
+                <textarea id="chat-body" name="body" maxlength="4000" rows="1" aria-label="Message" placeholder="Write a message…">{{ old('body') }}</textarea>
                 <button type="submit" class="chat-send">Send <span aria-hidden="true">↗</span></button>
             </div>
             @error('body')<p class="chat-error" role="alert">{{ $message }}</p>@enderror

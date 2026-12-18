@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\PlatformAgent;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AgentChatTest extends TestCase
@@ -25,6 +28,30 @@ class AgentChatTest extends TestCase
             $table->softDeletes();
         });
         (require database_path('migrations/2026_12_18_210000_create_agent_chat_messages_table.php'))->up();
+        (require database_path('migrations/2026_12_18_220000_add_agent_chat_attachments.php'))->up();
+    }
+
+    public function test_private_and_group_attachments_follow_conversation_access(): void
+    {
+        Storage::fake('local');
+        $first = PlatformAgent::create(['name' => 'First', 'password' => 'one']);
+        $second = PlatformAgent::create(['name' => 'Second', 'password' => 'two']);
+        $this->enterPortal($first);
+
+        foreach (['private', 'group'] as $channel) {
+            $file = UploadedFile::fake()->createWithContent('notes.txt', 'Meeting notes for agents');
+            $this->post(route('agent.portal.chat.send', $channel), ['attachment' => $file])
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $message = DB::table('agent_chat_messages')->latest('id')->first();
+            Storage::disk('local')->assertExists($message->attachment_path);
+            $links[$channel] = route('agent.portal.chat.download', [$channel, $message->id]);
+            $this->get($links[$channel])->assertDownload('notes.txt');
+        }
+        $this->enterPortal($second);
+        $this->get($links['private'])->assertNotFound();
+        $this->get($links['group'])->assertDownload('notes.txt');
+        $second->update(['is_active' => false]);
+        $this->get($links['group'])->assertRedirect(route('agent.portal.login'));
     }
 
     private function enterPortal(PlatformAgent $agent): void
