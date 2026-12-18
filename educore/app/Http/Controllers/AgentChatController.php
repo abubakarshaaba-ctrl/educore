@@ -54,6 +54,18 @@ class AgentChatController extends Controller
         $disk = Storage::disk('local');
         abort_unless($entry && $disk->exists($entry->attachment_path), 404);
 
+        $audioType = match (pathinfo($entry->attachment_name, PATHINFO_EXTENSION)) {
+            'webm' => 'audio/webm', 'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4',
+            default => null,
+        };
+        if ($audioType) {
+            return response()->file($disk->path($entry->attachment_path), [
+                'Content-Type' => $audioType,
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
         return $disk->download($entry->attachment_path, $entry->attachment_name, [
             'Content-Type' => 'application/octet-stream',
             'Cache-Control' => 'private, no-store',
@@ -92,6 +104,16 @@ class AgentChatController extends Controller
             return $ext;
         }
 
+        // Microphone recordings are sometimes identified by their container MIME.
+        $recordings = [
+            'webm' => ['audio/webm', 'video/webm'],
+            'ogg' => ['audio/ogg', 'application/ogg'],
+            'm4a' => ['audio/mp4', 'audio/x-m4a', 'video/mp4'],
+        ];
+        if (in_array($mime, $recordings[$ext] ?? [], true)) {
+            return $ext;
+        }
+
         // Fileinfo can report Office Open XML files as ZIP archives.
         $office = ['docx' => 'word/document.xml', 'xlsx' => 'xl/workbook.xml', 'pptx' => 'ppt/presentation.xml'];
         if (isset($office[$ext])) {
@@ -107,7 +129,7 @@ class AgentChatController extends Controller
             }
         }
 
-        throw ValidationException::withMessages(['attachment' => 'Please select a supported image or document in its original format.']);
+        throw ValidationException::withMessages(['attachment' => 'Please select a supported image, document or voice recording in its original format.']);
     }
 
     private function send(Request $request, ?PlatformAgent $recipient, ?PlatformAgent $agent)

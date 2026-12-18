@@ -37,6 +37,10 @@
 .chat-attachment input {min-width:0;max-width:100%}
 #attachment-help {display:block;margin:.25rem 0 .55rem;color:var(--muted)}
 .chat-download {display:block;padding:.4rem 0;overflow-wrap:anywhere;color:var(--ink);text-decoration:underline}
+.chat-page audio {display:block;max-width:100%;width:16rem;margin:.4rem 0}
+.chat-page [hidden] {display:none!important}
+.voice-actions {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.voice-actions button {min-height:42px;padding:0 .75rem;background:white;border:1px solid #a5b5c1;border-radius:7px;color:var(--ink);font:inherit;cursor:pointer}
 .chat-error {margin:.4rem 0 0;color:#932621}
 @media(max-width:600px) {
     .chat-room {height:clamp(16rem,calc(100dvh - 9.5rem),52rem)}
@@ -73,10 +77,11 @@
         <form class="chat-compose" enctype="multipart/form-data" method="post" action="{{ url()->current() }}">
             @csrf
             <label class="chat-attachment">Attach a file
-                <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt" aria-describedby="attachment-help">
+                <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.webm,.ogg,.m4a" aria-describedby="attachment-help">
             </label>
-            <small id="attachment-help">Image, PDF, Office document or text file · 10 MB max</small>
+            <small id="attachment-help">Image, document or audio recording · 10 MB max</small>
             @error('attachment')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
+            @include('agent.voice-recorder')
             <div class="chat-fields">
                 <textarea id="chat-body" name="body" maxlength="4000" rows="1" aria-label="Message" placeholder="Write a message…">{{ old('body') }}</textarea>
                 <button type="submit" class="chat-send">Send <span aria-hidden="true">↗</span></button>
@@ -106,6 +111,7 @@
             }
             if (!response.ok) return;
             const html = (await response.text()).trim();
+            if (Array.from(history.querySelectorAll('audio')).some(player => !player.paused)) return;
             if (html === previous || history.contains(document.activeElement) && document.activeElement !== history) return;
             const nearBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 64;
             const anchor = Array.from(history.querySelectorAll('[data-message]')).find(el => el.getBoundingClientRect().bottom > history.getBoundingClientRect().top);
