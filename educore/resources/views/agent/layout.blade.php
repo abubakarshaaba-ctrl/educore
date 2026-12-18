@@ -102,7 +102,7 @@ h2{font-size:1rem}a{color:#164b94}
         </a>
         <a href="{{ route('agent.portal.messages') }}" class="nav-item {{ request()->routeIs('agent.portal.messages') ? 'active':'' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
-            Broadcasts
+            Announcements
             @if($unread > 0)<span class="unread-badge">{{ $unread }}</span>@endif
         </a>
         <a href="{{ route('agent.portal.chat.show', 'private') }}" class="nav-item {{ request()->routeIs('agent.portal.chat.*') ? 'active':'' }}">

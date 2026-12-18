@@ -1,5 +1,5 @@
 @extends('agent.layout')
-@section('title','Broadcasts')
+@section('title','Announcements')
 @section('content')
 @forelse($messages as $message)
     <article class="agent-panel agent-content">
@@ -10,7 +10,7 @@
         <div class="agent-message">{{ $message->body }}</div>
     </article>
 @empty
-    <section class="agent-panel agent-content"><h2>No broadcasts yet</h2><p>Updates from the platform team will appear here.</p></section>
+    <section class="agent-panel agent-content"><h2>No announcements yet</h2><p>Updates from the platform team will appear here.</p></section>
 @endforelse
 {{ $messages->links('pagination::simple-bootstrap-4') }}
 @endsection
