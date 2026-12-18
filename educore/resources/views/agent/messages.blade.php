@@ -1,6 +1,11 @@
 @extends('agent.layout')
 @section('title','Platform Messages')
 @section('content')
+<nav class="agent-panel agent-content" aria-label="Conversations">
+    <a href="{{ route('agent.portal.chat.show', 'private') }}">Chat with superadmin</a> ·
+    <a href="{{ route('agent.portal.chat.show', 'group') }}">Active agents group</a>
+</nav>
+<h2>Platform announcements</h2>
 @forelse($messages as $message)
     <article class="agent-panel agent-content">
         <header class="agent-head" style="padding:0 0 10px">

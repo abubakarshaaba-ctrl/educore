@@ -7,7 +7,6 @@ use App\Notifications\AgentUpdateNotification;
 use App\Models\AgentReferral;
 use App\Models\AgentMessage;
 use App\Models\AgentMessageRead;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
@@ -15,27 +14,7 @@ use Illuminate\Support\Facades\Session;
 class AgentPortalController extends Controller
 {
     // ── Helper ────────────────────────────────────────────────────────
-    private function agent(): PlatformAgent
-    {
-        $id = Session::get('agent_id');
-        if (!$id) {
-            throw new HttpResponseException(redirect()->route('agent.portal.login'));
-        }
-
-        $agent = PlatformAgent::find($id);
-        if (!$agent || !$agent->is_active) {
-            Session::forget('agent_id');
-            throw new HttpResponseException(redirect()->route('agent.portal.login'));
-        }
-
-        $version = hash('sha256', (string) $agent->password);
-        if (!hash_equals($version, (string) Session::get('agent_password_version'))) {
-            Session::forget(['agent_id', 'agent_password_version']);
-            throw new HttpResponseException(redirect()->route('agent.portal.login'));
-        }
-
-        return $agent;
-    }
+    use ResolvesAgentSession;
 
     // ── Auth ──────────────────────────────────────────────────────────
     public function loginForm()
