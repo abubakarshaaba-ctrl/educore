@@ -5,6 +5,9 @@ namespace Tests\Feature;
 use App\Models\PlatformAgent;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class AgentChatTest extends TestCase
@@ -25,6 +28,53 @@ class AgentChatTest extends TestCase
             $table->softDeletes();
         });
         (require database_path('migrations/2026_12_18_210000_create_agent_chat_messages_table.php'))->up();
+        (require database_path('migrations/2026_12_18_220000_add_agent_chat_attachments.php'))->up();
+    }
+
+    public function test_private_and_group_attachments_follow_conversation_access(): void
+    {
+        Storage::fake('local');
+        $first = PlatformAgent::create(['name' => 'First', 'password' => 'one']);
+        $second = PlatformAgent::create(['name' => 'Second', 'password' => 'two']);
+        $this->enterPortal($first);
+
+        foreach (['private', 'group'] as $channel) {
+            $file = UploadedFile::fake()->createWithContent('notes.txt', 'Meeting notes for agents');
+            $this->post(route('agent.portal.chat.send', $channel), ['attachment' => $file])
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $message = DB::table('agent_chat_messages')->latest('id')->first();
+            Storage::disk('local')->assertExists($message->attachment_path);
+            $links[$channel] = route('agent.portal.chat.download', [$channel, $message->id]);
+            $this->get($links[$channel])->assertDownload('notes.txt');
+        }
+        $this->enterPortal($second);
+        $this->get($links['private'])->assertNotFound();
+        $this->get($links['group'])->assertDownload('notes.txt');
+        $second->update(['is_active' => false]);
+        $this->get($links['group'])->assertRedirect(route('agent.portal.login'));
+    }
+
+    public function test_voice_notes_play_inline_only_in_the_authorized_conversation(): void
+    {
+        Storage::fake('local');
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $other = PlatformAgent::create(['name' => 'Other', 'password' => 'two']);
+        $this->enterPortal($sender);
+        // A short silent Opus recording in an Ogg container.
+        $audio = base64_decode('T2dnUwACAAAAAAAAAAB2r/mPAAAAAGrdfMYBE09wdXNIZWFkAQE4AUAfAAAAAABPZ2dTAAAAAAAAAAAAAHav+Y8BAAAAN71b8QE9T3B1c1RhZ3MMAAAATGF2ZjYxLjcuMTAzAQAAAB0AAABlbmNvZGVyPUxhdmM2MS4xOS4xMDEgbGlib3B1c09nZ1MABJgKAAAAAAAAdq/5jwIAAACzPOQmAwMDA5j//pj//pj//g==');
+        foreach (['private', 'group'] as $channel) {
+            $file = UploadedFile::fake()->createWithContent('Voice note.ogg', $audio);
+            $this->post(route('agent.portal.chat.send', $channel), ['attachment' => $file])
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $id = DB::table('agent_chat_messages')->max('id');
+            $links[$channel] = route('agent.portal.chat.download', [$channel, $id]);
+            $this->get($links[$channel])->assertOk()->assertHeader('Content-Type', 'audio/ogg');
+            $this->get(route('agent.portal.chat.show', $channel), ['X-Requested-With' => 'XMLHttpRequest'])
+                ->assertOk()->assertSee('<audio controls', false);
+        }
+        $this->enterPortal($other);
+        $this->get($links['private'])->assertNotFound();
+        $this->get($links['group'])->assertOk();
     }
 
     private function enterPortal(PlatformAgent $agent): void
