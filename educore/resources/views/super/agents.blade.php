@@ -122,6 +122,7 @@ tbody tr:hover td{background:#F8FAFC}
 </div>
 
 <div class="agent-actions" aria-label="Agent page actions">
+    <a class="agent-action" href="{{ route('super.agents.chat.show', 'group') }}">Active agents group</a>
     <button type="button" class="agent-action" onclick="openAddAgentModal()">Add Agents</button>
     <button type="button" class="agent-action" onclick="openBroadcastModal()">Send agent broadcast</button>
     <button type="button" class="agent-action" onclick="openSummaryModal()">Programme Summary</button>
@@ -183,6 +184,9 @@ tbody tr:hover td{background:#F8FAFC}
                     <td style="width:220px">
                         <div class="agent-cell">
                             <a href="{{ route('super.agents.show', $agent) }}">{{ $agent->name }}</a>
+                            @if($agent->is_active && !$agent->trashed())
+                                <a class="agent-action" href="{{ route('super.agents.chat.show', ['private', $agent]) }}">Private chat</a>
+                            @endif
                             <div class="agent-text">{{ $agent->email }}</div>
                             @if($agent->state)<div class="agent-text">{{ $agent->state }}</div>@endif
                         </div>
