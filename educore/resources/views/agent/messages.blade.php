@@ -1,11 +1,6 @@
 @extends('agent.layout')
-@section('title','Platform Messages')
+@section('title','Announcements')
 @section('content')
-<nav class="agent-panel agent-content" aria-label="Conversations">
-    <a href="{{ route('agent.portal.chat.show', 'private') }}">Chat with superadmin</a> ·
-    <a href="{{ route('agent.portal.chat.show', 'group') }}">Active agents group</a>
-</nav>
-<h2>Platform announcements</h2>
 @forelse($messages as $message)
     <article class="agent-panel agent-content">
         <header class="agent-head" style="padding:0 0 10px">
@@ -15,7 +10,7 @@
         <div class="agent-message">{{ $message->body }}</div>
     </article>
 @empty
-    <section class="agent-panel agent-content"><h2>No messages yet</h2><p>Updates from the platform team will appear here.</p></section>
+    <section class="agent-panel agent-content"><h2>No announcements yet</h2><p>Updates from the platform team will appear here.</p></section>
 @endforelse
 {{ $messages->links('pagination::simple-bootstrap-4') }}
 @endsection
