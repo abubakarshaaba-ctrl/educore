@@ -1,5 +1,4 @@
 <div class="voice-actions">
-    <button type="button" id="voice-record" hidden>Record voice note</button>
     <button type="button" id="voice-discard" hidden>Discard recording</button>
     <small id="voice-status" role="status"></small>
 </div>
@@ -15,10 +14,38 @@
     const preview = document.getElementById('voice-preview');
     const attachment = form.elements.attachment;
     const send = form.querySelector('[type=submit]');
+    const fileName = document.getElementById('chat-file-name');
+    const clear = document.getElementById('chat-file-clear');
+    function selectedFile() {
+        const file = attachment.files[0];
+        fileName.textContent = file?.name || '';
+        clear.hidden = !file;
+        record.disabled = Boolean(file);
+    }
+    attachment.addEventListener('change', selectedFile);
+    clear.addEventListener('click', () => {
+        attachment.value = '';
+        selectedFile();
+        attachment.focus();
+    });
+    function recording(active) {
+        const label = active ? 'Stop recording' : 'Record voice note';
+        record.setAttribute('aria-label', label);
+        record.title = label;
+        record.classList.toggle('recording', active);
+    }
     const formats = [['audio/webm;codecs=opus', 'webm'], ['audio/mp4', 'm4a'], ['audio/ogg;codecs=opus', 'ogg']];
     const format = formats.find(([type]) => window.MediaRecorder?.isTypeSupported?.(type));
     if (!format || !navigator.mediaDevices?.getUserMedia || !window.FormDataEvent) {
-        status.textContent = 'To send a voice note, attach a WebM, M4A or Ogg recording.';
+        record.hidden = false;
+        record.title = 'Attach a voice recording';
+        record.setAttribute('aria-label', record.title);
+        record.addEventListener('click', () => {
+            const accept = attachment.accept;
+            attachment.accept = '.webm,.ogg,.m4a';
+            attachment.click();
+            attachment.accept = accept;
+        });
         return;
     }
 
@@ -38,10 +65,9 @@
         preview.load();
         preview.hidden = discard.hidden = true;
         record.hidden = record.disabled = attachment.disabled = send.disabled = false;
-        record.textContent = 'Record voice note';
+        recording(false);
         status.textContent = '';
     }
-    attachment.addEventListener('change', () => { record.disabled = attachment.files.length > 0; });
     discard.addEventListener('click', reset);
     form.addEventListener('formdata', event => {
         if (clip) event.formData.set('attachment', clip, 'Voice note.' + format[1]);
@@ -79,7 +105,7 @@
                 status.textContent = 'Voice note ready to send.';
             };
             recorder.start();
-            record.textContent = 'Stop recording';
+            recording(true);
             record.disabled = false;
             status.textContent = 'Recording · up to 3 minutes';
             timer = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, 180000);

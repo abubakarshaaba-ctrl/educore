@@ -13,29 +13,35 @@
 .chat-back {display:inline-flex;align-items:center;gap:.45rem;min-height:44px}
 .chat-back:hover,.chat-pager a:hover {text-decoration:underline}
 .chat-room {height:calc(100vh - 12rem);height:clamp(20rem,calc(100dvh - 12rem),52rem);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;border:1px solid var(--rule);border-radius:12px;background:white}
-.chat-heading {display:flex;align-items:center;gap:.9rem;background:#142e46;color:white;padding:1.05rem 1.25rem}
-.chat-symbol {width:44px;height:44px;flex:none;display:grid;place-items:center;border:1px solid #587080;color:#f6ce69;border-radius:10px}
+.chat-heading {display:flex;align-items:center;gap:.9rem;background:#142e46;color:white;padding:.55rem .8rem}
+.chat-symbol {width:35px;height:35px;flex:none;display:grid;place-items:center;border:1px solid #587080;color:#f6ce69;border-radius:10px}
 .chat-heading h1 {font:600 clamp(1.15rem,3vw,1.55rem)/1.2 Georgia,serif;margin:0;color:white;overflow-wrap:anywhere}
 .chat-heading p {font-size:.82rem;color:#d3dfe8;margin:.25rem 0 0}
-.chat-history {background:var(--paper);overflow:auto;padding:1rem;display:flex;flex-direction:column;gap:.8rem;overscroll-behavior:contain}
+.chat-history {background:var(--paper);overflow:auto;padding:.65rem;display:flex;flex-direction:column;gap:.4rem;overscroll-behavior:contain}
 .chat-empty {margin:auto;text-align:center;max-width:25rem;color:var(--muted)}
 .chat-empty svg {display:block;margin:0 auto .65rem;color:#72889b}
 .chat-empty strong {display:block;color:var(--ink);font-size:1rem}
 .chat-empty p {font-size:.88rem;margin:.35rem 0}
-.chat-bubble {align-self:flex-start;max-width:85%;padding:.65rem .85rem;background:white;border:1px solid var(--rule);border-radius:12px 12px 12px 3px}
+.chat-bubble {align-self:flex-start;max-width:85%;padding:.4rem .65rem;background:white;border:1px solid var(--rule);border-radius:12px 12px 12px 3px}
 .chat-bubble.is-own {align-self:flex-end;background:#e1edf4;border-color:#c5d9e4;border-radius:12px 12px 3px 12px}
 .chat-author {font-size:.76rem;color:#384f61;font-weight:700;overflow-wrap:anywhere}
 .chat-text {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:.2rem 0;color:var(--ink)}
 .chat-time {display:block;font-size:.72rem;color:var(--muted)}
 .chat-pager {align-self:center;padding:.4rem}
-.chat-compose {margin:0;border-top:1px solid var(--rule);padding:.8rem;background:white}
-.chat-fields {display:flex;align-items:flex-end;gap:.5rem}
+.chat-compose {margin:0;border-top:1px solid var(--rule);padding:.35rem;background:white}
+.chat-fields {display:flex;align-items:center;gap:.2rem}
 .chat-fields textarea {flex:1;min-width:0;resize:vertical;max-height:8rem;min-height:44px;padding:.7rem;border:1px solid #a5b5c1;border-radius:7px;background:white;color:var(--ink);font:inherit;font-size:16px;line-height:1.3}
-.chat-send {display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:0 .95rem;border:0;border-radius:7px;background:#e5b53e;color:#192d3c;font:inherit;font-weight:700;cursor:pointer}
+.chat-icon {position:relative;display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:9px;background:transparent;color:var(--ink);cursor:pointer}
+.chat-icon svg {display:block}
+.chat-icon:hover,.chat-file:focus-within {background:#e9eff3}
+.chat-file:focus-within {outline:2px solid #3684b6}
+.chat-file input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.chat-icon:disabled,.chat-file:has(input:disabled) {opacity:.45}
+.chat-send,.chat-send:hover {background:#e5b53e;color:#192d3c}
+#voice-record .stop-icon,#voice-record.recording .mic-icon {display:none}
+#voice-record.recording .stop-icon {display:block;color:#9b2c25}
+#chat-file-name {overflow-wrap:anywhere}
 .chat-page :focus-visible {outline:3px solid #3684b6;outline-offset:2px}
-.chat-attachment {display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;font-size:.86rem;font-weight:600}
-.chat-attachment input {min-width:0;max-width:100%}
-#attachment-help {display:block;margin:.25rem 0 .55rem;color:var(--muted)}
 .chat-download {display:block;padding:.4rem 0;overflow-wrap:anywhere;color:var(--ink);text-decoration:underline}
 .chat-page audio {display:block;max-width:100%;width:16rem;margin:.4rem 0}
 .chat-page [hidden] {display:none!important}
@@ -44,7 +50,7 @@
 .chat-error {margin:.4rem 0 0;color:#932621}
 @media(max-width:600px) {
     .chat-room {height:clamp(16rem,calc(100dvh - 9.5rem),52rem)}
-    .chat-heading,.chat-history,.chat-compose {padding:.75rem}
+    .chat-heading,.chat-history {padding:.5rem .65rem}
     .chat-bubble {max-width:92%}
 }
 </style>
@@ -77,15 +83,20 @@
         <div id="chat-history" class="chat-history" tabindex="0" role="region" aria-label="Conversation history">@include('agent.chat-history')</div>
         <form class="chat-compose" enctype="multipart/form-data" method="post" action="{{ url()->current() }}">
             @csrf
-            <label class="chat-attachment">Attach a file
-                <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.webm,.ogg,.m4a" aria-describedby="attachment-help">
-            </label>
-            <small id="attachment-help">Image, document or audio recording · 10 MB max</small>
+            <div class="voice-actions">
+                <span id="chat-file-name" role="status"></span>
+                <button id="chat-file-clear" type="button" hidden>Remove file</button>
+            </div>
             @error('attachment')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
             @include('agent.voice-recorder')
             <div class="chat-fields">
+                <label class="chat-icon chat-file" title="Attach a file (up to 10 MB)">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    <input type="file" name="attachment" aria-label="Attach a file (up to 10 MB)" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.webm,.ogg,.m4a">
+                </label>
                 <textarea id="chat-body" name="body" maxlength="4000" rows="1" aria-label="Message" placeholder="Write a message…">{{ old('body') }}</textarea>
-                <button type="submit" class="chat-send">Send <span aria-hidden="true">↗</span></button>
+                <button type="button" id="voice-record" class="chat-icon" aria-label="Record voice note" title="Record voice note" hidden><span class="mic-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6"/></svg></span><span class="stop-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/></svg></span></button>
+                <button type="submit" class="chat-icon chat-send" aria-label="Send message" title="Send message"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 18-8-6 18-3-8-9-2Zm9 2 9-10"/></svg></button>
             </div>
             @error('body')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
         </form>
