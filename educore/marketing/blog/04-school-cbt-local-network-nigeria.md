@@ -1,8 +1,33 @@
 ---
 {
-  "title": "How to run a school CBT on a local network in Nigeria",
+  "title": "How to test an offline school CBT on a local network in Nigeria",
   "slug": "school-cbt-local-network-nigeria",
-  "meta_description": "Plan a 30-seat computer-based test, rehearse a connection failure and check objective and theory marks before releasing results."
+  "meta_description": "Rehearse offline CBT with 30 seats. Test login, saved answers, submission and recovery on a school LAN before scheduling the exam.",
+  "example_table": {
+    "caption": "Practice run with 30 seats",
+    "columns": [
+      "Script status",
+      "Count",
+      "Next step"
+    ],
+    "rows": [
+      [
+        "Submitted",
+        "28",
+        "Match IDs"
+      ],
+      [
+        "Missing",
+        "2",
+        "Check saves"
+      ],
+      [
+        "Expected",
+        "30",
+        "Verify all attempts"
+      ]
+    ]
+  }
 }
 ---
 
@@ -18,6 +43,12 @@ Give each laptop a seat number and use 30 fictitious student accounts. Prepare a
 2. **Check saved work.** On one designated practice laptop, interrupt the connection after answering a question. Reconnect and record which answers remain, how much time is left and whether an invigilator must intervene.
 3. **Check local operation.** If offline use is essential, rehearse on an isolated test network without internet access. Check login, question loading, answer saving, submission and retrieval of results.
 4. **Finish together.** Compare the list of 30 seats with the submitted attempts. Investigate missing or duplicate attempts before resetting any account.
+
+## What if two scripts are missing?
+
+If 30 candidates sat the test but only 28 submissions appear, compare the candidate list with the saved attempts. A submitted script under the wrong ID and a lost connection require different responses. Keep the affected seats available and document what each device shows before authorising another attempt.
+
+For 84 candidates and 30 working seats, schedule three batches of 30, 30 and 24. Allow time between sittings for [checking submitted scripts](/blog/cbt-script-reconciliation). Use the [batch planner](/blog/cbt-batch-planner) to repeat the calculation if a device fails.
 
 ## How do you check objective and theory marks?
 

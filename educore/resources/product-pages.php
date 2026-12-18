@@ -2,6 +2,10 @@
 
 return [
     'school-management-software-nigeria' => [
+        'guides' => [
+            'free-school-management-software-nigeria' => 'Free school management software in Nigeria: what does a small school get?',
+            'school-management-software-cost-nigeria' => 'How much does school management software cost in Nigeria?',
+        ],
         'resource' => ['slug' => 'school-software-pilot', 'label' => 'Plan a school pilot'],
         'label' => 'School management',
         'title' => 'School management software for Nigerian schools',
@@ -79,6 +83,9 @@ return [
         ],
     ],
     'student-attendance-software' => [
+        'guides' => [
+            'termly-student-attendance' => 'How to calculate termly student attendance in Nigeria',
+        ],
         'resource' => ['slug' => 'monthly-attendance-calculator', 'label' => 'Calculate monthly attendance'],
         'label' => 'Student attendance',
         'title' => 'Student attendance tracking software for Nigerian schools',
@@ -264,6 +271,9 @@ return [
         ],
     ],
     'staff-attendance-management' => [
+        'guides' => [
+            'staff-attendance-qr-code' => 'How to track school staff attendance with QR codes',
+        ],
         'label' => 'Staff attendance',
         'title' => 'School management software with staff attendance',
         'description' => 'Use EduCoreNG to record staff arrival and departure by QR code, review attendance by date and check monthly records for teachers and other staff.',
@@ -282,6 +292,10 @@ return [
         'related' => ['student-attendance-software', 'school-timetable-software', 'school-management-software-nigeria'],
     ],
     'exam-timetable-generation' => [
+        'guides' => [
+            'exam-timetable-clashes' => 'How to generate an exam timetable without clashes',
+            'exam-supervision-roster' => 'How to allocate exam supervision duties fairly',
+        ],
         'resource' => ['slug' => 'cbt-script-reconciliation', 'label' => 'Reconcile CBT scripts'],
         'label' => 'Exam timetable and supervision',
         'title' => 'Exam timetable generation and exam supervision',
@@ -301,6 +315,9 @@ return [
         'related' => ['school-timetable-software', 'cbt-exam-software', 'school-result-management'],
     ],
     'school-timetable-software' => [
+        'guides' => [
+            'generate-school-timetable' => 'How to generate a school timetable automatically',
+        ],
         'resource' => ['slug' => 'school-period-calculator', 'label' => 'Calculate teaching periods'],
         'label' => 'Timetables',
         'title' => 'School management software with timetable generation',

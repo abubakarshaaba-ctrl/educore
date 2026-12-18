@@ -42,6 +42,13 @@ article a{color:#1A56DB}
 .cta-box{background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:24px;margin-top:40px;text-align:center}
 .cta-box a{display:inline-block;margin-top:12px;background:#1A56DB;color:white;padding:11px 24px;border-radius:9px;text-decoration:none;font-weight:700;font-size:14px}
 footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
+.worked-example{margin:24px 0;color:#334155;font-size:15px}
+.worked-example img{display:block;max-width:100%;height:auto;margin:0 auto 10px}
+.worked-example table{width:100%;border-collapse:collapse;table-layout:fixed;overflow-wrap:anywhere}
+.worked-example caption,.worked-example figcaption{text-align:left;padding:8px 0}
+.worked-example th,.worked-example td{padding:9px 6px;border-bottom:1px solid #d8e2ee;text-align:left;vertical-align:top}
+.worked-example thead{background:#071e45;color:white}
+@media(max-width:480px){.worked-example table{font-size:13px}}
 </style>
 @php
     $articleSchema = [
@@ -70,6 +77,33 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
     <a href="{{ route('blog.index') }}" class="back">← All Posts</a>
     <h1>{{ $meta['title'] ?? '' }}</h1>
     <article>{!! $html !!}</article>
+    @isset($meta['dashboard_caption'])
+        <figure class="worked-example">
+            <img src="/brand/landing/dashboard-preview.webp" width="585" height="380" loading="lazy" alt="Sample dashboard showing attendance trends and a breakdown of school fees">
+            <figcaption>EduCoreNG dashboard preview. {{ $meta['dashboard_caption'] }}</figcaption>
+        </figure>
+    @endisset
+    @isset($meta['example_table'])
+        <div class="worked-example">
+            <table>
+                <caption>{{ $meta['example_table']['caption'] }}</caption>
+                <thead><tr>
+                    @foreach ($meta['example_table']['columns'] as $column)
+                        <th scope="col">{{ $column }}</th>
+                    @endforeach
+                </tr></thead>
+                <tbody>
+                    @foreach ($meta['example_table']['rows'] as $row)
+                        <tr><th scope="row">{{ $row[0] }}</th>
+                            @foreach (array_slice($row, 1) as $cell)
+                                <td>{{ $cell }}</td>
+                            @endforeach
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endisset
     @if (isset($meta['calculator'], $meta['fields']))
         <section class="school-tool" data-calculator="{{ $meta['calculator'] }}" hidden>
             <h2>Try your figures</h2>

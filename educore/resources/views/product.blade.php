@@ -92,6 +92,9 @@
             @isset($page['resource'])
                 <a href="/blog/{{ $page['resource']['slug'] }}">{{ $page['resource']['label'] }} →</a>
             @endisset
+            @foreach ($page['guides'] ?? [] as $guideSlug => $guideTitle)
+                <a href="/blog/{{ $guideSlug }}">{{ $guideTitle }}</a>
+            @endforeach
             @foreach ($page['related'] as $other)
                 <a href="/{{ $other }}">{{ $products[$other]['label'] }}</a>
             @endforeach

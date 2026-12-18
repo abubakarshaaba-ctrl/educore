@@ -23,7 +23,9 @@ class PublicGuidesTest extends TestCase
         $this->assertStringContainsString('Sitemap: https://educoreng.online/sitemap.xml', file_get_contents("$root/robots.txt"));
         $index = $this->get('/blog')->assertOk()->assertDontSee('No posts published yet.');
         $posts = glob(base_path('marketing/blog/*.md'));
-        $this->assertGreaterThanOrEqual(20, count($posts));
+        $this->assertGreaterThanOrEqual(27, count($posts));
+        $seen = [];
+        $products = require resource_path('product-pages.php');
         foreach ($posts as $path) {
             $raw = str_replace("\r\n", "\n", file_get_contents($path));
             [$header] = explode("\n---\n", $raw, 2);
@@ -32,10 +34,30 @@ class PublicGuidesTest extends TestCase
             $this->assertStringContainsString("https://educoreng.online$url</loc>", $map);
             $index->assertSee($url);
             $response = $this->get($url)->assertOk()->assertSee($meta['title'])->assertSee('<h2>', false);
+            $this->assertArrayNotHasKey($url, $seen);
+            $seen[$url] = true;
+            $this->assertSame(1, substr_count($map, "<loc>https://educoreng.online$url</loc>"));
+            if (isset($meta['dashboard_caption'])) {
+                $response->assertSee($meta['dashboard_caption'])->assertSee('dashboard-preview.webp');
+            }
+            if (isset($meta['example_table'])) {
+                $table = $meta['example_table'];
+                $response->assertSee($table['caption'])->assertSee('scope="row"', false);
+                foreach ($table['rows'] as $row) {
+                    $this->assertCount(count($table['columns']), $row);
+                }
+            }
             if (isset($meta['calculator'])) {
                 $response->assertSee('data-calculator="'.$meta['calculator'].'"', false)
                     ->assertSee('href="/'.$meta['product'].'"', false);
                 $this->assertSame(count($meta['fields']), substr_count($response->getContent(), 'type="number"'));
+            }
+        }
+        foreach ($products as $slug => $page) {
+            foreach ($page['guides'] ?? [] as $guide => $label) {
+                $this->assertArrayHasKey('/blog/'.$guide, $seen);
+                $this->get('/'.$slug)->assertOk()->assertSee('href="/blog/'.$guide.'"', false)->assertSee($label);
+                $this->get('/blog/'.$guide)->assertOk()->assertSee('href="/'.$slug.'"', false);
             }
         }
     }

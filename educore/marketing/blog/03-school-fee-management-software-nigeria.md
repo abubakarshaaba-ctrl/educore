@@ -1,8 +1,9 @@
 ---
 {
-  "title": "How to manage school fees online in Nigeria",
+  "title": "How to manage school fees online and track outstanding balances in Nigeria",
   "slug": "school-fee-management-software-nigeria",
-  "meta_description": "A practical guide for school bursars on issuing invoices, matching bank transfers, recording instalments and checking outstanding balances in EduCoreNG."
+  "meta_description": "A practical guide for school bursars on issuing invoices, matching bank transfers, recording instalments and checking outstanding balances in EduCoreNG.",
+  "dashboard_caption": "The dashboard separates collected, pending and overdue fees. Check individual invoices before contacting families."
 }
 ---
 
@@ -32,3 +33,11 @@ For a ₦90,000 transfer, the parent might specify ₦50,000 for one child and �
 Yes. A school can continue using its existing bank account while the bursar records verified payments in EduCoreNG. Recording a transfer and automatically collecting money through a payment gateway are separate steps. Ask which payment options are configured for your school.
 
 Record both instalments in [EduCoreNG’s school fee management system](/school-fees-management). Check that the student’s outstanding balance ends at ₦15,000.
+
+## How much is overdue today?
+
+Take the ₦15,000 balance above. If ₦10,000 was due last Friday and ₦5,000 is due next month, the total outstanding is ₦15,000 but only **₦10,000 is overdue**. Check the agreed instalment dates before sending a reminder.
+
+A private reminder could read, “We have recorded ₦85,000 against this term’s ₦100,000 invoice. The overdue amount is ₦10,000. The remaining ₦5,000 falls due next month. If you have paid, please send the reference to the bursar.”
+
+Before sending, [reconcile the fee records](/blog/school-fee-reconciliation) and use the [collection rate calculator](/blog/school-fee-collection-rate) to review the whole class.

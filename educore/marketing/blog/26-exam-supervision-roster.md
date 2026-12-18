@@ -1,0 +1,57 @@
+---
+{
+  "title": "How to allocate exam supervision duties fairly",
+  "slug": "exam-supervision-roster",
+  "meta_description": "Build an invigilation roster using available staff, hall coverage and minutes of supervision. Work through a duty swap without leaving a room uncovered.",
+  "product": "exam-timetable-generation",
+  "example_table": {
+    "caption": "Illustrative supervision swap",
+    "columns": [
+      "Staff",
+      "Before",
+      "After"
+    ],
+    "rows": [
+      [
+        "Teacher A",
+        "240 min",
+        "180 min"
+      ],
+      [
+        "Teacher B",
+        "120 min",
+        "180 min"
+      ],
+      [
+        "Teacher C",
+        "180 min",
+        "180 min"
+      ]
+    ]
+  }
+}
+---
+
+Start with the number of invigilators needed in each room for each sitting. Exclude unavailable staff, check for simultaneous duties and compare total supervision minutes as well as the number of assignments.
+
+## How many supervisors does a sitting need?
+
+In this example the school assigns three supervisors to the auditorium and one to each of two classrooms. That requires **five staff at the same time**. If one of five available teachers must also run the CBT lab, the roster is one person short. Find cover or change a sitting before publishing.
+
+These staffing levels are illustrative. Use the requirements for the particular examination.
+
+## Why equal duty counts can be unfair
+
+Three teachers each receive two duties on separate days.
+
+- Teacher A has two 120-minute papers, totalling 240 minutes.
+- Teacher B has two 60-minute papers, totalling 120 minutes.
+- Teacher C has one of each, totalling 180 minutes.
+
+The total is 540 minutes, so the average is **180 minutes per teacher**. Swapping one long paper from A for one short paper from B brings all three to 180 minutes, provided each can attend the replacement sitting.
+
+## How should we check a swap?
+
+Confirm availability, subject restrictions, room location and time between duties. Check both rooms after the change and tell both staff members which version of the roster applies. Where duties cannot be equal, record the reason and consider it when allocating the next round.
+
+First [check the paper timetable for clashes](/blog/exam-timetable-clashes). Then use [EduCoreNG exam supervision](/exam-timetable-generation) to assign staff and review uncovered papers. The minutes comparison is a separate review the exam officer can perform.
