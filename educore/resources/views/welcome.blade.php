@@ -25,6 +25,7 @@
         "url": "https://educoreng.online/",
         "publisher": { "@id": "https://educoreng.online/#publisher" },
         "image": "https://educoreng.online/brand/educore-icon.svg",
+        "creator": { "@type": "Person", "@id": "https://educoreng.online/#developer", "name": "Haruna Abubakar" },
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web browser",
         "description": "EduCoreNG is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
@@ -43,7 +44,9 @@
         "publisher": {
             "@type": "Organization",
             "@id": "https://educoreng.online/#publisher",
-            "name": "EduCoreNG"
+            "name": "EduCoreNG",
+            "url": "https://educoreng.online/",
+            "logo": "https://educoreng.online/brand/educore-icon.svg"
         },
         "about": { "@id": "https://educoreng.online/#software" }
     }
@@ -124,12 +127,16 @@
                 <a href="/exam-timetable-generation"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Exam timetable &amp; supervision</a>
             </nav>
         </section>
+        @php
+            $termRate = \App\Services\PricingService::paidRate();
+            $exampleSize = \App\Services\PricingService::FREE_THRESHOLD + 1;
+        @endphp
         <section class="pricing-section" id="pricing">
             <div class="wrap pricing-grid">
                 <div><p class="kicker">Pricing</p><h2>Start free. Pay as you grow.</h2><p class="section-description">Schools with up to {{ \App\Services\PricingService::FREE_THRESHOLD }} active students use all features free. Above that limit, the termly rate applies to every active student.</p></div>
                 <div class="plans">
                     <article class="plan"><h3>Up to {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>Free</strong><p>All features included.</p></article>
-                    <article class="plan"><h3>Over {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>₦{{ number_format(\App\Services\PricingService::paidRate()) }}</strong><p>Per active student, per term.</p></article>
+                    <article class="plan"><h3>Over {{ \App\Services\PricingService::FREE_THRESHOLD }} students</h3><strong>₦{{ number_format($termRate) }}</strong><p>Per active student, per term.</p></article>
                 </div>
             </div>
         </section>
@@ -138,13 +145,34 @@
                 <div>
                     <p class="kicker">About EduCoreNG</p>
                     <h2 id="about-title">Built for the way<br> <span>Nigerian schools</span> work.</h2>
-                    <p>EduCoreNG brings school records, fees and results together. Administrators manage the school on the web, while teachers can take attendance on Android.</p>
+                    <p>EduCoreNG is school management software for primary and secondary schools in Nigeria. Haruna Abubakar, a teacher and school administrator, developed it to help school teams manage admissions, attendance, fees and results in one place.</p>
                     <p>Run conventional and parallel programmes side by side, each with its own teachers and timetable.</p>
                     <a class="about-link" href="/school-management-software-nigeria">Explore our school management software <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
                 </div>
                 <figure>
                     <img src="/brand/landing/school-administrator.webp?v=1" width="1152" height="768" loading="lazy" decoding="async" alt="School administrator using a desktop computer in her office">
                 </figure>
+            </div>
+        </section>
+        <section class="answers" aria-labelledby="school-questions">
+            <div class="wrap">
+                <h2 id="school-questions">Common questions about EduCoreNG</h2>
+                <details>
+                    <summary>How much does EduCoreNG cost per term?</summary>
+                    <p>Schools with up to {{ \App\Services\PricingService::FREE_THRESHOLD }} active students use all features free. Above that limit, multiply the full active enrolment by ₦{{ number_format($termRate) }}. For example, {{ $exampleSize }} active students cost ₦{{ number_format($exampleSize * $termRate) }} per term. <a href="#pricing">See pricing</a>.</p>
+                </details>
+                <details>
+                    <summary>How do teachers record staff and student attendance?</summary>
+                    <p>Staff scan the school QR code on Android when they arrive and leave. Class teachers mark each pupil present or absent for the morning and afternoon in one register. <a href="/staff-attendance-management">Review staff scans</a> or <a href="/blog/school-attendance-register-nigeria">calculate weekly pupil attendance</a>.</p>
+                </details>
+                <details>
+                    <summary>Can we prepare lesson timetables and assign exam supervisors?</summary>
+                    <p>Yes. Plan <a href="/school-timetable-software">weekly lessons</a> around teachers’ availability and class periods. For exams, schedule the papers first, then assign invigilators and check which sittings still need cover. <a href="/exam-timetable-generation">See how exam supervision works</a>.</p>
+                </details>
+                <details>
+                    <summary>How can we try EduCoreNG before moving our records?</summary>
+                    <p>Start with one class and fictional student names. Enter a fee schedule, mark attendance and compare a sample result with your school’s report card. <a href="/blog/school-software-pilot">Follow the school pilot guide</a>.</p>
+                </details>
             </div>
         </section>
         <section class="agent-band" id="agent-partnership" aria-labelledby="agent-title">
