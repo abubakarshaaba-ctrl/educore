@@ -1300,6 +1300,8 @@ Route::middleware(['auth', 'active.account', 'super.admin'])->prefix('super')->n
         Route::post('/',                             [\App\Http\Controllers\AgentController::class, 'store'])->name('store');
         Route::get('settings',                       [\App\Http\Controllers\AgentController::class, 'settings'])->name('settings');
         Route::post('settings',                      [\App\Http\Controllers\AgentController::class, 'saveSettings'])->name('settings.save');
+        Route::match(['post', 'delete'], 'chat-push/device', [\App\Http\Controllers\AgentChatPushController::class, 'admin'])
+            ->middleware('throttle:30,1')->name('chat.device');
         Route::get('chat/{channel}/files/{message}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminDownload'])
             ->whereIn('channel', ['group', 'private'])->whereNumber('message')->whereNumber('agent')->name('chat.download');
         Route::get('chat/{channel}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminShow'])
@@ -1397,6 +1399,8 @@ Route::prefix('agent/portal')->name('agent.portal.')->group(function () {
     Route::get('dashboard',[\App\Http\Controllers\AgentPortalController::class, 'dashboard'])->name('dashboard');
     Route::get('schools',  [\App\Http\Controllers\AgentPortalController::class, 'schools'])->name('schools');
     Route::get('earnings', [\App\Http\Controllers\AgentPortalController::class, 'earnings'])->name('earnings');
+    Route::match(['post', 'delete'], 'chat-push/device', [\App\Http\Controllers\AgentChatPushController::class, 'agent'])
+        ->middleware('throttle:30,1')->name('chat.device');
     Route::get('chat/{channel}/files/{message}', [\App\Http\Controllers\AgentChatController::class, 'agentDownload'])
         ->whereIn('channel', ['group', 'private'])->whereNumber('message')->name('chat.download');
     Route::get('chat/{channel}', [\App\Http\Controllers\AgentChatController::class, 'agentShow'])

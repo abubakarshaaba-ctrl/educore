@@ -47,6 +47,14 @@ return [
         'credentials_json' => env('FCM_CREDENTIALS_JSON'),
     ],
 
+    'chat_push' => [
+        'apiKey' => env('FCM_WEB_API_KEY'),
+        'appId' => env('FCM_WEB_APP_ID'),
+        'messagingSenderId' => env('FCM_WEB_SENDER_ID'),
+        'projectId' => env('FCM_PROJECT_ID', 'educore-35d95'),
+        'vapidKey' => env('FCM_WEB_VAPID_PUBLIC_KEY'),
+    ],
+
     'mobile_release' => [
         // Shared only between the live EduCoreNG server and the protected
         // Codemagic production environment. Never commit the actual token.

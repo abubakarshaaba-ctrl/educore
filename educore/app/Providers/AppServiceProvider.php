@@ -46,6 +46,12 @@ class AppServiceProvider extends ServiceProvider
         // Defence in depth for multi-tenant identity isolation. This runs for
         // every User create/update path, including provisioning and portal flows,
         // rather than relying on individual controller validation alone.
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, function ($event) {
+            if (request()->hasSession() && ($hash = request()->session()->pull('admin_chat_device'))) {
+                \Illuminate\Support\Facades\DB::table('agent_chat_push_devices')->where('token_hash', $hash)
+                    ->where('admin_id', $event->user?->id)->delete();
+            }
+        });
         User::observe(\App\Observers\UserEmailSecurityObserver::class);
 
         Route::middleware(['web', 'auth', 'active.account', 'tenant'])
