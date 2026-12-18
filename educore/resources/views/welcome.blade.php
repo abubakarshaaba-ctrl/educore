@@ -5,7 +5,7 @@
     <meta name="google-site-verification" content="XJRFBXWSQxFfx0bO1ApcRILJvvqh4un5rtuK29S6Juk" />
     <meta name="msvalidate.01" content="FB6182F50B0758E3013B84F7A0A07A08" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="EduCoreNG brings admissions, attendance, school fees, CBT and results together for Nigerian schools.">
+    <meta name="description" content="EduCoreNG is school management software for Nigerian schools. Manage admissions, staff and student attendance, fees, timetables, CBT and results.">
     <meta name="theme-color" content="#101f38">
     <title>EduCoreNG | School Management Software for Nigerian Schools</title>
     <link rel="canonical" href="https://educoreng.online/">
@@ -28,7 +28,7 @@
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web browser",
         "description": "EduCoreNG is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
-        "featureList": ["Online admissions", "Student attendance", "School fee tracking", "Computer-based testing", "Report cards", "Parallel curriculum timetables"],
+        "featureList": ["Online admissions", "Student attendance", "Staff attendance", "School timetable generation", "Exam timetable generation", "Exam supervision", "School fee tracking", "Computer-based testing", "Report cards", "Parallel curriculum timetables"],
         "screenshot": "https://educoreng.online/brand/landing/dashboard-preview.webp"
     }
     </script>
@@ -68,9 +68,9 @@
         <section class="hero">
             <div class="wrap hero-grid">
                 <div class="hero-copy">
-                    <p class="kicker">School management for Nigeria</p>
-                    <h1>Run your school <em>from one place.</em></h1>
-                    <p class="lead">EduCoreNG is school management software for Nigerian schools. Manage admissions, attendance, fees, computer-based tests (CBT) and results in one workspace.</p>
+                    <p class="kicker">EduCoreNG for Nigerian schools</p>
+                    <h1>School management software <em>for Nigeria.</em></h1>
+                    <p class="lead">Run your school from one place. Manage admissions, staff and student attendance, fees, timetables, computer-based tests (CBT) and results.</p>
                     <div class="actions">
                         <a class="button button-gold" href="{{ route('school.register') }}">Register your school</a>
                         <a class="button button-outline" href="{{ route('app.download') }}" download>
@@ -119,7 +119,9 @@
             <nav class="operations-nav" aria-label="More school operations">
                 <a href="/cbt-exam-software"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 10 2 2 4-4"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>CBT exams</a>
                 <a href="/parent-student-portal"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>Parent &amp; student portals</a>
-                <a href="/school-timetable-software"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>Timetables</a>
+                <a href="/school-timetable-software"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></svg>Lesson timetables</a>
+                <a href="/staff-attendance-management"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 7 0 0 1 12-5M15 17l3 3 5-6"/></svg>Staff attendance</a>
+                <a href="/exam-timetable-generation"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Exam timetable &amp; supervision</a>
             </nav>
         </section>
         <section class="pricing-section" id="pricing">
@@ -138,7 +140,7 @@
                     <h2 id="about-title">Built for the way<br> <span>Nigerian schools</span> work.</h2>
                     <p>EduCoreNG brings school records, fees and results together. Administrators manage the school on the web, while teachers can take attendance on Android.</p>
                     <p>Run conventional and parallel programmes side by side, each with its own teachers and timetable.</p>
-                    <a class="about-link" href="/school-management-software-nigeria">Explore EduCoreNG <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+                    <a class="about-link" href="/school-management-software-nigeria">Explore our school management software <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
                 </div>
                 <figure>
                     <img src="/brand/landing/school-administrator.webp?v=1" width="1152" height="768" loading="lazy" decoding="async" alt="School administrator using a desktop computer in her office">

@@ -10,7 +10,7 @@ class PublicProductsTest extends TestCase
     public function test_product_pages_are_linked_canonical_and_render_valid_json(): void
     {
         $catalog = require resource_path('product-pages.php');
-        $this->assertCount(9, $catalog);
+        $this->assertCount(11, $catalog);
         $home = $this->get('/')->assertOk();
         $map = file_get_contents(base_path('public/sitemap.xml'));
         foreach ($catalog as $slug => $page) {
