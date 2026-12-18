@@ -5,14 +5,14 @@
     <meta name="google-site-verification" content="XJRFBXWSQxFfx0bO1ApcRILJvvqh4un5rtuK29S6Juk" />
     <meta name="msvalidate.01" content="FB6182F50B0758E3013B84F7A0A07A08" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="EduCoreNG is school management software for Nigerian schools. Manage admissions, staff and student attendance, fees, timetables, CBT and results.">
+    <meta name="description" content="Manage school fees, admissions, staff and student attendance, timetable generation, CBT exams and results with EduCoreNG. Free for up to 50 students.">
     <meta name="theme-color" content="#101f38">
-    <title>EduCoreNG | School Management Software for Nigerian Schools</title>
+    <title>EduCoreNG | School Management Software in Nigeria</title>
     <link rel="canonical" href="https://educoreng.online/">
     <meta property="og:site_name" content="EduCoreNG">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="EduCoreNG | School Management Software for Nigerian Schools">
-    <meta property="og:description" content="Manage admissions, attendance, school fees, CBT and results with EduCoreNG.">
+    <meta property="og:title" content="EduCoreNG | School Management Software in Nigeria">
+    <meta property="og:description" content="Manage school fees, admissions, staff and student attendance, timetable generation, CBT exams and results with EduCoreNG. Free for up to 50 students.">
     <meta property="og:url" content="https://educoreng.online/">
     <meta property="og:image" content="https://educoreng.online/brand/landing/dashboard-preview.webp">
     @verbatim
