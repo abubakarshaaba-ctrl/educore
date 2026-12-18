@@ -17,16 +17,13 @@ class SecurityHeaders
         $response->headers->set('X-XSS-Protection', '1; mode=block');
         $response->headers->set('Referrer-Policy', $request->routeIs('agent.portal.password.reset', 'agent.portal.password.reset.submit')
             ? 'no-referrer' : 'strict-origin-when-cross-origin');
-        // Allow camera on pages that use it; never restrict microphone/geolocation by default
-        // camera=* (allow all origins) is intentionally broad so LiteSpeed/host headers don't override us
-        $needsCamera = $request->routeIs('staff-attendance.my') || $request->routeIs('staff-attendance.qr');
-        $permissionsPolicy = $needsCamera
-            ? 'camera=*, microphone=()'
-            : 'microphone=()';
-        $response->headers->set('Permissions-Policy', $permissionsPolicy);
-        // Feature-Policy for older Chromium / Safari fallback
-        $featurePolicy = $needsCamera ? "camera 'self'" : "camera 'none'";
-        $response->headers->set('Feature-Policy', $featurePolicy);
+        $needsCamera = $request->routeIs('staff-attendance.my', 'staff-attendance.qr');
+        $voiceChat = $request->routeIs('agent.portal.chat.show', 'super.agents.chat.show');
+        $microphone = $voiceChat ? 'microphone=(self)' : 'microphone=()';
+        $response->headers->set('Permissions-Policy', ($needsCamera ? 'camera=*, ' : '').$microphone);
+        $response->headers->set('Feature-Policy',
+            ($needsCamera ? "camera 'self'" : "camera 'none'").'; '.($voiceChat ? "microphone 'self'" : "microphone 'none'")
+        );
 
         // Only send HSTS over HTTPS so we don't break local dev
         if ($request->secure()) {

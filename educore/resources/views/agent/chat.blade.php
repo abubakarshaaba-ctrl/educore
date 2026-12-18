@@ -53,10 +53,31 @@
     .chat-heading,.chat-history {padding:.5rem .65rem}
     .chat-bubble {max-width:92%}
 }
+/* Keep the chat's intrinsic grid size independent of long messages and portal form styles. */
+#agent-conversation {width:100%;min-width:0}
+#agent-conversation .chat-room {grid-template-columns:minmax(0,1fr);min-width:0}
+#agent-conversation .chat-room > *,#agent-conversation .chat-heading > div {min-width:0;max-width:100%}
+#agent-conversation .chat-history {min-height:0;background:#f0f4f6}
+#agent-conversation .chat-bubble {width:fit-content;min-width:0;flex:none;max-width:min(88%,40rem)}
+#agent-conversation .chat-time {text-align:right}
+.chat-day {align-self:center;padding:.15rem .65rem;border-radius:1rem;background:#e1e8ec;color:#435868;font-size:.75rem}
+#agent-conversation .chat-fields {display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:end;gap:2px}
+#agent-conversation .chat-fields textarea {width:100%;min-width:0;height:44px;min-height:44px!important;max-height:112px;resize:none;margin:0;padding:10px 12px;border-radius:18px;line-height:22px;overflow-y:auto}
+#agent-conversation .chat-fields .chat-icon {width:44px!important;min-width:44px;height:44px;padding:0;border-radius:50%;align-self:end}
+#agent-conversation .chat-fields .chat-icon:last-child,#agent-conversation #voice-record {grid-column:3;grid-row:1}
+#agent-conversation #voice-record {background:#163951;color:white}
+#agent-conversation #voice-record.recording {background:#fbe5de}
+#agent-conversation [hidden] {display:none!important}
+#agent-conversation .voice-actions {min-width:0}
+#agent-conversation .voice-actions:has(> [hidden]):has(> small:empty) {display:none}
+#agent-conversation #chat-file-name {flex:1;min-width:0}
+@media(max-width:600px) {
+    #agent-conversation .chat-room {height:var(--chat-available,calc(100dvh - 10rem))}
+}
 </style>
 @endpush
 @section('content')
-<div class="chat-page">
+<div class="chat-page" id="agent-conversation">
     @if($agent)
         <nav class="chat-tabs" aria-label="Chat conversations">
             <a href="{{ route('agent.portal.chat.show', 'private') }}" @if($recipient) aria-current="page" @endif>Private Chat</a>
@@ -83,9 +104,9 @@
         <div id="chat-history" class="chat-history" tabindex="0" role="region" aria-label="Conversation history">@include('agent.chat-history')</div>
         <form class="chat-compose" enctype="multipart/form-data" method="post" action="{{ url()->current() }}">
             @csrf
-            <div class="voice-actions">
+            <div class="voice-actions" id="chat-file-choice" hidden>
                 <span id="chat-file-name" role="status"></span>
-                <button id="chat-file-clear" type="button" hidden>Remove file</button>
+                <button id="chat-file-clear" type="button">Remove file</button>
             </div>
             @error('attachment')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
             @include('agent.voice-recorder')
@@ -108,6 +129,20 @@
 (() => {
     const history = document.getElementById('chat-history');
     if (!history) return;
+    const room = history.closest('.chat-room');
+    function fitRoom() {
+        const viewport = window.visualViewport;
+        const bottom = viewport ? viewport.height + viewport.offsetTop : innerHeight;
+        room.style.setProperty('--chat-available', Math.max(180, bottom - room.getBoundingClientRect().top - 6) + 'px');
+    }
+    fitRoom();
+    window.addEventListener('resize', fitRoom);
+    window.visualViewport?.addEventListener('resize', fitRoom);
+    window.visualViewport?.addEventListener('scroll', fitRoom);
+    if (window.ResizeObserver) {
+        const observer = new ResizeObserver(fitRoom);
+        room.parentElement.querySelectorAll('.chat-push, .chat-tabs, .chat-back').forEach(el => observer.observe(el));
+    }
     history.scrollTop = history.scrollHeight;
     if (new URLSearchParams(location.search).has('cursor')) return;
     let pending = false;
