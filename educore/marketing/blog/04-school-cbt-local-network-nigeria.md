@@ -27,7 +27,37 @@
         "Verify all attempts"
       ]
     ]
-  }
+  },
+  "tool_title": "CBT infrastructure planner",
+  "tool_help": "Plan a wired lab with one local server and one router connection. Reserve laptops stay unplugged. Count only usable switch ports after inter-switch links. Test the server at the planned load.",
+  "product": "cbt-exam-software",
+  "calculator": "lab",
+  "fields": [
+    {
+      "label": "Candidates",
+      "value": 84
+    },
+    {
+      "label": "Working laptops including reserves",
+      "value": 32
+    },
+    {
+      "label": "Reserve laptops",
+      "value": 2
+    },
+    {
+      "label": "Usable switch ports",
+      "value": 32
+    },
+    {
+      "label": "Paper duration in minutes",
+      "value": 60
+    },
+    {
+      "label": "Changeover minutes",
+      "value": 15
+    }
+  ]
 }
 ---
 

@@ -63,9 +63,9 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
     ];
 @endphp
 <script type="application/ld+json">{!! json_encode($articleSchema, JSON_HEX_TAG | JSON_THROW_ON_ERROR) !!}</script>
-@if (isset($meta['calculator']))
-    <link rel="stylesheet" href="/brand/school-tools.css">
-    <script src="/brand/school-tools.js" defer></script>
+@if (isset($meta['calculator']) || isset($meta['planner']))
+    <link rel="stylesheet" href="/brand/school-tools.css?v=3">
+    <script src="/brand/school-tools.js?v=3" defer></script>
 @endif
 </head>
 <body>
@@ -76,6 +76,29 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 <div class="wrap">
     <a href="{{ route('blog.index') }}" class="back">← All Posts</a>
     <h1>{{ $meta['title'] ?? '' }}</h1>
+    @if (isset($meta['fields']) && (isset($meta['calculator']) || isset($meta['planner'])))
+        <section class="school-tool" id="tool" data-calculator="{{ $meta['planner'] ?? $meta['calculator'] }}" hidden>
+            <h2>{{ $meta['tool_title'] ?? 'Try your figures' }}</h2>
+            <p>{{ $meta['tool_help'] ?? 'Change the example figures to calculate your result.' }}</p>
+            <p>Calculations stay in this browser. Leave out personal information.</p>
+            <div class="tool-fields">
+                @foreach ($meta['fields'] as $field)
+                    <label @class(['tool-wide' => is_string($field['value'])])>{{ $field['label'] }}
+                        @if (is_string($field['value']))
+                            <textarea rows="{{ min(8, 2 + substr_count($field['value'], "\n")) }}" maxlength="6000" spellcheck="false" autocomplete="off" required>{{ $field['value'] }}</textarea>
+                        @else
+                            <input type="number" min="0" step="any" value="{{ $field['value'] }}" required>
+                        @endif
+                    </label>
+                @endforeach
+            </div>
+            <output aria-live="polite"></output>
+            <div class="tool-result"></div>
+            <button type="button">Restore example</button>
+            <a href="/blog#tools">All school tools</a>
+        </section>
+        <noscript>Enable JavaScript for the interactive tool or follow the worked example below.</noscript>
+    @endif
     <article>{!! $html !!}</article>
     @isset($meta['dashboard_caption'])
         <figure class="worked-example">
@@ -104,19 +127,6 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
             </table>
         </div>
     @endisset
-    @if (isset($meta['calculator'], $meta['fields']))
-        <section class="school-tool" data-calculator="{{ $meta['calculator'] }}" hidden>
-            <h2>Try your figures</h2>
-            <p>Use counts or marks only. This calculator works in your browser.</p>
-            <div class="tool-fields">
-                @foreach ($meta['fields'] as $field)
-                    <label>{{ $field['label'] }}<input type="number" min="0" step="any" value="{{ $field['value'] }}" required></label>
-                @endforeach
-            </div>
-            <output aria-live="polite"></output>
-            <button type="button">Restore example</button>
-        </section>
-    @endif
     <nav aria-label="Related features">
         <h2>Explore EduCoreNG</h2>
         <p><a href="/#about">About EduCoreNG and its developer</a></p>

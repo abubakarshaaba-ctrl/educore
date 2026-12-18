@@ -28,7 +28,20 @@
         "180 min"
       ]
     ]
-  }
+  },
+  "tool_title": "Exam supervision planner",
+  "tool_help": "Staff codes run from T1 upwards. Use one line per non-overlapping sitting. Enter a unique sitting label, minutes, supervisors needed and optional unavailable codes, separated by commas. Combine simultaneous rooms in one sitting. Assign the resulting pool to rooms after checking restrictions.",
+  "planner": "roster",
+  "fields": [
+    {
+      "label": "Available staff pool size (1–100)",
+      "value": 6
+    },
+    {
+      "label": "Sitting, minutes, duties, unavailable codes",
+      "value": "Mon AM, 120, 5, T6\nMon PM, 60, 3, T1 T2\nTue AM, 90, 4\nTue PM, 60, 4, T4"
+    }
+  ]
 }
 ---
 

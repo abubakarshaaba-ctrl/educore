@@ -23,7 +23,7 @@ class PublicGuidesTest extends TestCase
         $this->assertStringContainsString('Sitemap: https://educoreng.online/sitemap.xml', file_get_contents("$root/robots.txt"));
         $index = $this->get('/blog')->assertOk()->assertDontSee('No posts published yet.');
         $posts = glob(base_path('marketing/blog/*.md'));
-        $this->assertGreaterThanOrEqual(27, count($posts));
+        $this->assertGreaterThanOrEqual(29, count($posts));
         $seen = [];
         $products = require resource_path('product-pages.php');
         foreach ($posts as $path) {
@@ -46,6 +46,11 @@ class PublicGuidesTest extends TestCase
                 foreach ($table['rows'] as $row) {
                     $this->assertCount(count($table['columns']), $row);
                 }
+            }
+            if (isset($meta['planner'])) {
+                $response->assertSee('data-calculator="'.$meta['planner'].'"', false)
+                    ->assertSee('<textarea', false)->assertSee($meta['tool_title']);
+                $index->assertSee($url.'#tool');
             }
             if (isset($meta['calculator'])) {
                 $response->assertSee('data-calculator="'.$meta['calculator'].'"', false)

@@ -23,7 +23,24 @@
         "32"
       ]
     ]
-  }
+  },
+  "tool_title": "Weekly class timetable generator",
+  "tool_help": "Enter one subject and its weekly periods per line, separated by a comma. Only count teaching slots. This single-class draft spreads subjects across consecutive days starting Monday. Check room and teacher availability separately.",
+  "planner": "week",
+  "fields": [
+    {
+      "label": "Teaching days (1–7)",
+      "value": 5
+    },
+    {
+      "label": "Periods per day (1–16)",
+      "value": 6
+    },
+    {
+      "label": "Subject, periods per week",
+      "value": "English, 5\nMathematics, 5\nBasic Science, 4\nSocial Studies, 3\nFrench, 3\nICT, 3\nBusiness Studies, 3\nAgriculture, 3"
+    }
+  ]
 }
 ---
 

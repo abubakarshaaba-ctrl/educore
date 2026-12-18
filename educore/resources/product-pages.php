@@ -234,6 +234,10 @@ return [
         ],
     ],
     'school-result-management' => [
+        'guides' => [
+            'report-card-average' => 'How to calculate a student’s report card average',
+            'student-promotion-calculator' => 'How to check a student promotion decision',
+        ],
         'resource' => ['slug' => 'weighted-exam-score-calculator', 'label' => 'Calculate weighted exam scores'],
         'label' => 'Results and reports',
         'title' => 'School result management and report cards in Nigeria',

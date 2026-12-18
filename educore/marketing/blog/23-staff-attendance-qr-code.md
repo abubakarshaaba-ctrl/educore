@@ -28,7 +28,28 @@
         "2"
       ]
     ]
-  }
+  },
+  "tool_title": "Staff attendance calculator",
+  "tool_help": "Count each expected staff member once. Exclude approved days off. Resolve pending offline entries before treating missing scans as absences.",
+  "calculator": "staff",
+  "fields": [
+    {
+      "label": "Staff expected",
+      "value": 24
+    },
+    {
+      "label": "Both scans",
+      "value": 21
+    },
+    {
+      "label": "Arrival only",
+      "value": 2
+    },
+    {
+      "label": "Departure only",
+      "value": 0
+    }
+  ]
 }
 ---
 

@@ -3,7 +3,29 @@
   "title": "How to manage school fees online and track outstanding balances in Nigeria",
   "slug": "school-fee-management-software-nigeria",
   "meta_description": "A practical guide for school bursars on issuing invoices, matching bank transfers, recording instalments and checking outstanding balances in EduCoreNG.",
-  "dashboard_caption": "The dashboard separates collected, pending and overdue fees. Check individual invoices before contacting families."
+  "dashboard_caption": "The dashboard separates collected, pending and overdue fees. Check individual invoices before contacting families.",
+  "tool_title": "School fee balance calculator",
+  "tool_help": "Use whole naira. Include verified payments only. Enter a previous debt as a positive amount.",
+  "product": "school-fees-management",
+  "calculator": "fees",
+  "fields": [
+    {
+      "label": "Current charges (₦)",
+      "value": 100000
+    },
+    {
+      "label": "Balance brought forward (₦)",
+      "value": 0
+    },
+    {
+      "label": "Approved discounts on current charges (₦)",
+      "value": 0
+    },
+    {
+      "label": "Payments received (₦)",
+      "value": 85000
+    }
+  ]
 }
 ---
 
