@@ -51,7 +51,8 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
         'description' => $meta['meta_description'] ?? '',
         'mainEntityOfPage' => 'https://educoreng.online/blog/'.$slug,
         'inLanguage' => 'en-NG',
-        'publisher' => ['@type' => 'Organization', 'name' => 'EduCoreNG', 'url' => 'https://educoreng.online/'],
+        'isPartOf' => ['@id' => 'https://educoreng.online/#website'],
+        'publisher' => ['@type' => 'Organization', '@id' => 'https://educoreng.online/#publisher', 'name' => 'EduCoreNG', 'url' => 'https://educoreng.online/'],
     ];
 @endphp
 <script type="application/ld+json">{!! json_encode($articleSchema, JSON_HEX_TAG | JSON_THROW_ON_ERROR) !!}</script>
@@ -84,11 +85,12 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
     @endif
     <nav aria-label="Related features">
         <h2>Explore EduCoreNG</h2>
+        <p><a href="/#about">About EduCoreNG and its developer</a></p>
         @php
             $products = require resource_path('product-pages.php');
         @endphp
         @foreach ($products as $path => $product)
-            @if ($product['guide'] === $slug || ($meta['product'] ?? null) === $path)
+            @if ($product['guide'] === $slug || ($product['resource']['slug'] ?? null) === $slug || ($meta['product'] ?? null) === $path)
                 <p><a href="/{{ $path }}">{{ $product['title'] }}</a></p>
             @endif
         @endforeach
