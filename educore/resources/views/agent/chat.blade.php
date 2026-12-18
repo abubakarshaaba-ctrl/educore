@@ -1,11 +1,14 @@
 @extends($agent ? 'agent.layout' : 'layouts.super')
-@section('title', 'Agent communication')
+@section('title', $agent ? 'Chats' : 'Agent communication')
 @section('page-title', 'Agent communication')
 @push('styles')
 <style>
 .page-body:has(.chat-page) > h1 {display:none}
 .chat-page {--ink:#142e46;--paper:#f5f7f9;--rule:#d8e0e6;--muted:#526778;max-width:58rem;margin-inline:auto;color:var(--ink)}
 .chat-page * {box-sizing:border-box}
+.chat-tabs {display:flex;gap:.25rem;padding:.25rem;margin-bottom:.5rem;background:#e9eff3;border-radius:8px}
+.chat-tabs a {flex:1;min-height:44px;display:grid;place-items:center;border-radius:6px;font-weight:600;text-decoration:none;color:#35546a}
+.chat-tabs a[aria-current="page"] {background:#142e46;color:white}
 .chat-back,.chat-pager a {color:#35546a;font-weight:600;font-size:.86rem;text-decoration:none}
 .chat-back {display:inline-flex;align-items:center;gap:.45rem;min-height:44px}
 .chat-back:hover,.chat-pager a:hover {text-decoration:underline}
@@ -40,7 +43,14 @@
 @endpush
 @section('content')
 <div class="chat-page">
-    <a class="chat-back" href="{{ $agent ? route('agent.portal.messages') : route('super.agents.index') }}"><span aria-hidden="true">←</span> {{ $agent ? 'Messages' : 'Agent management' }}</a>
+    @if($agent)
+        <nav class="chat-tabs" aria-label="Chat conversations">
+            <a href="{{ route('agent.portal.chat.show', 'private') }}" @if($recipient) aria-current="page" @endif>Private Chat</a>
+            <a href="{{ route('agent.portal.chat.show', 'group') }}" @unless($recipient) aria-current="page" @endunless>Group Chat</a>
+        </nav>
+    @else
+        <a class="chat-back" href="{{ route('super.agents.index') }}"><span aria-hidden="true">←</span> Agent management</a>
+    @endif
     <section class="chat-room" aria-labelledby="chat-title">
         <header class="chat-heading">
             <span class="chat-symbol"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
