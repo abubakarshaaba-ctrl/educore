@@ -77,6 +77,37 @@ class AgentChatTest extends TestCase
         $this->get($links['group'])->assertOk();
     }
 
+    public function test_browser_push_respects_conversations_and_skips_sender_and_old_messages(): void
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->boolean('is_super_admin');
+            $table->boolean('is_active');
+            $table->softDeletes();
+        });
+        (require database_path('migrations/2026_12_18_230000_create_agent_chat_push_devices.php'))->up();
+        $first = PlatformAgent::create(['name' => 'First', 'password' => 'one']);
+        $second = PlatformAgent::create(['name' => 'Second', 'password' => 'two']);
+        $this->enterPortal($first);
+        $this->post(route('agent.portal.chat.send', 'group'), ['body' => 'Before enrolment'])->assertRedirect();
+        $this->enterPortal($second);
+        $this->postJson(route('agent.portal.chat.device'), ['token' => 'browser-two'])->assertNoContent();
+        $this->post(route('agent.portal.chat.send', 'group'), ['body' => 'Own message'])->assertRedirect();
+        $this->enterPortal($first);
+        $this->post(route('agent.portal.chat.send', 'private'), ['body' => 'Private'])->assertRedirect();
+        $this->post(route('agent.portal.chat.send', 'group'), ['body' => 'Group'])->assertRedirect();
+        $this->mock(\App\Services\Notifications\PushNotificationService::class)
+            ->shouldReceive('sendChatBrowserAlert')->once()
+            ->with('browser-two', route('agent.portal.chat.show', 'group', false), \Mockery::type('string'))
+            ->andReturn('sent');
+        $this->artisan('agents:send-chat-push')->assertSuccessful();
+        $this->artisan('agents:send-chat-push')->assertSuccessful();
+        $second->update(['is_active' => false]);
+        $this->post(route('agent.portal.chat.send', 'group'), ['body' => 'After deactivation'])->assertRedirect();
+        $this->artisan('agents:send-chat-push')->assertSuccessful();
+        $this->assertDatabaseMissing('agent_chat_push_devices', ['agent_id' => $second->id]);
+    }
+
     private function enterPortal(PlatformAgent $agent): void
     {
         $this->withSession(['agent_id' => $agent->id, 'agent_password_version' => hash('sha256', $agent->password)]);

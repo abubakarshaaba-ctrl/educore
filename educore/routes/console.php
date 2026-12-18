@@ -95,3 +95,5 @@ Schedule::call(new \App\Support\MarketingIndex())
     ->name('educoreng-marketing-indexnow')
     ->hourly()
     ->withoutOverlapping(10);
+
+Schedule::command('agents:send-chat-push')->everyMinute()->withoutOverlapping();

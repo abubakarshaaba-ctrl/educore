@@ -59,6 +59,7 @@
     @else
         <a class="chat-back" href="{{ route('super.agents.index') }}"><span aria-hidden="true">←</span> Agent management</a>
     @endif
+    @include('agent.chat-push')
     <section class="chat-room" aria-labelledby="chat-title">
         <header class="chat-heading">
             <span class="chat-symbol"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">

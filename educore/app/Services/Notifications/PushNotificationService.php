@@ -182,6 +182,24 @@ class PushNotificationService
         );
     }
 
+    public function sendChatBrowserAlert(string $token, string $path, string $tag): string
+    {
+        $access = $this->accessToken();
+        if (!$access) {
+            return 'retry';
+        }
+        $project = config('services.fcm.project_id');
+        $response = Http::timeout(10)->withToken($access)->post(
+            "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
+            ['message' => ['token' => $token, 'data' => ['type' => 'agent_chat', 'path' => $path, 'tag' => $tag],
+                'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
+        );
+        if ($response->successful()) {
+            return 'sent';
+        }
+        return collect($response->json('error.details', []))->contains('errorCode', 'UNREGISTERED') ? 'expired' : 'retry';
+    }
+
     public function sendToTopic(string $topic, string $title, string $body, array $data = []): bool
     {
         $topic = trim($topic);
