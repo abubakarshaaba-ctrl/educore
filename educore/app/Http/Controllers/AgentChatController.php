@@ -54,13 +54,14 @@ class AgentChatController extends Controller
         $disk = Storage::disk('local');
         abort_unless($entry && $disk->exists($entry->attachment_path), 404);
 
-        $audioType = match (pathinfo($entry->attachment_name, PATHINFO_EXTENSION)) {
+        $inlineType = match (pathinfo($entry->attachment_name, PATHINFO_EXTENSION)) {
+            'jpg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp',
             'webm' => 'audio/webm', 'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4',
             default => null,
         };
-        if ($audioType) {
+        if ($inlineType) {
             return response()->file($disk->path($entry->attachment_path), [
-                'Content-Type' => $audioType,
+                'Content-Type' => $inlineType,
                 'Cache-Control' => 'private, no-store',
                 'X-Content-Type-Options' => 'nosniff',
             ]);

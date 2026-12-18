@@ -19,20 +19,25 @@
     @endif
     <article id="chat-message-{{ $entry->id }}" data-message class="chat-bubble {{ $own ? 'is-own' : '' }}">
         @if(!$recipient && !$own)<div class="chat-author">{{ $entry->sender_admin_id ? 'Superadmin' : $entry->sender_name }}</div>@endif
-        @if($entry->body !== '')<p class="chat-text">{{ $entry->body }}</p>@endif
         @if($entry->attachment_path)
             @php
                 $params = ['channel' => $recipient ? 'private' : 'group', 'message' => $entry->id];
                 if (!$agent && $recipient) {
                     $params['agent'] = $recipient->id;
                 }
+                $mediaUrl = route($agent ? 'agent.portal.chat.download' : 'super.agents.chat.download', $params);
             @endphp
-            @if(in_array(pathinfo($entry->attachment_name, PATHINFO_EXTENSION), ['webm', 'ogg', 'm4a'], true))
-                <audio controls preload="none" aria-label="Voice note from {{ $entry->sender_name }}" src="{{ route($agent ? 'agent.portal.chat.download' : 'super.agents.chat.download', $params) }}"></audio>
+            @if(in_array(pathinfo($entry->attachment_name, PATHINFO_EXTENSION), ['jpg','jpeg','png','webp'], true))
+                <a class="chat-photo" href="{{ $mediaUrl }}" aria-label="View photo from {{ $entry->sender_name }}">
+                    <img src="{{ $mediaUrl }}" alt="Photo from {{ $entry->sender_name }}" loading="lazy" decoding="async">
+                </a>
+            @elseif(in_array(pathinfo($entry->attachment_name, PATHINFO_EXTENSION), ['webm', 'ogg', 'm4a'], true))
+                <audio controls preload="none" aria-label="Voice note from {{ $entry->sender_name }}" src="{{ $mediaUrl }}"></audio>
             @else
-            <a class="chat-download" href="{{ route($agent ? 'agent.portal.chat.download' : 'super.agents.chat.download', $params) }}">Download {{ $entry->attachment_name }}</a>
+            <a class="chat-download" href="{{ $mediaUrl }}">Download {{ $entry->attachment_name }}</a>
             @endif
         @endif
+        @if($entry->body !== '')<p class="chat-text">{{ $entry->body }}</p>@endif
         <time class="chat-time" datetime="{{ $sent->toIso8601String() }}">{{ $sent->format('g:i a') }}</time>
     </article>
 @empty
