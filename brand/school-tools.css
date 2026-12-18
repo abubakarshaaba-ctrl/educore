@@ -7,3 +7,19 @@
 .school-tool output{display:block;color:#ffda82;font-size:19px;font-weight:700;overflow-wrap:anywhere}
 .school-tool button{font:inherit;font-size:14px;cursor:pointer;padding:10px 0;background:none;border:0;color:white;text-decoration:underline}
 .school-tool :focus-visible{outline:3px solid #ffda82;outline-offset:3px}
+.school-tool{scroll-margin-top:18px}
+.school-tool p+p{margin-top:8px}
+.school-tool .tool-wide{grid-column:1/-1}
+.school-tool textarea{display:block;resize:vertical;width:100%;padding:12px;font:16px/1.5 monospace;color:#102441;background:#fff;border:1px solid #b4c6da;border-radius:6px}
+.school-tool a{display:inline-block;margin:10px 0 0 16px;color:#ffda82;font-size:14px}
+.tool-result{max-width:100%;overflow:auto}
+.tool-result table{margin-block:14px;border-collapse:collapse;font-size:14px;width:100%;background:white;color:#102441}
+.tool-result th,.tool-result td{padding:9px;border:1px solid #ced8e6;text-align:left;overflow-wrap:anywhere;min-width:80px}
+.tool-result thead{background:#ffda82}
+.tool-result p{padding:0 0 10px}
+@media print{
+  .school-tool .tool-fields,.school-tool button,.school-tool a,.nav,.cta-box{display:none}
+  .school-tool,.school-tool p,.school-tool output,.school-tool h2{background:white;color:black}
+  .tool-result table{table-layout:fixed;font-size:10pt}
+  .tool-result th,.tool-result td{padding:3px;min-width:0}
+}

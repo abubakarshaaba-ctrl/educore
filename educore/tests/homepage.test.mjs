@@ -41,7 +41,10 @@ test('homepage links to all general products and keeps specialist pages in the s
 test('free enrolment limit and termly rate use the pricing service', () => {
     const pricing = home.match(/<section[^>]*id="pricing"[^>]*>([\s\S]*?)<\/section>/)[1];
     assert.match(pricing, /<p[^>]*>[^<]*PricingService::FREE_THRESHOLD[^<]*<\/p>/);
-    assert.match(pricing, /PricingService::paidRate\(\)/);
+    assert.match(home, /\$termRate = .*PricingService::paidRate\(\)/);
+    assert.match(pricing, /number_format\(\$termRate\)/);
+    assert.match(home, /\$exampleSize = .*PricingService::FREE_THRESHOLD \+ 1/);
+    assert.ok(home.includes('number_format($exampleSize * $termRate)'));
 });
 
 test('homepage offers school registration without a demo form', () => {
@@ -95,4 +98,37 @@ test('school operations are discoverable through both sitemaps and public routes
         assert.ok(routes.includes("Route::view('/" + slug + "', 'product', ['slug' => '" + slug + "'])"));
         assert.equal(sitemap.split('<loc>' + base + slug + '</loc>').length, 2);
     }
+});
+
+test('the developer named in the homepage schema is visible in About', () => {
+    const app = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+    assert.equal(app.creator['@type'], 'Person');
+    assert.equal(app.creator.name, 'Haruna Abubakar');
+    assert.ok(home.split('id="about"')[1].includes(app.creator.name));
+    for (const file of ['product', 'blog/show']) {
+        const view = read('resources/views/' + file + '.blade.php');
+        assert.ok(view.includes('#publisher') && view.includes('href="/#about"'));
+    }
+});
+
+test('public pages allow snippets and linked resources appear in the sitemap', () => {
+    const robots = read('public/robots.txt');
+    assert.equal(read('../robots.txt'), robots);
+    assert.ok(robots.includes('Sitemap: ' + base + 'sitemap.xml'));
+    const sitemap = read('public/sitemap.xml');
+    const paths = new Set([...sitemap.matchAll(/<loc>https:\/\/educoreng\.online(\/[^<]*)<\/loc>/g)].map(m => m[1]));
+    assert.ok(paths.has('/'));
+    for (const [, prefix] of robots.matchAll(/^Disallow:\s*(\/\S*)/gm)) {
+        for (const path of paths) assert.ok(!path.startsWith(prefix), path + ' blocked by ' + prefix);
+    }
+    for (const name of ['welcome', 'product', 'blog/index', 'blog/show']) {
+        const view = read('resources/views/' + name + '.blade.php');
+        assert.doesNotMatch(view, /noindex|nosnippet|max-snippet:\s*0\b/i);
+    }
+    const answers = home.split('id="school-questions"')[1].split('</section>')[0];
+    assert.equal(answers.match(/<details>/g)?.length, 4);
+    for (const [, path] of answers.matchAll(/href="(\/[^"]+)"/g)) assert.ok(paths.has(path), path);
+    const resources = [...read('resources/product-pages.php').matchAll(/'resource' => \['slug' => '([^']+)'/g)];
+    assert.ok(resources.length > 0);
+    for (const [, slug] of resources) assert.ok(paths.has('/blog/' + slug), slug);
 });

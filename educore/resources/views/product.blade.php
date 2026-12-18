@@ -9,6 +9,7 @@
             [
                 '@type' => 'WebPage', '@id' => $canonical.'#page', 'url' => $canonical,
                 'name' => $page['title'], 'description' => $page['description'],
+                'publisher' => ['@type' => 'Organization', '@id' => $home.'#publisher', 'name' => 'EduCoreNG', 'url' => $home],
                 'inLanguage' => 'en-NG', 'isPartOf' => ['@id' => $home.'#website'],
                 'about' => ['@type' => 'WebApplication', '@id' => $home.'#software',
                     'name' => 'EduCoreNG', 'url' => $home, 'applicationCategory' => 'EducationalApplication'],
@@ -88,12 +89,18 @@
         <h2>Related resources</h2>
         <nav class="product-links" aria-label="Related resources">
             <a href="/blog/{{ $page['guide'] }}">Read the practical guide →</a>
+            @isset($page['resource'])
+                <a href="/blog/{{ $page['resource']['slug'] }}">{{ $page['resource']['label'] }} →</a>
+            @endisset
+            @foreach ($page['guides'] ?? [] as $guideSlug => $guideTitle)
+                <a href="/blog/{{ $guideSlug }}">{{ $guideTitle }}</a>
+            @endforeach
             @foreach ($page['related'] as $other)
                 <a href="/{{ $other }}">{{ $products[$other]['label'] }}</a>
             @endforeach
         </nav>
     </section>
 </main>
-<footer class="site-footer"><div class="wrap footer-row"><a href="/">EduCoreNG</a><nav aria-label="Footer"><a href="/get-started">Register your school</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></div></footer>
+<footer class="site-footer"><div class="wrap footer-row"><a href="/">EduCoreNG</a><nav aria-label="Footer"><a href="/#about">About EduCoreNG</a><a href="/get-started">Register your school</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></div></footer>
 </body>
 </html>

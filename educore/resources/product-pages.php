@@ -2,6 +2,11 @@
 
 return [
     'school-management-software-nigeria' => [
+        'guides' => [
+            'free-school-management-software-nigeria' => 'Free school management software in Nigeria: what does a small school get?',
+            'school-management-software-cost-nigeria' => 'How much does school management software cost in Nigeria?',
+        ],
+        'resource' => ['slug' => 'school-software-pilot', 'label' => 'Plan a school pilot'],
         'label' => 'School management',
         'title' => 'School management software for Nigerian schools',
         'description' => 'Run admissions, attendance, fees, CBT and term results in EduCoreNG. See how one student record connects the school office, bursar and classroom.',
@@ -24,7 +29,7 @@ return [
         'questions' => [
             [
                 'How is EduCoreNG priced?',
-                'Pricing follows active enrolment. Check the current free threshold and per-student term rate on our pricing page.',
+                'Small schools can use all features free up to the active student limit. Once the school exceeds that limit, the termly rate applies to every active student. See pricing for the current figures.',
             ],
             [
                 'How can a private school test EduCoreNG?',
@@ -41,6 +46,7 @@ return [
         ],
     ],
     'school-fees-management' => [
+        'resource' => ['slug' => 'school-fee-reconciliation', 'label' => 'Reconcile school fees'],
         'label' => 'School fees',
         'title' => 'School fee management and online payments in Nigeria',
         'description' => 'Issue term invoices, record instalments and check outstanding school fees in EduCoreNG. Schools can also configure online payments for eligible invoices.',
@@ -77,6 +83,10 @@ return [
         ],
     ],
     'student-attendance-software' => [
+        'guides' => [
+            'termly-student-attendance' => 'How to calculate termly student attendance in Nigeria',
+        ],
+        'resource' => ['slug' => 'monthly-attendance-calculator', 'label' => 'Calculate monthly attendance'],
         'label' => 'Student attendance',
         'title' => 'Student attendance tracking software for Nigerian schools',
         'description' => 'Mark morning and afternoon attendance, identify missing entries and review weekly class records in EduCoreNG before following up with families.',
@@ -113,6 +123,7 @@ return [
         ],
     ],
     'online-school-admissions' => [
+        'resource' => ['slug' => 'school-admission-capacity', 'label' => 'Calculate admission capacity'],
         'label' => 'Admissions',
         'title' => 'Online school admissions for Nigerian schools',
         'description' => 'Collect applications, track applicants and enrol successful candidates with EduCoreNG. Follow the process from application number to class placement.',
@@ -186,6 +197,7 @@ return [
         ],
     ],
     'parent-student-portal' => [
+        'resource' => ['slug' => 'parent-portal-rollout', 'label' => 'Plan a parent portal rollout'],
         'label' => 'Parent and student portals',
         'title' => 'Parent and student portal software for schools',
         'description' => 'Give families access to school information through EduCoreNG. Parents can check published reports and eligible invoices while students use their own accounts.',
@@ -222,6 +234,11 @@ return [
         ],
     ],
     'school-result-management' => [
+        'guides' => [
+            'report-card-average' => 'How to calculate a student’s report card average',
+            'student-promotion-calculator' => 'How to check a student promotion decision',
+        ],
+        'resource' => ['slug' => 'weighted-exam-score-calculator', 'label' => 'Calculate weighted exam scores'],
         'label' => 'Results and reports',
         'title' => 'School result management and report cards in Nigeria',
         'description' => 'Combine continuous assessment and exam marks, review term results and prepare report cards for Nigerian schools with EduCoreNG.',
@@ -258,6 +275,9 @@ return [
         ],
     ],
     'staff-attendance-management' => [
+        'guides' => [
+            'staff-attendance-qr-code' => 'How to track school staff attendance with QR codes',
+        ],
         'label' => 'Staff attendance',
         'title' => 'School management software with staff attendance',
         'description' => 'Use EduCoreNG to record staff arrival and departure by QR code, review attendance by date and check monthly records for teachers and other staff.',
@@ -276,6 +296,11 @@ return [
         'related' => ['student-attendance-software', 'school-timetable-software', 'school-management-software-nigeria'],
     ],
     'exam-timetable-generation' => [
+        'guides' => [
+            'exam-timetable-clashes' => 'How to generate an exam timetable without clashes',
+            'exam-supervision-roster' => 'How to allocate exam supervision duties fairly',
+        ],
+        'resource' => ['slug' => 'cbt-script-reconciliation', 'label' => 'Reconcile CBT scripts'],
         'label' => 'Exam timetable and supervision',
         'title' => 'Exam timetable generation and exam supervision',
         'description' => 'Schedule papers by class, date and session in EduCoreNG. Assign invigilators, check for uncovered sittings and share the exam timetable with staff.',
@@ -294,6 +319,10 @@ return [
         'related' => ['school-timetable-software', 'cbt-exam-software', 'school-result-management'],
     ],
     'school-timetable-software' => [
+        'guides' => [
+            'generate-school-timetable' => 'How to generate a school timetable automatically',
+        ],
+        'resource' => ['slug' => 'school-period-calculator', 'label' => 'Calculate teaching periods'],
         'label' => 'Timetables',
         'title' => 'School management software with timetable generation',
         'description' => 'Plan weekly lessons in EduCoreNG. School timetable generation uses periods, breaks and teaching assignments to build a schedule you can check by class and teacher.',
