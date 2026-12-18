@@ -1,6 +1,9 @@
 @if($messages->nextPageUrl())
     <nav class="chat-pager"><a href="{{ $messages->nextPageUrl() }}">↑ Older messages</a></nav>
 @endif
+@php
+    $previousDay = null;
+@endphp
 @forelse($messages->getCollection()->reverse() as $entry)
     @php
         $own = $agent
@@ -8,8 +11,14 @@
             : (string) $entry->sender_admin_id === (string) auth()->id();
         $sent = \Illuminate\Support\Carbon::parse($entry->created_at);
     @endphp
+    @if($previousDay !== $sent->toDateString())
+        <span class="chat-day">{{ $sent->format('D, j M Y') }}</span>
+        @php
+            $previousDay = $sent->toDateString();
+        @endphp
+    @endif
     <article id="chat-message-{{ $entry->id }}" data-message class="chat-bubble {{ $own ? 'is-own' : '' }}">
-        <div class="chat-author">{{ $own ? 'You' : ($entry->sender_admin_id ? 'Superadmin' : $entry->sender_name) }}</div>
+        @if(!$recipient && !$own)<div class="chat-author">{{ $entry->sender_admin_id ? 'Superadmin' : $entry->sender_name }}</div>@endif
         @if($entry->body !== '')<p class="chat-text">{{ $entry->body }}</p>@endif
         @if($entry->attachment_path)
             @php
@@ -24,7 +33,7 @@
             <a class="chat-download" href="{{ route($agent ? 'agent.portal.chat.download' : 'super.agents.chat.download', $params) }}">Download {{ $entry->attachment_name }}</a>
             @endif
         @endif
-        <time class="chat-time" datetime="{{ $sent->toIso8601String() }}">{{ $sent->format('j M Y · g:i a') }}</time>
+        <time class="chat-time" datetime="{{ $sent->toIso8601String() }}">{{ $sent->format('g:i a') }}</time>
     </article>
 @empty
     <div class="chat-empty">

@@ -16,10 +16,26 @@
     const send = form.querySelector('[type=submit]');
     const fileName = document.getElementById('chat-file-name');
     const clear = document.getElementById('chat-file-clear');
+    const field = form.elements.body;
+    const fileChoice = document.getElementById('chat-file-choice');
+    let voiceReady = false;
+    function syncAction() {
+        const ready = Boolean(field.value.trim() || attachment.files.length || voiceReady);
+        send.hidden = !ready || send.disabled;
+        record.hidden = !send.hidden;
+    }
+    function resizeField() {
+        field.style.height = '44px';
+        field.style.height = Math.min(112, Math.max(44, field.scrollHeight + 2)) + 'px';
+        syncAction();
+    }
+    field.addEventListener('input', resizeField);
+    resizeField();
     function selectedFile() {
         const file = attachment.files[0];
         fileName.textContent = file?.name || '';
-        clear.hidden = !file;
+        fileChoice.hidden = !file;
+        syncAction();
         record.disabled = Boolean(file);
     }
     attachment.addEventListener('change', selectedFile);
@@ -37,7 +53,7 @@
     const formats = [['audio/webm;codecs=opus', 'webm'], ['audio/mp4', 'm4a'], ['audio/ogg;codecs=opus', 'ogg']];
     const format = formats.find(([type]) => window.MediaRecorder?.isTypeSupported?.(type));
     if (!format || !navigator.mediaDevices?.getUserMedia || !window.FormDataEvent) {
-        record.hidden = false;
+        syncAction();
         record.title = 'Attach a voice recording';
         record.setAttribute('aria-label', record.title);
         record.addEventListener('click', () => {
@@ -49,7 +65,7 @@
         return;
     }
 
-    record.hidden = false;
+    syncAction();
     let recorder, stream, clip, timer, previewUrl;
     function releaseMic() {
         clearTimeout(timer);
@@ -65,6 +81,8 @@
         preview.load();
         preview.hidden = discard.hidden = true;
         record.hidden = record.disabled = attachment.disabled = send.disabled = false;
+        voiceReady = false;
+        syncAction();
         recording(false);
         status.textContent = '';
     }
@@ -101,7 +119,8 @@
                 previewUrl = URL.createObjectURL(clip);
                 preview.src = previewUrl;
                 preview.hidden = discard.hidden = send.disabled = false;
-                record.hidden = true;
+                voiceReady = true;
+                syncAction();
                 status.textContent = 'Voice note ready to send.';
             };
             recorder.start();
@@ -109,9 +128,14 @@
             record.disabled = false;
             status.textContent = 'Recording · up to 3 minutes';
             timer = setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, 180000);
-        } catch {
+        } catch (error) {
             reset();
-            status.textContent = 'Microphone unavailable. Allow microphone access or attach an audio recording.';
+            const notices = {
+                NotAllowedError: 'Microphone access was denied. Open this site’s browser permissions, allow Microphone, then tap the mic again. If blocked, check the browser’s microphone permission in your phone settings.',
+                NotFoundError: 'No microphone was found. Connect one or attach an audio file with +.',
+                NotReadableError: 'The microphone is busy. Close the other recording app and try again.'
+            };
+            status.textContent = notices[error.name] || 'Recording could not start. Try again or attach an audio file with +.';
         }
     });
     window.addEventListener('pagehide', () => {
