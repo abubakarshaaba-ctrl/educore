@@ -1,12 +1,25 @@
-<h3>Conversation</h3>
-@forelse($messages as $entry)
-    <article style="padding:.75rem 0;border-bottom:1px solid #aaa">
-        <strong>{{ $entry->sender_name }}</strong>
-        <small>{{ $entry->sender_admin_id ? 'Superadmin' : 'Agent' }} · {{ $entry->created_at }}</small>
-        <div style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $entry->body }}</div>
+@if($messages->nextPageUrl())
+    <nav class="chat-pager"><a href="{{ $messages->nextPageUrl() }}">↑ Older messages</a></nav>
+@endif
+@forelse($messages->getCollection()->reverse() as $entry)
+    @php
+        $own = $agent
+            ? (string) $entry->sender_agent_id === (string) $agent->id
+            : (string) $entry->sender_admin_id === (string) auth()->id();
+        $sent = \Illuminate\Support\Carbon::parse($entry->created_at);
+    @endphp
+    <article id="chat-message-{{ $entry->id }}" data-message class="chat-bubble {{ $own ? 'is-own' : '' }}">
+        <div class="chat-author">{{ $own ? 'You' : ($entry->sender_admin_id ? 'Superadmin' : $entry->sender_name) }}</div>
+        <p class="chat-text">{{ $entry->body }}</p>
+        <time class="chat-time" datetime="{{ $sent->toIso8601String() }}">{{ $sent->format('j M Y · g:i a') }}</time>
     </article>
 @empty
-    <p>No messages yet. Start the conversation above.</p>
+    <div class="chat-empty">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M20 14a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-2-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M6 8h10M6 12h7"/></svg>
+        <strong>No messages yet</strong>
+        <p>{{ $recipient ? 'Send the first private message below.' : 'Start a conversation with the group.' }}</p>
+    </div>
 @endforelse
-@if($messages->previousPageUrl())<a href="{{ $messages->previousPageUrl() }}">Newer messages</a>@endif
-@if($messages->nextPageUrl())<a href="{{ $messages->nextPageUrl() }}">Older messages</a>@endif
+@if($messages->previousPageUrl())
+    <nav class="chat-pager"><a href="{{ $messages->previousPageUrl() }}">Newer messages ↓</a></nav>
+@endif

@@ -1,25 +1,81 @@
 @extends($agent ? 'agent.layout' : 'layouts.super')
-@section('title', $recipient ? ($agent ? 'Chat with superadmin' : 'Chat with '.$recipient->name) : 'Active agents group')
+@section('title', 'Agent communication')
 @section('page-title', 'Agent communication')
+@push('styles')
+<style>
+.page-body:has(.chat-page) > h1 {display:none}
+.chat-page {--ink:#142e46;--paper:#f5f7f9;--rule:#d8e0e6;--muted:#526778;max-width:58rem;margin-inline:auto;color:var(--ink)}
+.chat-page * {box-sizing:border-box}
+.chat-back,.chat-pager a {color:#35546a;font-weight:600;font-size:.86rem;text-decoration:none}
+.chat-back {display:inline-flex;align-items:center;gap:.45rem;min-height:44px}
+.chat-back:hover,.chat-pager a:hover {text-decoration:underline}
+.chat-room {height:calc(100vh - 12rem);height:clamp(20rem,calc(100dvh - 12rem),52rem);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;border:1px solid var(--rule);border-radius:12px;background:white}
+.chat-heading {display:flex;align-items:center;gap:.9rem;background:#142e46;color:white;padding:1.05rem 1.25rem}
+.chat-symbol {width:44px;height:44px;flex:none;display:grid;place-items:center;border:1px solid #587080;color:#f6ce69;border-radius:10px}
+.chat-heading h1 {font:600 clamp(1.15rem,3vw,1.55rem)/1.2 Georgia,serif;margin:0;color:white;overflow-wrap:anywhere}
+.chat-heading p {font-size:.82rem;color:#d3dfe8;margin:.25rem 0 0}
+.chat-history {background:var(--paper);overflow:auto;padding:1rem;display:flex;flex-direction:column;gap:.8rem;overscroll-behavior:contain}
+.chat-empty {margin:auto;text-align:center;max-width:25rem;color:var(--muted)}
+.chat-empty svg {display:block;margin:0 auto .65rem;color:#72889b}
+.chat-empty strong {display:block;color:var(--ink);font-size:1rem}
+.chat-empty p {font-size:.88rem;margin:.35rem 0}
+.chat-bubble {align-self:flex-start;max-width:85%;padding:.65rem .85rem;background:white;border:1px solid var(--rule);border-radius:12px 12px 12px 3px}
+.chat-bubble.is-own {align-self:flex-end;background:#e1edf4;border-color:#c5d9e4;border-radius:12px 12px 3px 12px}
+.chat-author {font-size:.76rem;color:#384f61;font-weight:700;overflow-wrap:anywhere}
+.chat-text {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:.2rem 0;color:var(--ink)}
+.chat-time {display:block;font-size:.72rem;color:var(--muted)}
+.chat-pager {align-self:center;padding:.4rem}
+.chat-compose {margin:0;border-top:1px solid var(--rule);padding:.8rem;background:white}
+.chat-fields {display:flex;align-items:flex-end;gap:.5rem}
+.chat-fields textarea {flex:1;min-width:0;resize:vertical;max-height:8rem;min-height:44px;padding:.7rem;border:1px solid #a5b5c1;border-radius:7px;background:white;color:var(--ink);font:inherit;font-size:16px;line-height:1.3}
+.chat-send {display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;padding:0 .95rem;border:0;border-radius:7px;background:#e5b53e;color:#192d3c;font:inherit;font-weight:700;cursor:pointer}
+.chat-page :focus-visible {outline:3px solid #3684b6;outline-offset:2px}
+.chat-error {margin:.4rem 0 0;color:#932621}
+@media(max-width:600px) {
+    .chat-room {height:clamp(16rem,calc(100dvh - 9.5rem),52rem)}
+    .chat-heading,.chat-history,.chat-compose {padding:.75rem}
+    .chat-bubble {max-width:92%}
+}
+</style>
+@endpush
 @section('content')
-<p><a href="{{ $agent ? route('agent.portal.messages') : route('super.agents.index') }}">← {{ $agent ? 'Messages' : 'Agent management' }}</a></p>
-@if(!$agent)<h2>@yield('title')</h2>@endif
-<p>{{ $recipient ? 'Private conversation with the platform superadmin team.' : 'All active agents and the platform superadmin team can read and reply here.' }}</p>
-<form method="post" action="{{ url()->current() }}">
-    @csrf
-    <label for="chat-body">Message</label>
-    <textarea id="chat-body" name="body" required maxlength="4000" rows="3" style="display:block;width:100%;max-width:48rem">{{ old('body') }}</textarea>
-    @error('body')<p role="alert">{{ $message }}</p>@enderror
-    <button type="submit" class="btn btn-primary">Send message</button>
-</form>
-<div id="chat-history">@include('agent.chat-history')</div>
+<div class="chat-page">
+    <a class="chat-back" href="{{ $agent ? route('agent.portal.messages') : route('super.agents.index') }}"><span aria-hidden="true">←</span> {{ $agent ? 'Messages' : 'Agent management' }}</a>
+    <section class="chat-room" aria-labelledby="chat-title">
+        <header class="chat-heading">
+            <span class="chat-symbol"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            @if($recipient)
+                <rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>
+            @else
+                <circle cx="9" cy="8" r="3"/><path d="M2 20v-2a7 7 0 0 1 14 0v2M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5"/>
+            @endif
+        </svg></span>
+            <div>
+                <h1 id="chat-title">{{ $recipient ? ($agent ? 'Superadmin team' : $recipient->name) : 'Active agents group' }}</h1>
+                <p>{{ $recipient ? 'Private conversation' : 'Group chat · Active agents and superadmins' }}</p>
+            </div>
+        </header>
+        <div id="chat-history" class="chat-history" tabindex="0" role="region" aria-label="Conversation history">@include('agent.chat-history')</div>
+        <form class="chat-compose" method="post" action="{{ url()->current() }}">
+            @csrf
+            <div class="chat-fields">
+                <textarea id="chat-body" name="body" required maxlength="4000" rows="1" aria-label="Message" placeholder="Write a message…">{{ old('body') }}</textarea>
+                <button type="submit" class="chat-send">Send <span aria-hidden="true">↗</span></button>
+            </div>
+            @error('body')<p class="chat-error" role="alert">{{ $message }}</p>@enderror
+        </form>
+    </section>
+</div>
 @endsection
 @push('scripts')
 <script>
 (() => {
     const history = document.getElementById('chat-history');
-    if (!history || new URLSearchParams(location.search).has('cursor')) return;
+    if (!history) return;
+    history.scrollTop = history.scrollHeight;
+    if (new URLSearchParams(location.search).has('cursor')) return;
     let pending = false;
+    let previous = history.innerHTML.trim();
     setInterval(async () => {
         if (document.hidden || pending) return;
         pending = true;
@@ -29,9 +85,19 @@
                 location.reload();
                 return;
             }
-            if (response.ok) history.innerHTML = await response.text();
+            if (!response.ok) return;
+            const html = (await response.text()).trim();
+            if (html === previous || history.contains(document.activeElement) && document.activeElement !== history) return;
+            const nearBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 64;
+            const anchor = Array.from(history.querySelectorAll('[data-message]')).find(el => el.getBoundingClientRect().bottom > history.getBoundingClientRect().top);
+            const offset = anchor?.getBoundingClientRect().top;
+            history.innerHTML = html;
+            previous = html;
+            const replacement = anchor && document.getElementById(anchor.id);
+            if (nearBottom) history.scrollTop = history.scrollHeight;
+            else if (replacement) history.scrollTop += replacement.getBoundingClientRect().top - offset;
         } catch {
-            // Retry on the next poll after a connection interruption.
+            // Retry when connectivity returns.
         } finally {
             pending = false;
         }
