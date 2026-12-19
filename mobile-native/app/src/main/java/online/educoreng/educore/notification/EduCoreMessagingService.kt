@@ -17,6 +17,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import online.educoreng.educore.MainActivity
+import online.educoreng.educore.BuildConfig
+import online.educoreng.educore.subscribeToReleaseUpdates
 import online.educoreng.educore.R
 import online.educoreng.educore.core.data.repository.CommunicationRepository
 
@@ -27,17 +29,22 @@ class EduCoreMessagingService : FirebaseMessagingService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onNewToken(token: String) {
+        subscribeToReleaseUpdates()
+        NotificationTokenStore.publish(token)
         serviceScope.launch { communicationRepository.registerPushToken(token) }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
         val target = NotificationDeepLinkParser.parse(message.data)
-        if (target != null) NotificationDeepLinkStore.publish(target)
+        // Delivery is not navigation: only a user tap may open the destination.
+        if (message.data["type"] == "app_update" &&
+            (message.data["version_code"]?.toLongOrNull() ?: 0L) <= BuildConfig.VERSION_CODE.toLong()) return
         showNotification(
             title = message.notification?.title ?: message.data["title"] ?: getString(R.string.app_name),
             body = message.notification?.body ?: message.data["body"] ?: "You have a new EduCore update.",
             target = target,
             chat = message.data["type"] == "agent_chat",
+            notificationKey = message.data["tag"] ?: message.messageId,
         )
     }
 
@@ -46,7 +53,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         super.onDestroy()
     }
 
-    private fun showNotification(title: String, body: String, target: online.educoreng.educore.core.model.DeepLinkTarget?, chat: Boolean) {
+    private fun showNotification(title: String, body: String, target: online.educoreng.educore.core.model.DeepLinkTarget?, chat: Boolean, notificationKey: String?) {
         val channel = if (chat) CHAT_CHANNEL_ID else CHANNEL_ID
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -61,7 +68,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             putExtra("destination_type", target?.type)
             putExtra("destination_id", target?.id)
         }
-        val requestCode = (System.currentTimeMillis() and 0x7fffffff).toInt()
+        val requestCode = notificationKey?.hashCode() ?: (System.currentTimeMillis() and 0x7fffffff).toInt()
         val pendingIntent = PendingIntent.getActivity(
             this,
             requestCode,
@@ -76,6 +83,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent)
                 .build(),
@@ -87,4 +95,5 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         const val CHAT_CHANNEL_ID = "educoreng_agent_chats"
     }
 }
+
 

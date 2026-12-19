@@ -68,9 +68,19 @@ internal class AgentPortalClient(val admin: Boolean) {
         csrf = page("/password", fields).getString("csrf")
     }
 
+    fun isRegisteredToken(value: String): Boolean = deviceToken == value
+
     suspend fun notifications(value: String) {
+        val generation = sessionGeneration
+        val previous = deviceToken
+        if (admin && previous.isNotEmpty() && previous != value) {
+            // Bearer-authenticated Super Admin rotation has no browser session
+            // cursor; explicitly unregister the old token as well.
+            page("/chat-push/device", mapOf("_method" to "DELETE", "token" to previous))
+        }
+        if (generation != sessionGeneration) return
         page("/chat-push/device", mapOf("token" to value))
-        deviceToken = value
+        if (generation == sessionGeneration) deviceToken = value
     }
 
     suspend fun disableNotifications() {
@@ -191,5 +201,6 @@ internal class AgentPortalClient(val admin: Boolean) {
             } finally { http.disconnect() }
         }
 }
+
 
 

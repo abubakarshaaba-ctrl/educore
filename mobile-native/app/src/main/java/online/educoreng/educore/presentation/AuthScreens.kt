@@ -1,10 +1,12 @@
 package online.educoreng.educore.presentation
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
 import online.educoreng.educore.R
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -90,8 +92,16 @@ internal fun AuthenticationScreen(
     onAppearance: (String) -> Unit,
 ) {
     var portal by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val notificationTarget by online.educoreng.educore.notification.NotificationDeepLinkStore.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(notificationTarget, portal) {
+        if (portal.isEmpty()) {
+            val type = notificationTarget?.type.orEmpty()
+            if (type.startsWith("admin_agent_")) portal = "Superadmin"
+            else if (type.startsWith("agent_")) portal = "Agent"
+        }
+    }
     if (portal.isNotEmpty()) {
-        AgentWorkspace(admin = portal == "Superadmin", onExit = { portal = "" },
+        AgentWorkspace(admin = portal == "Superadmin", onExit = { online.educoreng.educore.notification.NotificationDeepLinkStore.consume(); portal = "" },
             appearance = appearance, onAppearance = onAppearance)
         return
     }
@@ -345,5 +355,6 @@ internal fun AccessBlockedScreen(
         }
     }
 }
+
 
 

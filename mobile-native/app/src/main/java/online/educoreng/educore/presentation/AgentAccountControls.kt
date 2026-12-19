@@ -71,15 +71,16 @@ internal fun AgentNotifications(enabled: Boolean, subscribed: Boolean, onError: 
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) subscribe() else currentError("Allow notifications in Android settings to receive chat alerts.")
+        if (it) subscribe() else currentError("Allow notifications in Android settings to receive agent alerts.")
     }
-    Text(if (subscribed) "Enabled on this device" else "Get alerts when new chat messages arrive.",
+    Text(if (subscribed) "Enabled on this device" else "Get alerts for chats, announcements and earnings updates.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (subscribed) OutlinedButton(onClick = disable, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Text("Disable chat notifications")
+        Text("Disable agent notifications")
     } else Button(enabled = enabled && !requesting, modifier = Modifier.fillMaxWidth(), onClick = {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else subscribe()
-    }) { Text(if (requesting) "Connecting…" else "Enable chat notifications") }
+    }) { Text(if (requesting) "Connecting…" else "Enable agent notifications") }
 }
+

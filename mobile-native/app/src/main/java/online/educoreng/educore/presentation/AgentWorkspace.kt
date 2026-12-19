@@ -31,6 +31,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import android.os.SystemClock
 import org.json.JSONObject
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.messaging.FirebaseMessaging
+import online.educoreng.educore.notification.NotificationDeepLinkStore
+import online.educoreng.educore.notification.NotificationTokenStore
+import java.security.MessageDigest
+import java.util.Locale
 
 @Composable
 internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: String,
@@ -65,6 +73,15 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     var navigationSequence by remember { mutableIntStateOf(0) }
     val pageCache = remember { mutableMapOf<String, CachedAgentPage>() }
     var notificationEnabled by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val pushPreferences = remember(context) { context.getSharedPreferences("educoreng_agent_push", android.content.Context.MODE_PRIVATE) }
+    // Keep only a hashed role/account key, never the email, password or token in preferences.
+    fun preferenceKey(login: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest((admin.toString() + ":" + login.trim().lowercase(Locale.ROOT)).toByteArray())
+        return digest.joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+    val refreshedToken by NotificationTokenStore.latest.collectAsStateWithLifecycle()
+    val notificationTarget by NotificationDeepLinkStore.pending.collectAsStateWithLifecycle()
     var pageFailed by remember { mutableStateOf(false) }
     var directoryData by remember { mutableStateOf(JSONObject()) }
     var busy by remember { mutableStateOf(false) }
@@ -177,6 +194,35 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     refreshing = false
                 }
             }
+        }
+    }
+    // Re-register a rotated FCM token while this authenticated portal is active.
+    // On later sign-ins, opted-in accounts obtain the current token again.
+    LaunchedEffect(authenticated, refreshedToken, notificationEnabled) {
+        val token = refreshedToken
+        if (authenticated && notificationEnabled && token != null && !client.isRegisteredToken(token)) {
+            try { client.notifications(token) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { notificationEnabled = false; error = "Could not refresh notifications. Enable them again." }
+        }
+    }
+    LaunchedEffect(authenticated, busy, notificationTarget) {
+        if (!authenticated || busy) return@LaunchedEffect
+        val target = notificationTarget ?: return@LaunchedEffect
+        val destination = if (admin) when (target.type) {
+            "admin_agent_group" -> "/chat/group" to "Group chat"
+            "admin_agent_private" -> target.id?.toLongOrNull()?.let { "/chat/private/$it" to "Private chat" }
+            else -> null
+        } else when (target.type) {
+            "agent_private" -> "/chat/private" to "Private chat"
+            "agent_group" -> "/chat/group" to "Group chat"
+            "agent_announcements" -> "/messages" to "Announcements"
+            "agent_earnings" -> "/earnings" to "Earnings"
+            else -> null
+        }
+        if (destination != null) {
+            NotificationDeepLinkStore.consume()
+            navigate(destination.first, destination.second, 1)
         }
     }
     val back: () -> Unit = back@{
@@ -308,6 +354,19 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                         heading = homeTitle
                         page = 1
                         authenticated = true
+                        if (pushPreferences.getBoolean(preferenceKey(email), false) && NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                            FirebaseMessaging.getInstance().token.addOnSuccessListener { current ->
+                                scope.launch {
+                                    if (authenticated) {
+                                        try {
+                                            client.notifications(current)
+                                            notificationEnabled = true
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (_: Exception) { error = "Could not restore notifications. Enable them again." }
+                                    }
+                                }
+                            }
+                        }
                         loadingPage = true
                         pageFailed = false
                         try {
@@ -453,8 +512,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                             PortalCard(Modifier.fillMaxWidth()) {
                                 Text("Chat notifications", style = MaterialTheme.typography.titleMedium)
                                 AgentNotifications(enabled = !busy, subscribed = notificationEnabled, onError = { error = it },
-                                    register = { token -> run { client.notifications(token); notificationEnabled = true; feedback = "Chat notifications enabled." } },
-                                    disable = { run { client.disableNotifications(); notificationEnabled = false; feedback = "Chat notifications disabled." } })
+                                    register = { token -> run { client.notifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
+                                    disable = { run { client.disableNotifications(); pushPreferences.edit().remove(preferenceKey(email)).apply(); notificationEnabled = false; feedback = "Agent notifications disabled." } })
                             }
                         }
                         admin && path == "/settings" -> {
@@ -466,8 +525,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                             PortalCard(Modifier.fillMaxWidth()) {
                                 Text("Chat notifications", style = MaterialTheme.typography.titleMedium)
                                 AgentNotifications(enabled = !busy, subscribed = notificationEnabled, onError = { error = it },
-                                    register = { token -> run { client.notifications(token); notificationEnabled = true; feedback = "Chat notifications enabled." } },
-                                    disable = { run { client.disableNotifications(); notificationEnabled = false; feedback = "Chat notifications disabled." } })
+                                    register = { token -> run { client.notifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
+                                    disable = { run { client.disableNotifications(); pushPreferences.edit().remove(preferenceKey(email)).apply(); notificationEnabled = false; feedback = "Agent notifications disabled." } })
                             }
                         }
                         path == "/profile" -> {
@@ -543,3 +602,4 @@ private data class AgentNavItem(val label: String, val path: String, val icon: I
 
 
 private data class CachedAgentPage(val data: JSONObject, val fetchedAt: Long)
+
