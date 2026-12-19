@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Database\QueryException;
 
 class AgentChatPushController extends Controller
 {
@@ -22,6 +25,11 @@ class AgentChatPushController extends Controller
 
     private function device(Request $request, ?int $agent, ?int $admin)
     {
+        if (!Schema::hasTable('agent_chat_push_devices') || !Schema::hasTable('agent_chat_messages')) {
+            Log::error('Agent chat notification storage is unavailable; run database migrations.');
+            return response()->json(['message' => 'Chat notifications are temporarily unavailable. Please try again after the server update.'], 503);
+        }
+
         $key = $agent ? 'agent_chat_device' : 'admin_chat_device';
         $devices = DB::table('agent_chat_push_devices');
         $session = $request->hasSession() ? $request->session() : null;
@@ -35,19 +43,40 @@ class AgentChatPushController extends Controller
         }
         $token = $request->validate(['token' => ['required','string','max:4096']])['token'];
         $hash = hash('sha256', $token);
-        DB::transaction(function () use ($devices, $owned, $hash, $token, $previous, $agent, $admin) {
-            if ($previous && $previous !== $hash) {
-                (clone $owned)->where('token_hash', $previous)->delete();
-            }
-            if (!(clone $owned)->where('token_hash', $hash)->exists()) {
-                $devices->upsert([[
-                    'token_hash' => $hash, 'token' => encrypt($token),
+        try {
+            // Use portable, ordinary INSERT/UPDATE statements. Rebinding the same
+            // installation to a different account starts at the current message.
+            // A repeat registration for its existing owner preserves the cursor.
+            DB::transaction(function () use ($devices, $owned, $hash, $token, $previous, $agent, $admin) {
+                if ($previous && $previous !== $hash) {
+                    (clone $owned)->where('token_hash', $previous)->delete();
+                }
+                $existing = (clone $devices)->where('token_hash', $hash)->lockForUpdate()->first();
+                if ($existing && (string) $existing->agent_id === (string) $agent
+                    && (string) $existing->admin_id === (string) $admin) {
+                    return;
+                }
+                $values = [
+                    'token' => encrypt($token),
                     'agent_id' => $agent, 'admin_id' => $admin,
                     'last_message_id' => DB::table('agent_chat_messages')->max('id') ?? 0,
-                ]], ['token_hash'], ['token','agent_id','admin_id','last_message_id']);
-            }
-        });
+                ];
+                if ($existing) {
+                    (clone $devices)->where('id', $existing->id)->update($values);
+                } else {
+                    (clone $devices)->insert(['token_hash' => $hash] + $values);
+                }
+            }, 3);
+        } catch (QueryException $exception) {
+            // Do not publish SQL or token material in logs or responses.
+            Log::error('Agent chat device registration failed.', [
+                'sqlstate' => $exception->errorInfo[0] ?? $exception->getCode(),
+                'driver_code' => $exception->errorInfo[1] ?? null,
+            ]);
+            return response()->json(['message' => 'Could not register chat notifications. Please retry shortly.'], 503);
+        }
         $session?->put($key, $hash);
         return response()->noContent();
     }
 }
+
