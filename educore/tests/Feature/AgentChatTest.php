@@ -127,6 +127,28 @@ class AgentChatTest extends TestCase
         $this->assertDatabaseCount('agent_chat_push_devices', 0);
     }
 
+    public function test_failed_delivery_preserves_cursor_and_retries_without_resending_accepted_alerts(): void
+    {
+        Schema::create('users', function (Blueprint $table) { $table->id(); });
+        (require database_path('migrations/2026_12_18_230000_create_agent_chat_push_devices.php'))->up();
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $recipient = PlatformAgent::create(['name' => 'Recipient', 'password' => 'two']);
+        $this->enterPortal($recipient);
+        $this->postJson(route('agent.portal.chat.device'), ['token' => 'recipient-device'])->assertNoContent();
+        $this->enterPortal($sender);
+        $this->postJson(route('agent.portal.chat.send', 'group'), ['body' => 'New message'])->assertCreated();
+        $this->mock(\App\Services\Notifications\PushNotificationService::class)
+            ->shouldReceive('sendChatBrowserAlert')->twice()
+            ->with('recipient-device', route('agent.portal.chat.show', 'group', false), \Mockery::type('string'))
+            ->andReturn('retry', 'sent');
+        $this->artisan('agents:send-chat-push')->assertExitCode(1);
+        $this->assertDatabaseHas('agent_chat_push_devices', ['agent_id' => $recipient->id, 'last_message_id' => 0]);
+        $this->artisan('agents:send-chat-push')->assertSuccessful();
+        $this->assertDatabaseHas('agent_chat_push_devices', ['agent_id' => $recipient->id,
+            'last_message_id' => DB::table('agent_chat_messages')->max('id')]);
+        $this->artisan('agents:send-chat-push')->assertSuccessful();
+    }
+
     public function test_private_photo_renders_inline_and_remains_scoped_to_its_agent(): void
     {
         Storage::fake('local');
