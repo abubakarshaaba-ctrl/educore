@@ -66,6 +66,20 @@ final class AgentPasswordRecoveryTest extends TestCase
         $this->assertSame($agent->password, $agent->fresh()->password);
     }
 
+    public function test_mobile_reset_requests_return_generic_json_and_send_only_to_active_agents(): void
+    {
+        Notification::fake();
+        $agent = $this->createAgent(true);
+        $this->getJson(route('agent.portal.password.request'))->assertOk()->assertJsonStructure(['csrf']);
+        $message = 'If an active agent account matches that email, a reset link will be sent.';
+        $this->postJson(route('agent.portal.password.email'), ['email' => $agent->email])
+            ->assertOk()->assertJsonPath('message', $message);
+        Notification::assertSentTo($agent, AgentResetPasswordNotification::class);
+        $this->postJson(route('agent.portal.password.email'), ['email' => 'unknown@example.test'])
+            ->assertOk()->assertJsonPath('message', $message);
+        $this->postJson(route('agent.portal.password.email'), ['email' => 'bad-email'])->assertUnprocessable();
+    }
+
     private function createAgent(bool $active): PlatformAgent
     {
         return PlatformAgent::create([
@@ -75,4 +89,5 @@ final class AgentPasswordRecoveryTest extends TestCase
         ]);
     }
 }
+
 
