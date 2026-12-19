@@ -30,8 +30,8 @@ workflows:
         - educore-fresh
       vars:
         EDUCORE_RELEASE_APP_ID: "online.educoreng.educore.v3"
-        EDUCORE_RELEASE_VERSION_CODE: "45"
-        EDUCORE_RELEASE_VERSION_NAME: "2.0.0-alpha24"
+        EDUCORE_RELEASE_VERSION_CODE: "46"
+        EDUCORE_RELEASE_VERSION_NAME: "2.0.0-alpha25"
     scripts:
       - name: Build and verify signed production APK
         script: |

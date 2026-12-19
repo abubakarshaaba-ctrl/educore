@@ -988,6 +988,12 @@ private fun ShellTabScreen(
                 ) { module ->
                     ModuleCard(module, onModuleClick)
                 }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    online.educoreng.educore.core.designsystem.component.EduCoreSecondaryButton(
+                        "Agent portal", { openPortal(context, PortalPage.Dashboard) }, Modifier.fillMaxWidth(),
+                    )
+                }
                 item(span = { GridItemSpan(maxLineSpan) }) { EduCorePrimaryButton(text = "Sign out", onClick = onLogout, modifier = Modifier.fillMaxWidth()) }
             }
             ShellTabId.PRIMARY -> {

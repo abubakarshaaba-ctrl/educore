@@ -208,6 +208,27 @@ private fun SignInBrand(modifier: Modifier, compact: Boolean, showIcon: Boolean)
 
 @Composable
 private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onForgotPassword: () -> Unit) {
+    var account by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Staff") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Staff", "Parent", "Agent").forEach { role ->
+            androidx.compose.material3.FilterChip(
+                selected = account == role,
+                onClick = { account = role },
+                label = { Text(role) },
+                enabled = !state.isBusy,
+            )
+        }
+    }
+    if (account == "Agent") {
+        AgentWorkspaceLinks()
+        return
+    }
+    if (account == "Parent") {
+        Text("Parent portal", style = MaterialTheme.typography.headlineMedium)
+        EduCorePrimaryButton("Parent sign-in", { openPortal(context, PortalPage.Parent) }, Modifier.fillMaxWidth())
+        return
+    }
     var loginId by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -226,7 +247,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Sign in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Staff sign-in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
             "Use the login provided by your school.",
             style = MaterialTheme.typography.bodyMedium,
