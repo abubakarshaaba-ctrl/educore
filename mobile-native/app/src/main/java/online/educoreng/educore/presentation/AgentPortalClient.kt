@@ -7,6 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import online.educoreng.educore.BuildConfig
 import org.json.JSONObject
@@ -19,9 +20,15 @@ internal class AgentPortalClient(val admin: Boolean) {
     private var csrf = ""
     private var token = ""
     private var deviceToken = ""
+    @Volatile private var sessionGeneration = 0L
+    private val attachmentCache = object : android.util.LruCache<String, ByteArray>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray): Int = value.size
+    }
     private val home = if (admin) "platform/agents" else "/agent/portal"
 
     fun clear() {
+        sessionGeneration++
+        attachmentCache.evictAll()
         deviceToken = ""
         csrf = ""
         token = ""
@@ -61,9 +68,25 @@ internal class AgentPortalClient(val admin: Boolean) {
         csrf = page("/password", fields).getString("csrf")
     }
 
+    fun isRegisteredToken(value: String): Boolean = deviceToken == value
+
     suspend fun notifications(value: String) {
+        val generation = sessionGeneration
+        val previous = deviceToken
+        if (admin && previous.isNotEmpty() && previous != value) {
+            // Bearer-authenticated Super Admin rotation has no browser session
+            // cursor; explicitly unregister the old token as well.
+            page("/chat-push/device", mapOf("_method" to "DELETE", "token" to previous))
+        }
+        if (generation != sessionGeneration) return
         page("/chat-push/device", mapOf("token" to value))
-        deviceToken = value
+        if (generation == sessionGeneration) deviceToken = value
+    }
+
+    suspend fun disableNotifications() {
+        if (deviceToken.isEmpty()) return
+        page("/chat-push/device", mapOf("_method" to "DELETE", "token" to deviceToken))
+        deviceToken = ""
     }
 
     suspend fun logout() {
@@ -82,7 +105,7 @@ internal class AgentPortalClient(val admin: Boolean) {
         val url = URL(base, path)
         val http = url.openConnection() as HttpURLConnection
         http.instanceFollowRedirects = false
-        http.connectTimeout = 15000
+        http.connectTimeout = 10000
         http.readTimeout = 30000
         http.useCaches = false
         cookies.get(url.toURI(), emptyMap()).forEach { (key, values) ->
@@ -93,12 +116,29 @@ internal class AgentPortalClient(val admin: Boolean) {
     }
 
     suspend fun file(path: String, id: Long): ByteArray = withContext(Dispatchers.IO) {
+        val generation = sessionGeneration
+        val cacheKey = "$path:$id"
+        attachmentCache.get(cacheKey)?.let { return@withContext it }
         val parts = path.removePrefix("/chat/").split("/")
         val suffix = parts.getOrNull(1)?.let { "/$it" }.orEmpty()
         val http = connection("$home/chat/" + parts.first() + "/files/$id" + suffix)
         try {
             if (http.responseCode != 200) throw IOException("Attachment unavailable. Refresh the conversation.")
-            http.inputStream.use { it.readBytes() }
+            // Bound network reads: the API accepts at most 10 MB per attachment.
+            val result = http.inputStream.use { input ->
+                val buffer = ByteArray(16384)
+                val bytes = java.io.ByteArrayOutputStream()
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    if (bytes.size() + n > 10 * 1024 * 1024) throw IOException("Attachment exceeds 10 MB.")
+                    bytes.write(buffer, 0, n)
+                }
+                bytes.toByteArray()
+            }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (generation == sessionGeneration) attachmentCache.put(cacheKey, result)
+            result
         } finally { http.disconnect() }
     }
 
@@ -144,6 +184,7 @@ internal class AgentPortalClient(val admin: Boolean) {
                     }
                 }
                 val status = http.responseCode
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 cookies.put(uri, http.headerFields)
                 if (status in 300..399 || status == 401 || status == 419) throw PortalSessionExpired()
                 if (status == 204) return@withContext JSONObject()
@@ -151,9 +192,15 @@ internal class AgentPortalClient(val admin: Boolean) {
                 val stream = if (status in 200..299) http.inputStream else http.errorStream
                 val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(raw) }.getOrNull()
-                if (status !in 200..299) throw IOException(json?.optString("message")?.takeIf { it.isNotBlank() } ?: "Request failed ($status).")
+                if (status !in 200..299) {
+                    val message = json?.optString("message")?.takeIf { it.isNotBlank() && it != "Server Error" }
+                    throw IOException(message ?: if (status >= 500)
+                        "Server temporarily unavailable ($status). Please retry." else "Request failed ($status).")
+                }
                 json ?: throw IOException("The server needs the native agent portal update.")
             } finally { http.disconnect() }
         }
 }
+
+
 

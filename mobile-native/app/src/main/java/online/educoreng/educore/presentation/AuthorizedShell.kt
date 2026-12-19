@@ -190,6 +190,13 @@ internal fun AuthorizedShell(
                     navController.navigate("native/communications/messages/$threadId") { launchSingleTop = true }
                 }
             }
+            "exam_supervision" -> {
+                val module = ShellNavigationPolicy.visibleModules(session).firstOrNull {
+                    it.key == "exam-timetable" || it.key.contains("exam-dut") || it.key.contains("supervision")
+                }
+                if (module != null) onOpenWebModule(module.path)
+                module != null
+            }
             "calendar_event" -> moduleKeys.any { it in NativeRoute.CALENDAR_MODULES }.also { allowed ->
                 if (allowed) {
                     communicationViewModel.selectTab(CommunicationTab.EVENTS.ordinal)
@@ -1126,4 +1133,5 @@ private fun StaffIdentityCard(session: SessionSnapshot, dashboard: DashboardUiSt
         }
     }
 }
+
 

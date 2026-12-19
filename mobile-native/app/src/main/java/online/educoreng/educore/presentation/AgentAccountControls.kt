@@ -48,19 +48,39 @@ internal fun AgentFields(title: String, keys: List<String>, action: String, enab
 }
 
 @Composable
-internal fun AgentNotifications(enabled: Boolean, onError: (String) -> Unit, register: (String) -> Unit) {
+internal fun AgentNotifications(enabled: Boolean, subscribed: Boolean, onError: (String) -> Unit,
+                                register: (String) -> Unit, disable: () -> Unit) {
     val context = LocalContext.current
+    val currentRegister by rememberUpdatedState(register)
+    val currentError by rememberUpdatedState(onError)
+    var requesting by remember { mutableStateOf(false) }
+    var disposed by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { disposed = true } }
     fun subscribe() {
-        FirebaseMessaging.getInstance().token.addOnSuccessListener { register(it) }
-            .addOnFailureListener { onError("Could not register for notifications. Try again.") }
+        if (requesting) return
+        requesting = true
+        runCatching {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener {
+                if (!disposed) { requesting = false; currentRegister(it) }
+            }.addOnFailureListener {
+                if (!disposed) { requesting = false; currentError("Could not obtain a notification token. Check your connection and retry.") }
+            }
+        }.onFailure {
+            requesting = false
+            currentError("Notification services are unavailable on this device.")
+        }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) subscribe() else onError("Allow notifications in Android settings to receive chat alerts.")
+        if (it) subscribe() else currentError("Allow notifications in Android settings to receive agent alerts.")
     }
-    TextButton(enabled = enabled, onClick = {
+    Text(if (subscribed) "Enabled on this device" else "Get alerts for chats, announcements and earnings updates.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (subscribed) OutlinedButton(onClick = disable, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Text("Disable agent notifications")
+    } else Button(enabled = enabled && !requesting, modifier = Modifier.fillMaxWidth(), onClick = {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else subscribe()
-    }) { Text("Enable chat notifications") }
+    }) { Text(if (requesting) "Connecting…" else "Enable agent notifications") }
 }
 

@@ -2,6 +2,8 @@ package online.educoreng.educore
 
 import android.content.Intent
 import android.os.Bundle
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,14 +16,27 @@ import online.educoreng.educore.notification.NotificationDeepLinkStore
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        NotificationDeepLinkStore.publish(NotificationDeepLinkParser.parse(intent))
+        handleNotification(intent)
         enableEdgeToEdge()
         setContent { EduCoreFoundationApp() }
+    }
+
+    private fun handleNotification(intent: Intent?) {
+        val target = NotificationDeepLinkParser.parse(intent) ?: return
+        if (target.type == "app_update") {
+            if ((target.id?.toLongOrNull() ?: 0L) > BuildConfig.VERSION_CODE.toLong()) {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://educoreng.online/download/app"))) }
+                    .onFailure { Toast.makeText(this, "Open educoreng.online to download the update.", Toast.LENGTH_LONG).show() }
+            }
+            return
+        }
+        NotificationDeepLinkStore.publish(target)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        NotificationDeepLinkStore.publish(NotificationDeepLinkParser.parse(intent))
+        handleNotification(intent)
     }
 }
+

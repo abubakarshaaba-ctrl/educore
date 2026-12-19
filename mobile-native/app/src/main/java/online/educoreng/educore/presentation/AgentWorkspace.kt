@@ -28,11 +28,23 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import android.os.SystemClock
 import org.json.JSONObject
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.app.NotificationManagerCompat
+import com.google.firebase.messaging.FirebaseMessaging
+import online.educoreng.educore.notification.NotificationDeepLinkStore
+import online.educoreng.educore.notification.NotificationTokenStore
+import java.security.MessageDigest
+import java.util.Locale
 
 @Composable
 internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: String,
                             onAppearance: (String) -> Unit) {
+    val homePath = if (admin) "/overview" else "/dashboard"
+    val homeTitle = if (admin) "Overview" else "Dashboard"
     val client = remember(admin) { AgentPortalClient(admin) }
     DisposableEffect(client) { onDispose { client.clear() } }
     val scope = rememberCoroutineScope()
@@ -44,8 +56,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     var authenticated by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var path by remember { mutableStateOf(if (admin) "" else "/dashboard") }
-    var heading by remember { mutableStateOf(if (admin) "Agent management" else "Dashboard") }
+    var path by remember { mutableStateOf(homePath) }
+    var heading by remember { mutableStateOf(homeTitle) }
     var data by remember { mutableStateOf(JSONObject()) }
     var dashboardData by remember { mutableStateOf(JSONObject()) }
     val drafts = remember { mutableStateMapOf<String, String>() }
@@ -56,6 +68,20 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     var sendPending by remember { mutableStateOf<String?>(null) }
     var jumpRequest by remember { mutableIntStateOf(0) }
     var loadingPage by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
+    var navigationJob by remember { mutableStateOf<Job?>(null) }
+    var navigationSequence by remember { mutableIntStateOf(0) }
+    val pageCache = remember { mutableMapOf<String, CachedAgentPage>() }
+    var notificationEnabled by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val pushPreferences = remember(context) { context.getSharedPreferences("educoreng_agent_push", android.content.Context.MODE_PRIVATE) }
+    // Keep only a hashed role/account key, never the email, password or token in preferences.
+    fun preferenceKey(login: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest((admin.toString() + ":" + login.trim().lowercase(Locale.ROOT)).toByteArray())
+        return digest.joinToString("") { "%02x".format(it.toInt() and 255) }
+    }
+    val refreshedToken by NotificationTokenStore.latest.collectAsStateWithLifecycle()
+    val notificationTarget by NotificationDeepLinkStore.pending.collectAsStateWithLifecycle()
     var pageFailed by remember { mutableStateOf(false) }
     var directoryData by remember { mutableStateOf(JSONObject()) }
     var busy by remember { mutableStateOf(false) }
@@ -68,6 +94,9 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     var menu by remember { mutableStateOf(false) }
     val run: (suspend () -> Unit) -> Unit = { action ->
         if (!busy) {
+            navigationJob?.cancel()
+            navigationSequence++
+            refreshing = false
             busy = true
             error = ""
             feedback = ""
@@ -79,6 +108,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     authenticated = false
                     data = JSONObject()
                     historyCache.clear()
+                    pageCache.clear()
+                    notificationEnabled = false
                     pollCursors.clear()
                     drafts.clear()
                     error = e.message.orEmpty()
@@ -87,48 +118,119 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
             }
         }
     }
-    val homePath = if (admin) "" else "/dashboard"
+    // Navigation reads are independent of mutations. Cancelling a navigation
+    // and checking its generation prevents a slow response replacing a newer screen.
     val navigate: (String, String, Int) -> Unit = navigate@{ target, label, number ->
         if (busy) return@navigate
         keyboard?.hide()
-        // Replace navigation state before issuing the network request. The keyed
-        // destination below starts at its own top instead of rolling the old page.
+        navigationJob?.cancel()
+        val generation = ++navigationSequence
+        val explicitRefresh = target == path && number == page
+        val chatTarget = target.startsWith("/chat/")
         path = target
         heading = label
         page = number
         pageFailed = false
         error = ""
         feedback = ""
-        if (target == "/chats") {
+        loadingPage = false
+        refreshing = false
+        if (target == "/settings" || (!admin && target == "/chats")) {
             data = if (admin) directoryData else dashboardData
             return@navigate
         }
-        val cached = if (target.startsWith("/chat/")) historyCache[target] else null
+        val requestPath = if (admin && (target == "/overview" || target == "/chats")) "" else target
+        val requestPage = if (target == "/overview") 1 else number
+        val cacheKey = "$requestPath#$requestPage"
+        val entry = pageCache[cacheKey]
+        val cached = if (chatTarget) historyCache[target] else entry?.data
         data = cached ?: JSONObject()
+        if (chatTarget && cached != null) {
+            pollAfter = pollCursors[target] ?: latestChatId(cached)
+        }
+        // Most tab switches can display previously fetched data immediately.
+        if (!chatTarget && !explicitRefresh && entry != null &&
+            SystemClock.elapsedRealtime() - entry.fetchedAt < 30_000L) {
+            if (admin && requestPath.isEmpty()) directoryData = entry.data
+            return@navigate
+        }
         loadingPage = cached == null
-        run {
-            val suffix = if (number == 1) "" else if (target == "/earnings") "?payouts_page=$number" else "?page=$number"
+        refreshing = true
+        navigationJob = scope.launch {
+            val suffix = if (requestPage == 1) "" else if (requestPath == "/earnings") "?payouts_page=$requestPage" else "?page=$requestPage"
             try {
-                val next = client.page(target + suffix)
-                data = if (cached != null) mergeChatHistory(cached, next) else next
-                if (target == "/dashboard") dashboardData = next
-                if (admin && target.isEmpty()) directoryData = next
-                if (target.startsWith("/chat/")) {
+                val next = client.page(requestPath + suffix)
+                if (generation != navigationSequence) return@launch
+                if (chatTarget) {
+                    data = if (cached != null) mergeChatHistory(cached, next) else next
                     historyCache[target] = data
-                    // On first open the newest page forms the initial poll cursor.
                     pollAfter = if (cached == null) latestChatId(next) else pollCursors[target] ?: latestChatId(cached)
                     pollCursors[target] = pollAfter
+                } else {
+                    data = next
+                    if (pageCache.size >= 12 && cacheKey !in pageCache) {
+                        pageCache.minByOrNull { it.value.fetchedAt }?.key?.let { pageCache.remove(it) }
+                    }
+                    pageCache[cacheKey] = CachedAgentPage(next, SystemClock.elapsedRealtime())
+                    if (target == "/dashboard") dashboardData = next
+                    if (target == "/messages") pageCache.remove("/dashboard#1")
+                    if (admin && requestPath.isEmpty()) directoryData = next
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { pageFailed = cached == null; throw e }
+            catch (e: PortalSessionExpired) {
+                if (generation == navigationSequence) {
+                    client.clear(); authenticated = false; data = JSONObject()
+                    historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear()
+                    notificationEnabled = false; error = e.message.orEmpty()
+                }
+            } catch (e: Exception) {
+                if (generation == navigationSequence) {
+                    pageFailed = cached == null
+                    error = e.localizedMessage ?: "Could not load this screen. Try again."
+                }
+            } finally {
+                if (generation == navigationSequence) {
+                    loadingPage = false
+                    refreshing = false
+                }
+            }
+        }
+    }
+    // Re-register a rotated FCM token while this authenticated portal is active.
+    // On later sign-ins, opted-in accounts obtain the current token again.
+    LaunchedEffect(authenticated, refreshedToken, notificationEnabled) {
+        val token = refreshedToken
+        if (authenticated && notificationEnabled && token != null && !client.isRegisteredToken(token)) {
+            try { client.notifications(token) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { notificationEnabled = false; error = "Could not refresh notifications. Enable them again." }
+        }
+    }
+    LaunchedEffect(authenticated, busy, notificationTarget) {
+        if (!authenticated || busy) return@LaunchedEffect
+        val target = notificationTarget ?: return@LaunchedEffect
+        val destination = if (admin) when (target.type) {
+            "admin_agent_group" -> "/chat/group" to "Group chat"
+            "admin_agent_private" -> target.id?.toLongOrNull()?.let { "/chat/private/$it" to "Private chat" }
+            else -> null
+        } else when (target.type) {
+            "agent_private" -> "/chat/private" to "Private chat"
+            "agent_group" -> "/chat/group" to "Group chat"
+            "agent_announcements" -> "/messages" to "Announcements"
+            "agent_earnings" -> "/earnings" to "Earnings"
+            else -> null
+        }
+        if (destination != null) {
+            NotificationDeepLinkStore.consume()
+            navigate(destination.first, destination.second, 1)
         }
     }
     val back: () -> Unit = back@{
         if (busy) return@back
         if (authenticated) {
             if (path.startsWith("/chat/")) navigate("/chats", "Chats", 1)
-            else if (path != homePath) navigate(homePath, if (admin) "Agent management" else "Dashboard", 1)
-            else run { try { client.logout() } finally { historyCache.clear(); pollCursors.clear(); drafts.clear(); authenticated = false; onExit() } }
+            else if (path != homePath) navigate(homePath, homeTitle, 1)
+            else run { try { client.logout() } finally { historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear(); notificationEnabled = false; authenticated = false; onExit() } }
         } else if (recovering) {
             recovering = false; recoverySent = false; error = ""; feedback = ""
         } else if (registering) {
@@ -138,22 +240,26 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(path, authenticated, lifecycle) {
         if (!authenticated || !path.startsWith("/chat/")) return@LaunchedEffect
+        val conversation = path
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 kotlinx.coroutines.delay(3500)
-                if (!busy && !pageFailed && !loadingPage) {
+                if (!busy && !pageFailed && !loadingPage && !refreshing) {
                     val before = pollAfter
                     try {
-                        val newer = client.newerMessages(path, before)
+                        val newer = client.newerMessages(conversation, before)
                         val newest = latestChatId(newer)
-                        if (!busy && before == pollAfter) {
+                        if (!busy && !refreshing && path == conversation && before == pollAfter && newest > before) {
                             data = mergeChatHistory(data, newer)
-                            historyCache[path] = data
-                            if (newest > before) { pollAfter = newest; pollCursors[path] = newest }
+                            historyCache[conversation] = data
+                            pollAfter = newest; pollCursors[conversation] = newest
                         }
                     } catch (e: PortalSessionExpired) {
                         client.clear()
                         historyCache.clear()
+                        pageCache.clear()
+                        pollCursors.clear()
+                        notificationEnabled = false
                         drafts.clear()
                         authenticated = false
                         error = e.message.orEmpty()
@@ -244,12 +350,31 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     run {
                         client.login(email.trim(), password)
                         password = ""
-                        path = if (admin) "" else "/dashboard"
-                        heading = if (admin) "Agent management" else "Dashboard"
-                        data = client.page(path)
-                        if (!admin) dashboardData = data else directoryData = data
+                        path = homePath
+                        heading = homeTitle
                         page = 1
                         authenticated = true
+                        if (pushPreferences.getBoolean(preferenceKey(email), false) && NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                            FirebaseMessaging.getInstance().token.addOnSuccessListener { current ->
+                                scope.launch {
+                                    if (authenticated) {
+                                        try {
+                                            client.notifications(current)
+                                            notificationEnabled = true
+                                        } catch (e: CancellationException) { throw e }
+                                        catch (_: Exception) { error = "Could not restore notifications. Enable them again." }
+                                    }
+                                }
+                            }
+                        }
+                        loadingPage = true
+                        pageFailed = false
+                        try {
+                            data = client.page(if (admin) "" else homePath)
+                            if (!admin) dashboardData = data else directoryData = data
+                            pageCache[(if (admin) "" else homePath) + "#1"] = CachedAgentPage(data, SystemClock.elapsedRealtime())
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { pageFailed = true; throw e }
                     }
                 }, !busy && email.isNotBlank() && password.isNotEmpty())
                 if (!admin) {
@@ -268,8 +393,10 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     } else {
         val chat = path.startsWith("/chat/")
         val tabs = if (admin) listOf(
+            AgentNavItem("Home", "/overview", Icons.Default.Home),
             AgentNavItem("Agents", "", Icons.Default.People),
             AgentNavItem("Chats", "/chats", Icons.Default.Chat),
+            AgentNavItem("Settings", "/settings", Icons.Default.Settings),
         ) else listOf(
             AgentNavItem("Home", "/dashboard", Icons.Default.Home),
             AgentNavItem("Schools", "/schools", Icons.Default.School),
@@ -291,6 +418,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         EduCoreBrand()
                         Spacer(Modifier.weight(1f))
+                        AppearanceMenu(appearance, onAppearance)
                         if (!admin) IconButton(enabled = !busy, onClick = { open("/messages", "Announcements") }) {
                             Icon(Icons.Default.Notifications, "Announcements")
                         }
@@ -303,28 +431,29 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                                 }
                                 DropdownMenuItem(text = { Text("Refresh") }, enabled = !busy,
                                     onClick = { menu = false; navigate(path, heading, page) })
-                                if (admin) DropdownMenuItem(text = { Text("Agent management") }, onClick = { menu = false; open("", "Agent management") })
+                                if (admin) DropdownMenuItem(text = { Text("Overview") }, onClick = { menu = false; open("/overview", "Overview") })
                                 DropdownMenuItem(text = { Text("Sign out") }, enabled = !busy, onClick = {
                                     menu = false
-                                    run { try { client.logout() } finally { authenticated = false; onExit() } }
+                                    run { try { client.logout() } finally { pageCache.clear(); historyCache.clear(); pollCursors.clear(); drafts.clear(); notificationEnabled = false; authenticated = false; onExit() } }
                                 })
                             }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        if (path != (if (admin) "" else "/dashboard")) {
+                        if (path != homePath && tabs.none { it.path == path } && path != "/profile") {
                             IconButton(onClick = back, enabled = !busy) { Icon(Icons.Default.ArrowBack, "Back to dashboard") }
                         }
                         Text(if (chat && !admin) "Chats" else heading,
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium,
                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        AppearanceMenu(appearance, onAppearance)
+                        if (admin) Text("Super Admin", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (busy || refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotBlank() || feedback.isNotBlank()) Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                 PortalNotice(error, error = true)
                 PortalNotice(feedback)
@@ -361,31 +490,43 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                         }
                     }
                 }
+            } else if (path == "/chats") {
+                key(path, page) {
+                    AgentChatInbox(admin, directoryData, historyCache, page, busy, Modifier.weight(1f),
+                        onPage = { navigate("/chats", "Chats", it) }, open = open)
+                }
+            } else if (admin && path.isEmpty()) {
+                key(path, page) {
+                    AgentDirectory(data, busy, page, Modifier.weight(1f),
+                        onPage = { navigate("", "Agents", it) }, onToggle = { confirmAgent = it },
+                        onChat = { open("/chat/private/" + it.getLong("id"), it.optString("name")) })
+                }
             } else {
-                val pageScroll = key(path, page) { rememberScrollState() }
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(pageScroll).padding(16.dp),
+                key(path, page) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     when {
-                        path == "/chats" -> AgentChatInbox(admin, directoryData, historyCache, open)
+                        admin && path == "/overview" -> SuperAdminOverview(data, open)
                         path == "/dashboard" -> {
                             AgentDashboard(data, open)
                             PortalCard(Modifier.fillMaxWidth()) {
                                 Text("Chat notifications", style = MaterialTheme.typography.titleMedium)
-                                Text("Receive alerts when a new message arrives.", style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                AgentNotifications(enabled = !busy, onError = { error = it }) { token ->
-                                    run { client.notifications(token); feedback = "Chat notifications enabled." }
-                                }
+                                AgentNotifications(enabled = !busy, subscribed = notificationEnabled, onError = { error = it },
+                                    register = { token -> run { client.notifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
+                                    disable = { run { client.disableNotifications(); pushPreferences.edit().remove(preferenceKey(email)).apply(); notificationEnabled = false; feedback = "Agent notifications disabled." } })
                             }
                         }
-                        admin && path.isEmpty() -> {
-                            AgentDirectory(data, busy, onToggle = { confirmAgent = it },
-                                onChat = { open("/chat/private/" + it.getLong("id"), it.optString("name")) })
+                        admin && path == "/settings" -> {
+                            PortalCard(Modifier.fillMaxWidth()) {
+                                Text("Account", style = MaterialTheme.typography.titleMedium)
+                                Text(email, style = MaterialTheme.typography.bodyMedium)
+                                Text("Super Admin", style = MaterialTheme.typography.labelMedium)
+                            }
                             PortalCard(Modifier.fillMaxWidth()) {
                                 Text("Chat notifications", style = MaterialTheme.typography.titleMedium)
-                                AgentNotifications(enabled = !busy, onError = { error = it }) { token ->
-                                    run { client.notifications(token); feedback = "Chat notifications enabled." }
-                                }
+                                AgentNotifications(enabled = !busy, subscribed = notificationEnabled, onError = { error = it },
+                                    register = { token -> run { client.notifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
+                                    disable = { run { client.disableNotifications(); pushPreferences.edit().remove(preferenceKey(email)).apply(); notificationEnabled = false; feedback = "Agent notifications disabled." } })
                             }
                         }
                         path == "/profile" -> {
@@ -403,7 +544,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                                     AgentProfileField(field, data, fields, !busy)
                                 }
                                 PortalPrimaryButton("Save changes", {
-                                    run { client.page(path, fields.toMap()); data = client.page(path); feedback = "Profile updated." }
+                                    run { client.page(path, fields.toMap()); data = client.page(path); pageCache["/profile#1"] = CachedAgentPage(data, SystemClock.elapsedRealtime()); feedback = "Profile updated." }
                                 }, !busy && fields.isNotEmpty())
                             }
                             PortalCard(Modifier.fillMaxWidth()) {
@@ -420,13 +561,13 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                         }
                     }
                 }
-
+                }
             }
             if (!chat) {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0, 0, 0, 0)) {
                     tabs.forEach { tab ->
                         NavigationBarItem(selected = selected == tab.path, enabled = !busy,
-                            onClick = { open(tab.path, if (tab.path == "/dashboard") "Dashboard" else tab.label) },
+                            onClick = { if (selected != tab.path) open(tab.path, if (tab.path == homePath) homeTitle else tab.label) },
                             icon = { Icon(tab.icon, null) }, label = { Text(tab.label) })
                     }
                     if (!admin) NavigationBarItem(selected = path == "/profile",
@@ -445,8 +586,10 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 confirmAgent = null
                 run {
                     client.page("/" + agent.getLong("id"), mapOf("_method" to "PATCH", "is_active" to if (activate) "1" else "0"))
-                    data = client.page("")
+                    pageCache.clear()
+                    data = client.page(if (page == 1) "" else "?page=$page")
                     directoryData = data
+                    pageCache["#$page"] = CachedAgentPage(data, SystemClock.elapsedRealtime())
                 }
             }) { Text(action) } },
             dismissButton = { TextButton(onClick = { confirmAgent = null }) { Text("Cancel") } })
@@ -455,4 +598,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
 
 
 private data class AgentNavItem(val label: String, val path: String, val icon: ImageVector)
+
+
+
+private data class CachedAgentPage(val data: JSONObject, val fetchedAt: Long)
 
