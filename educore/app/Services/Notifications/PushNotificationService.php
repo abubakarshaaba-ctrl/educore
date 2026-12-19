@@ -182,23 +182,39 @@ class PushNotificationService
         );
     }
 
+    // Used by both browser service workers and the native Android renderer.
     public function sendChatBrowserAlert(string $token, string $path, string $tag): string
     {
-        $access = $this->accessToken();
-        if (!$access) {
+        try {
+            $project = config('services.fcm.project_id');
+            $access = $this->accessToken();
+            if (!$project || !$access) {
+                Log::warning('Agent chat push unavailable: Firebase project or OAuth2 credentials are not ready.');
+                return 'retry';
+            }
+            $response = Http::connectTimeout(5)->timeout(10)->withToken($access)->post(
+                "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
+                ['message' => ['token' => $token,
+                    'data' => ['type' => 'agent_chat', 'path' => $path, 'tag' => $tag,
+                        'title' => 'EduCoreNG Chats', 'body' => 'You have a new chat message.'],
+                    'android' => ['priority' => 'high', 'ttl' => '3600s'],
+                    'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
+            );
+            if ($response->successful()) return 'sent';
+            $details = collect((array) $response->json('error.details', []));
+            $failure = $details->pluck('errorCode')->filter()->first() ?? $response->json('error.status');
+            if ($response->status() === 401) Cache::forget('fcm_access_token');
+            // Only a definitively unregistered token is removed. Other failures
+            // retain the device and its message cursor for a future retry.
+            Log::warning('Agent chat push rejected by Firebase.', [
+                'http_status' => $response->status(),
+                'fcm_error' => is_string($failure) ? $failure : 'unknown',
+            ]);
+            return $details->contains('errorCode', 'UNREGISTERED') ? 'expired' : 'retry';
+        } catch (\Throwable $error) {
+            Log::warning('Agent chat push transport failed.', ['exception' => get_class($error)]);
             return 'retry';
         }
-        $project = config('services.fcm.project_id');
-        $response = Http::timeout(10)->withToken($access)->post(
-            "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
-            ['message' => ['token' => $token, 'data' => ['type' => 'agent_chat', 'path' => $path, 'tag' => $tag, 'title' => 'EduCoreNG Chats', 'body' => 'You have a new chat message.'],
-                'android' => ['priority' => 'high', 'ttl' => '3600s'],
-                'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
-        );
-        if ($response->successful()) {
-            return 'sent';
-        }
-        return collect($response->json('error.details', []))->contains('errorCode', 'UNREGISTERED') ? 'expired' : 'retry';
     }
 
     public function sendToTopic(string $topic, string $title, string $body, array $data = []): bool
@@ -333,3 +349,4 @@ class PushNotificationService
         return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
     }
 }
+
