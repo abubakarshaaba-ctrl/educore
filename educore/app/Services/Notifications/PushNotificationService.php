@@ -27,7 +27,7 @@ use Illuminate\Support\Str;
  */
 class PushNotificationService
 {
-    public function notifyAnnouncementPublished(Announcement $announcement): array
+    public function notifyAnnouncementPublished(Announcement $announcement, ?int $calendarEventId = null): array
     {
         $query = User::query()
             ->where('tenant_id', $announcement->tenant_id)
@@ -43,9 +43,9 @@ class PushNotificationService
             default => $query,
         };
 
-        $stats = ['users' => 0, 'tokens' => 0, 'sent' => 0, 'failed' => 0];
+        $stats = ['users' => 0, 'tokens' => 0, 'sent' => 0, 'failed' => 0, 'queued' => 0];
 
-        $query->orderBy('id')->chunkById(100, function ($users) use ($announcement, &$stats) {
+        $query->orderBy('id')->chunkById(100, function ($users) use ($announcement, $calendarEventId, &$stats) {
             foreach ($users as $user) {
                 $stats['users']++;
                 $result = $this->sendToUser(
@@ -55,15 +55,16 @@ class PushNotificationService
                         : 'New school announcement',
                     Str::limit(EduCoreRichText::plainText($announcement->title.': '.$announcement->body), 180),
                     [
-                        'type' => 'announcement',
+                        'type' => $calendarEventId ? 'calendar_event' : 'announcement',
                         'announcement_id' => (string) $announcement->id,
-                        'destination_type' => 'announcement',
-                        'destination_id' => (string) $announcement->id,
+                        'destination_type' => $calendarEventId ? 'calendar_event' : 'announcement',
+                        'destination_id' => (string) ($calendarEventId ?? $announcement->id),
                     ],
                 );
                 $stats['tokens'] += $result['tokens'];
                 $stats['sent'] += $result['sent'];
                 $stats['failed'] += $result['failed'];
+                $stats['queued'] += $result['queued'] ?? 0;
             }
         });
 
@@ -138,7 +139,7 @@ class PushNotificationService
 
         foreach ($byUser as $userId => $supervisorRows) {
             $user = User::find($userId);
-            if (! $user) {
+            if (! $user || !$user->is_active || (int) $user->tenant_id !== (int) $period->tenant_id) {
                 continue;
             }
 
@@ -147,7 +148,7 @@ class PushNotificationService
                 $user,
                 'Exam Supervision Schedule',
                 "You have {$count} supervision ".($count === 1 ? 'duty' : 'duties')." for {$period->title}. Open EduCoreNG to view.",
-                ['type' => 'exam_supervision', 'exam_period_id' => (string) $period->id],
+                ['type' => 'exam_supervision', 'exam_period_id' => (string) $period->id, 'destination_type' => 'exam_supervision', 'destination_id' => (string) $period->id],
             );
         }
     }
@@ -155,13 +156,17 @@ class PushNotificationService
     public function sendToUser(User $user, string $title, string $body, array $data = []): array
     {
         $tokens = DeviceToken::where('user_id', $user->id)
-            ->pluck('token')
-            ->filter(fn ($token) => is_string($token) && trim($token) !== '')
+            ->get()
+            ->filter(fn ($device) => is_string($device->token) && trim($device->token) !== '')
             ->values();
 
-        $stats = ['tokens' => $tokens->count(), 'sent' => 0, 'failed' => 0];
-        foreach ($tokens as $token) {
-            if ($this->send($token, $title, $body, $data)) {
+        $stats = ['tokens' => $tokens->count(), 'sent' => 0, 'failed' => 0, 'queued' => 0];
+        foreach ($tokens as $device) {
+            if ($device->platform === 'web') {
+                $stats[$this->enqueueSchoolBrowserAlert($user, $device, $data) ? 'queued' : 'failed']++;
+                continue;
+            }
+            if ($this->send($device->token, $title, $body, $data)) {
                 $stats['sent']++;
             } else {
                 $stats['failed']++;
@@ -169,6 +174,45 @@ class PushNotificationService
         }
 
         return $stats;
+    }
+
+    private function enqueueSchoolBrowserAlert(User $user, DeviceToken $device, array $data): bool
+    {
+        try {
+            \Illuminate\Support\Facades\DB::table('school_web_push_outbox')->insert([
+                'tenant_id' => $user->tenant_id, 'user_id' => $user->id, 'device_id' => $device->id,
+                'token_hash' => hash('sha256', $device->token),
+                'kind' => $data['destination_type'] ?? $data['type'] ?? 'announcement',
+                'destination_id' => filter_var($data['destination_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null,
+                'available_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            return true;
+        } catch (\Throwable $error) {
+            Log::warning('School browser notification enqueue failed.', ['exception' => get_class($error)]);
+            Cache::put('school_push_last_failed', now()->toIso8601String(), now()->addDays(7));
+            return false;
+        }
+    }
+
+    public function sendSchoolBrowserAlert(DeviceToken $device, array $data, ?string $tag = null): bool
+    {
+        if ($device->platform !== 'web') return false;
+        $kind = $data['destination_type'] ?? $data['type'] ?? 'announcement';
+        $kind = match ($kind) {
+            'message' => 'message_thread',
+            'attendance', 'announcement', 'message_thread', 'calendar_event', 'exam_supervision', 'platform_broadcast', 'test' => $kind,
+            default => 'announcement',
+        };
+        $id = filter_var($data['destination_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $params = ['kind' => $kind];
+        if ($id) $params['id'] = $id;
+        $accepted = $this->sendMessage(['token' => $device->token], 'EduCoreNG', '', [
+            'type' => 'school_web', 'kind' => $kind,
+            'path' => route('school-push.open', $params, false),
+            'tag' => $tag ?? 'school-'.Str::uuid(),
+        ], $device->token, true);
+        Cache::put($accepted ? 'school_push_last_accepted' : 'school_push_last_failed', now()->toIso8601String(), now()->addDays(7));
+        return $accepted;
     }
 
     public function send(string $deviceToken, string $title, string $body, array $data = []): bool
@@ -182,23 +226,55 @@ class PushNotificationService
         );
     }
 
+    // Used by both browser service workers and the native Android renderer.
     public function sendChatBrowserAlert(string $token, string $path, string $tag): string
     {
-        $access = $this->accessToken();
-        if (!$access) {
+        return $this->sendAgentAlert($token, $path, $tag, 'agent_chat', 'EduCoreNG Chats', 'You have a new chat message.');
+    }
+
+    public function sendAgentActivityAlert(string $token, string $path, string $tag, string $kind): string
+    {
+        $body = match ($kind) {
+            'announcement' => 'A new agent announcement is available.',
+            'commission' => 'Your agent commission has been approved.',
+            'payout' => 'Your agent earnings have been updated.',
+            default => 'You have a new agent update.',
+        };
+        return $this->sendAgentAlert($token, $path, $tag, 'agent_activity', 'EduCoreNG', $body);
+    }
+
+    private function sendAgentAlert(string $token, string $path, string $tag, string $type, string $title, string $body): string
+    {
+        try {
+            $project = config('services.fcm.project_id');
+            $access = $this->accessToken();
+            if (!$project || !$access) {
+                Log::warning('Agent chat push unavailable: Firebase project or OAuth2 credentials are not ready.');
+                return 'retry';
+            }
+            $response = Http::connectTimeout(5)->timeout(10)->withToken($access)->post(
+                "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
+                ['message' => ['token' => $token,
+                    'data' => ['type' => $type, 'path' => $path, 'tag' => $tag,
+                        'title' => $title, 'body' => $body],
+                    'android' => ['priority' => 'high', 'ttl' => '3600s'],
+                    'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
+            );
+            if ($response->successful()) return 'sent';
+            $details = collect((array) $response->json('error.details', []));
+            $failure = $details->pluck('errorCode')->filter()->first() ?? $response->json('error.status');
+            if ($response->status() === 401) Cache::forget('fcm_access_token');
+            // Only a definitively unregistered token is removed. Other failures
+            // retain the device and its message cursor for a future retry.
+            Log::warning('Agent chat push rejected by Firebase.', [
+                'http_status' => $response->status(),
+                'fcm_error' => is_string($failure) ? $failure : 'unknown',
+            ]);
+            return $details->contains('errorCode', 'UNREGISTERED') ? 'expired' : 'retry';
+        } catch (\Throwable $error) {
+            Log::warning('Agent chat push transport failed.', ['exception' => get_class($error)]);
             return 'retry';
         }
-        $project = config('services.fcm.project_id');
-        $response = Http::timeout(10)->withToken($access)->post(
-            "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
-            ['message' => ['token' => $token, 'data' => ['type' => 'agent_chat', 'path' => $path, 'tag' => $tag, 'title' => 'EduCoreNG Chats', 'body' => 'You have a new chat message.'],
-                'android' => ['priority' => 'high', 'ttl' => '3600s'],
-                'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
-        );
-        if ($response->successful()) {
-            return 'sent';
-        }
-        return collect($response->json('error.details', []))->contains('errorCode', 'UNREGISTERED') ? 'expired' : 'retry';
     }
 
     public function sendToTopic(string $topic, string $title, string $body, array $data = []): bool
@@ -223,6 +299,7 @@ class PushNotificationService
         string $body,
         array $data = [],
         ?string $deviceToken = null,
+        bool $browser = false,
     ): bool {
         try {
             $projectId = config('services.fcm.project_id');
@@ -241,7 +318,9 @@ class PushNotificationService
                 ],
             ]);
 
-            $response = Http::timeout(15)
+            if ($browser) $message['webpush'] = ['headers' => ['TTL' => '3600', 'Urgency' => 'high']];
+
+            $response = Http::connectTimeout(5)->timeout(15)
                 ->retry(2, 250, throw: false)
                 ->withToken($accessToken)
                 ->post("https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send", [
@@ -252,7 +331,7 @@ class PushNotificationService
                 $failure = $response->json('error.details.0.errorCode')
                     ?? $response->json('error.status');
 
-                if ($deviceToken !== null && in_array($failure, ['UNREGISTERED', 'INVALID_ARGUMENT', 'NOT_FOUND'], true)) {
+                if ($deviceToken !== null && $failure === 'UNREGISTERED') {
                     DeviceToken::where('token', $deviceToken)->delete();
                 }
 
@@ -266,7 +345,7 @@ class PushNotificationService
             return $response->successful();
         } catch (\Throwable $exception) {
             Log::warning('FCM send could not be completed.', [
-                'error' => $exception->getMessage(),
+                'exception' => get_class($exception),
             ]);
 
             return false;
@@ -297,7 +376,9 @@ class PushNotificationService
                 return null;
             }
             $jwt = $unsigned.'.'.$this->b64($signature);
-            $response = Http::timeout(15)
+            if ($browser) $message['webpush'] = ['headers' => ['TTL' => '3600', 'Urgency' => 'high']];
+
+            $response = Http::connectTimeout(5)->timeout(15)
                 ->asForm()
                 ->post('https://oauth2.googleapis.com/token', [
                     'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
@@ -333,3 +414,5 @@ class PushNotificationService
         return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
     }
 }
+
+

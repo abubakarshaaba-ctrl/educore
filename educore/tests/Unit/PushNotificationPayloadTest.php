@@ -95,4 +95,46 @@ class PushNotificationPayloadTest extends TestCase
         $this->assertSame('EduCoreNG update available', $sentMessage['data']['title']);
         $this->assertSame('A newer build is ready.', $sentMessage['data']['body']);
     }
+    public function test_school_browser_push_contains_only_generic_same_origin_destination(): void
+    {
+        $sent = null;
+        Http::fake(function ($request) use (&$sent) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'test-access-token'], 200);
+            }
+            $sent = $request->data()['message'];
+            return Http::response(['name' => 'projects/educore-test/messages/web'], 200);
+        });
+        $device = new \App\Models\DeviceToken(['token' => 'browser-token', 'platform' => 'web']);
+        $this->assertTrue(app(PushNotificationService::class)->sendSchoolBrowserAlert($device, [
+            'destination_type' => 'message_thread', 'destination_id' => '42',
+            'body' => 'Private student information',
+        ], 'school-123'));
+        $this->assertSame('school_web', $sent['data']['type']);
+        $this->assertSame('/school-push/open/message_thread/42', $sent['data']['path']);
+        $this->assertSame('school-123', $sent['data']['tag']);
+        $this->assertArrayNotHasKey('body', $sent['data']);
+        $this->assertArrayNotHasKey('notification', $sent);
+        $this->assertSame('high', $sent['webpush']['headers']['Urgency']);
+    }
+
+    public function test_agent_earnings_push_uses_generic_data_and_safe_destination(): void
+    {
+        $sent = null;
+        Http::fake(function ($request) use (&$sent) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'test-access-token'], 200);
+            }
+            $sent = $request->data()['message'];
+            return Http::response(['name' => 'projects/educore-test/messages/agent'], 200);
+        });
+        $this->assertSame('sent', app(PushNotificationService::class)->sendAgentActivityAlert(
+            'agent-token', '/agent/portal/earnings', 'agent-123', 'payout'
+        ));
+        $this->assertSame('agent_activity', $sent['data']['type']);
+        $this->assertSame('/agent/portal/earnings', $sent['data']['path']);
+        $this->assertSame('agent-123', $sent['data']['tag']);
+        $this->assertArrayNotHasKey('notification', $sent);
+    }
 }
+

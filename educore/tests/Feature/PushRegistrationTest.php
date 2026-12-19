@@ -78,4 +78,36 @@ class PushRegistrationTest extends TestCase
         $this->assertSame(200, $controller->unregisterToken($unregister)->status());
         $this->assertDatabaseMissing('device_tokens', ['token' => 'fcm-device-token']);
     }
+    public function test_browser_registration_rebinds_and_unsubscribe_cannot_delete_another_users_device(): void
+    {
+        $first = User::create(['tenant_id' => 1, 'name' => 'First Browser User', 'is_active' => true]);
+        $second = User::create(['tenant_id' => 2, 'name' => 'Second Browser User', 'is_active' => true]);
+        $controller = app(\App\Http\Controllers\SchoolPushController::class);
+
+        $firstSession = new \Illuminate\Session\Store('first', new \Illuminate\Session\ArraySessionHandler(120));
+        $secondSession = new \Illuminate\Session\Store('second', new \Illuminate\Session\ArraySessionHandler(120));
+        $request = Request::create('/school-push/device', 'POST', ['token' => 'web-token']);
+        $request->setLaravelSession($firstSession);
+        $request->setUserResolver(fn () => $first);
+        $this->assertSame(204, $controller->device($request)->status());
+        $this->assertDatabaseHas('device_tokens', ['token' => 'web-token', 'user_id' => $first->id, 'platform' => 'web']);
+
+        $request = Request::create('/school-push/device', 'POST', ['token' => 'web-token']);
+        $request->setLaravelSession($secondSession);
+        $request->setUserResolver(fn () => $second);
+        $this->assertSame(204, $controller->device($request)->status());
+
+        $request = Request::create('/school-push/device', 'DELETE');
+        $request->setLaravelSession($firstSession);
+        $request->setUserResolver(fn () => $first);
+        $this->assertSame(204, $controller->device($request)->status());
+        $this->assertDatabaseHas('device_tokens', ['token' => 'web-token', 'user_id' => $second->id, 'platform' => 'web']);
+
+        $request = Request::create('/school-push/device', 'DELETE');
+        $request->setLaravelSession($secondSession);
+        $request->setUserResolver(fn () => $second);
+        $this->assertSame(204, $controller->device($request)->status());
+        $this->assertDatabaseMissing('device_tokens', ['token' => 'web-token']);
+    }
 }
+

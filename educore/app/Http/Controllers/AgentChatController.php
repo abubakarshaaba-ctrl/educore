@@ -201,6 +201,23 @@ class AgentChatController extends Controller
             throw $error;
         }
 
+        // Durable cursors are advanced by the scheduled worker. On PHP-FPM,
+        // also nudge a bounded dispatch after the response has been flushed.
+        // The shared worker lock and a short debounce prevent concurrent sends.
+        if (!app()->runningUnitTests() && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'))) {
+            app()->terminating(function () {
+                try {
+                    if (\Illuminate\Support\Facades\Cache::add('agent_chat_push_quick_nudge', true, 10)) {
+                        \Illuminate\Support\Facades\Artisan::call('agents:send-chat-push', ['--quick' => true]);
+                    }
+                } catch (\Throwable $error) {
+                    \Illuminate\Support\Facades\Log::warning('Agent chat quick dispatch failed; scheduler will retry.', [
+                        'exception' => get_class($error),
+                    ]);
+                }
+            });
+        }
+
         if ($request->wantsJson()) {
             $row = DB::table('agent_chat_messages')->where('id', $id)->first();
             return response()->json(['message' => 'Sent.', 'item' => $this->mobileMessage($row, $agent, $request)], 201)
@@ -209,4 +226,5 @@ class AgentChatController extends Controller
         return redirect()->to($request->url());
     }
 }
+
 

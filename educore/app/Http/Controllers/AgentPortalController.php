@@ -50,7 +50,7 @@ class AgentPortalController extends Controller
 
     public function logout(Request $request)
     {
-        if ($hash = $request->session()->pull('agent_chat_device')) {
+        if (($hash = $request->session()->pull('agent_chat_device')) && \Illuminate\Support\Facades\Schema::hasTable('agent_chat_push_devices')) {
             \Illuminate\Support\Facades\DB::table('agent_chat_push_devices')->where('token_hash', $hash)
                 ->where('agent_id', $request->session()->get('agent_id'))->delete();
         }
@@ -204,5 +204,6 @@ class AgentPortalController extends Controller
         return back()->with('success', 'Password changed.');
     }
 }
+
 
 

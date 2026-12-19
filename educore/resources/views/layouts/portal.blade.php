@@ -266,6 +266,7 @@ table { width:100%; border-collapse:collapse; }
 {{-- MAIN --}}
 <main class="p-main" id="application-content" tabindex="-1">
     <div class="p-content">
+        @include('layouts.partials.school-push')
         @yield('content')
     </div>
 </main>
@@ -299,3 +300,4 @@ document.querySelectorAll('.p-content table').forEach(function(table) {
 </script>
 </body>
 </html>
+

@@ -61,6 +61,7 @@ class DeliverPlatformBroadcastAfterResponse
             'tokens' => 0,
             'sent' => 0,
             'failed' => 0,
+            'queued' => 0,
         ];
 
         Announcement::withoutTenantScope()
@@ -74,6 +75,7 @@ class DeliverPlatformBroadcastAfterResponse
                         $pushStats['tokens'] += (int) ($result['tokens'] ?? 0);
                         $pushStats['sent'] += (int) ($result['sent'] ?? 0);
                         $pushStats['failed'] += (int) ($result['failed'] ?? 0);
+                        $pushStats['queued'] += (int) ($result['queued'] ?? 0);
                     } catch (Throwable $error) {
                         $pushStats['failed']++;
                         Log::error('Platform broadcast push delivery failed for an announcement.', [
@@ -125,3 +127,4 @@ class DeliverPlatformBroadcastAfterResponse
         ]);
     }
 }
+

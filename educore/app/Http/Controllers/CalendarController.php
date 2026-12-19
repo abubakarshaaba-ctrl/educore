@@ -37,13 +37,13 @@ class CalendarController extends Controller
         $data['created_by'] = auth()->id();
         $data['is_public']  = $request->boolean('is_public', true);
 
-        $notice = DB::transaction(function () use ($data): ?Announcement {
+        $result = DB::transaction(function () use ($data): array {
             $event = CalendarEvent::create($data);
             if (! $event->is_public) {
-                return null;
+                return [$event, null];
             }
 
-            return Announcement::create([
+            $notice = Announcement::create([
                 'tenant_id' => auth()->user()->tenant_id,
                 'title' => $event->title,
                 'body' => $this->eventNoticeBody($event),
@@ -54,10 +54,12 @@ class CalendarController extends Controller
                 'is_published' => true,
                 'created_by' => auth()->id(),
             ]);
+            return [$event, $notice];
         });
+        [$event, $notice] = $result;
 
         if ($notice) {
-            app(PushNotificationService::class)->notifyAnnouncementPublished($notice);
+            app(PushNotificationService::class)->notifyAnnouncementPublished($notice, (int) $event->id);
         }
 
         return back()->with('success', $notice
@@ -117,3 +119,4 @@ class CalendarController extends Controller
         return implode("\n", $parts);
     }
 }
+

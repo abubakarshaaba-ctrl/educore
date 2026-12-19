@@ -45,6 +45,9 @@ class SystemHealthController extends Controller
 
         $checks[] = $this->queueCheck();
         $checks[] = $this->mailCheck();
+        $checks[] = $this->agentPushCheck();
+        $checks[] = $this->schoolPushCheck();
+        $checks[] = $this->agentActivityPushCheck();
         $checks[] = $this->environmentCheck();
         $checks[] = $this->diskCheck();
 
@@ -161,6 +164,81 @@ class SystemHealthController extends Controller
         });
     }
 
+    private function schoolPushCheck(): array
+    {
+        return $this->probe('School push notifications', function (): array {
+            if (!Schema::hasTable('device_tokens') || !Schema::hasTable('school_web_push_outbox')) return ['status' => 'critical', 'detail' => 'Device or outbox storage unavailable.'];
+            $web = count(array_filter((array) config('services.chat_push', []))) === 5;
+            $browser = DB::table('device_tokens')->where('platform', 'web')->count();
+            $native = DB::table('device_tokens')->where('platform', 'android')->count();
+            $accepted = Cache::get('school_push_last_accepted');
+            $failed = Cache::get('school_push_last_failed');
+            $scheduler = Cache::get('school_web_push_scheduler', []);
+            $recent = isset($scheduler['at']) && now()->diffInMinutes(\Illuminate\Support\Carbon::parse($scheduler['at']), true) < 5;
+            return [
+                'status' => (!$web || !$browser || !$accepted || !$recent || ($scheduler['retry'] ?? 0) || ($failed && $failed >= $accepted)) ? 'warning' : 'healthy',
+                'detail' => !$web ? 'Browser Firebase configuration is incomplete.' :
+                    (!$accepted ? 'No recent browser message has been accepted by Firebase. Send a self-test.' :
+                    'Firebase acceptance recorded; recipient display must be tested separately.'),
+                'meta' => ['web_devices' => $browser, 'android_devices' => $native, 'last_web_accepted' => $accepted, 'last_web_failed' => $failed, 'queued' => DB::table('school_web_push_outbox')->count(), 'scheduler' => $scheduler],
+            ];
+        });
+    }
+
+    private function agentActivityPushCheck(): array
+    {
+        return $this->probe('Agent announcement and earnings push', function (): array {
+            if (!Schema::hasTable('agent_activity_push_outbox')) return ['status' => 'critical', 'detail' => 'Agent push outbox migration is missing.'];
+            $last = Cache::get('agent_activity_push_scheduler', []);
+            $recent = isset($last['at']) && now()->diffInMinutes(\Illuminate\Support\Carbon::parse($last['at']), true) < 5;
+            $pending = DB::table('agent_activity_push_outbox')->count();
+            return [
+                'status' => !$recent || ($last['retry'] ?? 0) ? 'warning' : 'healthy',
+                'detail' => $recent ? 'Agent activity dispatcher reported recently. Firebase acceptance does not prove display.' : 'Agent activity dispatcher has not reported recently.',
+                'meta' => ['pending' => $pending, 'scheduler' => $last, 'last_accepted' => Cache::get('agent_activity_push_last_accepted')],
+            ];
+        });
+    }
+
+    private function agentPushCheck(): array
+    {
+        return $this->probe('Agent chat push notifications', function (): array {
+            if (!Schema::hasTable('agent_chat_push_devices') || !Schema::hasTable('agent_chat_messages')) {
+                return ['status' => 'critical', 'detail' => 'Notification storage is missing. Run the deployment database migrations.'];
+            }
+            $inline = config('services.fcm.credentials_json');
+            $path = config('services.fcm.credentials');
+            $credentials = (is_string($inline) && trim($inline) !== '') ||
+                (is_string($path) && is_readable($path));
+            $project = filled(config('services.fcm.project_id'));
+            $web = count(array_filter((array) config('services.chat_push', []))) === 5;
+            $scheduled = Cache::get('agent_chat_push_scheduler', []);
+            $quick = Cache::get('agent_chat_push_quick', []);
+            $lastRun = $scheduled['at'] ?? null;
+            $schedulerRecent = $lastRun && now()->diffInMinutes(\Illuminate\Support\Carbon::parse($lastRun), true) < 5;
+            $latest = DB::table('agent_chat_messages')->max('id') ?? 0;
+            $devices = DB::table('agent_chat_push_devices')->count();
+            $pending = DB::table('agent_chat_push_devices')->where('last_message_id', '<', $latest)->count();
+            $retry = (int) ($scheduled['retry'] ?? 0) + (int) ($quick['retry'] ?? 0);
+            $problems = [];
+            if (!$project || !$credentials) $problems[] = 'Firebase server configuration is missing';
+            if (!$web) $problems[] = 'Firebase web/VAPID settings are incomplete';
+            if (!$schedulerRecent) $problems[] = 'scheduled dispatcher has not reported recently';
+            if ($retry) $problems[] = 'recent delivery retries require investigation';
+            if (!$devices) $problems[] = 'no devices have opted in';
+            return [
+                'status' => (!$project || !$credentials) ? 'critical' : ($problems ? 'warning' : 'healthy'),
+                'detail' => $problems ? implode('; ', $problems).'.' :
+                    'Notification storage and dispatcher are responding. Firebase acceptance is not proof of device delivery.',
+                'meta' => ['registered_devices' => $devices, 'devices_with_pending_history' => $pending,
+                    'web_configured' => $web, 'scheduler_last_run' => $lastRun,
+                    'quick_last_run' => $quick['at'] ?? null,
+                    'last_firebase_acceptance' => Cache::get('agent_chat_push_last_accepted'),
+                    'last_retry' => Cache::get('agent_chat_push_last_retry')],
+            ];
+        });
+    }
+
     private function environmentCheck(): array
     {
         return $this->probe('Environment', function (): array {
@@ -209,3 +287,5 @@ class SystemHealthController extends Controller
         });
     }
 }
+
+
