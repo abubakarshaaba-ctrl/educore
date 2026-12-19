@@ -24,12 +24,13 @@ class AgentChatPushController extends Controller
     {
         $key = $agent ? 'agent_chat_device' : 'admin_chat_device';
         $devices = DB::table('agent_chat_push_devices');
-        $previous = $request->session()->get($key);
+        $session = $request->hasSession() ? $request->session() : null;
+        $previous = $session?->get($key);
         $owned = (clone $devices)->where('agent_id', $agent)->where('admin_id', $admin);
         if ($request->isMethod('delete')) {
             $token = $request->validate(['token' => ['nullable','string','max:4096']])['token'] ?? null;
             $owned->whereIn('token_hash', array_filter([$previous, $token ? hash('sha256', $token) : null]))->delete();
-            $request->session()->forget($key);
+            $session?->forget($key);
             return response()->noContent();
         }
         $token = $request->validate(['token' => ['required','string','max:4096']])['token'];
@@ -46,7 +47,7 @@ class AgentChatPushController extends Controller
                 ]], ['token_hash'], ['token','agent_id','admin_id','last_message_id']);
             }
         });
-        $request->session()->put($key, $hash);
+        $session?->put($key, $hash);
         return response()->noContent();
     }
 }

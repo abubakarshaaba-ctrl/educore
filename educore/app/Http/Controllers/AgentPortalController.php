@@ -193,12 +193,14 @@ class AgentPortalController extends Controller
             'password'         => ['required','min:8','confirmed'],
         ]);
         if (!Hash::check($data['current_password'], $agent->password)) {
+            if ($request->wantsJson()) return response()->json(['message' => 'Current password is incorrect.'], 422);
             return back()->withErrors(['current_password' => 'Current password is incorrect.']);
         }
         $agent->update(['password' => Hash::make($data['password'])]);
         Session::put('agent_password_version', hash('sha256', $agent->password));
         $request->session()->regenerate(true);
 
+        if ($request->wantsJson()) return response()->json(['csrf' => csrf_token(), 'message' => 'Password changed.']);
         return back()->with('success', 'Password changed.');
     }
 }
