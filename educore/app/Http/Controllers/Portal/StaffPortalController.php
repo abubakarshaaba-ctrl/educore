@@ -171,6 +171,8 @@ class StaffPortalController extends Controller
     public function messageReply(Request $request, MessageThread $thread)
     {
         $user = Auth::user();
+        abort_unless((int) $thread->tenant_id === (int) $user->tenant_id, 404);
+        abort_if($thread->status !== 'open', 422, 'This thread has been closed.');
         abort_unless(
             (int) $thread->initiated_by === (int) $user->id
                 || $thread->replies()->where('sender_id', $user->id)->exists(),
@@ -178,14 +180,20 @@ class StaffPortalController extends Controller
             'You are not a participant in this conversation.'
         );
 
-        $data = $request->validate(['body' => ['required', 'string']]);
+        $data = $request->validate(['body' => ['required', 'string', 'max:10000']]);
 
         MessageThreadReply::create([
+            'tenant_id' => $user->tenant_id,
             'thread_id' => $thread->id,
             'sender_id' => $user->id,
             'body'      => $data['body'],
         ]);
 
+        $thread->touch();
+        try {
+            app(\App\Services\Notifications\PushNotificationService::class)->notifyMessageThread($thread, $user, $data['body']);
+        } catch (\Throwable $error) { report($error); }
         return back()->with('success', 'Reply sent.');
     }
 }
+

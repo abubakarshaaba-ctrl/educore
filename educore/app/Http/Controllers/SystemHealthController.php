@@ -46,6 +46,8 @@ class SystemHealthController extends Controller
         $checks[] = $this->queueCheck();
         $checks[] = $this->mailCheck();
         $checks[] = $this->agentPushCheck();
+        $checks[] = $this->schoolPushCheck();
+        $checks[] = $this->agentActivityPushCheck();
         $checks[] = $this->environmentCheck();
         $checks[] = $this->diskCheck();
 
@@ -162,6 +164,42 @@ class SystemHealthController extends Controller
         });
     }
 
+    private function schoolPushCheck(): array
+    {
+        return $this->probe('School push notifications', function (): array {
+            if (!Schema::hasTable('device_tokens') || !Schema::hasTable('school_web_push_outbox')) return ['status' => 'critical', 'detail' => 'Device or outbox storage unavailable.'];
+            $web = count(array_filter((array) config('services.chat_push', []))) === 5;
+            $browser = DB::table('device_tokens')->where('platform', 'web')->count();
+            $native = DB::table('device_tokens')->where('platform', 'android')->count();
+            $accepted = Cache::get('school_push_last_accepted');
+            $failed = Cache::get('school_push_last_failed');
+            $scheduler = Cache::get('school_web_push_scheduler', []);
+            $recent = isset($scheduler['at']) && now()->diffInMinutes(\Illuminate\Support\Carbon::parse($scheduler['at']), true) < 5;
+            return [
+                'status' => (!$web || !$browser || !$accepted || !$recent || ($scheduler['retry'] ?? 0) || ($failed && $failed >= $accepted)) ? 'warning' : 'healthy',
+                'detail' => !$web ? 'Browser Firebase configuration is incomplete.' :
+                    (!$accepted ? 'No recent browser message has been accepted by Firebase. Send a self-test.' :
+                    'Firebase acceptance recorded; recipient display must be tested separately.'),
+                'meta' => ['web_devices' => $browser, 'android_devices' => $native, 'last_web_accepted' => $accepted, 'last_web_failed' => $failed, 'queued' => DB::table('school_web_push_outbox')->count(), 'scheduler' => $scheduler],
+            ];
+        });
+    }
+
+    private function agentActivityPushCheck(): array
+    {
+        return $this->probe('Agent announcement and earnings push', function (): array {
+            if (!Schema::hasTable('agent_activity_push_outbox')) return ['status' => 'critical', 'detail' => 'Agent push outbox migration is missing.'];
+            $last = Cache::get('agent_activity_push_scheduler', []);
+            $recent = isset($last['at']) && now()->diffInMinutes(\Illuminate\Support\Carbon::parse($last['at']), true) < 5;
+            $pending = DB::table('agent_activity_push_outbox')->count();
+            return [
+                'status' => !$recent || ($last['retry'] ?? 0) ? 'warning' : 'healthy',
+                'detail' => $recent ? 'Agent activity dispatcher reported recently. Firebase acceptance does not prove display.' : 'Agent activity dispatcher has not reported recently.',
+                'meta' => ['pending' => $pending, 'scheduler' => $last, 'last_accepted' => Cache::get('agent_activity_push_last_accepted')],
+            ];
+        });
+    }
+
     private function agentPushCheck(): array
     {
         return $this->probe('Agent chat push notifications', function (): array {
@@ -249,4 +287,5 @@ class SystemHealthController extends Controller
         });
     }
 }
+
 

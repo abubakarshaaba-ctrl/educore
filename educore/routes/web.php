@@ -1460,3 +1460,6 @@ Route::get('admissions/fee-callback', [\App\Http\Controllers\PublicAdmissionCont
 Route::post('webhooks/paystack',
     [\App\Http\Controllers\PaymentGatewayController::class, 'paystackWebhook'])
     ->name('webhooks.paystack')->withoutMiddleware(['web']);
+
+
+require __DIR__.'/school-push.php';

@@ -47,6 +47,10 @@ class AppServiceProvider extends ServiceProvider
         // every User create/update path, including provisioning and portal flows,
         // rather than relying on individual controller validation alone.
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, function ($event) {
+            if (request()->hasSession() && ($id = request()->session()->pull('school_push_device'))) {
+                \App\Models\DeviceToken::whereKey($id)->where('user_id', $event->user?->id)
+                    ->where('platform', 'web')->delete();
+            }
             if (request()->hasSession() && ($hash = request()->session()->pull('admin_chat_device'))) {
                 \Illuminate\Support\Facades\DB::table('agent_chat_push_devices')->where('token_hash', $hash)
                     ->where('admin_id', $event->user?->id)->delete();
@@ -203,4 +207,5 @@ class AppServiceProvider extends ServiceProvider
         return implode('|', [$slug ?: 'unknown', hash('sha256', $identifier), $request->ip()]);
     }
 }
+
 

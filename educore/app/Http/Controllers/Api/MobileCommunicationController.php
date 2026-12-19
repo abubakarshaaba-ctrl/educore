@@ -103,7 +103,7 @@ class MobileCommunicationController extends Controller
             return [$event, $notice];
         });
 
-        app(PushNotificationService::class)->notifyAnnouncementPublished($notice);
+        app(PushNotificationService::class)->notifyAnnouncementPublished($notice, (int) $event->id);
 
         return response()->json([
             'message' => 'Event published as a notice.',
@@ -122,3 +122,4 @@ class MobileCommunicationController extends Controller
         ], 201);
     }
 }
+

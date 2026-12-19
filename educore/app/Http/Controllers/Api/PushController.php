@@ -17,7 +17,7 @@ class PushController extends Controller
 
         $data = $request->validate([
             'token'    => ['required', 'string', 'max:512'],
-            'platform' => ['nullable', 'string', 'max:20'],
+            'platform' => ['nullable', 'string', 'in:android,ios'],
         ]);
 
         DeviceToken::updateOrCreate(
@@ -44,3 +44,4 @@ class PushController extends Controller
         return response()->json(['message' => 'Device unregistered.']);
     }
 }
+

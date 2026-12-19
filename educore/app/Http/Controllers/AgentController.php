@@ -131,6 +131,9 @@ class AgentController extends Controller
         }
         if (!$referral->agent->trashed()) AgentUpdateNotification::send($referral->agent, 'Agent commission approved', 'A commission of ₦'.number_format($referral->commission_amount, 2).' was added to your earnings.', $referral->agent->is_active);
 
+        if ($referral->agent && !$referral->agent->trashed()) {
+            app(\App\Services\Notifications\AgentActivityPush::class)->enqueue($referral->agent, 'commission', 'commission-'.$referral->id);
+        }
         return back()->with('success', 'Commission approved.');
     }
 
@@ -150,7 +153,7 @@ class AgentController extends Controller
             }
 
             $locked->increment('total_paid', $data['amount']);
-            AgentPayout::create([
+            return AgentPayout::create([
                 'agent_id' => $locked->id,
                 'amount' => $data['amount'],
                 'reference' => 'PAYOUT-' . strtoupper(Str::random(12)),
@@ -160,15 +163,14 @@ class AgentController extends Controller
                 'note' => $data['note'] ?? 'Recorded manually by Platform Super Admin.',
                 'processed_by' => auth()->id(),
             ]);
-
-            return true;
         });
 
-        if ($result !== true) {
+        if (!$result instanceof AgentPayout) {
             return back()->withErrors(['amount' => 'Cannot pay more than unpaid balance of NGN ' . number_format($result)]);
         }
         if (!$agent->trashed()) AgentUpdateNotification::send($agent, 'Agent payout recorded', 'EduCoreNG recorded a payout of ₦'.number_format($data['amount'], 2).'. See your payout history for details.', $agent->is_active);
 
+        app(\App\Services\Notifications\AgentActivityPush::class)->enqueue($agent, 'payout', 'payout-'.$result->id);
         return back()->with('success', '₦' . number_format($data['amount'], 2) . ' recorded as paid to ' . $agent->name . '.');
     }
 
@@ -184,12 +186,15 @@ class AgentController extends Controller
         ]);
         $data['sent_by'] = auth()->id();
         $data['sent_at'] = now();
-        \App\Models\AgentMessage::create($data);
+        $message = \App\Models\AgentMessage::create($data);
         PlatformAgent::query()
             ->when($data['audience'] !== 'all', fn ($query) => $query->where('is_active', $data['audience'] === 'active'))
-            ->eachById(fn (PlatformAgent $agent) => AgentUpdateNotification::send($agent, $data['subject'], $data['body'], $agent->is_active));
+            ->eachById(function (PlatformAgent $agent) use ($data, $message) {
+                AgentUpdateNotification::send($agent, $data['subject'], $data['body'], $agent->is_active);
+                app(\App\Services\Notifications\AgentActivityPush::class)->enqueue($agent, 'announcement', 'announcement-'.$message->id);
+            });
 
-        return back()->with('success', 'Broadcast saved and email delivery attempted for the selected audience.');
+        return back()->with('success', 'Announcement saved; email delivery attempted and opted-in active agent push alerts queued.');
     }
 
     // ── Activate Agent + Set Password ────────────────────────────────
@@ -312,4 +317,5 @@ class AgentController extends Controller
         ]);
     }
 }
+
 

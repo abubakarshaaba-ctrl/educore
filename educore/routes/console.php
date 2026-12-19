@@ -100,3 +100,8 @@ app(ConsoleKernel::class)->registerCommand(app(\App\Console\Commands\SendAgentCh
 Schedule::command('agents:send-chat-push')->everyMinute()->withoutOverlapping(5)
     ->onFailure(fn () => Log::warning('Agent chat push scheduler reported a delivery failure. Check System Health.'));
 
+
+
+Schedule::command('agents:send-activity-push')->everyMinute()->withoutOverlapping(5);
+
+Schedule::command('schools:send-web-push')->everyMinute()->withoutOverlapping(5);

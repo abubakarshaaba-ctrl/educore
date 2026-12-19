@@ -667,6 +667,7 @@ body { font-family:'Plus Jakarta Sans',system-ui,sans-serif; background:var(--bg
             </div>
         @endif
 
+        @include('layouts.partials.school-push')
         @yield('content')
     </div>
 </div>
@@ -756,3 +757,4 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 </body>
 </html>
+
