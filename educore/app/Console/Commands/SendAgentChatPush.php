@@ -11,10 +11,14 @@ use Illuminate\Support\Facades\DB;
 class SendAgentChatPush extends Command
 {
     protected $signature = 'agents:send-chat-push';
-    protected $description = 'Deliver new agent chat notifications to opted-in browsers';
+    protected $description = 'Deliver new agent chat notifications to opted-in agent and Super Admin devices';
 
     public function handle(PushNotificationService $push): int
     {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('agent_chat_push_devices') || !\Illuminate\Support\Facades\Schema::hasTable('agent_chat_messages')) {
+            $this->warn('Chat notification storage is not migrated.');
+            return self::FAILURE;
+        }
         $latest = DB::table('agent_chat_messages')->max('id');
         if (!$latest) {
             return self::SUCCESS;
@@ -75,3 +79,4 @@ class SendAgentChatPush extends Command
             ->where('agent_id', $device->agent_id)->where('admin_id', $device->admin_id)->update(['last_message_id' => $latest]);
     }
 }
+
