@@ -110,6 +110,23 @@ class AgentChatTest extends TestCase
         $this->assertDatabaseMissing('agent_chat_push_devices', ['agent_id' => $second->id]);
     }
 
+    public function test_notification_registration_is_idempotent_and_reports_missing_storage(): void
+    {
+        $agent = PlatformAgent::create(['name' => 'Agent', 'password' => 'one']);
+        $this->enterPortal($agent);
+        $url = route('agent.portal.chat.device');
+        $this->postJson($url, ['token' => 'android-one'])->assertStatus(503);
+        Schema::create('users', function (Blueprint $table) { $table->id(); });
+        (require database_path('migrations/2026_12_19_150000_repair_agent_chat_push_storage.php'))->up();
+        $this->postJson($url, ['token' => 'android-one'])->assertNoContent();
+        $this->postJson(route('agent.portal.chat.send', 'group'), ['body' => 'Later'])->assertCreated();
+        $this->postJson($url, ['token' => 'android-one'])->assertNoContent();
+        $this->assertDatabaseCount('agent_chat_push_devices', 1);
+        $this->assertDatabaseHas('agent_chat_push_devices', ['agent_id' => $agent->id, 'last_message_id' => 0]);
+        $this->deleteJson($url, ['token' => 'android-one'])->assertNoContent();
+        $this->assertDatabaseCount('agent_chat_push_devices', 0);
+    }
+
     public function test_private_photo_renders_inline_and_remains_scoped_to_its_agent(): void
     {
         Storage::fake('local');
@@ -195,4 +212,5 @@ class AgentChatTest extends TestCase
         $this->assertDatabaseMissing('agent_chat_messages', ['body' => 'After deactivation']);
     }
 }
+
 
