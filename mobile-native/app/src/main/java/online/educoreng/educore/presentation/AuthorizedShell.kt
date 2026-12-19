@@ -408,6 +408,10 @@ internal fun AuthorizedShell(
                     NavHost(
                         navController = navController,
                         startDestination = ShellTabId.HOME.route,
+                        enterTransition = { androidx.compose.animation.EnterTransition.None },
+                        exitTransition = { androidx.compose.animation.ExitTransition.None },
+                        popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                        popExitTransition = { androidx.compose.animation.ExitTransition.None },
                         modifier = Modifier.widthIn(max = 1180.dp).fillMaxSize(),
                     ) {
                         tabs.forEach { tab ->
@@ -1122,3 +1126,4 @@ private fun StaffIdentityCard(session: SessionSnapshot, dashboard: DashboardUiSt
         }
     }
 }
+
