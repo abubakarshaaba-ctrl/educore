@@ -990,7 +990,7 @@ private fun ShellTabScreen(
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     val context = androidx.compose.ui.platform.LocalContext.current
-                    online.educoreng.educore.core.designsystem.component.EduCoreSecondaryButton(
+                    EduCoreSecondaryButton(
                         "Agent portal", { openPortal(context, PortalPage.Dashboard) }, Modifier.fillMaxWidth(),
                     )
                 }
