@@ -45,6 +45,7 @@ class SystemHealthController extends Controller
 
         $checks[] = $this->queueCheck();
         $checks[] = $this->mailCheck();
+        $checks[] = $this->agentPushCheck();
         $checks[] = $this->environmentCheck();
         $checks[] = $this->diskCheck();
 
@@ -161,6 +162,45 @@ class SystemHealthController extends Controller
         });
     }
 
+    private function agentPushCheck(): array
+    {
+        return $this->probe('Agent chat push notifications', function (): array {
+            if (!Schema::hasTable('agent_chat_push_devices') || !Schema::hasTable('agent_chat_messages')) {
+                return ['status' => 'critical', 'detail' => 'Notification storage is missing. Run the deployment database migrations.'];
+            }
+            $inline = config('services.fcm.credentials_json');
+            $path = config('services.fcm.credentials');
+            $credentials = (is_string($inline) && trim($inline) !== '') ||
+                (is_string($path) && is_readable($path));
+            $project = filled(config('services.fcm.project_id'));
+            $web = count(array_filter((array) config('services.chat_push', []))) === 5;
+            $scheduled = Cache::get('agent_chat_push_scheduler', []);
+            $quick = Cache::get('agent_chat_push_quick', []);
+            $lastRun = $scheduled['at'] ?? null;
+            $schedulerRecent = $lastRun && now()->diffInMinutes(\Illuminate\Support\Carbon::parse($lastRun), true) < 5;
+            $latest = DB::table('agent_chat_messages')->max('id') ?? 0;
+            $devices = DB::table('agent_chat_push_devices')->count();
+            $pending = DB::table('agent_chat_push_devices')->where('last_message_id', '<', $latest)->count();
+            $retry = (int) ($scheduled['retry'] ?? 0) + (int) ($quick['retry'] ?? 0);
+            $problems = [];
+            if (!$project || !$credentials) $problems[] = 'Firebase server configuration is missing';
+            if (!$web) $problems[] = 'Firebase web/VAPID settings are incomplete';
+            if (!$schedulerRecent) $problems[] = 'scheduled dispatcher has not reported recently';
+            if ($retry) $problems[] = 'recent delivery retries require investigation';
+            if (!$devices) $problems[] = 'no devices have opted in';
+            return [
+                'status' => (!$project || !$credentials) ? 'critical' : ($problems ? 'warning' : 'healthy'),
+                'detail' => $problems ? implode('; ', $problems).'.' :
+                    'Notification storage and dispatcher are responding. Firebase acceptance is not proof of device delivery.',
+                'meta' => ['registered_devices' => $devices, 'devices_with_pending_history' => $pending,
+                    'web_configured' => $web, 'scheduler_last_run' => $lastRun,
+                    'quick_last_run' => $quick['at'] ?? null,
+                    'last_firebase_acceptance' => Cache::get('agent_chat_push_last_accepted'),
+                    'last_retry' => Cache::get('agent_chat_push_last_retry')],
+            ];
+        });
+    }
+
     private function environmentCheck(): array
     {
         return $this->probe('Environment', function (): array {
@@ -209,3 +249,4 @@ class SystemHealthController extends Controller
         });
     }
 }
+
