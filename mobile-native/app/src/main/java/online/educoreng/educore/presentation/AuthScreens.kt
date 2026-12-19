@@ -3,26 +3,15 @@ package online.educoreng.educore.presentation
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import online.educoreng.educore.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -63,7 +52,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -74,7 +62,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import online.educoreng.educore.core.designsystem.component.EduCoreInfoBanner
 import online.educoreng.educore.core.designsystem.component.EduCoreOfflineBanner
 import online.educoreng.educore.core.designsystem.component.EduCorePrimaryButton
@@ -94,151 +81,106 @@ internal fun AuthenticationScreen(
     onForgotPassword: () -> Unit,
     onRequestReset: (String) -> Unit,
     onBackToLogin: () -> Unit,
+    appearance: String,
+    onAppearance: (String) -> Unit,
 ) {
     var portal by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     if (portal.isNotEmpty()) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.safeDrawing).imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AgentWorkspace(admin = portal == "Superadmin", onExit = { portal = "" })
-        }
+        AgentWorkspace(admin = portal == "Superadmin", onExit = { portal = "" },
+            appearance = appearance, onAppearance = onAppearance)
         return
     }
-    BoxWithConstraints(
+    PortalAuthFrame(appearance, onAppearance) {
+        if (!state.isOnline) EduCoreOfflineBanner(message = "Connect to the internet to sign in.")
+        when (state.authMode) {
+            AuthMode.LOGIN -> LoginForm(state, onLogin, onForgotPassword, onPortal = { portal = it })
+            AuthMode.FORGOT_PASSWORD -> ForgotPasswordForm(state, onRequestReset, onBackToLogin)
+        }
+    }
+}
+
+@Composable
+internal fun PortalAuthFrame(
+    appearance: String,
+    onAppearance: (String) -> Unit,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Column(
         Modifier.fillMaxSize()
-            .background(EduCoreColors.Navy900)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .imePadding().verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val fontScale = LocalDensity.current.fontScale
-        val split = maxWidth >= 800.dp && maxHeight >= 540.dp && fontScale <= 1.3f
-        val compact = maxHeight < 560.dp
-        val formPadding = if (maxWidth < 360.dp) 20.dp else 28.dp
-        val form: @Composable (Modifier) -> Unit = { modifier ->
-            Column(
-                modifier,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (!state.isOnline) EduCoreOfflineBanner(message = "Connect to the internet to sign in.")
-                when (state.authMode) {
-                    AuthMode.LOGIN -> LoginForm(state, onLogin, onForgotPassword, onPortal = { portal = it })
-                    AuthMode.FORGOT_PASSWORD -> ForgotPasswordForm(state, onRequestReset, onBackToLogin)
-                }
-            }
-        }
-        Column(
-            Modifier.fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .imePadding()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (split) {
-                Row(
-                    Modifier.widthIn(max = 1040.dp).fillMaxWidth().padding(32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(40.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SignInBrand(
-                        modifier = Modifier.weight(1f).clip(MaterialTheme.shapes.large).heightIn(min = 360.dp),
-                        compact = false,
-                        showIcon = state.authMode == AuthMode.LOGIN,
-                    )
-                    form(Modifier.weight(1f))
-                }
-            } else {
-                SignInBrand(
-                    modifier = Modifier.fillMaxWidth(),
-                    compact = compact,
-                    showIcon = state.authMode == AuthMode.LOGIN,
-                )
-                form(
-                    Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(
-                        horizontal = formPadding,
-                        vertical = if (compact) 16.dp else 28.dp,
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SignInBrand(modifier: Modifier, compact: Boolean, showIcon: Boolean) {
-    Box(
-        modifier.background(
-            Brush.linearGradient(listOf(EduCoreColors.Navy900, EduCoreColors.Navy800)),
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val anchor = Offset(size.width * 0.92f, size.height * 0.16f)
-            listOf(0.36f, 0.57f, 0.78f).forEach { radius ->
-                drawCircle(
-                    EduCoreColors.Gold400.copy(alpha = 0.16f),
-                    radius = size.height * radius,
-                    center = anchor,
-                    style = Stroke(1.dp.toPx()),
-                )
-            }
-        }
-        Column(
-            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(
-                horizontal = 28.dp,
-                vertical = if (compact) 16.dp else 30.dp,
+        Box(
+            Modifier.fillMaxWidth().background(
+                Brush.linearGradient(listOf(EduCoreColors.Navy900, EduCoreColors.Navy800))
             ),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
         ) {
-            if (showIcon) {
-                Surface(
-                    color = Color(0xFF132B4D),
-                    shape = MaterialTheme.shapes.medium,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
-                    modifier = Modifier.size(if (compact) 34.dp else 48.dp),
-                ) {
-                    Image(painterResource(R.drawable.ic_educore_mark), null, Modifier.padding(4.dp))
+            Canvas(Modifier.matchParentSize()) {
+                listOf(.48f, .75f, 1.04f).forEach { radius ->
+                    drawCircle(EduCoreColors.Gold400.copy(alpha = .13f),
+                        radius = size.height * radius,
+                        center = Offset(size.width * .96f, size.height * .06f),
+                        style = Stroke(1.dp.toPx()))
                 }
             }
-            Text(
-                buildAnnotatedString {
-                    append("Edu")
-                    pushStyle(SpanStyle(color = EduCoreColors.Gold400))
-                    append("Core")
-                    pop()
-                },
-                color = Color.White,
-                style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Box(Modifier.size(width = 32.dp, height = 2.dp).background(EduCoreColors.Gold400))
+            Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().align(Alignment.Center)
+                .padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    EduCoreBrand(onDark = true)
+                    Spacer(Modifier.weight(1f))
+                    AppearanceMenu(appearance, onAppearance, onDark = true)
+                }
+                Text("Your school. Your workspace.", style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("Sign in to your EduCoreNG account.", color = Color.White.copy(alpha = .82f),
+                    style = MaterialTheme.typography.bodyMedium)
+                Box(Modifier.size(width = 38.dp, height = 3.dp).background(EduCoreColors.Gold400))
+            }
         }
+        Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 
 @Composable
-private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onForgotPassword: () -> Unit, onPortal: (String) -> Unit) {
-    var account by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Staff") }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("Staff", "Parent", "Agent").forEach { role ->
-            androidx.compose.material3.FilterChip(
-                selected = account == role,
-                onClick = { account = role },
-                label = { Text(role) },
-                enabled = !state.isBusy,
-            )
+private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit,
+                      onForgotPassword: () -> Unit, onPortal: (String) -> Unit) {
+    Text("Welcome back", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    Text("Choose your account", style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Surface(Modifier.weight(1f), shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.School, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Staff", fontWeight = FontWeight.Medium)
+                }
+            }
+            Surface(onClick = { onPortal("Agent") }, enabled = !state.isBusy,
+                modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Person, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Agent")
+                }
+            }
         }
-    }
-    if (account == "Agent") {
-        EduCorePrimaryButton("Agent sign-in", { onPortal("Agent") }, Modifier.fillMaxWidth())
-        EduCoreTextButton("Superadmin sign-in", { onPortal("Superadmin") })
-        return
     }
     var loginId by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-
-    val keyboard = LocalSoftwareKeyboardController.current
     var attempted by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
     val canSubmit = state.isOnline && !state.isBusy
     val submit = {
         if (canSubmit) {
@@ -249,73 +191,32 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
             }
         }
     }
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("$account sign-in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(
-            if (account == "Parent") "Use the email linked to your parent account." else "Use the login provided by your school.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    EduCoreTextField(
-        value = loginId,
-        onValueChange = { loginId = it },
-        label = if (account == "Parent") "Parent email" else "Login ID",
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !state.isBusy,
+    Text("Staff sign-in", style = MaterialTheme.typography.titleLarge)
+    EduCoreTextField(value = loginId, onValueChange = { loginId = it }, label = "Staff ID / Login ID",
+        modifier = Modifier.fillMaxWidth(), enabled = !state.isBusy,
         error = if (attempted && loginId.isBlank()) "Enter your login ID." else state.fieldErrors["login_id"],
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
-        leadingIcon = {
-            Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
-    )
-    EduCoreTextField(
-        value = password,
-        onValueChange = { password = it },
-        label = "Password",
-        modifier = Modifier.fillMaxWidth(),
-        enabled = !state.isBusy,
+        leadingIcon = { Icon(Icons.Default.Person, null) })
+    EduCoreTextField(value = password, onValueChange = { password = it }, label = "Password",
+        modifier = Modifier.fillMaxWidth(), enabled = !state.isBusy,
         error = if (attempted && password.isBlank()) "Enter your password." else state.fieldErrors["password"],
         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { submit() }),
-        leadingIcon = {
-            Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
+        leadingIcon = { Icon(Icons.Default.Lock, null) },
         trailingIcon = {
             IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                Icon(
-                    if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                )
+                Icon(if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    if (passwordVisible) "Hide password" else "Show password")
             }
-        },
-    )
-    Button(
-        onClick = submit,
-        enabled = canSubmit,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = EduCoreColors.Gold400,
-            contentColor = EduCoreColors.Navy900,
-            disabledContainerColor = if (state.isBusy) EduCoreColors.Gold400 else MaterialTheme.colorScheme.surfaceContainerHigh,
-            disabledContentColor = if (state.isBusy) EduCoreColors.Navy900 else MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-    ) {
-        if (state.isBusy) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                color = EduCoreColors.Navy900,
-                strokeWidth = 2.dp,
-            )
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(if (state.isBusy) "Signing in…" else "Sign in", fontWeight = FontWeight.SemiBold)
-    }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        })
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         EduCoreTextButton("Forgot password?", onForgotPassword, enabled = !state.isBusy)
+    }
+    PortalPrimaryButton(if (state.isBusy) "Signing in…" else "Sign in", submit, canSubmit)
+    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        EduCoreTextButton("Super Admin sign-in", { onPortal("Superadmin") }, enabled = !state.isBusy)
     }
 }
 
@@ -336,7 +237,7 @@ private fun ForgotPasswordForm(
         Text("Reset password", style = MaterialTheme.typography.headlineSmall)
     }
     Spacer(Modifier.height(EduCoreSpacing.Sm))
-    EduCoreInfoBanner("Enter the email address registered with your EduCore account.")
+    EduCoreInfoBanner("Enter the email address registered with your EduCoreNG account.")
     Spacer(Modifier.height(EduCoreSpacing.Xl))
     EduCoreTextField(
         value = email,
@@ -418,3 +319,4 @@ internal fun AccessBlockedScreen(
         }
     }
 }
+

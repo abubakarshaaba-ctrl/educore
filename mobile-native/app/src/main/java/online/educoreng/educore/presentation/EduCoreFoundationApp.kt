@@ -78,7 +78,7 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
     SideEffect {
         (context as? Activity)?.window?.let { window ->
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars =
-                !dark && state.phase != AppPhase.SIGNED_OUT
+                !dark
         }
     }
     EduCoreTheme(darkTheme = dark) {
@@ -95,6 +95,8 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
                     onForgotPassword = viewModel::showForgotPassword,
                     onRequestReset = viewModel::requestPasswordReset,
                     onBackToLogin = viewModel::showLogin,
+                    appearance = appearance,
+                    onAppearance = { appearance = it; preferences.edit().putString("mode", it).apply() },
                 )
                 AppPhase.BLOCKED -> AccessBlockedScreen(
                     session = requireNotNull(state.session),
@@ -124,3 +126,4 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
         }
     }
 }
+

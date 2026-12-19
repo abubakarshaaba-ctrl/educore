@@ -46,7 +46,7 @@ class ShellNavigationPolicyTest {
             ShellNavigationPolicy.tabs(session("student", "student")).map { it.label },
         )
         assertEquals(
-            listOf("Home", "Profile"),
+            listOf("Home"),
             ShellNavigationPolicy.tabs(session("parent", "parent")).map { it.label },
         )
     }
@@ -113,18 +113,18 @@ class ShellNavigationPolicyTest {
     }
 
     @Test
-    fun student_and_parent_result_modules_are_native_academic_modules() {
+    fun parent_result_modules_are_excluded_from_mobile() {
         val studentResults = ModuleDescriptor("student.results", "Results", "/student/results", "reports")
         val parentResults = ModuleDescriptor("parent.results", "Results", "/parent/results", "reports")
 
         assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(studentResults.key))
-        assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(parentResults.key))
+        assertTrue(ShellNavigationPolicy.isRemovedFromMobile(parentResults.key))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(studentResults))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(parentResults))
     }
 
     @Test
-    fun learner_attendance_modules_remain_native_and_parent_exposes_attendance_in_children_tab() {
+    fun parent_attendance_is_excluded_even_with_cached_modules() {
         val studentAttendance = ModuleDescriptor(
             "student.attendance",
             "Attendance",
@@ -139,14 +139,14 @@ class ShellNavigationPolicyTest {
         )
 
         assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(studentAttendance.key))
-        assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(parentAttendance.key))
+        assertTrue(ShellNavigationPolicy.isRemovedFromMobile(parentAttendance.key))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(studentAttendance))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(parentAttendance))
 
         val parentSession = session(portal = "parent", role = "parent")
             .copy(modules = listOf(parentAttendance))
         assertEquals(
-            listOf("parent.attendance"),
+            emptyList<String>(),
             ShellNavigationPolicy.modulesFor(ShellTabId.PRIMARY, parentSession).map { it.key },
         )
     }
@@ -185,6 +185,18 @@ class ShellNavigationPolicyTest {
         assertTrue(ShellNavigationPolicy.visibleModules(parent).isEmpty())
     }
 
+    @Test
+    fun school_session_gate_rejects_parent_student_and_platform_accounts() {
+        listOf("parent", "PARENT", "student", "platform").forEach { portal ->
+            val account = session(portal, portal)
+            assertTrue(!ShellNavigationPolicy.allowsNativeSchoolSession(account))
+            assertTrue(ShellNavigationPolicy.visibleModules(account).isEmpty())
+        }
+        assertTrue(ShellNavigationPolicy.allowsNativeSchoolSession(session("staff", "teacher")))
+        assertTrue(ShellNavigationPolicy.allowsNativeSchoolSession(session("admin", "principal")))
+        assertTrue(!ShellNavigationPolicy.allowsNativeSchoolSession(session("staff", "parent")))
+    }
+
     private fun session(portal: String, role: String): SessionSnapshot = SessionSnapshot(
         user = UserIdentity(
             id = 5,
@@ -212,3 +224,4 @@ class ShellNavigationPolicyTest {
         serverTime = "2026-08-28T08:00:00+01:00",
     )
 }
+
