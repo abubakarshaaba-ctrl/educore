@@ -95,6 +95,15 @@ internal fun AuthenticationScreen(
     onRequestReset: (String) -> Unit,
     onBackToLogin: () -> Unit,
 ) {
+    var portal by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    if (portal.isNotEmpty()) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.safeDrawing).imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AgentWorkspace(admin = portal == "Superadmin", onExit = { portal = "" })
+        }
+        return
+    }
     BoxWithConstraints(
         Modifier.fillMaxSize()
             .background(EduCoreColors.Navy900)
@@ -111,7 +120,7 @@ internal fun AuthenticationScreen(
             ) {
                 if (!state.isOnline) EduCoreOfflineBanner(message = "Connect to the internet to sign in.")
                 when (state.authMode) {
-                    AuthMode.LOGIN -> LoginForm(state, onLogin, onForgotPassword)
+                    AuthMode.LOGIN -> LoginForm(state, onLogin, onForgotPassword, onPortal = { portal = it })
                     AuthMode.FORGOT_PASSWORD -> ForgotPasswordForm(state, onRequestReset, onBackToLogin)
                 }
             }
@@ -207,7 +216,23 @@ private fun SignInBrand(modifier: Modifier, compact: Boolean, showIcon: Boolean)
 }
 
 @Composable
-private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onForgotPassword: () -> Unit) {
+private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onForgotPassword: () -> Unit, onPortal: (String) -> Unit) {
+    var account by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Staff") }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Staff", "Parent", "Agent").forEach { role ->
+            androidx.compose.material3.FilterChip(
+                selected = account == role,
+                onClick = { account = role },
+                label = { Text(role) },
+                enabled = !state.isBusy,
+            )
+        }
+    }
+    if (account == "Agent") {
+        EduCorePrimaryButton("Agent sign-in", { onPortal("Agent") }, Modifier.fillMaxWidth())
+        EduCoreTextButton("Superadmin sign-in", { onPortal("Superadmin") })
+        return
+    }
     var loginId by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -226,9 +251,9 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Sign in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("$account sign-in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Use the login provided by your school.",
+            if (account == "Parent") "Use the email linked to your parent account." else "Use the login provided by your school.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -236,7 +261,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
     EduCoreTextField(
         value = loginId,
         onValueChange = { loginId = it },
-        label = "Login ID",
+        label = if (account == "Parent") "Parent email" else "Login ID",
         modifier = Modifier.fillMaxWidth(),
         enabled = !state.isBusy,
         error = if (attempted && loginId.isBlank()) "Enter your login ID." else state.fieldErrors["login_id"],
