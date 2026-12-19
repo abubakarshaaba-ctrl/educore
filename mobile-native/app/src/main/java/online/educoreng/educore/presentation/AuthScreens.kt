@@ -1,6 +1,11 @@
 package online.educoreng.educore.presentation
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.key
+import online.educoreng.educore.R
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.ui.geometry.Offset
@@ -90,7 +95,7 @@ internal fun AuthenticationScreen(
             appearance = appearance, onAppearance = onAppearance)
         return
     }
-    PortalAuthFrame(appearance, onAppearance) {
+    PortalAuthFrame(appearance, onAppearance, screenKey = state.authMode.name) {
         if (!state.isOnline) EduCoreOfflineBanner(message = "Connect to the internet to sign in.")
         when (state.authMode) {
             AuthMode.LOGIN -> LoginForm(state, onLogin, onForgotPassword, onPortal = { portal = it })
@@ -103,54 +108,75 @@ internal fun AuthenticationScreen(
 internal fun PortalAuthFrame(
     appearance: String,
     onAppearance: (String) -> Unit,
+    screenKey: String = "login",
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier.fillMaxWidth().background(
-                Brush.linearGradient(listOf(EduCoreColors.Navy900, EduCoreColors.Navy800))
-            ),
+    // A new auth route owns its own scroll state; switching forms never pans the old page.
+    key(screenKey) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing).imePadding()
         ) {
-            Canvas(Modifier.matchParentSize()) {
-                listOf(.48f, .75f, 1.04f).forEach { radius ->
-                    drawCircle(EduCoreColors.Gold400.copy(alpha = .13f),
-                        radius = size.height * radius,
-                        center = Offset(size.width * .96f, size.height * .06f),
-                        style = Stroke(1.dp.toPx()))
+            val compact = maxHeight < 580.dp
+            val wide = maxWidth >= 800.dp && !compact
+            val pageContent: @Composable (Modifier) -> Unit = { modifier ->
+                Column(modifier.widthIn(max = 500.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+            }
+            val brand: @Composable (Modifier) -> Unit = { modifier ->
+                Box(modifier.background(Brush.verticalGradient(listOf(EduCoreColors.Navy900, EduCoreColors.Navy800)))) {
+                    Canvas(Modifier.matchParentSize()) {
+                        listOf(.42f, .66f, .94f).forEach { radius ->
+                            drawCircle(EduCoreColors.Gold400.copy(alpha = .16f), radius = size.height * radius,
+                                center = Offset(size.width * .94f, size.height * .04f), style = Stroke(1.dp.toPx()))
+                        }
+                        drawLine(EduCoreColors.Gold400, Offset(0f, size.height - 2.dp.toPx()),
+                            Offset(size.width, size.height - 2.dp.toPx()), 2.dp.toPx())
+                    }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (compact) 16.dp else 26.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 20.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.weight(1f))
+                            AppearanceMenu(appearance, onAppearance, onDark = true)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Surface(shape = RoundedCornerShape(16.dp), color = Color.White.copy(alpha = .09f),
+                                modifier = Modifier.size(if (compact) 46.dp else 66.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = .2f))) {
+                                Image(painterResource(R.drawable.ic_educore_mark), "EduCoreNG logo", Modifier.padding(7.dp))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("EduCoreNG", style = MaterialTheme.typography.headlineMedium,
+                                    color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("School management & partnerships", color = Color.White.copy(alpha = .78f),
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
             }
-            Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().align(Alignment.Center)
-                .padding(horizontal = 24.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    EduCoreBrand(onDark = true)
-                    Spacer(Modifier.weight(1f))
-                    AppearanceMenu(appearance, onAppearance, onDark = true)
+            if (wide) {
+                Row(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(Modifier.weight(1f), shape = RoundedCornerShape(18.dp)) { brand(Modifier.fillMaxWidth().heightIn(min = 300.dp)) }
+                    pageContent(Modifier.weight(1f))
                 }
-                Text("Your school. Your workspace.", style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("Sign in to your EduCoreNG account.", color = Color.White.copy(alpha = .82f),
-                    style = MaterialTheme.typography.bodyMedium)
-                Box(Modifier.size(width = 38.dp, height = 3.dp).background(EduCoreColors.Gold400))
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    brand(Modifier.fillMaxWidth())
+                    pageContent(Modifier)
+                }
             }
         }
-        Column(Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 
 @Composable
 private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit,
                       onForgotPassword: () -> Unit, onPortal: (String) -> Unit) {
-    Text("Welcome back", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-    Text("Choose your account", style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Sign in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+    Text("Choose your account", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -191,7 +217,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit,
             }
         }
     }
-    Text("Staff sign-in", style = MaterialTheme.typography.titleLarge)
+    Text("Staff", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     EduCoreTextField(value = loginId, onValueChange = { loginId = it }, label = "Staff ID / Login ID",
         modifier = Modifier.fillMaxWidth(), enabled = !state.isBusy,
         error = if (attempted && loginId.isBlank()) "Enter your login ID." else state.fieldErrors["login_id"],
@@ -210,10 +236,10 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit,
                     if (passwordVisible) "Hide password" else "Show password")
             }
         })
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    PortalPrimaryButton(if (state.isBusy) "Signing in…" else "Sign in", submit, canSubmit)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         EduCoreTextButton("Forgot password?", onForgotPassword, enabled = !state.isBusy)
     }
-    PortalPrimaryButton(if (state.isBusy) "Signing in…" else "Sign in", submit, canSubmit)
     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         EduCoreTextButton("Super Admin sign-in", { onPortal("Superadmin") }, enabled = !state.isBusy)
@@ -319,4 +345,5 @@ internal fun AccessBlockedScreen(
         }
     }
 }
+
 

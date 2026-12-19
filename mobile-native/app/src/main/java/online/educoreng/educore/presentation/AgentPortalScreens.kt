@@ -1,8 +1,12 @@
 package online.educoreng.educore.presentation
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -80,7 +84,7 @@ internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit
     Text("Quick actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AgentShortcut("Schools", Icons.Default.School, Modifier.weight(1f)) { navigate("/schools", "My schools") }
-        AgentShortcut("Chats", Icons.Default.Chat, Modifier.weight(1f)) { navigate("/chat/private", "Chats") }
+        AgentShortcut("Chats", Icons.Default.Chat, Modifier.weight(1f)) { navigate("/chats", "Chats") }
         AgentShortcut("Notices", Icons.Default.Campaign, Modifier.weight(1f)) { navigate("/messages", "Announcements") }
     }
     val referral = data.optString("referral")
@@ -258,49 +262,181 @@ internal fun AgentProfileField(field: String, data: JSONObject, fields: MutableM
 }
 
 @Composable
-internal fun AgentConversation(data: JSONObject, path: String, client: AgentPortalClient, busy: Boolean,
-                               modifier: Modifier = Modifier, earlier: () -> Unit) {
-    val messages = jsonRows(data, "items")
-    val list = rememberLazyListState()
-    val lastId = messages.lastOrNull()?.optLong("id")
-    LaunchedEffect(path, lastId) {
-        if (messages.isNotEmpty()) list.scrollToItem(messages.lastIndex + (if (data.isNull("older")) 0 else 1))
-    }
-    LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        if (!data.isNull("older")) item(key = "earlier") {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                TextButton(onClick = earlier, enabled = !busy) { Text("Load earlier messages") }
-            }
-        }
-        if (messages.isEmpty()) item { AgentEmpty("No messages yet", "Start the conversation below.", Icons.Default.Chat) }
-        items(messages, key = { it.getLong("id") }) { message ->
-            // The existing API supplies names, not a sender identifier. Never infer message ownership
-            // using a display name: each bubble explicitly shows the sender.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                Surface(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(.9f),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(topStart = 4.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 14.dp)) {
-                    Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(message.optString("title"), style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                        val body = if (message.isNull("detail")) "" else message.optString("detail")
-                        if (body.isNotBlank()) Text(body, style = MaterialTheme.typography.bodyMedium)
-                        if (!message.isNull("attachment")) AgentChatAttachment(client, path,
-                            message.getLong("id"), message.getString("attachment"))
-                        Text(message.optString("time"), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.End))
-                    }
+internal fun AgentConversationHeader(title: String, group: Boolean, onBack: () -> Unit, busy: Boolean, onRefresh: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            IconButton(onClick = onBack, enabled = !busy) { Icon(Icons.Default.ArrowBack, "Back to chats") }
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (group) Icons.Default.Groups else Icons.Default.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
             }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (group) "Agent community" else "Private conversation", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onRefresh, enabled = !busy) { Icon(Icons.Default.Refresh, "Refresh conversation") }
         }
     }
 }
 
 @Composable
-internal fun AgentPasswordHelp() {
-    val context = LocalContext.current
-    TextButton(onClick = {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://educoreng.online/agent/portal/login"))) }
-    }) { Text("Forgot password? Open agent login on web") }
+internal fun AgentChatInbox(admin: Boolean, directory: JSONObject, history: Map<String, JSONObject>,
+                            open: (String, String) -> Unit) {
+    var group by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    PortalSectionTitle("Chats")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = !group, onClick = { group = false }, label = { Text("Private chat") },
+            modifier = Modifier.weight(1f))
+        FilterChip(selected = group, onClick = { group = true }, label = { Text("Group chat") },
+            modifier = Modifier.weight(1f))
+    }
+    if (group) {
+        ConversationPreview("Agent community", "/chat/group", true, history, open)
+    } else if (admin) {
+        OutlinedTextField(query, { query = it }, placeholder = { Text("Search agents") }, singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
+        val agents = jsonRows(directory, "agents").filter { it.optBoolean("active") &&
+            (it.optString("name").contains(query, true) || it.optString("email").contains(query, true)) }
+        if (agents.isEmpty()) AgentEmpty("No agents found", "Active agents are listed here.", Icons.Default.People)
+        agents.forEach { agent ->
+            ConversationPreview(agent.optString("name"), "/chat/private/" + agent.getLong("id"), false, history, open)
+        }
+    } else ConversationPreview("Super Admin", "/chat/private", false, history, open)
+}
+
+@Composable
+private fun ConversationPreview(name: String, path: String, group: Boolean, history: Map<String, JSONObject>,
+                                open: (String, String) -> Unit) {
+    val last = history[path]?.let { jsonRows(it, "items").lastOrNull() }
+    val preview = last?.let { if (!it.isNull("attachment") && it.optString("detail").isBlank()) "Attachment" else it.optString("detail") }
+        ?: "Open conversation"
+    Surface(onClick = { open(path, name) }, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(48.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(if (group) Icons.Default.Groups else Icons.Default.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(preview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                last?.let { Text(chatTime(it.optString("time")), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private fun chatTime(raw: String): String =
+    if (raw.length >= 16) raw.substring(11, 16) else raw
+private fun chatDate(raw: String): String = raw.take(10)
+
+@Composable
+internal fun AgentConversation(data: JSONObject, path: String, client: AgentPortalClient, busy: Boolean,
+                               modifier: Modifier = Modifier, pending: String? = null, jumpRequest: Int = 0,
+                               earlier: () -> Unit) {
+    val messages = jsonRows(data, "items")
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val awayFromLatest by remember { derivedStateOf { list.firstVisibleItemIndex > 1 } }
+    val lastId = messages.lastOrNull()?.optLong("id")
+    var lastObserved by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(lastId) {
+        // Incoming updates do not drag the reader out of earlier history.
+        if (lastId != lastObserved && !awayFromLatest && messages.isNotEmpty()) list.scrollToItem(0)
+        lastObserved = lastId
+    }
+    LaunchedEffect(jumpRequest, pending) {
+        if (jumpRequest > 0 || pending != null) list.scrollToItem(0)
+    }
+    Box(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, reverseLayout = true,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (pending != null) item(key = "sending") {
+                ChatBubble(body = pending, sender = "", time = "Sending…", mine = true, sending = true)
+            }
+            items(messages.indices.reversed().toList(), key = { messages[it].getLong("id") }) { index ->
+                val message = messages[index]
+                val mine = message.optBoolean("mine", false)
+                val date = chatDate(message.optString("time"))
+                val newDate = index == 0 || chatDate(messages[index - 1].optString("time")) != date
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (newDate && date.isNotBlank()) Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+                            Text(date, Modifier.padding(horizontal = 11.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    val body = if (message.isNull("detail")) "" else message.optString("detail")
+                    ChatBubble(body, if (mine || path != "/chat/group") "" else message.optString("title"), chatTime(message.optString("time")), mine) {
+                        if (!message.isNull("attachment")) AgentChatAttachment(client, path, message.getLong("id"), message.getString("attachment"))
+                    }
+                }
+            }
+            if (!data.isNull("older")) item(key = "earlier") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(onClick = earlier, enabled = !busy) { Text("Load earlier messages") }
+                }
+            }
+            if (messages.isEmpty() && pending == null) item(key = "empty") {
+                AgentEmpty("No messages yet", "Start a conversation below.", Icons.Default.Chat)
+            }
+        }
+        if (awayFromLatest) SmallFloatingActionButton(onClick = { scope.launch { list.scrollToItem(0) } },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+            Icon(Icons.Default.KeyboardArrowDown, "Jump to latest messages")
+        }
+    }
+}
+
+@Composable
+private fun ChatBubble(body: String, sender: String, time: String, mine: Boolean, sending: Boolean = false,
+                       attachment: @Composable ColumnScope.() -> Unit = {}) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val bubbleWidth = minOf(maxWidth * .84f, 420.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+        Surface(modifier = Modifier.widthIn(max = bubbleWidth),
+            color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            shape = if (mine) RoundedCornerShape(14.dp, 4.dp, 14.dp, 14.dp) else RoundedCornerShape(4.dp, 14.dp, 14.dp, 14.dp),
+            border = if (mine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (sender.isNotBlank()) Text(sender, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                attachment()
+                if (body.isNotBlank()) {
+                    var expanded by remember(body) { mutableStateOf(false) }
+                    val long = body.length > 650 || body.count { it == '\n' } > 12
+                    val visibleText = if (long && !expanded) body.take(650).lineSequence().take(12).joinToString("\n") + "…" else body
+                    SelectionContainer { Text(visibleText, style = MaterialTheme.typography.bodyMedium) }
+                    if (long) TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
+                        Text(if (expanded) "Show less" else "Read more")
+                    }
+                }
+                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(time, style = MaterialTheme.typography.labelSmall,
+                        color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .75f)
+                            else MaterialTheme.colorScheme.onSurfaceVariant)
+                    // A single check means accepted by server, not delivered or read.
+                    if (mine && !sending) Icon(Icons.Default.Check, "Sent to server", Modifier.size(13.dp))
+                }
+            }
+        }
+    }
+}
 }
