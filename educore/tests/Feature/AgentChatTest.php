@@ -143,7 +143,7 @@ class AgentChatTest extends TestCase
         $this->postJson($chat, ['body' => 'Private update'])->assertCreated();
         $this->getJson($chat)->assertOk()->assertJsonPath('items.0.detail', 'Private update');
         $this->postJson(route('agent.portal.logout'))->assertOk()->assertSessionMissing('agent_id');
-        $this->getJson($chat)->assertRedirect(route('agent.portal.login'));
+        $this->getJson($chat)->assertUnauthorized();
         $agent->update(['is_active' => false]);
         $this->postJson(route('agent.portal.login.post'), $credentials)->assertForbidden();
     }
