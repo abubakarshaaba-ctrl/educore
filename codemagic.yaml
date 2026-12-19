@@ -30,8 +30,8 @@ workflows:
         - educore-fresh
       vars:
         EDUCORE_RELEASE_APP_ID: "online.educoreng.educore.v3"
-        EDUCORE_RELEASE_VERSION_CODE: "47"
-        EDUCORE_RELEASE_VERSION_NAME: "2.0.0-alpha26"
+        EDUCORE_RELEASE_VERSION_CODE: "48"
+        EDUCORE_RELEASE_VERSION_NAME: "2.0.0-alpha27"
     scripts:
       - name: Build and verify signed production APK
         script: |
@@ -69,7 +69,7 @@ workflows:
             "-PEDUCORE_RELEASE_APP_ID=$EDUCORE_RELEASE_APP_ID" \
             "-PEDUCORE_VERSION_CODE=$EDUCORE_RELEASE_VERSION_CODE" \
             "-PEDUCORE_VERSION_NAME=$EDUCORE_RELEASE_VERSION_NAME" \
-            :app:lintRelease :app:assembleRelease
+            :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
 
           apk="mobile-native/app/build/outputs/apk/release/app-release.apk"
           "$build_tools/apksigner" verify --print-certs "$apk"
@@ -85,3 +85,4 @@ workflows:
     artifacts:
       - EduCore.apk
       - EduCore.apk.sha256
+
