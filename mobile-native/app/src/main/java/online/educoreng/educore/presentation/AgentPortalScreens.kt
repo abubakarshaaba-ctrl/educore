@@ -167,40 +167,129 @@ private fun AgentEmpty(title: String, detail: String, icon: ImageVector) {
 }
 
 @Composable
-internal fun AgentDirectory(data: JSONObject, busy: Boolean, onToggle: (JSONObject) -> Unit, onChat: (JSONObject) -> Unit) {
-    val agents = jsonRows(data, "agents")
-    var query by remember { mutableStateOf("") }
-    val filtered = agents.filter { it.optString("name").contains(query, true) || it.optString("email").contains(query, true) }
-    PortalSectionTitle("Agent management", "Manage registered agents and conversations.")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AgentMetric("Listed agents", agents.size.toString(), Icons.Default.People, Modifier.weight(1f))
-        AgentMetric("Active", agents.count { it.optBoolean("active") }.toString(), Icons.Default.CheckCircle, Modifier.weight(1f))
-    }
-    OutlinedTextField(query, { query = it }, label = { Text("Search agents") }, singleLine = true,
-        leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth())
-    if (filtered.isEmpty()) AgentEmpty("No agents found", "Try another search.", Icons.Default.People)
-    filtered.forEach { agent ->
-        key(agent.optLong("id")) {
-            val active = agent.optBoolean("active")
-            PortalCard(Modifier.fillMaxWidth()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(44.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(agent.optString("name").take(2).uppercase(), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(agent.optString("name"), style = MaterialTheme.typography.titleMedium)
-                        Text(agent.optString("email"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+internal fun SuperAdminOverview(data: JSONObject, open: (String, String) -> Unit) {
+    val agents = remember(data) { jsonRows(data, "agents") }
+    val summary = data.optJSONObject("summary")
+    val total = summary?.optInt("total") ?: agents.size
+    val active = summary?.optInt("active") ?: agents.count { it.optBoolean("active") }
+    Surface(shape = RoundedCornerShape(18.dp), color = EduCoreColors.Navy900, contentColor = Color.White,
+        modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Super Admin", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Gold400)
+                    Text("Agent network", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 }
-                AgentStatus(if (active) "Active" else "Inactive")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onToggle(agent) }, enabled = !busy) { Text(if (active) "Deactivate" else "Activate") }
-                    if (active) Button(onClick = { onChat(agent) }, enabled = !busy) { Text("Chat") }
+                Icon(Icons.Default.AdminPanelSettings, null, Modifier.size(32.dp), tint = EduCoreColors.Gold400)
+            }
+            Text(total.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+            Text(if (summary != null) "Registered agents" else "Agents on this page", style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = .78f))
+            HorizontalDivider(color = Color.White.copy(alpha = .2f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(active.toString(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                    Text("Active", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .8f))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text((total - active).coerceAtLeast(0).toString(), style = MaterialTheme.typography.headlineSmall)
+                    Text("Inactive", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .8f))
                 }
             }
+        }
+    }
+    if (summary != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AgentMetric("Commission earned", money(summary.optString("earned")), Icons.Default.AccountBalanceWallet, Modifier.weight(1f))
+            AgentMetric("Commission paid", money(summary.optString("paid")), Icons.Default.Payments, Modifier.weight(1f))
+        }
+    }
+    Text("Manage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    AdminActionRow("Agent directory", "Find agents and manage access", Icons.Default.People) { open("", "Agents") }
+    AdminActionRow("Agent conversations", "Private and group chats", Icons.Default.Chat) { open("/chats", "Chats") }
+    AdminActionRow("Settings", "Chat notifications and account", Icons.Default.Settings) { open("/settings", "Settings") }
+}
+
+@Composable
+private fun AdminActionRow(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(42.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.Default.ChevronRight, null)
+        }
+    }
+}
+
+@Composable
+internal fun AgentDirectory(data: JSONObject, busy: Boolean, page: Int, modifier: Modifier = Modifier,
+                            onPage: (Int) -> Unit, onToggle: (JSONObject) -> Unit, onChat: (JSONObject) -> Unit) {
+    val agents = remember(data) { jsonRows(data, "agents") }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("All") }
+    val filtered = remember(agents, query, filter) {
+        agents.filter { (filter == "All" || it.optBoolean("active") == (filter == "Active")) &&
+            (it.optString("name").contains(query, true) || it.optString("email").contains(query, true)) }
+    }
+    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        OutlinedTextField(query, { query = it }, placeholder = { Text("Search this page") }, singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
+            shape = RoundedCornerShape(12.dp))
+        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("All", "Active", "Inactive").forEach { status ->
+                FilterChip(selected = filter == status, onClick = { filter = status }, label = { Text(status) })
+            }
+        }
+        Text("${filtered.size} shown", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            if (filtered.isEmpty()) item { AgentEmpty("No agents found", "Change the filter or search another page.", Icons.Default.People) }
+            items(filtered, key = { it.getLong("id") }) { agent ->
+                val active = agent.optBoolean("active")
+                var expanded by remember { mutableStateOf(false) }
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)) {
+                    Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        val initials = agent.optString("name").trim().split(Regex("\\s+")).take(2)
+                            .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(42.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge) }
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(agent.optString("name"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(agent.optString("email"), style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (active) "Active · ${agent.optInt("referrals")} referrals" else "Inactive",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (active) IconButton(onClick = { onChat(agent) }, enabled = !busy) { Icon(Icons.Default.Chat, "Chat with agent") }
+                        Box {
+                            IconButton(onClick = { expanded = true }, enabled = !busy) { Icon(Icons.Default.MoreVert, "Agent actions") }
+                            DropdownMenu(expanded, { expanded = false }) {
+                                DropdownMenuItem(text = { Text(if (active) "Deactivate" else "Activate") },
+                                    onClick = { expanded = false; onToggle(agent) })
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+        if (page > 1 || data.optBoolean("more")) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { onPage(page - 1) }, enabled = !busy && page > 1) { Text("Previous") }
+            Text("Page $page", style = MaterialTheme.typography.labelMedium)
+            TextButton(onClick = { onPage(page + 1) }, enabled = !busy && data.optBoolean("more")) { Text("Next") }
         }
     }
 }
@@ -285,34 +374,46 @@ internal fun AgentConversationHeader(title: String, group: Boolean, onBack: () -
 
 @Composable
 internal fun AgentChatInbox(admin: Boolean, directory: JSONObject, history: Map<String, JSONObject>,
-                            open: (String, String) -> Unit) {
+                            page: Int, busy: Boolean, modifier: Modifier = Modifier,
+                            onPage: (Int) -> Unit, open: (String, String) -> Unit) {
     var group by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    PortalSectionTitle("Chats")
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = !group, onClick = { group = false }, label = { Text("Private chat") },
-            modifier = Modifier.weight(1f))
-        FilterChip(selected = group, onClick = { group = true }, label = { Text("Group chat") },
-            modifier = Modifier.weight(1f))
-    }
-    if (group) {
-        ConversationPreview("Agent community", "/chat/group", true, history, open)
-    } else if (admin) {
-        OutlinedTextField(query, { query = it }, placeholder = { Text("Search agents") }, singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
-        val agents = jsonRows(directory, "agents").filter { it.optBoolean("active") &&
+    val agents = remember(directory, query) {
+        jsonRows(directory, "agents").filter { it.optBoolean("active") &&
             (it.optString("name").contains(query, true) || it.optString("email").contains(query, true)) }
-        if (agents.isEmpty()) AgentEmpty("No agents found", "Active agents are listed here.", Icons.Default.People)
-        agents.forEach { agent ->
-            ConversationPreview(agent.optString("name"), "/chat/private/" + agent.getLong("id"), false, history, open)
+    }
+    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !group, onClick = { group = false }, label = { Text("Private chat") },
+                modifier = Modifier.weight(1f))
+            FilterChip(selected = group, onClick = { group = true }, label = { Text("Group chat") },
+                modifier = Modifier.weight(1f))
         }
-    } else ConversationPreview("Super Admin", "/chat/private", false, history, open)
+        if (!group && admin) OutlinedTextField(query, { query = it }, placeholder = { Text("Search this page") }, singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            shape = RoundedCornerShape(12.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (group) item { ConversationPreview("Agent community", "/chat/group", true, history, open) }
+            else if (admin) {
+                if (agents.isEmpty()) item { AgentEmpty("No agents found", "Active agents are listed here.", Icons.Default.People) }
+                items(agents, key = { it.getLong("id") }) { agent ->
+                    ConversationPreview(agent.optString("name"), "/chat/private/" + agent.getLong("id"), false, history, open)
+                }
+            } else item { ConversationPreview("Super Admin", "/chat/private", false, history, open) }
+        }
+        if (!group && admin && (page > 1 || directory.optBoolean("more"))) Row(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { onPage(page - 1) }, enabled = !busy && page > 1) { Text("Previous") }
+            Text("Page $page", style = MaterialTheme.typography.labelMedium)
+            TextButton(onClick = { onPage(page + 1) }, enabled = !busy && directory.optBoolean("more")) { Text("Next") }
+        }
+    }
 }
 
 @Composable
 private fun ConversationPreview(name: String, path: String, group: Boolean, history: Map<String, JSONObject>,
                                 open: (String, String) -> Unit) {
-    val last = history[path]?.let { jsonRows(it, "items").lastOrNull() }
+    val last = history[path]?.optJSONArray("items")?.let { it.optJSONObject(it.length() - 1) }
     val preview = last?.let { if (!it.isNull("attachment") && it.optString("detail").isBlank()) "Attachment" else it.optString("detail") }
         ?: "Open conversation"
     Surface(onClick = { open(path, name) }, modifier = Modifier.fillMaxWidth(),
@@ -346,7 +447,7 @@ private fun chatDate(raw: String): String = raw.take(10)
 internal fun AgentConversation(data: JSONObject, path: String, client: AgentPortalClient, busy: Boolean,
                                modifier: Modifier = Modifier, pending: String? = null, jumpRequest: Int = 0,
                                earlier: () -> Unit) {
-    val messages = jsonRows(data, "items")
+    val messages = remember(data) { jsonRows(data, "items") }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val awayFromLatest by remember { derivedStateOf { list.firstVisibleItemIndex > 1 } }
@@ -440,3 +541,4 @@ private fun ChatBubble(body: String, sender: String, time: String, mine: Boolean
     }
 }
 }
+
