@@ -1,0 +1,127 @@
+package online.educoreng.educore.presentation
+
+import java.io.IOException
+import java.net.CookieManager
+import java.net.CookiePolicy
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import online.educoreng.educore.BuildConfig
+import org.json.JSONObject
+
+internal class PortalSessionExpired : IOException("Your session has expired. Sign in again.")
+
+internal class AgentPortalClient(val admin: Boolean) {
+    private val base = URL(BuildConfig.API_BASE_URL)
+    private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
+    private var csrf = ""
+    private var token = ""
+    private val home = if (admin) "platform/agents" else "/agent/portal"
+
+    fun clear() {
+        csrf = ""
+        token = ""
+        cookies.cookieStore.removeAll()
+    }
+
+    suspend fun login(email: String, password: String) {
+        clear()
+        if (admin) {
+            val reply = request("auth/login", mapOf("login_id" to email, "password" to password, "device" to "Android"))
+            token = reply.getString("token")
+            if (reply.getJSONObject("user").optString("portal") != "platform") {
+                try { request("auth/logout", emptyMap()) } finally { clear() }
+                throw IOException("Sign in with a platform superadmin account.")
+            }
+        } else {
+            csrf = request("$home/login").getString("csrf")
+            csrf = request("$home/login", mapOf("email" to email, "password" to password)).getString("csrf")
+        }
+    }
+
+    suspend fun logout() {
+        try { request(if (admin) "auth/logout" else "$home/logout", emptyMap()) } finally { clear() }
+    }
+
+    suspend fun page(path: String, fields: Map<String, String>? = null) =
+        request(home + path, fields)
+
+    private fun connection(path: String): HttpURLConnection {
+        val url = URL(base, path)
+        val http = url.openConnection() as HttpURLConnection
+        http.instanceFollowRedirects = false
+        http.connectTimeout = 15000
+        http.readTimeout = 30000
+        http.useCaches = false
+        cookies.get(url.toURI(), emptyMap()).forEach { (key, values) ->
+            http.setRequestProperty(key, values.joinToString("; "))
+        }
+        if (token.isNotEmpty()) http.setRequestProperty("Authorization", "Bearer $token")
+        return http
+    }
+
+    suspend fun file(path: String, id: Long): ByteArray = withContext(Dispatchers.IO) {
+        val parts = path.removePrefix("/chat/").split("/")
+        val suffix = parts.getOrNull(1)?.let { "/$it" }.orEmpty()
+        val http = connection("$home/chat/" + parts.first() + "/files/$id" + suffix)
+        try {
+            if (http.responseCode != 200) throw IOException("Attachment unavailable. Refresh the conversation.")
+            http.inputStream.use { it.readBytes() }
+        } finally { http.disconnect() }
+    }
+
+    suspend fun sendFile(path: String, body: String, name: String, bytes: ByteArray) {
+        request(home + path, mapOf("body" to body), name, bytes)
+    }
+
+    private suspend fun request(path: String, fields: Map<String, String>? = null, filename: String? = null, bytes: ByteArray? = null): JSONObject =
+        withContext(Dispatchers.IO) {
+            val url = URL(base, path)
+            val uri = url.toURI()
+            val http = connection(path)
+            try {
+                http.setRequestProperty("Accept", "application/json")
+                if (fields != null) {
+                    http.requestMethod = "POST"
+                    http.doOutput = true
+                    if (csrf.isNotEmpty()) http.setRequestProperty("X-CSRF-TOKEN", csrf)
+                    if (bytes != null && filename != null) {
+                        val boundary = java.util.UUID.randomUUID().toString()
+                        val name = filename.replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                        http.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                        http.setChunkedStreamingMode(8192)
+                        http.outputStream.use { out ->
+                            fun line(value: String) = out.write((value + "\r\n").toByteArray(Charsets.UTF_8))
+                            line("--$boundary")
+                            line("Content-Disposition: form-data; name=\"body\"")
+                            line("")
+                            line(fields["body"].orEmpty())
+                            line("--$boundary")
+                            line("Content-Disposition: form-data; name=\"attachment\"; filename=\"$name\"")
+                            line("Content-Type: application/octet-stream")
+                            line("")
+                            out.write(bytes)
+                            line("")
+                            line("--$boundary--")
+                        }
+                    } else {
+                    http.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    val body = fields.entries.joinToString("&") {
+                        URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
+                    }
+                    http.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    }
+                }
+                val status = http.responseCode
+                cookies.put(uri, http.headerFields)
+                if (status in 300..399 || status == 401 || status == 419) throw PortalSessionExpired()
+                val stream = if (status in 200..299) http.inputStream else http.errorStream
+                val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val json = runCatching { JSONObject(raw) }.getOrNull()
+                if (status !in 200..299) throw IOException(json?.optString("message")?.takeIf { it.isNotBlank() } ?: "Request failed ($status).")
+                json ?: throw IOException("The server needs the native agent portal update.")
+            } finally { http.disconnect() }
+        }
+}

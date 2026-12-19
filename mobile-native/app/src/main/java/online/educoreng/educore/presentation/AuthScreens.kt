@@ -209,7 +209,11 @@ private fun SignInBrand(modifier: Modifier, compact: Boolean, showIcon: Boolean)
 @Composable
 private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onForgotPassword: () -> Unit) {
     var account by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("Staff") }
-    val context = androidx.compose.ui.platform.LocalContext.current
+    var portal by remember { mutableStateOf("") }
+    if (portal.isNotEmpty()) {
+        AgentWorkspace(admin = portal == "Superadmin", onExit = { portal = "" })
+        return
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("Staff", "Parent", "Agent").forEach { role ->
             androidx.compose.material3.FilterChip(
@@ -221,12 +225,8 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
         }
     }
     if (account == "Agent") {
-        AgentWorkspaceLinks()
-        return
-    }
-    if (account == "Parent") {
-        Text("Parent portal", style = MaterialTheme.typography.headlineMedium)
-        EduCorePrimaryButton("Parent sign-in", { openPortal(context, PortalPage.Parent) }, Modifier.fillMaxWidth())
+        EduCorePrimaryButton("Agent sign-in", { portal = "Agent" }, Modifier.fillMaxWidth())
+        EduCoreTextButton("Superadmin sign-in", { portal = "Superadmin" })
         return
     }
     var loginId by remember { mutableStateOf("") }
@@ -247,9 +247,9 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit, onFo
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Staff sign-in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("$account sign-in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text(
-            "Use the login provided by your school.",
+            if (account == "Superadmin") "Use your platform administrator account." else "Use the login provided by your school.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
