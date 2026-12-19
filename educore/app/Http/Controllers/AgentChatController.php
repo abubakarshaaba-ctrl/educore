@@ -86,7 +86,7 @@ class AgentChatController extends Controller
     {
         $messages = DB::table('agent_chat_messages')->where('private_agent_id', $recipient?->id)
             ->orderByDesc('id')->cursorPaginate(40);
-        if ($request->expectsJson()) return response()->json([
+        if ($request->wantsJson()) return response()->json([
             'items' => $messages->getCollection()->reverse()->values()->map(fn ($row) => [
                 'id' => $row->id, 'title' => $row->sender_name, 'detail' => $row->body,
                 'attachment' => $row->attachment_name, 'time' => $row->created_at,
@@ -179,7 +179,7 @@ class AgentChatController extends Controller
             throw $error;
         }
 
-        if ($request->expectsJson()) return response()->json(['message' => 'Sent.'], 201);
+        if ($request->wantsJson()) return response()->json(['message' => 'Sent.'], 201);
         return redirect()->to($request->url());
     }
 }
