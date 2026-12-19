@@ -84,18 +84,40 @@ class AgentChatController extends Controller
 
     private function show(Request $request, ?PlatformAgent $recipient, ?PlatformAgent $agent)
     {
-        $messages = DB::table('agent_chat_messages')->where('private_agent_id', $recipient?->id)
-            ->orderByDesc('id')->cursorPaginate(40);
+        $conversation = DB::table('agent_chat_messages')->where('private_agent_id', $recipient?->id);
+        if ($request->wantsJson() && $request->has('after')) {
+            $data = $request->validate(['after' => ['required', 'integer', 'min:0']]);
+            $rows = (clone $conversation)->where('id', '>', $data['after'])->orderBy('id')->limit(101)->get();
+            return response()->json([
+                'items' => $rows->take(100)->values()->map(fn ($row) => $this->mobileMessage($row, $agent, $request)),
+                'has_more' => $rows->count() > 100,
+            ])->header('Cache-Control', 'private, no-store');
+        }
+        $messages = $conversation->orderByDesc('id')->cursorPaginate(40);
         if ($request->wantsJson()) return response()->json([
-            'items' => $messages->getCollection()->reverse()->values()->map(fn ($row) => [
-                'id' => $row->id, 'title' => $row->sender_name, 'detail' => $row->body,
-                'attachment' => $row->attachment_name, 'time' => $row->created_at,
-            ]),
+            'items' => $messages->getCollection()->reverse()->values()->map(fn ($row) => $this->mobileMessage($row, $agent, $request)),
             'older' => $messages->nextCursor()?->encode(),
         ])->header('Cache-Control', 'private, no-store');
         $template = $request->ajax() ? 'agent.chat-history' : 'agent.chat';
         return response()->view($template, compact('messages', 'agent', 'recipient'))
             ->header('Cache-Control', 'private, no-store')->header('Vary', 'X-Requested-With');
+    }
+
+    // Determine ownership from the authenticated principal, never from a name
+    // supplied by a client or a display label shared by multiple agents.
+    private function mobileMessage(object $row, ?PlatformAgent $agent, Request $request): array
+    {
+        $own = $agent
+            ? $row->sender_agent_id !== null && (int) $row->sender_agent_id === (int) $agent->id
+            : $row->sender_admin_id !== null && (int) $row->sender_admin_id === (int) $request->user()->id;
+        return [
+            'id' => $row->id,
+            'title' => $row->sender_name,
+            'detail' => $row->body,
+            'attachment' => $row->attachment_name,
+            'time' => $row->created_at,
+            'mine' => $own,
+        ];
     }
 
     private function attachmentExtension(UploadedFile $file): string
@@ -162,7 +184,7 @@ class AgentChatController extends Controller
         }
 
         try {
-            DB::table('agent_chat_messages')->insert([
+            $id = DB::table('agent_chat_messages')->insertGetId([
                 'private_agent_id' => $recipient?->id,
                 'sender_agent_id' => $agent?->id,
                 'sender_admin_id' => $agent ? null : $request->user()->id,
@@ -179,7 +201,12 @@ class AgentChatController extends Controller
             throw $error;
         }
 
-        if ($request->wantsJson()) return response()->json(['message' => 'Sent.'], 201);
+        if ($request->wantsJson()) {
+            $row = DB::table('agent_chat_messages')->where('id', $id)->first();
+            return response()->json(['message' => 'Sent.', 'item' => $this->mobileMessage($row, $agent, $request)], 201)
+                ->header('Cache-Control', 'private, no-store');
+        }
         return redirect()->to($request->url());
     }
 }
+

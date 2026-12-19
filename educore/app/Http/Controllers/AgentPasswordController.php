@@ -13,6 +13,7 @@ final class AgentPasswordController extends Controller
 {
     public function requestLink()
     {
+        if (request()->wantsJson()) return response()->json(['csrf' => csrf_token()])->header('Cache-Control', 'no-store');
         return view('agent.recovery');
     }
 
@@ -26,7 +27,9 @@ final class AgentPasswordController extends Controller
             report($exception);
         }
 
-        return back()->with('status', 'If an active agent account matches that email, a reset link will be sent.');
+        $message = 'If an active agent account matches that email, a reset link will be sent.';
+        if ($request->wantsJson()) return response()->json(['message' => $message])->header('Cache-Control', 'no-store');
+        return back()->with('status', $message);
     }
 
     public function showReset(Request $request, string $token)
@@ -65,4 +68,5 @@ final class AgentPasswordController extends Controller
         return redirect()->route('agent.portal.login')->with('success', 'Password updated. Sign in with your new password.');
     }
 }
+
 

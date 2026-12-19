@@ -148,6 +148,26 @@ class AgentChatTest extends TestCase
         $this->postJson(route('agent.portal.login.post'), $credentials)->assertForbidden();
     }
 
+    public function test_mobile_ownership_and_incremental_updates_are_scoped_to_the_conversation(): void
+    {
+        $first = PlatformAgent::create(['name' => 'Same name', 'password' => 'one']);
+        $second = PlatformAgent::create(['name' => 'Same name', 'password' => 'two']);
+        $group = route('agent.portal.chat.show', 'group');
+        $private = route('agent.portal.chat.show', 'private');
+
+        $this->enterPortal($first);
+        $id = $this->postJson($group, ['body' => 'First'])
+            ->assertCreated()->assertJsonPath('item.mine', true)->json('item.id');
+        $this->postJson($private, ['body' => 'Private'])->assertCreated();
+        $this->enterPortal($second);
+        $this->postJson($group, ['body' => 'Second'])->assertCreated()->assertJsonPath('item.mine', true);
+        $this->getJson($group)->assertOk()->assertJsonPath('items.0.mine', false)
+            ->assertJsonPath('items.1.mine', true);
+        $this->getJson($group.'?after='.$id)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.detail', 'Second')->assertJsonPath('has_more', false);
+        $this->getJson($private.'?after=0')->assertOk()->assertJsonCount(0, 'items');
+    }
+
     private function enterPortal(PlatformAgent $agent): void
     {
         $this->withSession(['agent_id' => $agent->id, 'agent_password_version' => hash('sha256', $agent->password)]);
@@ -175,3 +195,4 @@ class AgentChatTest extends TestCase
         $this->assertDatabaseMissing('agent_chat_messages', ['body' => 'After deactivation']);
     }
 }
+
