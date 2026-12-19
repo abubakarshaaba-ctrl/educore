@@ -1394,7 +1394,7 @@ Route::prefix('agent/portal')->name('agent.portal.')->group(function () {
     Route::get('reset-password/{token}', [\App\Http\Controllers\AgentPasswordController::class, 'showReset'])->name('password.reset');
     Route::post('reset-password', [\App\Http\Controllers\AgentPasswordController::class, 'reset'])->middleware('throttle:10,1')->name('password.reset.submit');
     Route::get('login',    [\App\Http\Controllers\AgentPortalController::class, 'loginForm'])->name('login');
-    Route::post('login',   [\App\Http\Controllers\AgentPortalController::class, 'login'])->name('login.post');
+    Route::post('login',   [\App\Http\Controllers\AgentPortalController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
     Route::post('logout',  [\App\Http\Controllers\AgentPortalController::class, 'logout'])->name('logout');
     Route::get('dashboard',[\App\Http\Controllers\AgentPortalController::class, 'dashboard'])->name('dashboard');
     Route::get('schools',  [\App\Http\Controllers\AgentPortalController::class, 'schools'])->name('schools');

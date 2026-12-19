@@ -191,7 +191,8 @@ class PushNotificationService
         $project = config('services.fcm.project_id');
         $response = Http::timeout(10)->withToken($access)->post(
             "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
-            ['message' => ['token' => $token, 'data' => ['type' => 'agent_chat', 'path' => $path, 'tag' => $tag],
+            ['message' => ['token' => $token, 'data' => ['type' => 'agent_chat', 'path' => $path, 'tag' => $tag, 'title' => 'EduCoreNG Chats', 'body' => 'You have a new chat message.'],
+                'android' => ['priority' => 'high', 'ttl' => '3600s'],
                 'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
         );
         if ($response->successful()) {

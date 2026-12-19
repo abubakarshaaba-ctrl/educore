@@ -23,6 +23,8 @@ class AgentChatTest extends TestCase
             $table->id();
             $table->string('name');
             $table->string('password');
+            $table->string('email')->nullable();
+            $table->timestamp('last_login_at')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
             $table->softDeletes();
@@ -125,6 +127,25 @@ class AgentChatTest extends TestCase
         $this->enterPortal($other);
         $this->get($url)->assertNotFound();
         $this->get(route('agent.portal.chat.download', ['group', $id]))->assertNotFound();
+    }
+
+    public function test_android_sign_in_and_private_history_use_the_authenticated_agent(): void
+    {
+        $agent = PlatformAgent::create(['name' => 'Mobile agent', 'email' => 'agent@example.test',
+            'password' => \Illuminate\Support\Facades\Hash::make('agent-test-password'), 'is_active' => true]);
+        $this->getJson(route('agent.portal.login'))->assertOk()->assertJsonStructure(['csrf']);
+        $credentials = ['email' => $agent->email, 'password' => 'agent-test-password'];
+        $this->postJson(route('agent.portal.login.post'), array_merge($credentials, ['password' => 'wrong']))
+            ->assertStatus(422)->assertSessionMissing('agent_id');
+        $this->postJson(route('agent.portal.login.post'), $credentials)->assertOk()
+            ->assertJsonStructure(['csrf', 'name'])->assertSessionHas('agent_id', $agent->id);
+        $chat = route('agent.portal.chat.show', 'private');
+        $this->postJson($chat, ['body' => 'Private update'])->assertCreated();
+        $this->getJson($chat)->assertOk()->assertJsonPath('items.0.detail', 'Private update');
+        $this->postJson(route('agent.portal.logout'))->assertOk()->assertSessionMissing('agent_id');
+        $this->getJson($chat)->assertUnauthorized();
+        $agent->update(['is_active' => false]);
+        $this->postJson(route('agent.portal.login.post'), $credentials)->assertForbidden();
     }
 
     private function enterPortal(PlatformAgent $agent): void
