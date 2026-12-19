@@ -48,6 +48,15 @@ internal class AgentPortalClient(val admin: Boolean) {
         return request("/agent/register", fields).getString("message")
     }
 
+    suspend fun requestPasswordReset(email: String): String {
+        check(!admin) { "Use staff password recovery for administrator accounts." }
+        csrf = request("$home/forgot-password").getString("csrf")
+        return request("$home/forgot-password", mapOf("email" to email.trim())).getString("message")
+    }
+
+    suspend fun newerMessages(path: String, after: Long): JSONObject =
+        page("$path?after=$after")
+
     suspend fun updatePassword(fields: Map<String, String>) {
         csrf = page("/password", fields).getString("csrf")
     }
@@ -93,9 +102,8 @@ internal class AgentPortalClient(val admin: Boolean) {
         } finally { http.disconnect() }
     }
 
-    suspend fun sendFile(path: String, body: String, name: String, bytes: ByteArray) {
+    suspend fun sendFile(path: String, body: String, name: String, bytes: ByteArray): JSONObject =
         request(home + path, mapOf("body" to body), name, bytes)
-    }
 
     private suspend fun request(path: String, fields: Map<String, String>? = null, filename: String? = null, bytes: ByteArray? = null): JSONObject =
         withContext(Dispatchers.IO) {
@@ -139,6 +147,7 @@ internal class AgentPortalClient(val admin: Boolean) {
                 cookies.put(uri, http.headerFields)
                 if (status in 300..399 || status == 401 || status == 419) throw PortalSessionExpired()
                 if (status == 204) return@withContext JSONObject()
+                if (status == 429) throw IOException("Too many requests. Please wait a moment and try again.")
                 val stream = if (status in 200..299) http.inputStream else http.errorStream
                 val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(raw) }.getOrNull()
@@ -147,3 +156,4 @@ internal class AgentPortalClient(val admin: Boolean) {
             } finally { http.disconnect() }
         }
 }
+
