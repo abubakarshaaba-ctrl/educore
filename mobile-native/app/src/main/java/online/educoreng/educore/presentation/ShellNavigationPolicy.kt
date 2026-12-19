@@ -28,13 +28,11 @@ object ShellNavigationPolicy {
     internal val payslipKeys = setOf("payslip", "payslips")
     internal val staffAttendanceKeys = setOf("staff-attendance.self", "staff-attendance")
     fun tabs(session: SessionSnapshot): List<ShellTab> {
-        val parent = session.user.portal.equals("parent", true)
         return buildList {
             add(ShellTab(ShellTabId.HOME, "Home"))
             val primary = modulesFor(ShellTabId.PRIMARY, session)
             if (primary.isNotEmpty()) {
                 val label = when {
-                    parent -> "Children"
                     primary.any { it.key in setOf("classes", "students", "parallel-curriculum") } -> "Classes"
                     else -> "Staff ID"
                 }
@@ -59,11 +57,10 @@ object ShellNavigationPolicy {
 
     fun modulesFor(tab: ShellTabId, session: SessionSnapshot): List<ModuleDescriptor> {
         val visible = visibleModules(session)
-        val parent = session.user.portal.equals("parent", true)
         return when (tab) {
             ShellTabId.HOME -> emptyList()
-            ShellTabId.PRIMARY -> visible.filter { if (parent) it.key.startsWith("parent.") && groupFor(it) == ModuleGroup.ACADEMICS else it.key in setOf("classes", "students", "parallel-curriculum", "staff-id", "staff.id") }
-            ShellTabId.SECONDARY -> visible.filter { it.key in staffAttendanceKeys + "parent.attendance" }
+            ShellTabId.PRIMARY -> visible.filter { it.key in setOf("classes", "students", "parallel-curriculum", "staff-id", "staff.id") }
+            ShellTabId.SECONDARY -> visible.filter { it.key in staffAttendanceKeys }
             ShellTabId.INBOX -> visible.filter { groupFor(it) == ModuleGroup.COMMUNICATION }
             ShellTabId.MORE -> visible.filter { groupFor(it) == ModuleGroup.ACCOUNT }
         }
@@ -81,13 +78,12 @@ object ShellNavigationPolicy {
      * stale module descriptors from older bootstrap responses.
      */
     fun visibleModules(session: SessionSnapshot): List<ModuleDescriptor> {
+        if (!allowsNativeSchoolSession(session)) return emptyList()
         val modules = session.modules.filter { module ->
             val key = module.key.lowercase()
             val portal = session.user.portal.lowercase()
             val role = session.user.roleKey.lowercase()
             !isRemovedFromMobile(key) && when {
-                portal == "student" || portal == "platform" -> false
-                portal == "parent" -> key.startsWith("parent.") || key in setOf("profile", "settings", "help", "announcements")
                 portal == "admin" || role in FINANCE_ROLES -> key in PERSONAL_KEYS
                 isStaffPortal(session) -> key in PERSONAL_KEYS || key in TEACHING_KEYS
                 else -> false
@@ -104,6 +100,13 @@ object ShellNavigationPolicy {
 
     private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
 
+    // Reject parent/student/platform sessions before constructing the school shell,
+    // including upgraded sessions restored from disk. Admin/finance staff retain
+    // their existing personal attendance and self-service policy.
+    fun allowsNativeSchoolSession(session: SessionSnapshot): Boolean =
+        isStaffPortal(session) && !session.user.roleKey.equals("parent", true) &&
+            !session.user.roleKey.equals("student", true)
+
     fun isStaffPortal(session: SessionSnapshot): Boolean =
         session.user.portal.equals("staff", true) || session.user.portal.equals("admin", true)
 
@@ -114,7 +117,7 @@ object ShellNavigationPolicy {
 
     fun isRemovedFromMobile(moduleKey: String): Boolean {
         val key = moduleKey.lowercase()
-        return key in setOf("lesson-planner", "academic-repository", "lesson-plans", "resources") ||
+        return key.startsWith("parent.") || key in setOf("lesson-planner", "academic-repository", "lesson-plans", "resources") ||
             key == "cbt" ||
             key == "cbt-exams" ||
             key == "examinations" ||
@@ -161,3 +164,4 @@ object ShellNavigationPolicy {
     )
     private val ACCOUNT_KEYS = listOf("profile", "setting", "help", "payslip", "staff-id", "staff.id")
 }
+
