@@ -164,6 +164,10 @@ class MainViewModel @Inject constructor(
             }
 
             val cached = sessionRepository.session.first()
+            if (cached != null && !ShellNavigationPolicy.allowsNativeSchoolSession(cached)) {
+                showSession(cached)
+                return@launch
+            }
             if (cached != null) showSession(cached)
             refreshSession(cached)
         }
@@ -204,7 +208,18 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun showSession(session: SessionSnapshot) {
+    private suspend fun showSession(session: SessionSnapshot) {
+        if (!ShellNavigationPolicy.allowsNativeSchoolSession(session)) {
+            sessionRepository.logout()
+            _uiState.value = AppUiState(
+                phase = AppPhase.SIGNED_OUT,
+                isOnline = _uiState.value.isOnline,
+                message = if (session.user.portal.equals("parent", true))
+                    "Parent accounts are available on educoreng.online. Please use your browser."
+                else "Use the appropriate account portal or sign in on educoreng.online.",
+            )
+            return
+        }
         _uiState.update {
             it.copy(
                 phase = if (session.access.allowed) AppPhase.READY else AppPhase.BLOCKED,
@@ -292,3 +307,4 @@ class MainViewModel @Inject constructor(
             .mapValues { (_, messages) -> messages.firstOrNull().orEmpty() }
             .filterValues(String::isNotBlank)
 }
+
