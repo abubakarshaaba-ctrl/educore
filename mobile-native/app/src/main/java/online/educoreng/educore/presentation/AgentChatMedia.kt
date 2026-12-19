@@ -159,6 +159,35 @@ internal fun AgentChatAttachment(client: AgentPortalClient, path: String, id: Lo
             }
         }
     }
+    if (ext in setOf("m4a", "webm", "ogg")) {
+        var player by remember(path, id) { mutableStateOf<android.media.MediaPlayer?>(null) }
+        var loading by remember(path, id) { mutableStateOf(false) }
+        DisposableEffect(path, id) { onDispose { player?.release() } }
+        TextButton(enabled = !loading, onClick = {
+            if (player != null) {
+                player?.release()
+                player = null
+            } else scope.launch {
+                loading = true
+                try {
+                    val bytes = client.file(path, id)
+                    val audio = File.createTempFile("chat-", "." + ext, context.cacheDir)
+                    try {
+                        withContext(Dispatchers.IO) { audio.writeBytes(bytes) }
+                        val instance = android.media.MediaPlayer()
+                        player = instance
+                        instance.setDataSource(audio.absolutePath)
+                        instance.setOnPreparedListener { it.start() }
+                        instance.setOnCompletionListener { it.release(); player = null }
+                        instance.setOnErrorListener { media, _, _ -> media.release(); player = null; message = "Unable to play recording."; true }
+                        instance.prepareAsync()
+                    } finally { audio.delete() }
+                } catch (e: java.util.concurrent.CancellationException) { throw e }
+                catch (e: Exception) { player?.release(); player = null; message = "Unable to play recording." }
+                finally { loading = false }
+            }
+        }) { Text(if (player == null) "Play voice note" else "Stop playback") }
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { target ->
         if (target != null) scope.launch {
             try {

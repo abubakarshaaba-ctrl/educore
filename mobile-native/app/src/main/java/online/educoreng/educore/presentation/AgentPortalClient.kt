@@ -18,9 +18,11 @@ internal class AgentPortalClient(val admin: Boolean) {
     private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
     private var csrf = ""
     private var token = ""
+    private var deviceToken = ""
     private val home = if (admin) "platform/agents" else "/agent/portal"
 
     fun clear() {
+        deviceToken = ""
         csrf = ""
         token = ""
         cookies.cookieStore.removeAll()
@@ -41,7 +43,26 @@ internal class AgentPortalClient(val admin: Boolean) {
         }
     }
 
+    suspend fun register(fields: Map<String, String>): String {
+        csrf = request("$home/login").getString("csrf")
+        return request("/agent/register", fields).getString("message")
+    }
+
+    suspend fun updatePassword(fields: Map<String, String>) {
+        csrf = page("/password", fields).getString("csrf")
+    }
+
+    suspend fun notifications(value: String) {
+        page("/chat-push/device", mapOf("token" to value))
+        deviceToken = value
+    }
+
     suspend fun logout() {
+        if (admin && deviceToken.isNotEmpty()) {
+            try { page("/chat-push/device", mapOf("_method" to "DELETE", "token" to deviceToken)) }
+            finally { try { request("auth/logout", emptyMap()) } finally { clear() } }
+            return
+        }
         try { request(if (admin) "auth/logout" else "$home/logout", emptyMap()) } finally { clear() }
     }
 
@@ -117,6 +138,7 @@ internal class AgentPortalClient(val admin: Boolean) {
                 val status = http.responseCode
                 cookies.put(uri, http.headerFields)
                 if (status in 300..399 || status == 401 || status == 419) throw PortalSessionExpired()
+                if (status == 204) return@withContext JSONObject()
                 val stream = if (status in 200..299) http.inputStream else http.errorStream
                 val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(raw) }.getOrNull()
