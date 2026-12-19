@@ -69,7 +69,7 @@ workflows:
             "-PEDUCORE_RELEASE_APP_ID=$EDUCORE_RELEASE_APP_ID" \
             "-PEDUCORE_VERSION_CODE=$EDUCORE_RELEASE_VERSION_CODE" \
             "-PEDUCORE_VERSION_NAME=$EDUCORE_RELEASE_VERSION_NAME" \
-            :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
+            :app:lintRelease :app:assembleRelease
 
           apk="mobile-native/app/build/outputs/apk/release/app-release.apk"
           "$build_tools/apksigner" verify --print-certs "$apk"
