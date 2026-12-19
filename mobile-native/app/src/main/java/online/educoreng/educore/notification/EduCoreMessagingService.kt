@@ -37,6 +37,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             title = message.notification?.title ?: message.data["title"] ?: getString(R.string.app_name),
             body = message.notification?.body ?: message.data["body"] ?: "You have a new EduCore update.",
             target = target,
+            chat = message.data["type"] == "agent_chat",
         )
     }
 
@@ -45,12 +46,13 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         super.onDestroy()
     }
 
-    private fun showNotification(title: String, body: String, target: online.educoreng.educore.core.model.DeepLinkTarget?) {
+    private fun showNotification(title: String, body: String, target: online.educoreng.educore.core.model.DeepLinkTarget?, chat: Boolean) {
+        val channel = if (chat) CHAT_CHANNEL_ID else CHANNEL_ID
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "EduCore updates", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "School notices, messages and important academic updates"
+                NotificationChannel(channel, if (chat) "Agent chats" else "EduCore updates", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = if (chat) "Private and group conversation alerts" else "School notices, messages and important academic updates"
                 },
             )
         }
@@ -68,7 +70,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         )
         manager.notify(
             requestCode,
-            NotificationCompat.Builder(this, CHANNEL_ID)
+            NotificationCompat.Builder(this, channel)
                 .setSmallIcon(R.drawable.ic_educore_mark)
                 .setContentTitle(title)
                 .setContentText(body)
@@ -80,5 +82,9 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         )
     }
 
-    private companion object { const val CHANNEL_ID = "educore_updates" }
+    private companion object {
+        const val CHANNEL_ID = "educore_updates"
+        const val CHAT_CHANNEL_ID = "educoreng_agent_chats"
+    }
 }
+
