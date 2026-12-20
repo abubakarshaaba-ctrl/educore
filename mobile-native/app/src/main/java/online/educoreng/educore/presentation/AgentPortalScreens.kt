@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -382,24 +384,40 @@ internal fun AgentChatInbox(admin: Boolean, directory: JSONObject, history: Map<
         jsonRows(directory, "agents").filter { it.optBoolean("active") &&
             (it.optString("name").contains(query, true) || it.optString("email").contains(query, true)) }
     }
+    val chatCounts = remember(directory) {
+        if (admin) directory.optJSONObject("chat") ?: JSONObject()
+        else JSONObject().put("group_unread", directory.optInt("chat_group_unread", 0))
+            .put("private_unread", directory.optInt("chat_private_unread", 0))
+    }
     Column(modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !group, onClick = { group = false }, label = { Text("Private chat") },
-                modifier = Modifier.weight(1f))
-            FilterChip(selected = group, onClick = { group = true }, label = { Text("Group chat") },
-                modifier = Modifier.weight(1f))
+            FilterChip(selected = !group, onClick = { group = false }, label = {
+                val unread = chatCounts.optInt("private_unread", 0)
+                Text(if (unread > 0) "Private chat ($unread)" else "Private chat")
+            }, modifier = Modifier.weight(1f))
+            FilterChip(selected = group, onClick = { group = true }, label = {
+                val unread = chatCounts.optInt("group_unread", 0)
+                Text(if (unread > 0) "Group chat ($unread)" else "Group chat")
+            }, modifier = Modifier.weight(1f))
         }
         if (!group && admin) OutlinedTextField(query, { query = it }, placeholder = { Text("Search this page") }, singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             shape = RoundedCornerShape(12.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (group) item { ConversationPreview("Agent community", "/chat/group", true, history, open) }
+            if (group) item {
+                ConversationPreview("Agent community", "/chat/group", true, history, open,
+                    unread = chatCounts.optInt("group_unread", 0))
+            }
             else if (admin) {
                 if (agents.isEmpty()) item { AgentEmpty("No agents found", "Active agents are listed here.", Icons.Default.People) }
                 items(agents, key = { it.getLong("id") }) { agent ->
-                    ConversationPreview(agent.optString("name"), "/chat/private/" + agent.getLong("id"), false, history, open)
+                    ConversationPreview(agent.optString("name"), "/chat/private/" + agent.getLong("id"), false, history, open,
+                        unread = agent.optInt("unread", 0))
                 }
-            } else item { ConversationPreview("Super Admin", "/chat/private", false, history, open) }
+            } else item {
+                ConversationPreview("Super Admin", "/chat/private", false, history, open,
+                    unread = chatCounts.optInt("private_unread", 0))
+            }
         }
         if (!group && admin && (page > 1 || directory.optBoolean("more"))) Row(Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -412,7 +430,7 @@ internal fun AgentChatInbox(admin: Boolean, directory: JSONObject, history: Map<
 
 @Composable
 private fun ConversationPreview(name: String, path: String, group: Boolean, history: Map<String, JSONObject>,
-                                open: (String, String) -> Unit) {
+                                open: (String, String) -> Unit, unread: Int = 0) {
     val last = history[path]?.optJSONArray("items")?.let { it.optJSONObject(it.length() - 1) }
     val preview = last?.let { if (!it.isNull("attachment") && it.optString("detail").isBlank()) "Attachment" else it.optString("detail") }
         ?: "Open conversation"
@@ -433,7 +451,12 @@ private fun ConversationPreview(name: String, path: String, group: Boolean, hist
             Column(horizontalAlignment = Alignment.End) {
                 last?.let { Text(chatTime(it.optString("time")), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (unread > 0) Badge(containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary) {
+                    Text(if (unread > 99) "99+" else unread.toString(), Modifier.semantics {
+                        contentDescription = "$unread unread messages"
+                    })
+                } else Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -445,7 +468,8 @@ private fun chatDate(raw: String): String = raw.take(10)
 
 @Composable
 internal fun AgentConversation(data: JSONObject, path: String, client: AgentPortalClient, busy: Boolean,
-                               modifier: Modifier = Modifier, pending: String? = null, jumpRequest: Int = 0,
+                               modifier: Modifier = Modifier, pending: List<PendingChatMessage> = emptyList(),
+                               onRetry: (PendingChatMessage) -> Unit = {}, jumpRequest: Int = 0,
                                earlier: () -> Unit) {
     val messages = remember(data) { jsonRows(data, "items") }
     val list = rememberLazyListState()
@@ -458,15 +482,26 @@ internal fun AgentConversation(data: JSONObject, path: String, client: AgentPort
         if (lastId != lastObserved && !awayFromLatest && messages.isNotEmpty()) list.scrollToItem(0)
         lastObserved = lastId
     }
-    LaunchedEffect(jumpRequest, pending) {
-        if (jumpRequest > 0 || pending != null) list.scrollToItem(0)
+    LaunchedEffect(jumpRequest, pending.size) {
+        if (jumpRequest > 0 || pending.isNotEmpty()) list.scrollToItem(0)
     }
     Box(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)) {
         LazyColumn(Modifier.fillMaxSize(), state = list, reverseLayout = true,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (pending != null) item(key = "sending") {
-                ChatBubble(body = pending, sender = "", time = "Sending…", mine = true, sending = true)
+            pending.asReversed().forEach { entry ->
+                item(key = "pending-" + entry.clientId) {
+                    val body = listOfNotNull(
+                        entry.body.takeIf { it.isNotBlank() },
+                        entry.attachmentName?.takeIf { it.isNotBlank() }?.let { "Attachment: $it" },
+                    ).joinToString("\n")
+                    ChatBubble(
+                        body = body, sender = "", time = if (entry.state == "sending") "Sending…" else "Not sent",
+                        mine = true, sending = entry.state == "sending", failed = entry.state == "failed",
+                        status = if (entry.state == "failed") "failed" else "pending",
+                        onRetry = { onRetry(entry) },
+                    )
+                }
             }
             items(messages.indices.reversed().toList(), key = { messages[it].getLong("id") }) { index ->
                 val message = messages[index]
@@ -482,7 +517,9 @@ internal fun AgentConversation(data: JSONObject, path: String, client: AgentPort
                         }
                     }
                     val body = if (message.isNull("detail")) "" else message.optString("detail")
-                    ChatBubble(body, if (mine || path != "/chat/group") "" else message.optString("title"), chatTime(message.optString("time")), mine) {
+                    ChatBubble(body, if (mine || path != "/chat/group") "" else message.optString("title"),
+                        chatTime(message.optString("time")), mine,
+                        status = if (mine) message.optString("status", "sent") else null) {
                         if (!message.isNull("attachment")) AgentChatAttachment(client, path, message.getLong("id"), message.getString("attachment"))
                     }
                 }
@@ -492,7 +529,7 @@ internal fun AgentConversation(data: JSONObject, path: String, client: AgentPort
                     TextButton(onClick = earlier, enabled = !busy) { Text("Load earlier messages") }
                 }
             }
-            if (messages.isEmpty() && pending == null) item(key = "empty") {
+            if (messages.isEmpty() && pending.isEmpty()) item(key = "empty") {
                 AgentEmpty("No messages yet", "Start a conversation below.", Icons.Default.Chat)
             }
         }
@@ -507,6 +544,7 @@ internal fun AgentConversation(data: JSONObject, path: String, client: AgentPort
 
 @Composable
 private fun ChatBubble(body: String, sender: String, time: String, mine: Boolean, sending: Boolean = false,
+                       failed: Boolean = false, status: String? = null, onRetry: (() -> Unit)? = null,
                        attachment: @Composable ColumnScope.() -> Unit = {}) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val bubbleWidth = minOf(maxWidth * .84f, 420.dp)
@@ -515,7 +553,9 @@ private fun ChatBubble(body: String, sender: String, time: String, mine: Boolean
             color = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
             contentColor = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             shape = if (mine) RoundedCornerShape(14.dp, 4.dp, 14.dp, 14.dp) else RoundedCornerShape(4.dp, 14.dp, 14.dp, 14.dp),
-            border = if (mine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            border = if (mine) {
+                if (failed) BorderStroke(1.dp, MaterialTheme.colorScheme.error) else null
+            } else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (sender.isNotBlank()) Text(sender, style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
@@ -530,11 +570,22 @@ private fun ChatBubble(body: String, sender: String, time: String, mine: Boolean
                     }
                 }
                 Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (failed && onRetry != null) {
+                        TextButton(onClick = onRetry, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            modifier = Modifier.heightIn(min = 28.dp)) { Text("Retry", style = MaterialTheme.typography.labelSmall) }
+                    }
                     Text(time, style = MaterialTheme.typography.labelSmall,
                         color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .75f)
                             else MaterialTheme.colorScheme.onSurfaceVariant)
-                    // A single check means accepted by server, not delivered or read.
-                    if (mine && !sending) Icon(Icons.Default.Check, "Sent to server", Modifier.size(13.dp))
+                    if (mine && !sending) {
+                        when (status ?: "sent") {
+                            "read" -> Icon(Icons.Default.DoneAll, "Read", Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary)
+                            "delivered" -> Icon(Icons.Default.DoneAll, "Delivered", Modifier.size(14.dp))
+                            "failed" -> Unit
+                            else -> Icon(Icons.Default.Check, "Sent to server", Modifier.size(13.dp))
+                        }
+                    }
                 }
             }
         }

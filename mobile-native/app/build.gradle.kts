@@ -83,8 +83,8 @@ android {
         applicationId = releaseAppId
         minSdk = 23
         targetSdk = 36
-        versionCode = providers.gradleProperty("EDUCORE_VERSION_CODE").map(String::toInt).getOrElse(25)
-        versionName = providers.gradleProperty("EDUCORE_VERSION_NAME").getOrElse("2.0.0-alpha12")
+        versionCode = providers.gradleProperty("EDUCORE_VERSION_CODE").map(String::toInt).getOrElse(51)
+        versionName = providers.gradleProperty("EDUCORE_VERSION_NAME").getOrElse("2.0.0-alpha30")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -172,6 +172,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Real org.json implementation for JVM tests (the android.jar stub throws on use).
+    testImplementation(libs.json)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
