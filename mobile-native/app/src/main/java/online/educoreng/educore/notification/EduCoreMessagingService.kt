@@ -39,13 +39,23 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         // Delivery is not navigation: only a user tap may open the destination.
         if (message.data["type"] == "app_update" &&
             (message.data["version_code"]?.toLongOrNull() ?: 0L) <= BuildConfig.VERSION_CODE.toLong()) return
+        // Show the user-visible notification synchronously, even with no
+        // Activity. Avoid waiting for HTTP or navigation in this callback.
+        val chat = message.data["type"] == "agent_chat"
+        if (chat) ChatRefreshSignal.publish()
         showNotification(
             title = message.notification?.title ?: message.data["title"] ?: getString(R.string.app_name),
             body = message.notification?.body ?: message.data["body"] ?: "You have a new EduCore update.",
             target = target,
-            chat = message.data["type"] == "agent_chat",
+            chat = chat,
             notificationKey = message.data["tag"] ?: message.messageId,
         )
+    }
+
+    override fun onDeletedMessages() {
+        // FCM may discard undelivered backlog. Refresh from the server rather
+        // than guessing which messages were lost.
+        ChatRefreshSignal.publish()
     }
 
     override fun onDestroy() {
@@ -83,6 +93,12 @@ class EduCoreMessagingService : FirebaseMessagingService() {
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .apply {
+                    if (chat) {
+                        setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                        setOnlyAlertOnce(true)
+                    }
+                }
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)
                 .setContentIntent(pendingIntent)
