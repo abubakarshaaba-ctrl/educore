@@ -227,9 +227,9 @@ class PushNotificationService
     }
 
     // Used by both browser service workers and the native Android renderer.
-    public function sendChatBrowserAlert(string $token, string $path, string $tag): string
+    public function sendChatBrowserAlert(string $token, string $path, string $tag, ?string $ticket = null, ?string $binding = null): string
     {
-        return $this->sendAgentAlert($token, $path, $tag, 'agent_chat', 'EduCoreNG Chats', 'You have a new chat message.');
+        return $this->sendAgentAlert($token, $path, $tag, 'agent_chat', 'EduCoreNG Chats', 'You have a new chat message.', $ticket, $binding);
     }
 
     public function sendAgentActivityAlert(string $token, string $path, string $tag, string $kind): string
@@ -243,7 +243,7 @@ class PushNotificationService
         return $this->sendAgentAlert($token, $path, $tag, 'agent_activity', 'EduCoreNG', $body);
     }
 
-    private function sendAgentAlert(string $token, string $path, string $tag, string $type, string $title, string $body): string
+    private function sendAgentAlert(string $token, string $path, string $tag, string $type, string $title, string $body, ?string $ticket = null, ?string $binding = null): string
     {
         try {
             $project = config('services.fcm.project_id');
@@ -255,11 +255,13 @@ class PushNotificationService
             // Chat alerts are individually tagged, high priority and non-collapsible.
             // Allow a temporarily offline phone to receive the alert on reconnect.
             $ttl = $type === 'agent_chat' ? 86400 : 3600;
+            $data = ['type' => $type, 'path' => $path, 'tag' => $tag, 'title' => $title, 'body' => $body];
+            if ($ticket !== null) $data['receipt_ticket'] = $ticket;
+            if ($binding !== null) $data['native_binding'] = $binding;
             $response = Http::connectTimeout(5)->timeout(10)->withToken($access)->post(
                 "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
                 ['message' => ['token' => $token,
-                    'data' => ['type' => $type, 'path' => $path, 'tag' => $tag,
-                        'title' => $title, 'body' => $body],
+                    'data' => $data,
                     'android' => ['priority' => 'high', 'ttl' => $ttl.'s'],
                     'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
             );

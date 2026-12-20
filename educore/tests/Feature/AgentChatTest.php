@@ -171,6 +171,64 @@ class AgentChatTest extends TestCase
         $this->artisan('agents:send-chat-push')->assertSuccessful();
     }
 
+
+    public function test_native_background_receipt_is_scoped_idempotent_and_never_marks_read(): void
+    {
+        [$adminId] = $this->createAdmins();
+        (require database_path('migrations/2026_12_18_230000_create_agent_chat_push_devices.php'))->up();
+        (require database_path('migrations/2026_12_20_150000_add_native_agent_chat_push_binding.php'))->up();
+        $agent = PlatformAgent::create(['name' => 'Recipient', 'password' => 'one']);
+        $other = PlatformAgent::create(['name' => 'Other', 'password' => 'two']);
+        $key = str_repeat('a', 64);
+        $this->enterPortal($agent);
+        $this->postJson(route('agent.portal.chat.device'), ['token' => 'native-one', 'native_key' => $key])->assertNoContent();
+        $device = DB::table('agent_chat_push_devices')->where('agent_id', $agent->id)->first();
+        $chat = app(\App\Services\AgentChat\AgentChatService::class);
+        $message = $chat->createMessage('admin', $adminId, 'Admin', $agent->id, 'Private')['row'];
+        $foreign = $chat->createMessage('admin', $adminId, 'Admin', $other->id, 'Other')['row'];
+        $push = app(\App\Services\AgentChat\NativeChatPush::class);
+        $ticket = $push->ticket($device, $message->id);
+        $this->assertNotNull($ticket);
+        $this->assertNull($push->ticket($device, $foreign->id));
+        $url = '/api/v1/agent-chat/native-delivered';
+        $this->postJson($url, ['ticket' => 'invalid'])->assertNotFound();
+        $this->postJson($url, ['ticket' => $ticket])->assertNoContent();
+        $receipt = DB::table('agent_chat_message_receipts')->where('message_id', $message->id)->where('recipient_type', 'agent')->first();
+        $this->assertNotNull($receipt->delivered_at);
+        $this->assertNull($receipt->read_at);
+        $this->travel(2)->minutes();
+        $this->postJson($url, ['ticket' => $ticket])->assertNoContent();
+        $this->assertDatabaseHas('agent_chat_message_receipts', ['id' => $receipt->id, 'delivered_at' => $receipt->delivered_at, 'read_at' => null]);
+        $this->travel(31)->hours();
+        $this->postJson($url, ['ticket' => $ticket])->assertNotFound();
+        $fresh = $push->ticket($device, $message->id);
+        $this->deleteJson(route('agent.portal.chat.device'), ['native_key' => $key])->assertNoContent();
+        $this->postJson($url, ['ticket' => $fresh])->assertNotFound();
+    }
+
+    public function test_native_token_rotation_preserves_cursor_and_refuses_other_bindings(): void
+    {
+        $this->createAdmins();
+        (require database_path('migrations/2026_12_18_230000_create_agent_chat_push_devices.php'))->up();
+        (require database_path('migrations/2026_12_20_150000_add_native_agent_chat_push_binding.php'))->up();
+        $first = PlatformAgent::create(['name' => 'First', 'password' => 'one']);
+        $second = PlatformAgent::create(['name' => 'Second', 'password' => 'two']);
+        $key = str_repeat('b', 64);
+        $this->enterPortal($first);
+        $this->postJson(route('agent.portal.chat.device'), ['token' => 'old-native', 'native_key' => $key])->assertNoContent();
+        DB::table('agent_chat_push_devices')->where('agent_id', $first->id)->update(['last_message_id' => 42, 'native_token_invalid_at' => now()]);
+        $this->enterPortal($second);
+        $this->postJson(route('agent.portal.chat.device'), ['token' => 'other-device', 'native_key' => str_repeat('c', 64)])->assertNoContent();
+        $url = '/api/v1/agent-chat/native-rotate';
+        $this->postJson($url, ['key' => str_repeat('d', 64), 'token' => 'new-native'])->assertNotFound();
+        $this->postJson($url, ['key' => $key, 'token' => 'other-device'])->assertStatus(409);
+        $this->postJson($url, ['key' => $key, 'token' => 'new-native'])->assertNoContent();
+        $this->assertDatabaseHas('agent_chat_push_devices', ['agent_id' => $first->id, 'token_hash' => hash('sha256', 'new-native'), 'last_message_id' => 42, 'native_token_invalid_at' => null]);
+        $this->assertDatabaseHas('agent_chat_push_devices', ['agent_id' => $second->id, 'token_hash' => hash('sha256', 'other-device')]);
+        $first->update(['is_active' => false]);
+        $this->postJson($url, ['key' => $key, 'token' => 'another-native'])->assertNotFound();
+    }
+
     public function test_notification_registration_is_idempotent_and_reports_missing_storage(): void
     {
         $agent = PlatformAgent::create(['name' => 'Agent', 'password' => 'one']);
