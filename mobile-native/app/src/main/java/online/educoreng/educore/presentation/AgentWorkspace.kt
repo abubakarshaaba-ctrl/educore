@@ -29,6 +29,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.app.NotificationManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import android.os.SystemClock
@@ -39,7 +44,8 @@ import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import online.educoreng.educore.notification.NotificationDeepLinkStore
 import online.educoreng.educore.notification.ChatRefreshSignal
-import online.educoreng.educore.notification.NotificationTokenStore
+import online.educoreng.educore.notification.NativePushBinding
+import online.educoreng.educore.notification.ChatAlertDedup
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -67,6 +73,10 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     val draft = drafts[path].orEmpty()
     val pendingMessages = remember { mutableStateMapOf<String, PendingChatMessage>() }
     val attachmentReaders = remember { mutableMapOf<String, suspend () -> ByteArray>() }
+    var outbox by remember { mutableStateOf<OfflineChatOutbox?>(null) }
+    val retryAt = remember { mutableStateMapOf<String, Long>() }
+    val retryAttempts = remember { mutableMapOf<String, Int>() }
+    val inFlight = remember { mutableSetOf<String>() }
     val historyCache = remember { mutableStateMapOf<String, JSONObject>() }
     var pollAfter by remember { mutableLongStateOf(0L) }
     val pollCursors = remember { mutableStateMapOf<String, Long>() }
@@ -85,7 +95,6 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
         val digest = MessageDigest.getInstance("SHA-256").digest((admin.toString() + ":" + login.trim().lowercase(Locale.ROOT)).toByteArray())
         return digest.joinToString("") { "%02x".format(it.toInt() and 255) }
     }
-    val refreshedToken by NotificationTokenStore.latest.collectAsStateWithLifecycle()
     val notificationTarget by NotificationDeepLinkStore.pending.collectAsStateWithLifecycle()
     var pageFailed by remember { mutableStateOf(false) }
     var directoryData by remember { mutableStateOf(JSONObject()) }
@@ -97,6 +106,39 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     var attachmentGeneration by remember { mutableIntStateOf(0) }
     var confirmAgent by remember { mutableStateOf<JSONObject?>(null) }
     var menu by remember { mutableStateOf(false) }
+
+    fun networkAvailable(): Boolean {
+        val manager = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return manager.getNetworkCapabilities(manager.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    }
+
+    suspend fun registerChatNotifications(token: String) {
+        val account = client.accountKey ?: throw java.io.IOException("Update the server and sign in again to enable notifications.")
+        val binding = withContext(Dispatchers.IO) { NativePushBinding.activate(context, account) }
+        if (client.accountKey != account) return
+        client.notifications(token, binding.key)
+    }
+
+    fun clearNativeAlerts() {
+        NativePushBinding.clear(context)
+        ChatAlertDedup.clear(context)
+        val manager = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.activeNotifications.filter { it.tag?.startsWith("chat-") == true }.forEach { manager.cancel(it.tag, it.id) }
+    }
+
+    suspend fun disableChatNotifications() {
+        val key = NativePushBinding.current(context)?.takeIf { it.account == client.accountKey }?.key
+        clearNativeAlerts()
+        pushPreferences.edit().remove(preferenceKey(email)).apply()
+        notificationEnabled = false
+        client.disableNotifications(key)
+    }
+
+    suspend fun logoutPortal() {
+        val key = NativePushBinding.current(context)?.takeIf { it.account == client.accountKey }?.key
+        clearNativeAlerts()
+        client.logout(key)
+    }
 
     fun updateConversationData(conversation: String, mutate: (JSONObject) -> Unit) {
         val current = historyCache[conversation] ?: if (path == conversation) data else JSONObject()
@@ -177,8 +219,19 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     }
 
     val deliverPending: suspend (PendingChatMessage) -> Unit = deliver@{ entry ->
+        if (!authenticated || !inFlight.add(entry.clientId)) return@deliver
+        val account = client.accountKey
+        val queue = outbox
+        var saved = false
         pendingMessages[entry.clientId] = entry.copy(state = "sending", error = "")
         try {
+            if (queue == null || account == null) throw java.io.IOException("Secure offline queue unavailable. Update the server and sign in again.")
+            // Save before making a network request. Retrying an uncertain HTTP
+            // response uses exactly the same server idempotency key.
+            withContext(Dispatchers.IO) { queue.save(entry) }
+            saved = true
+            if (!authenticated || client.accountKey != account) return@deliver
+            if (!networkAvailable()) throw java.io.IOException("No network connection.")
             val response = if (entry.attachmentName != null) {
                 val bytes = entry.bytes ?: attachmentReaders[entry.clientId]?.invoke()
                     ?: throw java.io.IOException("Attachment unavailable. Choose it again.")
@@ -186,8 +239,15 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
             } else {
                 client.page(entry.conversation, mapOf("body" to entry.body, "client_message_id" to entry.clientId))
             }
+            // A successful response is authoritative; remove the encrypted queue item
+            // even if the portal has since navigated away. If removal fails, the
+            // next same-ID retry is harmless.
+            withContext(Dispatchers.IO) { runCatching { queue.remove(entry.clientId) } }
+            if (!authenticated || client.accountKey != account) return@deliver
             pendingMessages.remove(entry.clientId)
             attachmentReaders.remove(entry.clientId)
+            retryAt.remove(entry.clientId)
+            retryAttempts.remove(entry.clientId)
             val item = response.optJSONObject("item")
             if (item != null) {
                 val existing = historyCache[entry.conversation] ?: if (path == entry.conversation) data else JSONObject()
@@ -200,33 +260,61 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     jumpRequest++
                 }
             } else {
-                val refreshed = client.page(entry.conversation)
-                historyCache[entry.conversation] = refreshed
-                if (path == entry.conversation) {
-                    data = refreshed
-                    // Keep the last contiguous polling cursor; catch up in order.
-                }
+                // The stable client ID was accepted; the next poll can refill history.
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: PortalSessionExpired) {
-            client.clear()
-            authenticated = false
-            data = JSONObject()
-            historyCache.clear()
-            pageCache.clear()
-            pollCursors.clear()
-            notificationEnabled = false
-            drafts.clear()
-            pendingMessages.clear()
-            attachmentReaders.clear()
-            error = e.message.orEmpty()
-        } catch (e: Exception) {
-            if (pendingMessages.containsKey(entry.clientId)) {
-                pendingMessages[entry.clientId] = entry.copy(
-                    state = "failed", error = e.localizedMessage ?: "Not sent. Tap retry."
-                )
+            if (client.accountKey == account) {
+                client.clear()
+                authenticated = false
+                data = JSONObject()
+                historyCache.clear()
+                pageCache.clear()
+                pollCursors.clear()
+                notificationEnabled = false
+                drafts.clear()
+                pendingMessages.clear()
+                attachmentReaders.clear()
+                retryAt.clear()
+                retryAttempts.clear()
+                error = e.message.orEmpty()
             }
+        } catch (e: Exception) {
+            if (authenticated && client.accountKey == account && pendingMessages.containsKey(entry.clientId)) {
+                val transient = saved && retryableChatSend(e)
+                if (transient) {
+                    val count = (retryAttempts[entry.clientId] ?: 0) + 1
+                    retryAttempts[entry.clientId] = count
+                    retryAt[entry.clientId] = SystemClock.elapsedRealtime() + offlineRetryDelay(count)
+                } else {
+                    retryAt.remove(entry.clientId)
+                    if (saved) withContext(Dispatchers.IO) { runCatching { queue?.save(entry, autoRetry = false) } }
+                }
+                pendingMessages[entry.clientId] = entry.copy(state = "failed",
+                    error = if (transient) "Queued. Will retry when connected." else e.localizedMessage ?: "Not sent. Tap retry.")
+            }
+        } finally {
+            inFlight.remove(entry.clientId)
+        }
+    }
+
+    // No permanent foreground service: retry while this authenticated portal
+    // is resident, respecting Android lifecycle restrictions; durable entries
+    // are restored after the same account signs in again.
+    LaunchedEffect(authenticated, outbox) {
+        if (!authenticated || outbox == null) return@LaunchedEffect
+        while (authenticated) {
+            if (!busy && networkAvailable()) {
+                val ready = pendingMessages.values.firstOrNull { entry ->
+                    entry.clientId !in inFlight && (retryAt[entry.clientId] ?: Long.MAX_VALUE) <= SystemClock.elapsedRealtime()
+                }
+                if (ready != null) {
+                    deliverPending(ready)
+                    continue
+                }
+            }
+            kotlinx.coroutines.delay(if (retryAt.isEmpty()) 5000L else 1500L)
         }
     }
 
@@ -338,16 +426,6 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
             }
         }
     }
-    // Re-register a rotated FCM token while this authenticated portal is active.
-    // On later sign-ins, opted-in accounts obtain the current token again.
-    LaunchedEffect(authenticated, refreshedToken, notificationEnabled) {
-        val token = refreshedToken
-        if (authenticated && notificationEnabled && token != null && !client.isRegisteredToken(token)) {
-            try { client.notifications(token) }
-            catch (e: CancellationException) { throw e }
-            catch (_: Exception) { notificationEnabled = false; error = "Could not refresh notifications. Enable them again." }
-        }
-    }
     LaunchedEffect(authenticated, busy, notificationTarget) {
         if (!authenticated || busy) return@LaunchedEffect
         val target = notificationTarget ?: return@LaunchedEffect
@@ -372,7 +450,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
         if (authenticated) {
             if (path.startsWith("/chat/")) navigate("/chats", "Chats", 1)
             else if (path != homePath) navigate(homePath, homeTitle, 1)
-            else run { try { client.logout() } finally { historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear(); pendingMessages.clear(); attachmentReaders.clear(); notificationEnabled = false; authenticated = false; onExit() } }
+            else run { try { logoutPortal() } finally { historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear(); pendingMessages.clear(); attachmentReaders.clear(); notificationEnabled = false; authenticated = false; onExit() } }
         } else if (recovering) {
             recovering = false; recoverySent = false; error = ""; feedback = ""
         } else if (registering) {
@@ -483,7 +561,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
         }
     }
     val retryPending: (PendingChatMessage) -> Unit = { entry ->
-        if (entry.state != "sending") scope.launch { deliverPending(entry) }
+        if (entry.state != "sending" && entry.clientId !in inFlight) scope.launch { deliverPending(entry) }
     }
     BackHandler(onBack = back)
     if (!authenticated) {
@@ -541,6 +619,20 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 PortalPrimaryButton(if (busy) "Signing in…" else "Sign in", {
                     run {
                         client.login(email.trim(), password)
+                        val signedInAccount = client.accountKey
+                        val existingBinding = NativePushBinding.current(context)
+                        if (existingBinding != null && existingBinding.account != signedInAccount) clearNativeAlerts()
+                        outbox = signedInAccount?.let { OfflineChatOutbox(context, it) }
+                        pendingMessages.clear()
+                        retryAt.clear()
+                        retryAttempts.clear()
+                        val currentOutbox = outbox
+                        val restored = withContext(Dispatchers.IO) { currentOutbox?.restore() }
+                        restored?.items?.forEach { saved ->
+                            pendingMessages[saved.entry.clientId] = saved.entry
+                            if (saved.auto) retryAt[saved.entry.clientId] = SystemClock.elapsedRealtime()
+                        }
+                        if ((restored?.unreadable ?: 0) > 0) error = "Some encrypted queued messages could not be restored."
                         password = ""
                         path = homePath
                         heading = homeTitle
@@ -549,9 +641,9 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                         if (pushPreferences.getBoolean(preferenceKey(email), false) && NotificationManagerCompat.from(context).areNotificationsEnabled()) {
                             FirebaseMessaging.getInstance().token.addOnSuccessListener { current ->
                                 scope.launch {
-                                    if (authenticated) {
+                                    if (authenticated && client.accountKey == signedInAccount) {
                                         try {
-                                            client.notifications(current)
+                                            registerChatNotifications(current)
                                             notificationEnabled = true
                                         } catch (e: CancellationException) { throw e }
                                         catch (_: Exception) { error = "Could not restore notifications. Enable them again." }
@@ -628,7 +720,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                                 if (admin) DropdownMenuItem(text = { Text("Overview") }, onClick = { menu = false; open("/overview", "Overview") })
                                 DropdownMenuItem(text = { Text("Sign out") }, enabled = !busy, onClick = {
                                     menu = false
-                                    run { try { client.logout() } finally { pageCache.clear(); historyCache.clear(); pollCursors.clear(); drafts.clear(); pendingMessages.clear(); attachmentReaders.clear(); notificationEnabled = false; authenticated = false; onExit() } }
+                                    run { try { logoutPortal() } finally { pageCache.clear(); historyCache.clear(); pollCursors.clear(); drafts.clear(); pendingMessages.clear(); attachmentReaders.clear(); notificationEnabled = false; authenticated = false; onExit() } }
                                 })
                             }
                         }
@@ -708,8 +800,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                             PortalCard(Modifier.fillMaxWidth()) {
                                 Text("Chat notifications", style = MaterialTheme.typography.titleMedium)
                                 AgentNotifications(enabled = !busy, subscribed = notificationEnabled, onError = { error = it },
-                                    register = { token -> run { client.notifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
-                                    disable = { run { client.disableNotifications(); pushPreferences.edit().remove(preferenceKey(email)).apply(); notificationEnabled = false; feedback = "Agent notifications disabled." } })
+                                    register = { token -> run { registerChatNotifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
+                                    disable = { run { disableChatNotifications(); feedback = "Agent notifications disabled." } })
                             }
                         }
                         admin && path == "/settings" -> {
@@ -721,8 +813,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                             PortalCard(Modifier.fillMaxWidth()) {
                                 Text("Chat notifications", style = MaterialTheme.typography.titleMedium)
                                 AgentNotifications(enabled = !busy, subscribed = notificationEnabled, onError = { error = it },
-                                    register = { token -> run { client.notifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
-                                    disable = { run { client.disableNotifications(); pushPreferences.edit().remove(preferenceKey(email)).apply(); notificationEnabled = false; feedback = "Agent notifications disabled." } })
+                                    register = { token -> run { registerChatNotifications(token); pushPreferences.edit().putBoolean(preferenceKey(email), true).apply(); notificationEnabled = true; feedback = "Agent notifications enabled." } },
+                                    disable = { run { disableChatNotifications(); feedback = "Agent notifications disabled." } })
                             }
                         }
                         path == "/profile" -> {
