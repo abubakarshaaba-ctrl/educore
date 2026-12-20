@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlatformAgent;
+use App\Services\AgentChat\AgentChatService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -14,26 +15,37 @@ class AgentChatController extends Controller
 {
     use ResolvesAgentSession;
 
+    public function __construct(private readonly AgentChatService $chat)
+    {
+    }
+
     public function agentShow(Request $request, string $channel)
     {
         $agent = $this->agent();
-        return $this->show($request, $channel === 'private' ? $agent : null, $agent);
+        return $this->show($request, AgentChatService::RECIPIENT_AGENT, (int) $agent->id,
+            $channel === 'private' ? $agent : null, $agent);
     }
 
     public function agentSend(Request $request, string $channel)
     {
         $agent = $this->agent();
-        return $this->send($request, $channel === 'private' ? $agent : null, $agent);
+        return $this->send($request, AgentChatService::RECIPIENT_AGENT, (int) $agent->id, $agent->name,
+            $channel === 'private' ? $agent : null, $agent);
     }
 
     public function adminShow(Request $request, string $channel, ?string $agent = null)
     {
-        return $this->show($request, $this->recipient($channel, $agent), null);
+        $recipient = $this->recipient($channel, $agent);
+        abort_unless($request->user(), 403);
+        return $this->show($request, AgentChatService::RECIPIENT_ADMIN, (int) $request->user()->id, $recipient, null);
     }
 
     public function adminSend(Request $request, string $channel, ?string $agent = null)
     {
-        return $this->send($request, $this->recipient($channel, $agent), null);
+        $recipient = $this->recipient($channel, $agent);
+        abort_unless($request->user(), 403);
+        return $this->send($request, AgentChatService::RECIPIENT_ADMIN, (int) $request->user()->id, 'Superadmin',
+            $recipient, null);
     }
 
     public function agentDownload(string $channel, string $message)
@@ -45,6 +57,52 @@ class AgentChatController extends Controller
     public function adminDownload(string $channel, string $message, ?string $agent = null)
     {
         return $this->download($message, $this->recipient($channel, $agent));
+    }
+
+    public function agentReceipts(Request $request, string $channel)
+    {
+        $agent = $this->agent();
+        $privateAgentId = $channel === 'private' ? (int) $agent->id : null;
+        return $this->acknowledge($request, AgentChatService::RECIPIENT_AGENT, (int) $agent->id, $privateAgentId);
+    }
+
+    public function adminReceipts(Request $request, string $channel, ?string $agent = null)
+    {
+        $recipient = $this->recipient($channel, $agent);
+        abort_unless($request->user(), 403);
+        return $this->acknowledge($request, AgentChatService::RECIPIENT_ADMIN, (int) $request->user()->id, $recipient?->id);
+    }
+
+    public function adminUnread(Request $request)
+    {
+        abort_unless($request->user()?->is_super_admin, 403);
+        $unread = $this->chat->unread(AgentChatService::RECIPIENT_ADMIN, (int) $request->user()->id);
+        return response()->json([
+            'chat' => [
+                'unread' => $unread['total'],
+                'group_unread' => $unread['group'],
+                'private_unread' => $unread['private'],
+                'by_agent' => $unread['by_agent'],
+            ],
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function acknowledge(Request $request, string $viewerType, int $viewerId, ?int $privateAgentId)
+    {
+        $data = $request->validate([
+            'state' => ['required', 'in:delivered,read'],
+            'message_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'message_ids.*' => ['integer', 'min:1'],
+        ]);
+        $result = $this->chat->acknowledge($viewerType, $viewerId, $privateAgentId,
+            $data['message_ids'], $data['state']);
+        $unread = $this->chat->unread($viewerType, $viewerId);
+        return response()->json($result + [
+            'message' => 'Receipt updated.',
+            'chat_unread' => $unread['total'],
+            'chat_group_unread' => $unread['group'],
+            'chat_private_unread' => $unread['private'],
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     private function download(string $message, ?PlatformAgent $recipient)
@@ -82,34 +140,59 @@ class AgentChatController extends Controller
         return $id === null ? null : PlatformAgent::where('is_active', true)->findOrFail($id);
     }
 
-    private function show(Request $request, ?PlatformAgent $recipient, ?PlatformAgent $agent)
+    private function show(Request $request, string $viewerType, int $viewerId, ?PlatformAgent $recipient, ?PlatformAgent $agent)
     {
-        $conversation = DB::table('agent_chat_messages')->where('private_agent_id', $recipient?->id);
+        $privateAgentId = $recipient?->id;
+        $conversation = DB::table('agent_chat_messages')->where('private_agent_id', $privateAgentId);
+        $statuses = $this->chat->ownStatuses($privateAgentId, $viewerType, $viewerId);
         if ($request->wantsJson() && $request->has('after')) {
             $data = $request->validate(['after' => ['required', 'integer', 'min:0']]);
             $rows = (clone $conversation)->where('id', '>', $data['after'])->orderBy('id')->limit(101)->get();
+            $items = $rows->take(100)->values();
+            $info = $this->chat->enrich($items, $viewerType, $viewerId, $agent?->id);
             return response()->json([
-                'items' => $rows->take(100)->values()->map(fn ($row) => $this->mobileMessage($row, $agent, $request)),
+                'items' => $items->map(fn ($row) => $this->mobileMessage($row, $viewerType, $viewerId, $agent?->id, $info[(int) $row->id] ?? [])),
                 'has_more' => $rows->count() > 100,
+                'statuses' => $statuses,
+                'unread' => $this->chat->unread($viewerType, $viewerId),
             ])->header('Cache-Control', 'private, no-store');
         }
         $messages = $conversation->orderByDesc('id')->cursorPaginate(40);
-        if ($request->wantsJson()) return response()->json([
-            'items' => $messages->getCollection()->reverse()->values()->map(fn ($row) => $this->mobileMessage($row, $agent, $request)),
-            'older' => $messages->nextCursor()?->encode(),
-        ])->header('Cache-Control', 'private, no-store');
+        if ($request->wantsJson()) {
+            $items = $messages->getCollection()->reverse()->values();
+            $info = $this->chat->enrich($items, $viewerType, $viewerId, $agent?->id);
+            return response()->json([
+                'items' => $items->map(fn ($row) => $this->mobileMessage($row, $viewerType, $viewerId, $agent?->id, $info[(int) $row->id] ?? [])),
+                'older' => $messages->nextCursor()?->encode(),
+                'statuses' => $statuses,
+                'unread' => $this->chat->unread($viewerType, $viewerId),
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        $rows = $messages->getCollection();
+        $info = $this->chat->enrich($rows, $viewerType, $viewerId, $agent?->id);
+        foreach ($rows as $row) {
+            $detail = $info[(int) $row->id] ?? [];
+            $row->status = $detail['status'] ?? 'sent';
+            $row->receipt_state = $detail['receipt_state'] ?? null;
+            $row->receipt_tracked = (bool) ($detail['receipt_tracked'] ?? false);
+            $row->client_message_id = $row->client_message_id ?? null;
+        }
         $template = $request->ajax() ? 'agent.chat-history' : 'agent.chat';
         return response()->view($template, compact('messages', 'agent', 'recipient'))
             ->header('Cache-Control', 'private, no-store')->header('Vary', 'X-Requested-With');
     }
 
-    // Determine ownership from the authenticated principal, never from a name
-    // supplied by a client or a display label shared by multiple agents.
-    private function mobileMessage(object $row, ?PlatformAgent $agent, Request $request): array
-    {
-        $own = $agent
-            ? $row->sender_agent_id !== null && (int) $row->sender_agent_id === (int) $agent->id
-            : $row->sender_admin_id !== null && (int) $row->sender_admin_id === (int) $request->user()->id;
+    // Determine ownership and receipt state from the authenticated principal,
+    // never from a name supplied by a client or a display label.
+    private function mobileMessage(
+        object $row,
+        string $viewerType,
+        int $viewerId,
+        ?int $viewerAgentId,
+        array $info = [],
+    ): array {
+        $own = $this->chat->isOwn($row, $viewerType, $viewerId, $viewerAgentId);
         return [
             'id' => $row->id,
             'title' => $row->sender_name,
@@ -117,6 +200,13 @@ class AgentChatController extends Controller
             'attachment' => $row->attachment_name,
             'time' => $row->created_at,
             'mine' => $own,
+            'status' => $own ? ($info['status'] ?? 'sent') : null,
+            'client_message_id' => $row->client_message_id ?? null,
+            'receipt_tracked' => (bool) ($info['receipt_tracked'] ?? false),
+            'receipt_state' => !$own ? ($info['receipt_state'] ?? null) : null,
+            'recipient_count' => $info['recipient_count'] ?? 0,
+            'delivered_count' => $info['delivered_count'] ?? 0,
+            'read_count' => $info['read_count'] ?? 0,
         ];
     }
 
@@ -162,12 +252,21 @@ class AgentChatController extends Controller
         throw ValidationException::withMessages(['attachment' => 'Please select a supported image, document or voice recording in its original format.']);
     }
 
-    private function send(Request $request, ?PlatformAgent $recipient, ?PlatformAgent $agent)
+    private function send(Request $request, string $viewerType, int $viewerId, string $senderName, ?PlatformAgent $recipient, ?PlatformAgent $agent)
     {
         $data = $request->validate([
             'body' => ['nullable', 'required_without:attachment', 'string', 'max:4000'],
             'attachment' => ['nullable', 'file', 'max:10240'],
+            'client_message_id' => ['nullable', 'string', 'max:100', 'regex:/^[A-Za-z0-9_.:-]+$/'],
         ]);
+        $clientMessageId = $data['client_message_id'] ?? null;
+        $privateAgentId = $recipient?->id;
+
+        // Fast path before writing an attachment to disk for an already accepted retry.
+        $existing = $this->chat->idempotentMessage($viewerType, $viewerId, $privateAgentId, $clientMessageId);
+        if ($existing) {
+            return $this->sendResponse($request, $existing, true, $viewerType, $viewerId, $viewerId, $agent, $privateAgentId);
+        }
 
         $file = $request->file('attachment');
         $path = null;
@@ -184,16 +283,10 @@ class AgentChatController extends Controller
         }
 
         try {
-            $id = DB::table('agent_chat_messages')->insertGetId([
-                'private_agent_id' => $recipient?->id,
-                'sender_agent_id' => $agent?->id,
-                'sender_admin_id' => $agent ? null : $request->user()->id,
-                'sender_name' => $agent ? $agent->name : 'Superadmin',
-                'body' => $data['body'] ?? '',
-                'attachment_path' => $path,
-                'attachment_name' => $name,
-                'created_at' => now(),
-            ]);
+            $result = $this->chat->createMessage(
+                $viewerType, $viewerId, $senderName, $privateAgentId,
+                $data['body'] ?? '', $path, $name, $clientMessageId
+            );
         } catch (\Throwable $error) {
             if ($path) {
                 Storage::disk('local')->delete($path);
@@ -201,10 +294,14 @@ class AgentChatController extends Controller
             throw $error;
         }
 
-        // Durable cursors are advanced by the scheduled worker. On PHP-FPM,
-        // also nudge a bounded dispatch after the response has been flushed.
-        // The shared worker lock and a short debounce prevent concurrent sends.
-        if (!app()->runningUnitTests() && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'))) {
+        $row = $result['row'];
+        $duplicate = (bool) $result['duplicate'];
+        if ($duplicate) {
+            $this->chat->discardDuplicateAttachment($path, (string) ($row->attachment_path ?? ''));
+        } elseif (!app()->runningUnitTests() && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'))) {
+            // Durable cursors are advanced by the scheduled worker. On PHP-FPM,
+            // also nudge a bounded dispatch after the response has been flushed.
+            // The shared worker lock and a short debounce prevent concurrent sends.
             app()->terminating(function () {
                 try {
                     if (\Illuminate\Support\Facades\Cache::add('agent_chat_push_quick_nudge', true, 10)) {
@@ -218,13 +315,28 @@ class AgentChatController extends Controller
             });
         }
 
+        return $this->sendResponse($request, $row, $duplicate, $viewerType, $viewerId, $viewerId, $agent, $privateAgentId);
+    }
+
+    private function sendResponse(
+        Request $request,
+        object $row,
+        bool $duplicate,
+        string $viewerType,
+        int $viewerId,
+        int $statusViewerId,
+        ?PlatformAgent $agent,
+        ?int $privateAgentId,
+    ) {
         if ($request->wantsJson()) {
-            $row = DB::table('agent_chat_messages')->where('id', $id)->first();
-            return response()->json(['message' => 'Sent.', 'item' => $this->mobileMessage($row, $agent, $request)], 201)
+            $info = $this->chat->enrich([$row], $viewerType, $viewerId, $agent?->id);
+            return response()->json([
+                'message' => 'Sent.',
+                'duplicate' => $duplicate,
+                'item' => $this->mobileMessage($row, $viewerType, $statusViewerId, $agent?->id, $info[(int) $row->id] ?? []),
+            ], $duplicate ? 200 : 201)
                 ->header('Cache-Control', 'private, no-store');
         }
         return redirect()->to($request->url());
     }
 }
-
-

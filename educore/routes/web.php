@@ -1302,12 +1302,16 @@ Route::middleware(['auth', 'active.account', 'super.admin'])->prefix('super')->n
         Route::post('settings',                      [\App\Http\Controllers\AgentController::class, 'saveSettings'])->name('settings.save');
         Route::match(['post', 'delete'], 'chat-push/device', [\App\Http\Controllers\AgentChatPushController::class, 'admin'])
             ->middleware('throttle:30,1')->name('chat.device');
+        Route::get('chat/unread', [\App\Http\Controllers\AgentChatController::class, 'adminUnread'])
+            ->name('chat.unread');
         Route::get('chat/{channel}/files/{message}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminDownload'])
             ->whereIn('channel', ['group', 'private'])->whereNumber('message')->whereNumber('agent')->name('chat.download');
         Route::get('chat/{channel}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminShow'])
             ->whereIn('channel', ['group', 'private'])->whereNumber('agent')->name('chat.show');
         Route::post('chat/{channel}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminSend'])
             ->whereIn('channel', ['group', 'private'])->whereNumber('agent')->middleware('throttle:30,1')->name('chat.send');
+        Route::post('chat/{channel}/receipts/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminReceipts'])
+            ->whereIn('channel', ['group', 'private'])->whereNumber('agent')->name('chat.receipts');
         Route::get('{agent}',                        [\App\Http\Controllers\AgentController::class, 'show'])->withTrashed()->name('show');
         Route::delete('{agent}', [\App\Http\Controllers\AgentController::class, 'destroy'])->name('destroy');
         Route::patch('{agent}/toggle',               [\App\Http\Controllers\AgentController::class, 'toggle'])->name('toggle');
@@ -1407,6 +1411,8 @@ Route::prefix('agent/portal')->name('agent.portal.')->group(function () {
         ->whereIn('channel', ['group', 'private'])->name('chat.show');
     Route::post('chat/{channel}', [\App\Http\Controllers\AgentChatController::class, 'agentSend'])
         ->whereIn('channel', ['group', 'private'])->middleware('throttle:30,1')->name('chat.send');
+    Route::post('chat/{channel}/receipts', [\App\Http\Controllers\AgentChatController::class, 'agentReceipts'])
+        ->whereIn('channel', ['group', 'private'])->name('chat.receipts');
     Route::get('messages', [\App\Http\Controllers\AgentPortalController::class, 'messages'])->name('messages');
     Route::get('profile',  [\App\Http\Controllers\AgentPortalController::class, 'profile'])->name('profile');
     Route::post('profile', [\App\Http\Controllers\AgentPortalController::class, 'updateProfile'])->name('profile.update');

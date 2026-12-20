@@ -376,7 +376,6 @@ class PushNotificationService
                 return null;
             }
             $jwt = $unsigned.'.'.$this->b64($signature);
-            if ($browser) $message['webpush'] = ['headers' => ['TTL' => '3600', 'Urgency' => 'high']];
 
             $response = Http::connectTimeout(5)->timeout(15)
                 ->asForm()

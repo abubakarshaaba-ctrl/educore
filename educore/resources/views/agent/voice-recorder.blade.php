@@ -107,6 +107,7 @@
         status.textContent = '';
     }
     discard.addEventListener('click', reset);
+    form.addEventListener('chat-reset', reset);
     form.addEventListener('formdata', event => {
         if (clip) event.formData.set('attachment', clip, 'Voice note.' + format[1]);
     });

@@ -340,6 +340,7 @@ Route::prefix('v1')->group(function () {
             Route::get('agents/chat/{channel}/files/{message}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminDownload'])->whereIn('channel', ['private', 'group'])->whereNumber('message')->whereNumber('agent');
             Route::get('agents/chat/{channel}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminShow'])->whereIn('channel', ['private', 'group'])->whereNumber('agent');
             Route::post('agents/chat/{channel}/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminSend'])->whereIn('channel', ['private', 'group'])->whereNumber('agent');
+            Route::post('agents/chat/{channel}/receipts/{agent?}', [\App\Http\Controllers\AgentChatController::class, 'adminReceipts'])->whereIn('channel', ['private', 'group'])->whereNumber('agent');
             Route::get('agents', [PlatformController::class, 'agents']);
             Route::post('agents', [PlatformController::class, 'storeAgent']);
             Route::patch('agents/{agent}', [PlatformController::class, 'updateAgent']);

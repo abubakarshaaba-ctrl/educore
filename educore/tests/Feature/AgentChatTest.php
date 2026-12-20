@@ -31,6 +31,30 @@ class AgentChatTest extends TestCase
         });
         (require database_path('migrations/2026_12_18_210000_create_agent_chat_messages_table.php'))->up();
         (require database_path('migrations/2026_12_18_220000_add_agent_chat_attachments.php'))->up();
+        (require database_path('migrations/2026_12_20_120000_add_agent_chat_receipts_and_idempotency.php'))->up();
+    }
+
+    private function createAdmins(int $count = 1): array
+    {
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->default('Admin');
+            $table->string('email')->nullable();
+            $table->string('password')->nullable();
+            $table->boolean('is_super_admin')->default(true);
+            $table->boolean('is_active')->default(true);
+            $table->softDeletes();
+        });
+        $ids = [];
+        for ($i = 0; $i < $count; $i++) {
+            $ids[] = DB::table('users')->insertGetId([
+                'name' => 'Admin '.($i + 1),
+                'email' => 'admin'.($i + 1).'@example.test',
+                'is_super_admin' => true,
+                'is_active' => true,
+            ]);
+        }
+        return $ids;
     }
 
     public function test_private_and_group_attachments_follow_conversation_access(): void
@@ -127,6 +151,24 @@ class AgentChatTest extends TestCase
         $this->assertDatabaseCount('agent_chat_push_devices', 0);
     }
 
+    public function test_admin_notification_registration_is_idempotent_and_never_returns_500(): void
+    {
+        [$adminId] = $this->createAdmins();
+        $admin = \App\Models\User::findOrFail($adminId);
+        (require database_path('migrations/2026_12_18_230000_create_agent_chat_push_devices.php'))->up();
+        $this->actingAs($admin);
+        $url = route('super.agents.chat.device');
+
+        $this->postJson($url, ['token' => 'admin-device'])->assertNoContent();
+        $this->postJson($url, ['token' => 'admin-device'])->assertNoContent();
+        $this->assertDatabaseCount('agent_chat_push_devices', 1);
+        $this->assertDatabaseHas('agent_chat_push_devices', [
+            'admin_id' => $adminId, 'agent_id' => null,
+        ]);
+        $this->deleteJson($url, ['token' => 'admin-device'])->assertNoContent();
+        $this->assertDatabaseCount('agent_chat_push_devices', 0);
+    }
+
     public function test_failed_delivery_preserves_cursor_and_retries_without_resending_accepted_alerts(): void
     {
         Schema::create('users', function (Blueprint $table) { $table->id(); });
@@ -205,6 +247,454 @@ class AgentChatTest extends TestCase
         $this->getJson($group.'?after='.$id)->assertOk()->assertJsonCount(1, 'items')
             ->assertJsonPath('items.0.detail', 'Second')->assertJsonPath('has_more', false);
         $this->getJson($private.'?after=0')->assertOk()->assertJsonCount(0, 'items');
+    }
+
+    public function test_send_retries_are_idempotent_per_sender_and_conversation(): void
+    {
+        Storage::fake('local');
+        $this->createAdmins();
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $other = PlatformAgent::create(['name' => 'Other', 'password' => 'two']);
+        $this->enterPortal($sender);
+        $group = route('agent.portal.chat.send', 'group');
+
+        $first = $this->postJson($group, [
+            'body' => 'Exactly once',
+            'client_message_id' => 'client-123',
+        ])->assertCreated()->assertJsonPath('duplicate', false)
+            ->assertJsonPath('item.status', 'sent')
+            ->assertJsonPath('item.client_message_id', 'client-123')
+            ->assertJsonPath('item.receipt_tracked', true);
+        $id = $first->json('item.id');
+
+        $this->postJson($group, [
+            'body' => 'Exactly once',
+            'client_message_id' => 'client-123',
+        ])->assertOk()->assertJsonPath('duplicate', true)->assertJsonPath('item.id', $id);
+
+        $this->assertSame(1, DB::table('agent_chat_messages')->where('body', 'Exactly once')->count());
+        // Group recipient rows: the other active agent plus the active superadmin, never the sender.
+        $this->assertDatabaseCount('agent_chat_message_receipts', 2);
+        $this->assertDatabaseMissing('agent_chat_message_receipts', [
+            'message_id' => $id, 'recipient_type' => 'agent', 'recipient_id' => $sender->id,
+        ]);
+        $this->assertDatabaseHas('agent_chat_message_receipts', [
+            'message_id' => $id, 'recipient_type' => 'agent', 'recipient_id' => $other->id,
+        ]);
+
+        // A same-key retry with an attachment must not leave a duplicate file or row.
+        $this->post($group, ['body' => 'With file', 'client_message_id' => 'file-123',
+            'attachment' => UploadedFile::fake()->createWithContent('receipt.txt', 'receipt')])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->post($group, ['body' => 'With file', 'client_message_id' => 'file-123',
+            'attachment' => UploadedFile::fake()->createWithContent('receipt.txt', 'receipt')])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $stored = DB::table('agent_chat_messages')->where('client_message_id', 'file-123')->get();
+        $this->assertCount(1, $stored);
+        Storage::disk('local')->assertExists($stored->first()->attachment_path);
+        $this->assertCount(1, Storage::disk('local')->allFiles('agent-chat'));
+    }
+
+    public function test_private_and_group_receipts_are_recipient_scoped_and_aggregate_status(): void
+    {
+        [$adminId] = $this->createAdmins();
+        $admin = \App\Models\User::findOrFail($adminId);
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $other = PlatformAgent::create(['name' => 'Other', 'password' => 'two']);
+
+        $this->enterPortal($sender);
+        $groupMessage = route('agent.portal.chat.show', 'group');
+        $privateMessage = route('agent.portal.chat.show', 'private');
+        $groupId = $this->postJson($groupMessage, ['body' => 'Group receipt'])->assertCreated()
+            ->assertJsonPath('item.status', 'sent')->json('item.id');
+        $privateId = $this->postJson($privateMessage, ['body' => 'Private receipt'])->assertCreated()
+            ->assertJsonPath('item.status', 'sent')->json('item.id');
+
+        // Private recipients are active superadmins when an agent sends.
+        $this->assertDatabaseHas('agent_chat_message_receipts', [
+            'message_id' => $privateId, 'recipient_type' => 'admin', 'recipient_id' => $adminId,
+        ]);
+        $this->assertDatabaseCount('agent_chat_message_receipts', 3);
+
+        $this->enterPortal($other);
+        // The other agent only sees the group receipt, not the sender's private receipt.
+        $this->getJson($groupMessage)->assertOk()
+            ->assertJsonPath('items.0.status', null)
+            ->assertJsonPath('items.0.receipt_state', 'pending')
+            ->assertJsonPath('unread.group', 1)
+            ->assertJsonPath('unread.total', 1);
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'read', 'message_ids' => [$groupId],
+        ])->assertOk()->assertJsonPath('chat_group_unread', 0);
+        $this->assertDatabaseHas('agent_chat_message_receipts', [
+            'message_id' => $groupId, 'recipient_type' => 'agent', 'recipient_id' => $other->id,
+        ]);
+        $this->assertNotNull(DB::table('agent_chat_message_receipts')->where([
+            'message_id' => $groupId, 'recipient_type' => 'agent', 'recipient_id' => $other->id,
+        ])->value('read_at'));
+
+        // Marking delivered later never downgrades the read timestamp.
+        $readAt = DB::table('agent_chat_message_receipts')->where([
+            'message_id' => $groupId, 'recipient_type' => 'agent', 'recipient_id' => $other->id,
+        ])->value('read_at');
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'delivered', 'message_ids' => [$groupId],
+        ])->assertOk();
+        $this->assertSame($readAt, DB::table('agent_chat_message_receipts')->where([
+            'message_id' => $groupId, 'recipient_type' => 'agent', 'recipient_id' => $other->id,
+        ])->value('read_at'));
+
+        $this->enterPortal($sender);
+        $this->getJson($groupMessage.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.id', $groupId)
+            ->assertJsonPath('statuses.0.status', 'sent');
+        $this->getJson($privateMessage.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.id', $privateId)
+            ->assertJsonPath('statuses.0.status', 'sent');
+
+        // Superadmin acknowledges the private conversation and the group conversation.
+        $this->actingAs($admin);
+        $this->postJson(route('super.agents.chat.receipts', ['channel' => 'private', 'agent' => $sender->id]), [
+            'state' => 'read', 'message_ids' => [$privateId],
+        ])->assertOk()->assertJsonPath('chat_private_unread', 0);
+        $this->postJson(route('super.agents.chat.receipts', ['channel' => 'group']), [
+            'state' => 'delivered', 'message_ids' => [$groupId],
+        ])->assertOk();
+        $this->getJson(route('super.agents.chat.show', ['channel' => 'private', 'agent' => $sender->id]))
+            ->assertOk()->assertJsonPath('unread.private', 0);
+
+        $this->enterPortal($sender);
+        $this->getJson($privateMessage.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.status', 'read');
+        $this->getJson($groupMessage.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.status', 'delivered');
+
+        $this->actingAs($admin);
+        $this->postJson(route('super.agents.chat.receipts', ['channel' => 'group']), [
+            'state' => 'read', 'message_ids' => [$groupId],
+        ])->assertOk();
+        $this->enterPortal($sender);
+        $this->getJson($groupMessage.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.status', 'read');
+    }
+
+    public function test_receipt_acknowledgements_reject_foreign_and_own_messages(): void
+    {
+        $this->createAdmins();
+        $first = PlatformAgent::create(['name' => 'First', 'password' => 'one']);
+        $second = PlatformAgent::create(['name' => 'Second', 'password' => 'two']);
+        $this->enterPortal($first);
+        $groupId = $this->postJson(route('agent.portal.chat.show', 'group'), ['body' => 'Group'])
+            ->assertCreated()->json('item.id');
+        $privateId = $this->postJson(route('agent.portal.chat.show', 'private'), ['body' => 'Mine'])
+            ->assertCreated()->json('item.id');
+
+        $this->enterPortal($second);
+        // A group message id cannot be acknowledged through the private endpoint.
+        $this->postJson(route('agent.portal.chat.receipts', 'private'), [
+            'state' => 'read', 'message_ids' => [$groupId],
+        ])->assertNotFound();
+        // The first agent's private conversation is not addressable by another agent.
+        $this->postJson(route('agent.portal.chat.receipts', 'private'), [
+            'state' => 'read', 'message_ids' => [$privateId],
+        ])->assertNotFound();
+        // The sender's private receipt for the admin was not created for the second agent.
+        $this->assertDatabaseMissing('agent_chat_message_receipts', [
+            'message_id' => $privateId, 'recipient_type' => 'agent', 'recipient_id' => $second->id,
+        ]);
+
+        // Senders cannot mark their own messages read.
+        $this->enterPortal($first);
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'read', 'message_ids' => [$groupId],
+        ])->assertOk()->assertJsonPath('message_ids', []);
+        $this->assertDatabaseMissing('agent_chat_message_receipts', [
+            'message_id' => $groupId, 'recipient_type' => 'agent', 'recipient_id' => $first->id,
+        ]);
+
+        // Unauthenticated callers cannot acknowledge receipts.
+        $this->flushSession();
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'read', 'message_ids' => [$groupId],
+        ])->assertUnauthorized();
+    }
+
+    public function test_unread_counts_are_per_recipient_and_legacy_messages_are_not_retroactive(): void
+    {
+        [$adminId] = $this->createAdmins();
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $other = PlatformAgent::create(['name' => 'Other', 'password' => 'two']);
+        Schema::create('agent_referrals', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('agent_id');
+            $table->unsignedBigInteger('tenant_id')->nullable();
+            $table->string('status')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('agent_messages', function (Blueprint $table) {
+            $table->id();
+            $table->string('subject')->nullable();
+            $table->text('body')->nullable();
+            $table->string('audience')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('agent_message_reads', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('message_id');
+            $table->unsignedBigInteger('agent_id');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+        $chat = app(\App\Services\AgentChat\AgentChatService::class);
+
+        $this->enterPortal($sender);
+        $groupId = $this->postJson(route('agent.portal.chat.show', 'group'), ['body' => 'Group unread'])
+            ->assertCreated()->json('item.id');
+        $privateId = $this->postJson(route('agent.portal.chat.show', 'private'), ['body' => 'Private unread'])
+            ->assertCreated()->json('item.id');
+
+        // Historical rows without receipt tracking never create unread receipts.
+        DB::table('agent_chat_messages')->insert([
+            'private_agent_id' => null, 'sender_agent_id' => $sender->id,
+            'sender_admin_id' => null, 'sender_name' => 'Sender',
+            'body' => 'Legacy message', 'created_at' => now(),
+        ]);
+        $legacy = DB::table('agent_chat_messages')->where('body', 'Legacy message')->first();
+        $legacyInfo = $chat->enrich([$legacy], 'agent', $sender->id, $sender->id);
+        $this->assertSame('sent', $legacyInfo[(int) $legacy->id]['status']);
+        $this->assertFalse($legacyInfo[(int) $legacy->id]['receipt_tracked']);
+
+        // A legacy row (and a message sent before the recipient existed) has no
+        // materialized receipt, so an acknowledgement must not claim success.
+        $this->enterPortal($other);
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'read', 'message_ids' => [(int) $legacy->id],
+        ])->assertOk()->assertJsonPath('message_ids', []);
+        $this->assertDatabaseMissing('agent_chat_message_receipts', [
+            'message_id' => (int) $legacy->id, 'recipient_type' => 'agent', 'recipient_id' => $other->id,
+        ]);
+
+        $this->assertSame(['total' => 0, 'group' => 0, 'private' => 0, 'by_agent' => []],
+            $chat->unread('agent', $sender->id));
+        $this->assertSame(1, $chat->unread('agent', $other->id)['total']);
+        $this->assertSame(2, $chat->unread('admin', $adminId)['total']);
+        $this->assertSame(1, $chat->unread('admin', $adminId)['by_agent'][$sender->id]);
+        $this->assertSame(1, $chat->unread('agent', $other->id)['group']);
+        $this->assertSame(1, $chat->unread('admin', $adminId)['private']);
+
+        $this->enterPortal($other);
+        $this->getJson(route('agent.portal.dashboard'))->assertOk()
+            ->assertJsonPath('chat_unread', 1)
+            ->assertJsonPath('chat_group_unread', 1)
+            ->assertJsonPath('chat_private_unread', 0);
+
+        // A receipt acknowledgement requires a valid state and valid message ids.
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'invalid', 'message_ids' => [$groupId],
+        ])->assertStatus(422);
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'read', 'message_ids' => [$groupId],
+        ])->assertOk();
+        $this->assertSame(0, $chat->unread('agent', $other->id)['total']);
+        $this->assertSame(2, $chat->unread('admin', $adminId)['total']);
+        $this->assertSame($privateId, (int) DB::table('agent_chat_messages')->where('body', 'Private unread')->value('id'));
+    }
+
+    public function test_deactivated_group_recipients_do_not_block_aggregate_progress_and_history_is_preserved(): void
+    {
+        [$adminId] = $this->createAdmins();
+        $admin = \App\Models\User::findOrFail($adminId);
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $first = PlatformAgent::create(['name' => 'First recipient', 'password' => 'one']);
+        $second = PlatformAgent::create(['name' => 'Second recipient', 'password' => 'two']);
+        $this->enterPortal($sender);
+        $group = route('agent.portal.chat.show', 'group');
+        $id = $this->postJson($group, ['body' => 'Deactivation progression'])->assertCreated()
+            ->assertJsonPath('item.status', 'sent')->json('item.id');
+
+        // Three materialized recipients: first, second and the superadmin.
+        $this->assertDatabaseCount('agent_chat_message_receipts', 3);
+
+        $this->enterPortal($first);
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'delivered', 'message_ids' => [$id],
+        ])->assertOk();
+
+        $this->actingAs($admin);
+        $this->postJson(route('super.agents.chat.receipts', ['channel' => 'group']), [
+            'state' => 'delivered', 'message_ids' => [$id],
+        ])->assertOk();
+
+        // The still-active second agent is a pending recipient, so status remains sent.
+        $this->enterPortal($sender);
+        $this->getJson($group.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.status', 'sent')
+            ->assertJsonPath('statuses.0.recipient_count', 3)
+            ->assertJsonPath('statuses.0.delivered_count', 2);
+
+        // Deactivating the non-acknowledging recipient must not erase the historical row.
+        $second->update(['is_active' => false]);
+        $historical = DB::table('agent_chat_message_receipts')->where([
+            'message_id' => $id, 'recipient_type' => 'agent', 'recipient_id' => $second->id,
+        ])->first();
+        $this->assertNotNull($historical);
+        $this->assertNull($historical->delivered_at);
+        $this->assertNull($historical->read_at);
+
+        // Only currently active materialized recipients determine the aggregate.
+        $this->getJson($group.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.status', 'delivered')
+            ->assertJsonPath('statuses.0.recipient_count', 2)
+            ->assertJsonPath('statuses.0.delivered_count', 2)
+            ->assertJsonPath('statuses.0.read_count', 0);
+
+        $this->enterPortal($first);
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'read', 'message_ids' => [$id],
+        ])->assertOk();
+        $this->actingAs($admin);
+        $this->postJson(route('super.agents.chat.receipts', ['channel' => 'group']), [
+            'state' => 'read', 'message_ids' => [$id],
+        ])->assertOk();
+        $firstReadAt = DB::table('agent_chat_message_receipts')->where([
+            'message_id' => $id, 'recipient_type' => 'agent', 'recipient_id' => $first->id,
+        ])->value('read_at');
+        $this->assertNotNull($firstReadAt);
+
+        $this->enterPortal($sender);
+        $this->getJson($group.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.status', 'read')
+            ->assertJsonPath('statuses.0.recipient_count', 2)
+            ->assertJsonPath('statuses.0.read_count', 2);
+
+        // Even if every remaining recipient is deactivated later, the completed
+        // state does not regress and historical timestamps are never mutated.
+        $first->update(['is_active' => false]);
+        DB::table('users')->where('id', $adminId)->update(['is_active' => false]);
+        $this->enterPortal($sender);
+        $this->getJson($group.'?after=0')->assertOk()
+            ->assertJsonPath('statuses.0.status', 'read')
+            ->assertJsonPath('statuses.0.recipient_count', 2)
+            ->assertJsonPath('statuses.0.read_count', 2);
+
+        $this->assertDatabaseCount('agent_chat_message_receipts', 3);
+        $this->assertDatabaseHas('agent_chat_message_receipts', [
+            'message_id' => $id, 'recipient_type' => 'agent', 'recipient_id' => $second->id,
+            'delivered_at' => null, 'read_at' => null,
+        ]);
+        $this->assertSame($firstReadAt, DB::table('agent_chat_message_receipts')->where([
+            'message_id' => $id, 'recipient_type' => 'agent', 'recipient_id' => $first->id,
+        ])->value('read_at'));
+    }
+
+    public function test_agents_joining_after_a_group_message_are_not_retroactively_tracked(): void
+    {
+        $this->createAdmins();
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $original = PlatformAgent::create(['name' => 'Original', 'password' => 'two']);
+        $this->enterPortal($sender);
+        $group = route('agent.portal.chat.show', 'group');
+        $firstId = $this->postJson($group, ['body' => 'Before join'])->assertCreated()->json('item.id');
+
+        $late = PlatformAgent::create(['name' => 'Late joiner', 'password' => 'three']);
+        $this->assertDatabaseMissing('agent_chat_message_receipts', [
+            'message_id' => $firstId, 'recipient_type' => 'agent', 'recipient_id' => $late->id,
+        ]);
+
+        $this->enterPortal($late);
+        $this->getJson($group)->assertOk()
+            ->assertJsonPath('unread.group', 0)
+            ->assertJsonPath('items.0.receipt_state', null);
+        $this->postJson(route('agent.portal.chat.receipts', 'group'), [
+            'state' => 'read', 'message_ids' => [$firstId],
+        ])->assertOk()->assertJsonPath('message_ids', []);
+        $this->assertDatabaseMissing('agent_chat_message_receipts', [
+            'message_id' => $firstId, 'recipient_type' => 'agent', 'recipient_id' => $late->id,
+        ]);
+
+        $this->enterPortal($sender);
+        $secondId = $this->postJson($group, ['body' => 'After join'])->assertCreated()->json('item.id');
+        $this->assertDatabaseHas('agent_chat_message_receipts', [
+            'message_id' => $secondId, 'recipient_type' => 'agent', 'recipient_id' => $late->id,
+        ]);
+        $this->assertDatabaseHas('agent_chat_message_receipts', [
+            'message_id' => $secondId, 'recipient_type' => 'agent', 'recipient_id' => $original->id,
+        ]);
+
+        $this->enterPortal($late);
+        $this->getJson($group.'?after='.$firstId)->assertOk()
+            ->assertJsonPath('unread.group', 1)
+            ->assertJsonPath('items.0.receipt_state', 'pending');
+    }
+
+    public function test_superadmin_web_unread_badges_and_sync_payload_are_recipient_scoped(): void
+    {
+        [$firstAdminId, $secondAdminId] = $this->createAdmins(2);
+        $firstAdmin = \App\Models\User::findOrFail($firstAdminId);
+        $secondAdmin = \App\Models\User::findOrFail($secondAdminId);
+        Schema::table('platform_agents', function (Blueprint $table) {
+            $table->string('referral_code')->nullable();
+            $table->decimal('commission_rate', 5, 2)->nullable();
+            $table->decimal('total_earned', 12, 2)->default(0);
+            $table->decimal('total_paid', 12, 2)->default(0);
+        });
+        Schema::create('agent_referrals', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('agent_id');
+            $table->unsignedBigInteger('tenant_id')->nullable();
+            $table->string('status')->nullable();
+            $table->timestamps();
+        });
+        $sender = PlatformAgent::create(['name' => 'Sender', 'email' => 'sender@example.test',
+            'password' => 'one', 'referral_code' => 'SENDER1']);
+        PlatformAgent::create(['name' => 'Other', 'email' => 'other@example.test',
+            'password' => 'two', 'referral_code' => 'OTHER1', 'is_active' => true]);
+
+        $this->enterPortal($sender);
+        $this->postJson(route('agent.portal.chat.show', 'group'), ['body' => 'Group badge'])->assertCreated();
+        $this->postJson(route('agent.portal.chat.show', 'private'), ['body' => 'Private badge'])->assertCreated();
+
+        $this->actingAs($firstAdmin);
+        $this->get(route('super.agents.index'))->assertOk()
+            ->assertSee('id="super-chat-group-unread-badge"', false)
+            ->assertSee('data-super-private-unread="'.$sender->id.'"', false)
+            ->assertSee(json_encode(route('super.agents.chat.unread')), false);
+        $this->getJson(route('super.agents.chat.unread'))->assertOk()
+            ->assertJsonPath('chat.unread', 2)
+            ->assertJsonPath('chat.group_unread', 1)
+            ->assertJsonPath('chat.private_unread', 1)
+            ->assertJsonPath('chat.by_agent.'.$sender->id, 1);
+
+        $this->actingAs($secondAdmin);
+        $this->getJson(route('super.agents.chat.unread'))->assertOk()
+            ->assertJsonPath('chat.unread', 2)
+            ->assertJsonPath('chat.by_agent.'.$sender->id, 1);
+
+        // Acking as the first admin clears only that admin's own badges.
+        $this->actingAs($firstAdmin);
+        $this->postJson(route('super.agents.chat.receipts', ['channel' => 'group']), [
+            'state' => 'read', 'message_ids' => [DB::table('agent_chat_messages')->where('body', 'Group badge')->value('id')],
+        ])->assertOk();
+        $this->postJson(route('super.agents.chat.receipts', ['channel' => 'private', 'agent' => $sender->id]), [
+            'state' => 'read', 'message_ids' => [DB::table('agent_chat_messages')->where('body', 'Private badge')->value('id')],
+        ])->assertOk()->assertJsonPath('chat_private_unread', 0);
+        $this->getJson(route('super.agents.chat.unread'))->assertOk()
+            ->assertJsonPath('chat.unread', 0)
+            ->assertJsonPath('chat.group_unread', 0)
+            ->assertJsonPath('chat.private_unread', 0)
+            ->assertJsonPath('chat.by_agent', []);
+
+        $this->actingAs($secondAdmin);
+        $this->getJson(route('super.agents.chat.unread'))->assertOk()
+            ->assertJsonPath('chat.unread', 2)
+            ->assertJsonPath('chat.by_agent.'.$sender->id, 1);
+
+        $notAdminId = DB::table('users')->insertGetId([
+            'name' => 'School Admin', 'email' => 'school-admin@example.test', 'password' => 'secret',
+            'is_super_admin' => false, 'is_active' => true,
+        ]);
+        $this->actingAs(\App\Models\User::findOrFail($notAdminId));
+        $this->getJson(route('super.agents.chat.unread'))->assertForbidden();
     }
 
     private function enterPortal(PlatformAgent $agent): void

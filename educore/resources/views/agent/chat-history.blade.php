@@ -10,6 +10,13 @@
             ? (string) $entry->sender_agent_id === (string) $agent->id
             : (string) $entry->sender_admin_id === (string) auth()->id();
         $sent = \Illuminate\Support\Carbon::parse($entry->created_at);
+        $status = $entry->status ?? 'sent';
+        $receiptState = $entry->receipt_state ?? null;
+        $statusLabel = match ($status) {
+            'read' => 'Read',
+            'delivered' => 'Delivered',
+            default => 'Sent',
+        };
     @endphp
     @if($previousDay !== $sent->toDateString())
         <span class="chat-day">{{ $sent->format('D, j M Y') }}</span>
@@ -17,7 +24,10 @@
             $previousDay = $sent->toDateString();
         @endphp
     @endif
-    <article id="chat-message-{{ $entry->id }}" data-message class="chat-bubble {{ $own ? 'is-own' : '' }}">
+    <article id="chat-message-{{ $entry->id }}" data-message
+        @if(!empty($entry->client_message_id)) data-client-id="{{ $entry->client_message_id }}" @endif
+        @if(!$own && !empty($entry->receipt_tracked) && $receiptState) data-receipt-state="{{ $receiptState }}" @endif
+        class="chat-bubble {{ $own ? 'is-own' : '' }}">
         @if(!$recipient && !$own)<div class="chat-author">{{ $entry->sender_admin_id ? 'Superadmin' : $entry->sender_name }}</div>@endif
         @if($entry->attachment_path)
             @php
@@ -38,7 +48,18 @@
             @endif
         @endif
         @if($entry->body !== '')<p class="chat-text">{{ $entry->body }}</p>@endif
-        <time class="chat-time" datetime="{{ $sent->toIso8601String() }}">{{ $sent->format('g:i a') }}</time>
+        <div class="chat-meta">
+            <time class="chat-time" datetime="{{ $sent->toIso8601String() }}">{{ $sent->format('g:i a') }}</time>
+            @if($own)
+                <span class="chat-status chat-status--{{ $status }}" data-status="{{ $status }}" title="{{ $statusLabel }}" aria-label="{{ $statusLabel }}">
+                    @if($status === 'delivered' || $status === 'read')
+                        <svg width="17" height="12" viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 6 3 3 6-7M8 9l1 1 7-8"/></svg>
+                    @else
+                        <svg width="13" height="12" viewBox="0 0 14 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 6 4 4 7-8"/></svg>
+                    @endif
+                </span>
+            @endif
+        </div>
     </article>
 @empty
     <div class="chat-empty">

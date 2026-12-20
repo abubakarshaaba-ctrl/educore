@@ -10,11 +10,13 @@ use Illuminate\Database\QueryException;
 
 class AgentChatPushController extends Controller
 {
-    use ResolvesAgentSession;
+    // The route action is named agent(); alias the trait resolver so the
+    // action does not recurse into itself with a missing Request argument.
+    use ResolvesAgentSession { agent as private resolveAgentSession; }
 
     public function agent(Request $request)
     {
-        return $this->device($request, $this->agent()->id, null);
+        return $this->device($request, $this->resolveAgentSession()->id, null);
     }
 
     public function admin(Request $request)
@@ -72,6 +74,13 @@ class AgentChatPushController extends Controller
             Log::error('Agent chat device registration failed.', [
                 'sqlstate' => $exception->errorInfo[0] ?? $exception->getCode(),
                 'driver_code' => $exception->errorInfo[1] ?? null,
+            ]);
+            return response()->json(['message' => 'Could not register chat notifications. Please retry shortly.'], 503);
+        } catch (\Throwable $exception) {
+            // Keep a transport/storage fault from surfacing as a bare HTTP 500
+            // on the notification toggle while avoiding secret-bearing logs.
+            Log::error('Agent chat device registration failed unexpectedly.', [
+                'exception' => get_class($exception),
             ]);
             return response()->json(['message' => 'Could not register chat notifications. Please retry shortly.'], 503);
         }

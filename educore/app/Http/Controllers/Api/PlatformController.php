@@ -287,6 +287,8 @@ class PlatformController extends Controller
         $agents = PlatformAgent::query();
         $summary = (clone $agents)->selectRaw('COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END), 0) AS active, COALESCE(SUM(total_earned), 0) AS earned, COALESCE(SUM(total_paid), 0) AS paid')->first();
         $page = $agents->withCount('referrals')->orderByDesc('id')->paginate(100);
+        $unread = app(\App\Services\AgentChat\AgentChatService::class)->unread('admin', (int) $request->user()->id);
+        $page->getCollection()->each(fn ($agent) => $agent->setAttribute('chat_unread', $unread['by_agent'][(int) $agent->id] ?? 0));
         return response()->json([
             'agents' => $page->getCollection()->map(fn ($agent) => $this->agentData($agent))->values(),
             'more' => $page->hasMorePages(),
@@ -295,6 +297,11 @@ class PlatformController extends Controller
                 'active' => (int) $summary->active,
                 'earned' => (float) $summary->earned,
                 'paid' => (float) $summary->paid,
+            ],
+            'chat' => [
+                'unread' => $unread['total'],
+                'group_unread' => $unread['group'],
+                'private_unread' => $unread['private'],
             ],
         ]);
     }
@@ -337,7 +344,7 @@ class PlatformController extends Controller
 
     private function agentData(PlatformAgent $agent): array
     {
-        return ['id'=>$agent->id,'name'=>$agent->name,'email'=>$agent->email,'phone'=>$agent->phone,'state'=>$agent->state,'commission_rate'=>(float)$agent->commission_rate,'referral_code'=>$agent->referral_code,'active'=>(bool)$agent->is_active,'referrals'=>$agent->referrals_count??$agent->referrals()->count(),'earned'=>(float)$agent->total_earned,'paid'=>(float)$agent->total_paid];
+        return ['id'=>$agent->id,'name'=>$agent->name,'email'=>$agent->email,'phone'=>$agent->phone,'state'=>$agent->state,'commission_rate'=>(float)$agent->commission_rate,'referral_code'=>$agent->referral_code,'active'=>(bool)$agent->is_active,'referrals'=>$agent->referrals_count??$agent->referrals()->count(),'earned'=>(float)$agent->total_earned,'paid'=>(float)$agent->total_paid,'unread'=>(int)($agent->chat_unread ?? 0)];
     }
 }
 

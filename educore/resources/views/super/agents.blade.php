@@ -16,6 +16,8 @@
 .agent-action{display:inline-flex;align-items:center;justify-content:center;padding:9px 14px;border-radius:8px;border:1.5px solid var(--border);background:white;color:var(--midnight);font-size:13px;font-weight:600;text-decoration:none;transition:all 150ms}
 .agent-action:hover{border-color:var(--indigo);color:var(--indigo)}
 .agent-action.active{background:var(--indigo);border-color:var(--indigo);color:white}
+.unread-badge{margin-left:auto;background:#ffdf9c;color:#302204;padding:1px 7px;border-radius:20px;font-weight:700;font-size:11px;line-height:1.35}
+.agent-action .unread-badge{margin-left:2px}
 .stats-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
 .stat-card{background:white;border:1px solid var(--border);border-radius:10px;padding:16px 18px}
 .stat-val{font-size:22px;font-weight:800;color:var(--midnight);word-break:break-word}
@@ -122,7 +124,7 @@ tbody tr:hover td{background:#F8FAFC}
 </div>
 
 <div class="agent-actions" aria-label="Agent page actions">
-    <a class="agent-action" href="{{ route('super.agents.chat.show', 'group') }}">Active agents group</a>
+    <a class="agent-action" href="{{ route('super.agents.chat.show', 'group') }}">Active agents group <span id="super-chat-group-unread-badge" class="unread-badge" @if(($chatUnread['group'] ?? 0) <= 0) hidden @endif>{{ $chatUnread['group'] ?? 0 }}</span></a>
     <button type="button" class="agent-action" onclick="openAddAgentModal()">Add Agents</button>
     <button type="button" class="agent-action" onclick="openBroadcastModal()">Send agent broadcast</button>
     <button type="button" class="agent-action" onclick="openSummaryModal()">Programme Summary</button>
@@ -185,7 +187,7 @@ tbody tr:hover td{background:#F8FAFC}
                         <div class="agent-cell">
                             <a href="{{ route('super.agents.show', $agent) }}">{{ $agent->name }}</a>
                             @if($agent->is_active && !$agent->trashed())
-                                <a class="agent-action" href="{{ route('super.agents.chat.show', ['private', $agent]) }}">Private chat</a>
+                                <a class="agent-action" href="{{ route('super.agents.chat.show', ['private', $agent]) }}">Private chat <span class="unread-badge" data-super-private-unread="{{ $agent->id }}" @if(($chatUnread['by_agent'][$agent->id] ?? 0) <= 0) hidden @endif>{{ $chatUnread['by_agent'][$agent->id] ?? 0 }}</span></a>
                             @endif
                             <div class="agent-text">{{ $agent->email }}</div>
                             @if($agent->state)<div class="agent-text">{{ $agent->state }}</div>@endif
@@ -452,6 +454,56 @@ document.getElementById('agentModal').style.display = 'flex';
 @if($openBroadcastModal)
 document.getElementById('broadcastModal').style.display = 'flex';
 @endif
+</script>
+<script>
+(() => {
+    const unreadUrl = @json(route('super.agents.chat.unread'));
+    const groupBadge = document.getElementById('super-chat-group-unread-badge');
+    function setBadge(el, count) {
+        if (!el || typeof count !== 'number') return;
+        const total = Math.max(0, count);
+        el.textContent = String(total);
+        el.hidden = total <= 0;
+    }
+    function applyUnread(payload) {
+        if (!payload || typeof payload !== 'object') return;
+        setBadge(groupBadge, Number(payload.group_unread ?? 0));
+        const byAgent = payload.by_agent && typeof payload.by_agent === 'object' ? payload.by_agent : {};
+        document.querySelectorAll('[data-super-private-unread]').forEach(el => {
+            setBadge(el, Number(byAgent[el.dataset.superPrivateUnread] ?? 0));
+        });
+    }
+    let syncing = false;
+    async function syncUnread() {
+        if (syncing || !unreadUrl) return;
+        syncing = true;
+        try {
+            const response = await fetch(unreadUrl, {
+                headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+                credentials: 'same-origin', cache: 'no-store'
+            });
+            if (response.redirected || [401, 403, 419].includes(response.status)) {
+                location.reload();
+                return;
+            }
+            if (!response.ok) return;
+            const reply = await response.json().catch(() => null);
+            if (reply && reply.chat) applyUnread(reply.chat);
+        } catch {
+            // Keep the last accurate counts and retry on the next poll/focus.
+        } finally {
+            syncing = false;
+        }
+    }
+    ['focus', 'pageshow'].forEach(name => window.addEventListener(name, syncUnread));
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) syncUnread();
+    });
+    window.addEventListener('storage', event => {
+        if (event.key === 'educore-agent-chat-unread') syncUnread();
+    });
+    setInterval(syncUnread, 10000);
+})();
 </script>
 @endpush
 

@@ -1343,6 +1343,33 @@ interface EduCoreApi {
         @Body request: RequestBody,
     ): ResponseBody
 
+    @POST("platform/agents/chat-push/device")
+    suspend fun registerPlatformAgentChatDeviceRaw(@Body request: RequestBody): ResponseBody
+
+    @DELETE("platform/agents/chat-push/device")
+    suspend fun unregisterPlatformAgentChatDeviceRaw(@Body request: RequestBody): ResponseBody
+
+    @GET("platform/agents/chat/{channel}/files/{message}/{agent?}")
+    suspend fun platformAgentChatFileRaw(
+        @Path("channel") channel: String,
+        @Path("message") message: Long,
+    ): ResponseBody
+
+    @GET("platform/agents/chat/{channel}/{agent?}")
+    suspend fun platformAgentChatRaw(@Path("channel") channel: String): ResponseBody
+
+    @POST("platform/agents/chat/{channel}/{agent?}")
+    suspend fun sendPlatformAgentChatRaw(
+        @Path("channel") channel: String,
+        @Body request: RequestBody,
+    ): ResponseBody
+
+    @POST("platform/agents/chat/{channel}/receipts/{agent?}")
+    suspend fun acknowledgePlatformAgentChatReceiptRaw(
+        @Path("channel") channel: String,
+        @Body request: RequestBody,
+    ): ResponseBody
+
     @GET("admissions")
     suspend fun mobileAdmissionsRaw(): ResponseBody
 
