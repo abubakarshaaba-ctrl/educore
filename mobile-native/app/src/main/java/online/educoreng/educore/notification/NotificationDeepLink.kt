@@ -3,6 +3,7 @@ package online.educoreng.educore.notification
 import android.content.Intent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import online.educoreng.educore.core.model.DeepLinkTarget
 
 object NotificationDeepLinkParser {
@@ -50,4 +51,12 @@ object NotificationTokenStore {
     private val _latest = MutableStateFlow<String?>(null)
     val latest = _latest.asStateFlow()
     fun publish(token: String) { _latest.value = token }
+}
+
+// A push is a hint to refresh authenticated data, not permission to navigate
+// or to mark a conversation as read. The counter also detects a burst of pushes.
+object ChatRefreshSignal {
+    private val _revision = MutableStateFlow(0L)
+    val revision = _revision.asStateFlow()
+    fun publish() { _revision.update { it + 1L } }
 }
