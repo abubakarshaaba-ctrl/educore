@@ -32,6 +32,31 @@ class AgentChatHistoryTest {
     }
 
     @Test
+    fun `status only poll creates a new snapshot without mutating rendered messages`() {
+        val original = message(10L, true, "sent")
+        val current = JSONObject().put("items", org.json.JSONArray().put(original))
+        val update = JSONObject().put("statuses", org.json.JSONArray().put(JSONObject()
+            .put("id", 10L).put("status", "read")))
+        val result = mergeChatHistory(current, update)
+        val row = result.getJSONArray("items").getJSONObject(0)
+        assertEquals("sent", original.getString("status"))
+        assertEquals("read", row.getString("status"))
+        assertTrue(row !== original)
+    }
+
+    @Test
+    fun `fresh message row wins over an older cached summary and stays read on subsequent append`() {
+        val current = JSONObject().put("items", org.json.JSONArray().put(message(10L, true, "sent")))
+            .put("statuses", org.json.JSONArray().put(JSONObject().put("id", 10L).put("status", "sent")))
+        val fresh = JSONObject().put("items", org.json.JSONArray().put(message(10L, true, "read")))
+        val reopened = mergeChatHistory(current, fresh)
+        assertEquals("read", reopened.getJSONArray("items").getJSONObject(0).getString("status"))
+        assertEquals("read", fresh.getJSONArray("items").getJSONObject(0).getString("status"))
+        val later = appendChatMessage(reopened, message(11L, true, "sent"))
+        assertEquals("read", later.getJSONArray("items").getJSONObject(0).getString("status"))
+    }
+
+    @Test
     fun `incoming receipt ids exclude own legacy and already read messages`() {
         val data = JSONObject().put("items", org.json.JSONArray()
             .put(message(1L, false, receiptTracked = true, receiptState = "pending"))
