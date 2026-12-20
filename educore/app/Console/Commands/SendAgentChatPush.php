@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\PlatformAgent;
 use App\Models\User;
 use App\Services\Notifications\PushNotificationService;
+use App\Services\Notifications\AgentChatNotificationPreview;
 use App\Services\AgentChat\NativeChatPush;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -130,10 +131,10 @@ class SendAgentChatPush extends Command
             $token = decrypt($device->token);
             $destination = route($route, $params, false);
             $tag = 'chat-'.$message->id;
-            $result = !empty($device->native_key_hash)
-                ? $push->sendChatBrowserAlert($token, $destination, $tag,
-                    app(NativeChatPush::class)->ticket($device, (int) $message->id), $device->native_key_hash)
-                : $push->sendChatBrowserAlert($token, $destination, $tag);
+            $nativeBinding = $device->native_key_hash ?? null;
+            $ticket = $nativeBinding ? app(NativeChatPush::class)->ticket($device, (int) $message->id) : null;
+            $preview = AgentChatNotificationPreview::forRecipient($message, $device, $ticket !== null);
+            $result = $push->sendChatBrowserAlert($token, $destination, $tag, $ticket, $nativeBinding, $preview);
             if ($result === 'expired') {
                 if (!empty($device->native_key_hash)) {
                     $current->update(['native_token_invalid_at' => now()]);
