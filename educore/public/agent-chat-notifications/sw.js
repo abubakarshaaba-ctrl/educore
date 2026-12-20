@@ -13,6 +13,15 @@ function destinationURL(value) {
         return target;
     } catch (_) { return null; }
 }
+// Bound plain-text previews; never embed HTML, attachments or receipt capabilities
+// in the notification's navigation data.
+function shortPreview(value, max, fallback) {
+    if (typeof value !== 'string') return fallback;
+    const clean = value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/gu, ' ').trim();
+    if (!clean) return fallback;
+    const chars = Array.from(clean);
+    return chars.length > max ? chars.slice(0, max - 1).join('').trimEnd() + '…' : clean;
+}
 self.addEventListener('push', event => {
     let payload;
     try { payload = event.data?.json(); } catch (_) { return; }
@@ -21,8 +30,9 @@ self.addEventListener('push', event => {
     const link = destinationURL(message.path);
     if (!link) return;
     const chat = message.type === 'agent_chat';
-    const body = chat ? 'You have a new chat message.' : link.pathname.endsWith('/earnings') ? 'Your agent earnings have an update.' : 'A new agent announcement is available.';
-    event.waitUntil(self.registration.showNotification('EduCoreNG', {
+    const title = chat ? shortPreview(message.title, 60, 'EduCoreNG') : 'EduCoreNG';
+    const body = chat ? shortPreview(message.body, 80, 'You have a new chat message.') : link.pathname.endsWith('/earnings') ? 'Your agent earnings have an update.' : 'A new agent announcement is available.';
+    event.waitUntil(self.registration.showNotification(title, {
         body, tag: message.tag || 'agent-update', data: {path:link.pathname + link.search}
     }));
 });
