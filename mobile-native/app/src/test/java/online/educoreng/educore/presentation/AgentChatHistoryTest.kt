@@ -81,4 +81,23 @@ class AgentChatHistoryTest {
         assertEquals("/chat/private/receipts", agentChatReceiptPath("/chat/private"))
         assertEquals("/chat/private/receipts/42", agentChatReceiptPath("/chat/private/42"))
     }
+
+    @Test
+    fun `incoming message before an optimistic send is merged without duplication`() {
+        val original = JSONObject().put("items", org.json.JSONArray().put(message(10L, true)))
+        val optimistic = appendChatMessage(original, message(12L, true))
+        val catchup = JSONObject().put("items", org.json.JSONArray()
+            .put(message(11L, false, receiptState = "pending")).put(message(12L, true)))
+        val merged = mergeChatHistory(optimistic, catchup).getJSONArray("items")
+        assertEquals(listOf(10L, 11L, 12L), (0 until merged.length()).map { merged.getJSONObject(it).getLong("id") })
+    }
+
+    @Test
+    fun `push refresh revision changes for each chat alert without navigation`() {
+        val signal = online.educoreng.educore.notification.ChatRefreshSignal
+        val before = signal.revision.value
+        signal.publish()
+        signal.publish()
+        assertEquals(before + 2, signal.revision.value)
+    }
 }
