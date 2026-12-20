@@ -14,6 +14,14 @@ import org.json.JSONObject
 
 internal class PortalSessionExpired : IOException("Your session has expired. Sign in again.")
 
+internal fun agentChatReceiptPath(conversationPath: String): String = when {
+    conversationPath == "/chat/group" -> "/chat/group/receipts"
+    conversationPath == "/chat/private" -> "/chat/private/receipts"
+    conversationPath.startsWith("/chat/private/") ->
+        "/chat/private/receipts/" + conversationPath.removePrefix("/chat/private/")
+    else -> throw IllegalArgumentException("Unsupported conversation path.")
+}
+
 internal class AgentPortalClient(val admin: Boolean) {
     private val base = URL(BuildConfig.API_BASE_URL)
     private val cookies = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
@@ -142,8 +150,18 @@ internal class AgentPortalClient(val admin: Boolean) {
         } finally { http.disconnect() }
     }
 
-    suspend fun sendFile(path: String, body: String, name: String, bytes: ByteArray): JSONObject =
-        request(home + path, mapOf("body" to body), name, bytes)
+    suspend fun sendFile(path: String, body: String, name: String, bytes: ByteArray,
+                         clientMessageId: String? = null): JSONObject =
+        request(home + path, buildMap {
+            put("body", body)
+            if (!clientMessageId.isNullOrBlank()) put("client_message_id", clientMessageId)
+        }, name, bytes)
+
+    suspend fun acknowledge(path: String, messageIds: List<Long>, state: String): JSONObject {
+        val fields = linkedMapOf("state" to state)
+        messageIds.forEachIndexed { index, id -> fields["message_ids[$index]"] = id.toString() }
+        return page(agentChatReceiptPath(path), fields)
+    }
 
     private suspend fun request(path: String, fields: Map<String, String>? = null, filename: String? = null, bytes: ByteArray? = null): JSONObject =
         withContext(Dispatchers.IO) {
@@ -163,10 +181,16 @@ internal class AgentPortalClient(val admin: Boolean) {
                         http.setChunkedStreamingMode(8192)
                         http.outputStream.use { out ->
                             fun line(value: String) = out.write((value + "\r\n").toByteArray(Charsets.UTF_8))
-                            line("--$boundary")
-                            line("Content-Disposition: form-data; name=\"body\"")
-                            line("")
-                            line(fields["body"].orEmpty())
+                            fun field(fieldName: String, value: String) {
+                                line("--$boundary")
+                                line("Content-Disposition: form-data; name=\"$fieldName\"")
+                                line("")
+                                line(value)
+                            }
+                            field("body", fields["body"].orEmpty())
+                            fields["client_message_id"]?.takeIf { it.isNotBlank() }?.let {
+                                field("client_message_id", it)
+                            }
                             line("--$boundary")
                             line("Content-Disposition: form-data; name=\"attachment\"; filename=\"$name\"")
                             line("Content-Type: application/octet-stream")

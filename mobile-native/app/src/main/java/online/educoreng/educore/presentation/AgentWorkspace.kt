@@ -62,10 +62,11 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     var dashboardData by remember { mutableStateOf(JSONObject()) }
     val drafts = remember { mutableStateMapOf<String, String>() }
     val draft = drafts[path].orEmpty()
+    val pendingMessages = remember { mutableStateMapOf<String, PendingChatMessage>() }
+    val attachmentReaders = remember { mutableMapOf<String, suspend () -> ByteArray>() }
     val historyCache = remember { mutableStateMapOf<String, JSONObject>() }
     var pollAfter by remember { mutableLongStateOf(0L) }
     val pollCursors = remember { mutableStateMapOf<String, Long>() }
-    var sendPending by remember { mutableStateOf<String?>(null) }
     var jumpRequest by remember { mutableIntStateOf(0) }
     var loadingPage by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -92,6 +93,138 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     var attachmentGeneration by remember { mutableIntStateOf(0) }
     var confirmAgent by remember { mutableStateOf<JSONObject?>(null) }
     var menu by remember { mutableStateOf(false) }
+
+    fun updateConversationData(conversation: String, mutate: (JSONObject) -> Unit) {
+        val current = historyCache[conversation] ?: if (path == conversation) data else JSONObject()
+        val updated = JSONObject(current.toString())
+        mutate(updated)
+        historyCache[conversation] = updated
+        if (path == conversation) data = updated
+    }
+
+    fun applyUnreadReply(conversation: String, idsRead: Int, reply: JSONObject) {
+        val total = reply.optInt("chat_unread", -1)
+        if (total < 0) return
+        val group = reply.optInt("chat_group_unread", 0)
+        val private = reply.optInt("chat_private_unread", 0)
+        val nextDashboard = JSONObject(dashboardData.toString())
+        nextDashboard.put("chat_unread", total)
+        nextDashboard.put("chat_group_unread", group)
+        nextDashboard.put("chat_private_unread", private)
+        dashboardData = nextDashboard
+        pageCache["/dashboard#1"]?.let { pageCache["/dashboard#1"] = CachedAgentPage(nextDashboard, SystemClock.elapsedRealtime()) }
+        val nextDirectory = JSONObject(directoryData.toString())
+        val chatObject = nextDirectory.optJSONObject("chat") ?: JSONObject()
+        chatObject.put("unread", total)
+        chatObject.put("group_unread", group)
+        chatObject.put("private_unread", private)
+        nextDirectory.put("chat", chatObject)
+        if (admin && idsRead > 0 && conversation.startsWith("/chat/private/")) {
+            val agentId = conversation.removePrefix("/chat/private/").toLongOrNull()
+            val agents = nextDirectory.optJSONArray("agents")
+            if (agentId != null && agents != null) {
+                for (i in 0 until agents.length()) {
+                    val row = agents.optJSONObject(i) ?: continue
+                    if (row.optLong("id", -1) == agentId) {
+                        row.put("unread", (row.optInt("unread", 0) - idsRead).coerceAtLeast(0))
+                    }
+                }
+            }
+        }
+        directoryData = nextDirectory
+        pageCache["#1"]?.let { pageCache["#1"] = CachedAgentPage(nextDirectory, SystemClock.elapsedRealtime()) }
+        updateConversationData(conversation) { rows ->
+            val unread = rows.optJSONObject("unread") ?: JSONObject()
+            unread.put("total", total)
+            unread.put("group", group)
+            unread.put("private", private)
+            rows.put("unread", unread)
+        }
+    }
+
+    val syncReceipts: suspend (String, JSONObject) -> Unit = sync@{ conversation, snapshot ->
+        if (!authenticated) return@sync
+        val deliveredIds = pendingReceiptIds(snapshot, "delivered")
+        val readIds = pendingReceiptIds(snapshot, "read")
+        if (deliveredIds.isEmpty() && readIds.isEmpty()) return@sync
+        try {
+            // The API bounds a single acknowledgement to 100 ids. A long
+            // unread backlog (after loading earlier pages) must be chunked so
+            // receipts are not rejected wholesale.
+            for (chunk in deliveredIds.chunked(100)) {
+                val reply = client.acknowledge(conversation, chunk, "delivered")
+                updateConversationData(conversation) { applyLocalReceiptState(it, chunk, "delivered") }
+                applyUnreadReply(conversation, 0, reply)
+            }
+            for (chunk in readIds.chunked(100)) {
+                val reply = client.acknowledge(conversation, chunk, "read")
+                updateConversationData(conversation) { applyLocalReceiptState(it, chunk, "read") }
+                applyUnreadReply(conversation, chunk.size, reply)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: PortalSessionExpired) {
+            throw e
+        } catch (_: java.io.IOException) {
+            // Keep receipt state and retry on the next poll or lifecycle resume.
+        }
+    }
+
+    val deliverPending: suspend (PendingChatMessage) -> Unit = deliver@{ entry ->
+        pendingMessages[entry.clientId] = entry.copy(state = "sending", error = "")
+        try {
+            val response = if (entry.attachmentName != null) {
+                val bytes = entry.bytes ?: attachmentReaders[entry.clientId]?.invoke()
+                    ?: throw java.io.IOException("Attachment unavailable. Choose it again.")
+                client.sendFile(entry.conversation, entry.body, entry.attachmentName, bytes, entry.clientId)
+            } else {
+                client.page(entry.conversation, mapOf("body" to entry.body, "client_message_id" to entry.clientId))
+            }
+            pendingMessages.remove(entry.clientId)
+            attachmentReaders.remove(entry.clientId)
+            val item = response.optJSONObject("item")
+            if (item != null) {
+                val existing = historyCache[entry.conversation] ?: if (path == entry.conversation) data else JSONObject()
+                val merged = appendChatMessage(existing, item)
+                historyCache[entry.conversation] = merged
+                val id = item.optLong("id", 0)
+                pollCursors[entry.conversation] = maxOf(pollCursors[entry.conversation] ?: 0L, id)
+                if (path == entry.conversation) {
+                    data = merged
+                    pollAfter = maxOf(pollAfter, id)
+                    jumpRequest++
+                }
+            } else {
+                val refreshed = client.page(entry.conversation)
+                historyCache[entry.conversation] = refreshed
+                if (path == entry.conversation) {
+                    data = refreshed
+                    pollAfter = latestChatId(refreshed)
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: PortalSessionExpired) {
+            client.clear()
+            authenticated = false
+            data = JSONObject()
+            historyCache.clear()
+            pageCache.clear()
+            pollCursors.clear()
+            notificationEnabled = false
+            drafts.clear()
+            pendingMessages.clear()
+            attachmentReaders.clear()
+            error = e.message.orEmpty()
+        } catch (e: Exception) {
+            if (pendingMessages.containsKey(entry.clientId)) {
+                pendingMessages[entry.clientId] = entry.copy(
+                    state = "failed", error = e.localizedMessage ?: "Not sent. Tap retry."
+                )
+            }
+        }
+    }
+
     val run: (suspend () -> Unit) -> Unit = { action ->
         if (!busy) {
             navigationJob?.cancel()
@@ -112,9 +245,11 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     notificationEnabled = false
                     pollCursors.clear()
                     drafts.clear()
+                    pendingMessages.clear()
+                    attachmentReaders.clear()
                     error = e.message.orEmpty()
                 } catch (e: Exception) { error = e.localizedMessage ?: "Please try again." }
-                finally { busy = false; loadingPage = false; sendPending = null }
+                finally { busy = false; loadingPage = false }
             }
         }
     }
@@ -166,6 +301,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     historyCache[target] = data
                     pollAfter = if (cached == null) latestChatId(next) else pollCursors[target] ?: latestChatId(cached)
                     pollCursors[target] = pollAfter
+                    syncReceipts(target, data)
                 } else {
                     data = next
                     if (pageCache.size >= 12 && cacheKey !in pageCache) {
@@ -181,6 +317,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 if (generation == navigationSequence) {
                     client.clear(); authenticated = false; data = JSONObject()
                     historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear()
+                    pendingMessages.clear(); attachmentReaders.clear()
                     notificationEnabled = false; error = e.message.orEmpty()
                 }
             } catch (e: Exception) {
@@ -230,7 +367,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
         if (authenticated) {
             if (path.startsWith("/chat/")) navigate("/chats", "Chats", 1)
             else if (path != homePath) navigate(homePath, homeTitle, 1)
-            else run { try { client.logout() } finally { historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear(); notificationEnabled = false; authenticated = false; onExit() } }
+            else run { try { client.logout() } finally { historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear(); pendingMessages.clear(); attachmentReaders.clear(); notificationEnabled = false; authenticated = false; onExit() } }
         } else if (recovering) {
             recovering = false; recoverySent = false; error = ""; feedback = ""
         } else if (registering) {
@@ -242,6 +379,16 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
         if (!authenticated || !path.startsWith("/chat/")) return@LaunchedEffect
         val conversation = path
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try { syncReceipts(conversation, historyCache[conversation] ?: data) }
+            catch (e: CancellationException) { throw e }
+            catch (e: PortalSessionExpired) {
+                client.clear(); authenticated = false; data = JSONObject()
+                historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear()
+                pendingMessages.clear(); attachmentReaders.clear()
+                notificationEnabled = false; error = e.message.orEmpty()
+                return@repeatOnLifecycle
+            }
+            catch (_: java.io.IOException) { }
             while (true) {
                 kotlinx.coroutines.delay(3500)
                 if (!busy && !pageFailed && !loadingPage && !refreshing) {
@@ -249,10 +396,16 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     try {
                         val newer = client.newerMessages(conversation, before)
                         val newest = latestChatId(newer)
-                        if (!busy && !refreshing && path == conversation && before == pollAfter && newest > before) {
-                            data = mergeChatHistory(data, newer)
-                            historyCache[conversation] = data
-                            pollAfter = newest; pollCursors[conversation] = newest
+                        if (!busy && !refreshing && path == conversation && before == pollAfter) {
+                            if (newest > before || newer.has("statuses") || newer.has("unread")) {
+                                data = mergeChatHistory(data, newer)
+                                historyCache[conversation] = data
+                            }
+                            if (newest > before) {
+                                pollAfter = newest
+                                pollCursors[conversation] = newest
+                            }
+                            syncReceipts(conversation, historyCache[conversation] ?: data)
                         }
                     } catch (e: PortalSessionExpired) {
                         client.clear()
@@ -261,8 +414,11 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                         pollCursors.clear()
                         notificationEnabled = false
                         drafts.clear()
+                        pendingMessages.clear()
+                        attachmentReaders.clear()
                         authenticated = false
                         error = e.message.orEmpty()
+                        return@repeatOnLifecycle
                     } catch (_: java.io.IOException) { /* Keep conversation and retry on next poll. */ }
                 }
             }
@@ -271,27 +427,33 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     val sendMessage: (String, String?, (suspend () -> ByteArray)?) -> Unit = { body, fileName, fileBytes ->
         if (!busy && !pageFailed && (body.isNotBlank() || fileName != null)) {
             val destination = path
-            sendPending = if (fileName == null) body else if (body.isBlank()) fileName else "$body · $fileName"
-            run {
-                val response = if (fileName != null && fileBytes != null) client.sendFile(destination, body, fileName, fileBytes())
-                    else client.page(destination, mapOf("body" to body))
-                // The server has accepted the message. Clear the composer even if subsequent refresh fails.
-                drafts[destination] = ""
-                if (fileName != null) attachmentGeneration++
-                val item = response.optJSONObject("item")
-                if (item != null) {
-                    data = appendChatMessage(data, item)
-                    historyCache[destination] = data
-                } else {
-                    // Compatibility with an older server; never represent an unacknowledged message as sent.
-                    try {
-                        data = mergeChatHistory(data, client.page(destination))
-                        historyCache[destination] = data
-                    } catch (_: java.io.IOException) { feedback = "Message sent. Conversation will refresh shortly." }
+            val clientId = java.util.UUID.randomUUID().toString()
+            if (fileName != null && fileBytes != null) {
+                attachmentReaders[clientId] = fileBytes
+                scope.launch {
+                    val bytes = try { fileBytes() }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) {
+                        attachmentReaders.remove(clientId)
+                        error = e.localizedMessage ?: "Could not read the selected file. Try again."
+                        return@launch
+                    }
+                    drafts[destination] = ""
+                    attachmentGeneration++
+                    val entry = PendingChatMessage(clientId, destination, body, fileName, bytes, "sending")
+                    pendingMessages[clientId] = entry
+                    deliverPending(entry)
                 }
-                jumpRequest++
+            } else {
+                drafts[destination] = ""
+                val entry = PendingChatMessage(clientId, destination, body, null, null, "sending")
+                pendingMessages[clientId] = entry
+                scope.launch { deliverPending(entry) }
             }
         }
+    }
+    val retryPending: (PendingChatMessage) -> Unit = { entry ->
+        if (entry.state != "sending") scope.launch { deliverPending(entry) }
     }
     BackHandler(onBack = back)
     if (!authenticated) {
@@ -405,6 +567,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
         )
         val open: (String, String) -> Unit = { target, title -> navigate(target, title, 1) }
         val selected = if (chat) "/chats" else path
+        val navChatUnread = if (admin) directoryData.optJSONObject("chat")?.optInt("unread", 0) ?: 0
+            else dashboardData.optInt("chat_unread", 0)
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
             if (chat) {
@@ -434,7 +598,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                                 if (admin) DropdownMenuItem(text = { Text("Overview") }, onClick = { menu = false; open("/overview", "Overview") })
                                 DropdownMenuItem(text = { Text("Sign out") }, enabled = !busy, onClick = {
                                     menu = false
-                                    run { try { client.logout() } finally { pageCache.clear(); historyCache.clear(); pollCursors.clear(); drafts.clear(); notificationEnabled = false; authenticated = false; onExit() } }
+                                    run { try { client.logout() } finally { pageCache.clear(); historyCache.clear(); pollCursors.clear(); drafts.clear(); pendingMessages.clear(); attachmentReaders.clear(); notificationEnabled = false; authenticated = false; onExit() } }
                                 })
                             }
                         }
@@ -473,7 +637,9 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 key(path) {
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         AgentConversation(data, path, client, busy,
-                            modifier = Modifier.weight(1f), pending = sendPending, jumpRequest = jumpRequest,
+                            modifier = Modifier.weight(1f),
+                            pending = pendingMessages.values.filter { it.conversation == path },
+                            onRetry = retryPending, jumpRequest = jumpRequest,
                             earlier = {
                                 run {
                                     val cursor = java.net.URLEncoder.encode(data.getString("older"), "UTF-8")
@@ -492,7 +658,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 }
             } else if (path == "/chats") {
                 key(path, page) {
-                    AgentChatInbox(admin, directoryData, historyCache, page, busy, Modifier.weight(1f),
+                    AgentChatInbox(admin, if (admin) directoryData else dashboardData, historyCache, page, busy, Modifier.weight(1f),
                         onPage = { navigate("/chats", "Chats", it) }, open = open)
                 }
             } else if (admin && path.isEmpty()) {
@@ -568,7 +734,13 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     tabs.forEach { tab ->
                         NavigationBarItem(selected = selected == tab.path, enabled = !busy,
                             onClick = { if (selected != tab.path) open(tab.path, if (tab.path == homePath) homeTitle else tab.label) },
-                            icon = { Icon(tab.icon, null) }, label = { Text(tab.label) })
+                            icon = {
+                                if (tab.path == "/chats" && navChatUnread > 0) {
+                                    BadgedBox(badge = { Badge { Text(if (navChatUnread > 99) "99+" else navChatUnread.toString()) } }) {
+                                        Icon(tab.icon, null)
+                                    }
+                                } else Icon(tab.icon, null)
+                            }, label = { Text(tab.label) })
                     }
                     if (!admin) NavigationBarItem(selected = path == "/profile",
                         enabled = !busy, onClick = { open("/profile", "Profile & bank") },
