@@ -21,11 +21,14 @@ internal fun mergeChatHistory(current: JSONObject, incoming: JSONObject, olderPa
         for (i in 0 until array.length()) {
             val row = array.optJSONObject(i) ?: continue
             val id = row.optLong("id", -1)
-            if (id > 0) items[id] = row
+            if (id > 0) {
+                // Keep emitted snapshots independent so Compose can observe updates.
+                // Never mutate JSONObject instances shared with a rendered snapshot.
+                items[id] = JSONObject(row.toString())
+            }
         }
     }
     add(current.optJSONArray("items"))
-    add(incoming.optJSONArray("items"))
 
     // Receipt changes arrive in the incremental response without new messages.
     fun applyStatuses(source: JSONObject?) {
@@ -40,7 +43,10 @@ internal fun mergeChatHistory(current: JSONObject, incoming: JSONObject, olderPa
             if (status.has("read_count")) item.put("read_count", status.optInt("read_count"))
         }
     }
+    // Cached summaries may predate a freshly fetched page. Apply them first,
+    // then the authoritative incoming rows and incremental status changes.
     applyStatuses(current)
+    add(incoming.optJSONArray("items"))
     applyStatuses(incoming)
 
     val result = JSONObject()
@@ -51,7 +57,8 @@ internal fun mergeChatHistory(current: JSONObject, incoming: JSONObject, olderPa
     (unreadSource.optJSONObject("unread") ?: current.optJSONObject("unread"))?.let {
         result.put("unread", JSONObject(it.toString()))
     }
-    (incoming.optJSONArray("statuses") ?: current.optJSONArray("statuses"))?.let {
+    // Do not carry a stale status list into a later append or page refresh.
+    incoming.optJSONArray("statuses")?.let {
         result.put("statuses", JSONArray(it.toString()))
     }
     return result
