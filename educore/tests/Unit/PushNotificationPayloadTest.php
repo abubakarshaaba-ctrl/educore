@@ -148,11 +148,13 @@ class PushNotificationPayloadTest extends TestCase
             return Http::response(['name' => 'projects/educore-test/messages/chat'], 200);
         });
         $this->assertSame('sent', app(PushNotificationService::class)->sendChatBrowserAlert(
-            'agent-token', '/agent/portal/chat/private', 'chat-123', 'sealed-ticket', str_repeat('a', 64)
+            'agent-token', '/agent/portal/chat/private', 'chat-123', 'sealed-ticket', str_repeat('a', 64),
+            ['title' => 'Haruna', 'body' => 'Good morning.']
         ));
         $this->assertSame('agent_chat', $sent['data']['type']);
         $this->assertSame('chat-123', $sent['data']['tag']);
-        $this->assertSame('EduCoreNG', $sent['data']['title']);
+        $this->assertSame('Haruna', $sent['data']['title']);
+        $this->assertSame('Good morning.', $sent['data']['body']);
         $this->assertSame('sealed-ticket', $sent['data']['receipt_ticket']);
         $this->assertSame(str_repeat('a', 64), $sent['data']['native_binding']);
         $this->assertSame('high', $sent['android']['priority']);
@@ -160,5 +162,27 @@ class PushNotificationPayloadTest extends TestCase
         $this->assertArrayNotHasKey('collapse_key', $sent['android']);
         $this->assertArrayNotHasKey('notification', $sent);
         $this->assertArrayNotHasKey('notification', $sent['android']);
+    }
+
+    public function test_chat_preview_formatting_bounds_unicode_separates_group_sender_and_hides_attachment_names(): void
+    {
+        $preview = \App\Services\Notifications\AgentChatNotificationPreview::format((object) [
+            'sender_name' => "Haruna\nAbubakar", 'private_agent_id' => 42,
+            'body' => str_repeat('é', 100),
+        ]);
+        $this->assertSame('Haruna Abubakar', $preview['title']);
+        $this->assertSame(80, mb_strlen($preview['body'], 'UTF-8'));
+        $this->assertStringEndsWith('…', $preview['body']);
+        $group = \App\Services\Notifications\AgentChatNotificationPreview::format((object) [
+            'sender_name' => 'Haruna', 'private_agent_id' => null, 'body' => 'Hello everyone',
+        ]);
+        $this->assertSame(['title' => 'EduCoreNG Agents', 'body' => 'Haruna: Hello everyone'], $group);
+        foreach (['jpg' => 'Photo', 'm4a' => 'Voice message', 'pdf' => 'Document'] as $extension => $label) {
+            $file = \App\Services\Notifications\AgentChatNotificationPreview::format((object) [
+                'sender_name' => 'Haruna', 'private_agent_id' => 42, 'body' => '',
+                'attachment_name' => 'confidential-name.'.$extension, 'attachment_path' => 'agent-chat/internal-location',
+            ]);
+            $this->assertSame($label, $file['body']);
+        }
     }
 }
