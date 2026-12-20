@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import android.os.SystemClock
 import org.json.JSONObject
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import online.educoreng.educore.notification.NotificationDeepLinkStore
+import online.educoreng.educore.notification.ChatRefreshSignal
 import online.educoreng.educore.notification.NotificationTokenStore
 import java.security.MessageDigest
 import java.util.Locale
@@ -75,6 +78,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     val pageCache = remember { mutableMapOf<String, CachedAgentPage>() }
     var notificationEnabled by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val pushPreferences = remember(context) { context.getSharedPreferences("educoreng_agent_push", android.content.Context.MODE_PRIVATE) }
     // Keep only a hashed role/account key, never the email, password or token in preferences.
     fun preferenceKey(login: String): String {
@@ -157,6 +161,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 applyUnreadReply(conversation, 0, reply)
             }
             for (chunk in readIds.chunked(100)) {
+                // A response may finish after the user leaves or locks the app.
+                if (path != conversation || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) break
                 val reply = client.acknowledge(conversation, chunk, "read")
                 updateConversationData(conversation) { applyLocalReceiptState(it, chunk, "read") }
                 applyUnreadReply(conversation, chunk.size, reply)
@@ -187,11 +193,10 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 val existing = historyCache[entry.conversation] ?: if (path == entry.conversation) data else JSONObject()
                 val merged = appendChatMessage(existing, item)
                 historyCache[entry.conversation] = merged
-                val id = item.optLong("id", 0)
-                pollCursors[entry.conversation] = maxOf(pollCursors[entry.conversation] ?: 0L, id)
+                // Do not move the incremental cursor to our own sent ID:
+                // a recipient's concurrent message can have an earlier ID.
                 if (path == entry.conversation) {
                     data = merged
-                    pollAfter = maxOf(pollAfter, id)
                     jumpRequest++
                 }
             } else {
@@ -199,7 +204,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 historyCache[entry.conversation] = refreshed
                 if (path == entry.conversation) {
                     data = refreshed
-                    pollAfter = latestChatId(refreshed)
+                    // Keep the last contiguous polling cursor; catch up in order.
                 }
             }
         } catch (e: CancellationException) {
@@ -374,26 +379,27 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
             registering = false; error = ""; feedback = ""
         } else onExit()
     }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(path, authenticated, lifecycle) {
-        if (!authenticated || !path.startsWith("/chat/")) return@LaunchedEffect
+        if (!authenticated) return@LaunchedEffect
         val conversation = path
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            try { syncReceipts(conversation, historyCache[conversation] ?: data) }
-            catch (e: CancellationException) { throw e }
-            catch (e: PortalSessionExpired) {
-                client.clear(); authenticated = false; data = JSONObject()
-                historyCache.clear(); pageCache.clear(); pollCursors.clear(); drafts.clear()
-                pendingMessages.clear(); attachmentReaders.clear()
-                notificationEnabled = false; error = e.message.orEmpty()
-                return@repeatOnLifecycle
-            }
-            catch (_: java.io.IOException) { }
+        val chatOpen = conversation.startsWith("/chat/")
+        val inboxOpen = conversation == "/chats" || conversation == homePath || (admin && conversation.isEmpty())
+        if (!chatOpen && !inboxOpen) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Immediate catch-up on resume and when the conversation changes.
+            // FCM wakes this loop without opening screens or making it a
+            // background polling service. Polling is a fallback for missing
+            // push hints and for receipt status changes.
             while (true) {
-                kotlinx.coroutines.delay(3500)
-                if (!busy && !pageFailed && !loadingPage && !refreshing) {
-                    val before = pollAfter
-                    try {
+                val observedRevision = ChatRefreshSignal.revision.value
+                if (busy || pageFailed || loadingPage || refreshing) {
+                    kotlinx.coroutines.delay(500)
+                    continue
+                }
+                var more = false
+                try {
+                    if (chatOpen) {
+                        val before = pollAfter
                         val newer = client.newerMessages(conversation, before)
                         val newest = latestChatId(newer)
                         if (!busy && !refreshing && path == conversation && before == pollAfter) {
@@ -404,22 +410,46 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                             if (newest > before) {
                                 pollAfter = newest
                                 pollCursors[conversation] = newest
+                                more = newer.optBoolean("has_more", false)
                             }
                             syncReceipts(conversation, historyCache[conversation] ?: data)
                         }
-                    } catch (e: PortalSessionExpired) {
-                        client.clear()
-                        historyCache.clear()
-                        pageCache.clear()
-                        pollCursors.clear()
-                        notificationEnabled = false
-                        drafts.clear()
-                        pendingMessages.clear()
-                        attachmentReaders.clear()
-                        authenticated = false
-                        error = e.message.orEmpty()
-                        return@repeatOnLifecycle
-                    } catch (_: java.io.IOException) { /* Keep conversation and retry on next poll. */ }
+                    } else {
+                        // Keep the active inbox and home unread badges fresh
+                        // without changing navigation or showing a loading screen.
+                        val requestPage = if (conversation == "/overview") 1 else page
+                        val endpoint = if (admin) "" else homePath
+                        val suffix = if (admin && requestPage > 1) "?page=$requestPage" else ""
+                        val generation = navigationSequence
+                        val latest = client.page(endpoint + suffix)
+                        if (generation == navigationSequence && !busy && !refreshing && path == conversation) {
+                            if (admin) {
+                                directoryData = latest
+                            } else {
+                                dashboardData = latest
+                            }
+                            data = latest
+                            pageCache["$endpoint#$requestPage"] = CachedAgentPage(latest, SystemClock.elapsedRealtime())
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: PortalSessionExpired) {
+                    client.clear()
+                    historyCache.clear()
+                    pageCache.clear()
+                    pollCursors.clear()
+                    notificationEnabled = false
+                    drafts.clear()
+                    pendingMessages.clear()
+                    attachmentReaders.clear()
+                    authenticated = false
+                    error = e.message.orEmpty()
+                    return@repeatOnLifecycle
+                } catch (_: java.io.IOException) { /* Retry on push, resume or fallback timer. */ }
+                if (more) continue
+                withTimeoutOrNull(if (chatOpen) 3500L else 15000L) {
+                    ChatRefreshSignal.revision.first { it != observedRevision }
                 }
             }
         }
