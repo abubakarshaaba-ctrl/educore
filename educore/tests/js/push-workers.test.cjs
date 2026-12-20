@@ -28,10 +28,12 @@ function worker(file) {
     assert.equal(school.shown.length, 1);
     const agent = worker(require('node:path').join(__dirname,'../../public/agent-chat-notifications/sw.js'));
     await agent.push({type:'agent_chat',path:'/super/agents/chat/private?agent=17',tag:'chat-22'});
+    assert.equal(agent.shown[0].title, 'EduCoreNG');
     await agent.click(agent.shown[0].options);
     assert.equal(agent.opened[0], 'https://educoreng.online/super/agents/chat/private?agent=17');
     await agent.push({type:'agent_activity',path:'/agent/portal/earnings',tag:'agent-1'});
     assert.equal(agent.shown.length, 2);
+    assert.equal(agent.shown[1].title, 'EduCoreNG');
     await agent.click(agent.shown[1].options);
     assert.equal(agent.opened[1], 'https://educoreng.online/agent/portal/earnings');
     await agent.push({type:'agent_activity',path:'https://evil.test/agent/portal/earnings'});
