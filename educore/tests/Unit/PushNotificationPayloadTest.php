@@ -152,6 +152,7 @@ class PushNotificationPayloadTest extends TestCase
         ));
         $this->assertSame('agent_chat', $sent['data']['type']);
         $this->assertSame('chat-123', $sent['data']['tag']);
+        $this->assertSame('EduCoreNG', $sent['data']['title']);
         $this->assertSame('sealed-ticket', $sent['data']['receipt_ticket']);
         $this->assertSame(str_repeat('a', 64), $sent['data']['native_binding']);
         $this->assertSame('high', $sent['android']['priority']);
