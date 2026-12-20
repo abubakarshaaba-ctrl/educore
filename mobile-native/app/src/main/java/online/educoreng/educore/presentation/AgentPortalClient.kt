@@ -13,6 +13,7 @@ import online.educoreng.educore.BuildConfig
 import org.json.JSONObject
 
 internal class PortalSessionExpired : IOException("Your session has expired. Sign in again.")
+internal class PortalRequestFailure(message: String, val retryable: Boolean) : IOException(message)
 
 internal fun agentChatReceiptPath(conversationPath: String): String = when {
     conversationPath == "/chat/group" -> "/chat/group/receipts"
@@ -28,6 +29,8 @@ internal class AgentPortalClient(val admin: Boolean) {
     private var csrf = ""
     private var token = ""
     private var deviceToken = ""
+    var accountKey: String? = null
+        private set
     @Volatile private var sessionGeneration = 0L
     private val attachmentCache = object : android.util.LruCache<String, ByteArray>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
@@ -38,6 +41,7 @@ internal class AgentPortalClient(val admin: Boolean) {
         sessionGeneration++
         attachmentCache.evictAll()
         deviceToken = ""
+        accountKey = null
         csrf = ""
         token = ""
         cookies.cookieStore.removeAll()
@@ -52,9 +56,12 @@ internal class AgentPortalClient(val admin: Boolean) {
                 try { request("auth/logout", emptyMap()) } finally { clear() }
                 throw IOException("Sign in with a platform superadmin account.")
             }
+            accountKey = reply.getJSONObject("user").optLong("id", 0).takeIf { it > 0 }?.let { "admin:$it" }
         } else {
             csrf = request("$home/login").getString("csrf")
-            csrf = request("$home/login", mapOf("email" to email, "password" to password)).getString("csrf")
+            val reply = request("$home/login", mapOf("email" to email, "password" to password))
+            csrf = reply.getString("csrf")
+            accountKey = reply.optLong("agent_id", 0).takeIf { it > 0 }?.let { "agent:$it" }
         }
     }
 
@@ -78,32 +85,31 @@ internal class AgentPortalClient(val admin: Boolean) {
 
     fun isRegisteredToken(value: String): Boolean = deviceToken == value
 
-    suspend fun notifications(value: String) {
+    suspend fun notifications(value: String, nativeKey: String) {
         val generation = sessionGeneration
-        val previous = deviceToken
-        if (admin && previous.isNotEmpty() && previous != value) {
-            // Bearer-authenticated Super Admin rotation has no browser session
-            // cursor; explicitly unregister the old token as well.
-            page("/chat-push/device", mapOf("_method" to "DELETE", "token" to previous))
-        }
+        // The server's native binding preserves its cursor across a token change.
         if (generation != sessionGeneration) return
-        page("/chat-push/device", mapOf("token" to value))
+        page("/chat-push/device", mapOf("token" to value, "native_key" to nativeKey))
         if (generation == sessionGeneration) deviceToken = value
     }
 
-    suspend fun disableNotifications() {
-        if (deviceToken.isEmpty()) return
-        page("/chat-push/device", mapOf("_method" to "DELETE", "token" to deviceToken))
+    suspend fun disableNotifications(nativeKey: String? = null) {
+        if (deviceToken.isEmpty() && nativeKey == null) return
+        page("/chat-push/device", buildMap {
+            put("_method", "DELETE")
+            if (deviceToken.isNotEmpty()) put("token", deviceToken)
+            if (nativeKey != null) put("native_key", nativeKey)
+        })
         deviceToken = ""
     }
 
-    suspend fun logout() {
-        if (admin && deviceToken.isNotEmpty()) {
-            try { page("/chat-push/device", mapOf("_method" to "DELETE", "token" to deviceToken)) }
-            finally { try { request("auth/logout", emptyMap()) } finally { clear() } }
-            return
+    suspend fun logout(nativeKey: String? = null) {
+        try {
+            disableNotifications(nativeKey)
+        } finally {
+            try { request(if (admin) "auth/logout" else "$home/logout", emptyMap()) }
+            finally { clear() }
         }
-        try { request(if (admin) "auth/logout" else "$home/logout", emptyMap()) } finally { clear() }
     }
 
     suspend fun page(path: String, fields: Map<String, String>? = null) =
@@ -212,14 +218,15 @@ internal class AgentPortalClient(val admin: Boolean) {
                 cookies.put(uri, http.headerFields)
                 if (status in 300..399 || status == 401 || status == 419) throw PortalSessionExpired()
                 if (status == 204) return@withContext JSONObject()
-                if (status == 429) throw IOException("Too many requests. Please wait a moment and try again.")
+                if (status == 429) throw PortalRequestFailure("Too many requests. Please wait a moment and try again.", true)
                 val stream = if (status in 200..299) http.inputStream else http.errorStream
                 val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                 val json = runCatching { JSONObject(raw) }.getOrNull()
                 if (status !in 200..299) {
                     val message = json?.optString("message")?.takeIf { it.isNotBlank() && it != "Server Error" }
-                    throw IOException(message ?: if (status >= 500)
-                        "Server temporarily unavailable ($status). Please retry." else "Request failed ($status).")
+                    throw PortalRequestFailure(message ?: if (status >= 500)
+                        "Server temporarily unavailable ($status). Please retry." else "Request failed ($status).",
+                        status == 408 || status >= 500)
                 }
                 json ?: throw IOException("The server needs the native agent portal update.")
             } finally { http.disconnect() }
