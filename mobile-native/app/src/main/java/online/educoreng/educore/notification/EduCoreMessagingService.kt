@@ -103,6 +103,16 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val group = if (chat && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) chatNotificationGroup(target?.type, target?.id) else null
+        // Respect Android's sensitive-content lock-screen preference. The
+        // unlocked shade gets the sender and bounded preview from the server.
+        val redacted = if (chat) NotificationCompat.Builder(this, channel)
+            .setSmallIcon(R.drawable.ic_educore_notification)
+            .setContentTitle("EduCoreNG")
+            .setContentText("You have a new chat message.")
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(pendingIntent)
+            .build() else null
         val builder = NotificationCompat.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_educore_notification)
             .setContentTitle(title)
@@ -112,6 +122,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+        if (redacted != null) builder.setPublicVersion(redacted)
         if (group != null) {
             builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setOnlyAlertOnce(true)
@@ -127,7 +138,9 @@ class EduCoreMessagingService : FirebaseMessagingService() {
                 NotificationCompat.Builder(this, channel)
                     .setSmallIcon(R.drawable.ic_educore_notification)
                     .setContentTitle(title)
-                    .setContentText("New chat messages")
+                    .setContentText(body)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                    .apply { if (redacted != null) setPublicVersion(redacted) }
                     .setGroup(group)
                     .setGroupSummary(true)
                     .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
