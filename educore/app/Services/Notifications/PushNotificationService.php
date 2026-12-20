@@ -227,9 +227,11 @@ class PushNotificationService
     }
 
     // Used by both browser service workers and the native Android renderer.
-    public function sendChatBrowserAlert(string $token, string $path, string $tag, ?string $ticket = null, ?string $binding = null): string
+    public function sendChatBrowserAlert(string $token, string $path, string $tag, ?string $ticket = null, ?string $binding = null, ?array $preview = null): string
     {
-        return $this->sendAgentAlert($token, $path, $tag, 'agent_chat', 'EduCoreNG Chats', 'You have a new chat message.', $ticket, $binding);
+        $title = AgentChatNotificationPreview::limit((string) ($preview['title'] ?? ''), AgentChatNotificationPreview::MAX_TITLE) ?: 'EduCoreNG';
+        $body = AgentChatNotificationPreview::limit((string) ($preview['body'] ?? ''), AgentChatNotificationPreview::MAX_BODY) ?: 'You have a new chat message.';
+        return $this->sendAgentAlert($token, $path, $tag, 'agent_chat', $title, $body, $ticket, $binding);
     }
 
     public function sendAgentActivityAlert(string $token, string $path, string $tag, string $kind): string

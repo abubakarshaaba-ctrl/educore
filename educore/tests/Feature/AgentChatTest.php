@@ -124,7 +124,7 @@ class AgentChatTest extends TestCase
         $this->post(route('agent.portal.chat.send', 'group'), ['body' => 'Group'])->assertRedirect();
         $this->mock(\App\Services\Notifications\PushNotificationService::class)
             ->shouldReceive('sendChatBrowserAlert')->once()
-            ->with('browser-two', route('agent.portal.chat.show', 'group', false), \Mockery::type('string'))
+            ->with('browser-two', route('agent.portal.chat.show', 'group', false), \Mockery::type('string'), null, null, ['title' => 'EduCoreNG Agents', 'body' => 'First: Group'])
             ->andReturn('sent');
         $this->artisan('agents:send-chat-push')->assertSuccessful();
         $this->artisan('agents:send-chat-push')->assertSuccessful();
@@ -152,8 +152,8 @@ class AgentChatTest extends TestCase
         $second = $chat->createMessage('admin', $adminId, 'Admin', $recipient->id, 'Second')['row'];
         $mock = $this->mock(\App\Services\Notifications\PushNotificationService::class);
         $destination = route('agent.portal.chat.show', 'private', false);
-        $mock->shouldReceive('sendChatBrowserAlert')->once()->with('target-device', $destination, 'chat-'.$first->id)->ordered()->andReturn('sent');
-        $mock->shouldReceive('sendChatBrowserAlert')->once()->with('target-device', $destination, 'chat-'.$second->id)->ordered()->andReturn('sent');
+        $mock->shouldReceive('sendChatBrowserAlert')->once()->with('target-device', $destination, 'chat-'.$first->id, null, null, ['title' => 'Admin', 'body' => 'First'])->ordered()->andReturn('sent');
+        $mock->shouldReceive('sendChatBrowserAlert')->once()->with('target-device', $destination, 'chat-'.$second->id, null, null, ['title' => 'Admin', 'body' => 'Second'])->ordered()->andReturn('sent');
 
         $device = DB::table('agent_chat_push_devices')->where('agent_id', $recipient->id)->first();
         $claim = \Illuminate\Support\Facades\Cache::lock('educore:agent-chat-push:device:'.$device->id, 180);
@@ -229,6 +229,26 @@ class AgentChatTest extends TestCase
         $this->postJson($url, ['key' => $key, 'token' => 'another-native'])->assertNotFound();
     }
 
+
+    public function test_push_preview_is_not_exposed_to_unmaterialized_recipient(): void
+    {
+        $this->createAdmins();
+        (require database_path('migrations/2026_12_18_230000_create_agent_chat_push_devices.php'))->up();
+        $sender = PlatformAgent::create(['name' => 'Sender', 'password' => 'one']);
+        $recipient = PlatformAgent::create(['name' => 'Inactive at send', 'password' => 'two']);
+        $this->enterPortal($recipient);
+        $this->postJson(route('agent.portal.chat.device'), ['token' => 'later-device'])->assertNoContent();
+        $recipient->update(['is_active' => false]);
+        $this->enterPortal($sender);
+        $this->postJson(route('agent.portal.chat.send', 'group'), ['body' => 'Private preview text'])->assertCreated();
+        $recipient->update(['is_active' => true]);
+        $this->mock(\App\Services\Notifications\PushNotificationService::class)
+            ->shouldReceive('sendChatBrowserAlert')->once()
+            ->with('later-device', route('agent.portal.chat.show', 'group', false), \Mockery::type('string'), null, null, null)
+            ->andReturn('sent');
+        $this->artisan('agents:send-chat-push')->assertSuccessful();
+    }
+
     public function test_notification_registration_is_idempotent_and_reports_missing_storage(): void
     {
         $agent = PlatformAgent::create(['name' => 'Agent', 'password' => 'one']);
@@ -276,7 +296,7 @@ class AgentChatTest extends TestCase
         $this->postJson(route('agent.portal.chat.send', 'group'), ['body' => 'New message'])->assertCreated();
         $this->mock(\App\Services\Notifications\PushNotificationService::class)
             ->shouldReceive('sendChatBrowserAlert')->twice()
-            ->with('recipient-device', route('agent.portal.chat.show', 'group', false), \Mockery::type('string'))
+            ->with('recipient-device', route('agent.portal.chat.show', 'group', false), \Mockery::type('string'), null, null, ['title' => 'EduCoreNG Agents', 'body' => 'Sender: New message'])
             ->andReturn('retry', 'sent');
         $this->artisan('agents:send-chat-push')->assertExitCode(1);
         $this->assertDatabaseHas('agent_chat_push_devices', ['agent_id' => $recipient->id, 'last_message_id' => 0]);
