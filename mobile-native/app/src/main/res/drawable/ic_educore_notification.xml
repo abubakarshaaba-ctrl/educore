@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android notification small icons use the alpha mask, not the launcher colors.
+     Keep the EduCore C and data motif; omit the opaque tile and shadows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="448"
+    android:viewportHeight="448">
+    <group android:translateX="-32" android:translateY="-32">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M264,70A186,186 0,1 0,264 442V360A104,104 0,1 1,264 152Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M271,178A78,78 0,0 0,271 334V286A30,30 0,0 1,271 226Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M332,120H376V164H332Z M389,172H424V207H389Z M330,234H372V276H330Z M399,267H429V297H399Z" />
+    </group>
+</vector>
