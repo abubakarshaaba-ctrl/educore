@@ -100,4 +100,24 @@ class AgentChatHistoryTest {
         signal.publish()
         assertEquals(before + 2, signal.revision.value)
     }
+
+    @Test
+    fun `offline retry backs off while validation failures and expired sessions do not retry`() {
+        assertEquals(4000L, offlineRetryDelay(1))
+        assertEquals(60000L, offlineRetryDelay(50))
+        assertTrue(retryableChatSend(java.io.IOException("offline")))
+        assertTrue(retryableChatSend(PortalRequestFailure("busy", true)))
+        assertFalse(retryableChatSend(PortalRequestFailure("invalid", false)))
+        assertFalse(retryableChatSend(PortalSessionExpired()))
+    }
+
+    @Test
+    fun `notifications group by conversation and do not mix agent or admin portals`() {
+        val group = online.educoreng.educore.notification.chatNotificationGroup("agent_group", null)
+        val private = online.educoreng.educore.notification.chatNotificationGroup("agent_private", null)
+        val admin1 = online.educoreng.educore.notification.chatNotificationGroup("admin_agent_private", "1")
+        val admin2 = online.educoreng.educore.notification.chatNotificationGroup("admin_agent_private", "2")
+        assertEquals(4, setOf(group, private, admin1, admin2).size)
+        assertEquals(admin1, online.educoreng.educore.notification.chatNotificationGroup("admin_agent_private", "1"))
+    }
 }
