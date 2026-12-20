@@ -395,7 +395,7 @@
             optimistic.set(clientId, {
                 clientId, formData: data, body,
                 attachmentName: attachment && typeof attachment.name === 'string' ? attachment.name : null,
-                state: 'sending', error: ''
+                state: 'queued', error: ''
             });
             clearComposer();
             renderOptimistic();
