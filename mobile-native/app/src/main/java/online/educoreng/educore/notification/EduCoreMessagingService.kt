@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -31,6 +32,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         subscribeToReleaseUpdates()
         NotificationTokenStore.publish(token)
+        runCatching { NativeChatWork.renew(applicationContext) }
         serviceScope.launch { communicationRepository.registerPushToken(token) }
     }
 
@@ -42,14 +44,28 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         // Show the user-visible notification synchronously, even with no
         // Activity. Avoid waiting for HTTP or navigation in this callback.
         val chat = message.data["type"] == "agent_chat"
-        if (chat) ChatRefreshSignal.publish()
+        if (chat) {
+            val binding = message.data["native_binding"]
+            // Ignore delayed pushes for a signed-out or replaced native account.
+            if (binding != null && !NativePushBinding.matches(applicationContext, binding)) return
+            ChatRefreshSignal.publish()
+            message.data["receipt_ticket"]?.let { ticket ->
+                runCatching { NativeChatWork.acknowledge(applicationContext, ticket) }
+            }
+            // A delivery receipt means the data reached the device, not that
+            // the user granted notifications or read the message.
+            if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        }
+        val key = message.data["tag"] ?: message.messageId
+        if (chat && key != null && ChatAlertDedup.seen(this, key)) return
         showNotification(
             title = message.notification?.title ?: message.data["title"] ?: getString(R.string.app_name),
             body = message.notification?.body ?: message.data["body"] ?: "You have a new EduCore update.",
             target = target,
             chat = chat,
-            notificationKey = message.data["tag"] ?: message.messageId,
+            notificationKey = key,
         )
+        if (chat && key != null) ChatAlertDedup.record(this, key)
     }
 
     override fun onDeletedMessages() {
@@ -77,6 +93,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("destination_type", target?.type)
             putExtra("destination_id", target?.id)
+            if (chat && notificationKey != null) action = "educoreng.chat.open:$notificationKey"
         }
         val requestCode = notificationKey?.hashCode() ?: (System.currentTimeMillis() and 0x7fffffff).toInt()
         val pendingIntent = PendingIntent.getActivity(
@@ -85,25 +102,44 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        manager.notify(
-            requestCode,
-            NotificationCompat.Builder(this, channel)
-                .setSmallIcon(R.drawable.ic_educore_notification)
-                .setContentTitle(title)
-                .setContentText(body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .apply {
-                    if (chat) {
-                        setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                        setOnlyAlertOnce(true)
-                    }
-                }
-                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent)
-                .build(),
-        )
+        val group = if (chat && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) chatNotificationGroup(target?.type, target?.id) else null
+        val builder = NotificationCompat.Builder(this, channel)
+            .setSmallIcon(R.drawable.ic_educore_notification)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+        if (group != null) {
+            builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setOnlyAlertOnce(true)
+                .setGroup(group)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            // Distinct string notification tags eliminate hash collisions.
+            manager.notify("chat-child:${notificationKey ?: requestCode}", 1, builder.build())
+            val summaryIntent = PendingIntent.getActivity(
+                this, group.hashCode(), intent.apply { action = group },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            manager.notify("chat-summary:$group", 2,
+                NotificationCompat.Builder(this, channel)
+                    .setSmallIcon(R.drawable.ic_educore_notification)
+                    .setContentTitle(title)
+                    .setContentText("New chat messages")
+                    .setGroup(group)
+                    .setGroupSummary(true)
+                    .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                    .setOnlyAlertOnce(true)
+                    .setSilent(true)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setAutoCancel(true)
+                    .setContentIntent(summaryIntent).build())
+        } else {
+            if (chat) builder.setCategory(NotificationCompat.CATEGORY_MESSAGE).setOnlyAlertOnce(true)
+            manager.notify(requestCode, builder.build())
+        }
     }
 
     private companion object {
