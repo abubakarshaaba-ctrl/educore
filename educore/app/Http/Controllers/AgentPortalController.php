@@ -44,7 +44,7 @@ class AgentPortalController extends Controller
         $request->session()->regenerate();
         Session::put(['agent_id' => $agent->id, 'agent_password_version' => hash('sha256', $agent->password)]);
         $agent->update(['last_login_at' => now()]);
-        if ($request->wantsJson()) return response()->json(['csrf' => csrf_token(), 'name' => $agent->name]);
+        if ($request->wantsJson()) return response()->json(['csrf' => csrf_token(), 'name' => $agent->name, 'agent_id' => $agent->id]);
         return redirect()->route('agent.portal.dashboard');
     }
 
