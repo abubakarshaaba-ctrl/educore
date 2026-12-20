@@ -22,7 +22,7 @@ self.addEventListener('push', event => {
     if (!link) return;
     const chat = message.type === 'agent_chat';
     const body = chat ? 'You have a new chat message.' : link.pathname.endsWith('/earnings') ? 'Your agent earnings have an update.' : 'A new agent announcement is available.';
-    event.waitUntil(self.registration.showNotification(chat ? 'EduCoreNG Chats' : 'EduCoreNG', {
+    event.waitUntil(self.registration.showNotification('EduCoreNG', {
         body, tag: message.tag || 'agent-update', data: {path:link.pathname + link.search}
     }));
 });
