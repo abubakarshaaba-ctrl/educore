@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\PlatformAgent;
 use App\Models\User;
 use App\Services\Notifications\PushNotificationService;
+use App\Services\AgentChat\NativeChatPush;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
@@ -38,6 +39,13 @@ class SendAgentChatPush extends Command
             if (!$latest) return self::SUCCESS;
 
             $devices = DB::table('agent_chat_push_devices')->where('last_message_id', '<', $latest);
+            if (NativeChatPush::ready()) {
+                // Preserve native bindings temporarily after FCM reports expiration.
+                // A later token renewal can resume from the same cursor.
+                $devices->whereNull('native_token_invalid_at');
+                if (!$quick) DB::table('agent_chat_push_devices')
+                    ->where('native_token_invalid_at', '<', now()->subDays(30))->delete();
+            }
             if ($target) {
                 // Match the existing conversation visibility rules. Process any
                 // older pending messages for selected devices before this one.
@@ -63,7 +71,8 @@ class SendAgentChatPush extends Command
                         $current = DB::table('agent_chat_push_devices')->where('id', $device->id)->first();
                         if ($current && $current->last_message_id < $latest
                             && $current->agent_id === $device->agent_id && $current->admin_id === $device->admin_id
-                            && $current->token_hash === $device->token_hash) {
+                            && $current->token_hash === $device->token_hash
+                            && empty($current->native_token_invalid_at)) {
                             $this->deliver($push, $current, $latest, $stats, $deadline);
                         }
                     } catch (\Throwable $error) {
@@ -90,7 +99,7 @@ class SendAgentChatPush extends Command
     {
         $binding = DB::table('agent_chat_push_devices')->where('id', $device->id)
             ->where('agent_id', $device->agent_id)->where('admin_id', $device->admin_id)
-            ->where('last_message_id', $device->last_message_id);
+            ->where('last_message_id', $device->last_message_id)->where('token_hash', $device->token_hash);
         $account = $device->agent_id ? PlatformAgent::query() : User::where('is_super_admin', true);
         if (!$account->whereKey($device->agent_id ?? $device->admin_id)->where('is_active', true)->exists()) {
             $binding->delete();
@@ -108,7 +117,8 @@ class SendAgentChatPush extends Command
         foreach ($messages->orderBy('id')->cursor() as $message) {
             if (microtime(true) >= $deadline) return;
             $current = DB::table('agent_chat_push_devices')->where('id', $device->id)
-                ->where('agent_id', $device->agent_id)->where('admin_id', $device->admin_id)->where('last_message_id', $cursor);
+                ->where('agent_id', $device->agent_id)->where('admin_id', $device->admin_id)->where('last_message_id', $cursor)
+                ->where('token_hash', $device->token_hash);
             if (!(clone $current)->exists()) {
                 return;
             }
@@ -117,9 +127,19 @@ class SendAgentChatPush extends Command
                 $params['agent'] = $message->private_agent_id;
             }
             $route = $device->agent_id ? 'agent.portal.chat.show' : 'super.agents.chat.show';
-            $result = $push->sendChatBrowserAlert(decrypt($device->token), route($route, $params, false), 'chat-'.$message->id);
+            $token = decrypt($device->token);
+            $destination = route($route, $params, false);
+            $tag = 'chat-'.$message->id;
+            $result = !empty($device->native_key_hash)
+                ? $push->sendChatBrowserAlert($token, $destination, $tag,
+                    app(NativeChatPush::class)->ticket($device, (int) $message->id), $device->native_key_hash)
+                : $push->sendChatBrowserAlert($token, $destination, $tag);
             if ($result === 'expired') {
-                $current->delete();
+                if (!empty($device->native_key_hash)) {
+                    $current->update(['native_token_invalid_at' => now()]);
+                } else {
+                    $current->delete();
+                }
                 $stats['expired']++;
                 return;
             }
@@ -132,7 +152,8 @@ class SendAgentChatPush extends Command
             $cursor = $message->id;
         }
         DB::table('agent_chat_push_devices')->where('id', $device->id)->where('last_message_id', $cursor)
-            ->where('agent_id', $device->agent_id)->where('admin_id', $device->admin_id)->update(['last_message_id' => $latest]);
+            ->where('agent_id', $device->agent_id)->where('admin_id', $device->admin_id)
+            ->where('token_hash', $device->token_hash)->update(['last_message_id' => $latest]);
     }
 }
 
