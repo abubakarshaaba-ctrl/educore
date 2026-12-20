@@ -305,6 +305,10 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
     LaunchedEffect(authenticated, outbox) {
         if (!authenticated || outbox == null) return@LaunchedEffect
         while (authenticated) {
+            if (retryAt.isEmpty()) {
+                snapshotFlow { retryAt.isNotEmpty() }.first { it }
+                continue
+            }
             if (!busy && networkAvailable()) {
                 val ready = pendingMessages.values.firstOrNull { entry ->
                     entry.clientId !in inFlight && (retryAt[entry.clientId] ?: Long.MAX_VALUE) <= SystemClock.elapsedRealtime()
@@ -314,7 +318,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                     continue
                 }
             }
-            kotlinx.coroutines.delay(if (retryAt.isEmpty()) 5000L else 1500L)
+            kotlinx.coroutines.delay(1500L)
         }
     }
 
