@@ -148,10 +148,12 @@ class PushNotificationPayloadTest extends TestCase
             return Http::response(['name' => 'projects/educore-test/messages/chat'], 200);
         });
         $this->assertSame('sent', app(PushNotificationService::class)->sendChatBrowserAlert(
-            'agent-token', '/agent/portal/chat/private', 'chat-123'
+            'agent-token', '/agent/portal/chat/private', 'chat-123', 'sealed-ticket', str_repeat('a', 64)
         ));
         $this->assertSame('agent_chat', $sent['data']['type']);
         $this->assertSame('chat-123', $sent['data']['tag']);
+        $this->assertSame('sealed-ticket', $sent['data']['receipt_ticket']);
+        $this->assertSame(str_repeat('a', 64), $sent['data']['native_binding']);
         $this->assertSame('high', $sent['android']['priority']);
         $this->assertSame('86400s', $sent['android']['ttl']);
         $this->assertArrayNotHasKey('collapse_key', $sent['android']);
