@@ -57,6 +57,11 @@ Route::post('lan/sync', [\App\Http\Controllers\CbtLanController::class, 'apiSync
 */
 
 Route::prefix('v1')->group(function () {
+    // Narrow, purpose-specific native device capabilities; no portal session or read permission.
+    Route::post('agent-chat/native-delivered', [\App\Http\Controllers\Api\NativeChatPushController::class, 'acknowledge'])
+        ->middleware('throttle:120,1');
+    Route::post('agent-chat/native-rotate', [\App\Http\Controllers\Api\NativeChatPushController::class, 'rotate'])
+        ->middleware('throttle:30,1');
     Route::post('auth/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1');
     Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword'])
