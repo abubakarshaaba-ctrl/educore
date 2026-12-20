@@ -78,7 +78,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         manager.notify(
             requestCode,
             NotificationCompat.Builder(this, channel)
-                .setSmallIcon(R.drawable.ic_educore_mark)
+                .setSmallIcon(R.drawable.ic_educore_notification)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
