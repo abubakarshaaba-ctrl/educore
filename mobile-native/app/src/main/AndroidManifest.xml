@@ -25,6 +25,9 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.EduCore">
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_educore_notification" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
