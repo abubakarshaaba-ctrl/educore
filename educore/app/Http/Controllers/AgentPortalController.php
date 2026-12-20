@@ -111,8 +111,14 @@ class AgentPortalController extends Controller
         $unreadCount = AgentMessage::whereIn('audience', ['all', 'active'])->whereNotIn('id',
             AgentMessageRead::where('agent_id', $agent->id)->pluck('message_id')
         )->count();
+        $chatUnread = app(\App\Services\AgentChat\AgentChatService::class)->unread('agent', (int) $agent->id);
 
-        if (request()->wantsJson()) return response()->json($stats + ['name' => $agent->name, 'referral' => $agent->referralLink(), 'unread' => $unreadCount]);
+        if (request()->wantsJson()) return response()->json($stats + [
+            'name' => $agent->name, 'referral' => $agent->referralLink(), 'unread' => $unreadCount,
+            'chat_unread' => $chatUnread['total'],
+            'chat_group_unread' => $chatUnread['group'],
+            'chat_private_unread' => $chatUnread['private'],
+        ]);
         return view('agent.dashboard', compact('agent','referrals','stats','unreadCount'));
     }
 

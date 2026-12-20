@@ -96,6 +96,10 @@ class AppServiceProvider extends ServiceProvider
             $agentId = session('agent_id');
             $view->with('currentAgent', $agentId ? PlatformAgent::find($agentId) : null);
             $view->with('unread', AgentMessage::whereIn('audience', ['all', 'active'])->whereNotIn('id', AgentMessageRead::where('agent_id', $agentId)->pluck('message_id'))->count());
+            $chatUnread = $agentId
+                ? app(\App\Services\AgentChat\AgentChatService::class)->unread('agent', (int) $agentId)['total']
+                : 0;
+            $view->with('chatUnread', $chatUnread);
         });
 
         View::composer('staff-attendance.*', function ($view) {

@@ -27,6 +27,14 @@
 .chat-author {font-size:.76rem;color:#384f61;font-weight:700;overflow-wrap:anywhere}
 .chat-text {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;margin:.2rem 0;color:var(--ink)}
 .chat-time {display:block;font-size:.72rem;color:var(--muted)}
+.chat-meta {display:flex;justify-content:flex-end;align-items:center;gap:.25rem}
+.chat-meta .chat-time {display:inline}
+.chat-status {display:inline-flex;align-items:center;color:#526778}
+.chat-status--read {color:#1f78b4}
+.chat-status svg {display:block}
+.chat-retry {min-height:32px;padding:0 .5rem;border:0;border-radius:6px;background:#fbe5de;color:#932621;font:inherit;font-size:.75rem;font-weight:700;cursor:pointer}
+.chat-optimistic.is-failed {border-color:#e3b8b2}
+.chat-optimistic .chat-send-error {font-size:.72rem;color:#932621}
 .chat-pager {align-self:center;padding:.4rem}
 .chat-compose {margin:0;border-top:1px solid var(--rule);padding:.35rem;background:white}
 .chat-fields {display:flex;align-items:center;gap:.2rem}
@@ -109,7 +117,15 @@
                 <p>{{ $recipient ? 'Private conversation' : 'Group chat · Active agents and superadmins' }}</p>
             </div>
         </header>
-        <div id="chat-history" class="chat-history" tabindex="0" role="region" aria-label="Conversation history">@include('agent.chat-history')</div>
+        @php
+            $chatChannel = $recipient ? 'private' : 'group';
+            $receiptUrl = $agent
+                ? route('agent.portal.chat.receipts', $chatChannel)
+                : ($recipient
+                    ? route('super.agents.chat.receipts', ['channel' => 'private', 'agent' => $recipient->id])
+                    : route('super.agents.chat.receipts', ['channel' => 'group']));
+        @endphp
+        <div id="chat-history" class="chat-history" tabindex="0" role="region" aria-label="Conversation history" data-receipt-url="{{ $receiptUrl }}">@include('agent.chat-history')</div>
         <form class="chat-compose" enctype="multipart/form-data" method="post" action="{{ url()->current() }}">
             @csrf
             <div class="voice-actions" id="chat-file-choice" hidden>
@@ -145,6 +161,13 @@
 (() => {
     const history = document.getElementById('chat-history');
     if (!history) return;
+    const form = document.querySelector('.chat-compose');
+    const field = document.getElementById('chat-body');
+    const attachmentInput = form?.querySelector('input[type="file"][name="attachment"]');
+    const sendButton = form?.querySelector('[type="submit"]');
+    const receiptUrl = history.dataset.receiptUrl || '';
+    const csrf = form?.querySelector('input[name="_token"]')?.value || '';
+    const optimistic = new Map();
     const viewer = document.getElementById('chat-photo-viewer');
     history.addEventListener('click', event => {
         const link = event.target.closest('a.chat-photo');
@@ -171,12 +194,122 @@
         room.parentElement.querySelectorAll('.chat-push, .chat-tabs, .chat-back').forEach(el => observer.observe(el));
     }
     history.scrollTop = history.scrollHeight;
-    if (new URLSearchParams(location.search).has('cursor')) return;
-    let pending = false;
+
+    function newClientId() {
+        if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    }
+    function updateUnreadBadge(count) {
+        const badge = document.getElementById('agent-chat-unread-badge');
+        if (!badge || typeof count !== 'number') return;
+        badge.textContent = String(Math.max(0, count));
+        badge.hidden = count <= 0;
+    }
+    function renderOptimistic() {
+        history.querySelectorAll('[data-optimistic]').forEach(el => el.remove());
+        for (const entry of optimistic.values()) {
+            const article = document.createElement('article');
+            article.className = 'chat-bubble is-own chat-optimistic' + (entry.state === 'failed' ? ' is-failed' : '');
+            article.dataset.optimistic = '1';
+            article.dataset.clientId = entry.clientId;
+            if (entry.body) {
+                const text = document.createElement('p');
+                text.className = 'chat-text';
+                text.textContent = entry.body;
+                article.append(text);
+            }
+            if (entry.attachmentName) {
+                const attachment = document.createElement('span');
+                attachment.className = 'chat-time';
+                attachment.textContent = entry.attachmentName;
+                article.append(attachment);
+            }
+            const meta = document.createElement('div');
+            meta.className = 'chat-meta';
+            const state = document.createElement('span');
+            state.className = entry.state === 'failed' ? 'chat-send-error' : 'chat-time';
+            state.textContent = entry.state === 'failed' ? (entry.error || 'Not sent') : 'Sending…';
+            meta.append(state);
+            if (entry.state === 'failed') {
+                const retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'chat-retry';
+                retry.textContent = 'Retry';
+                retry.addEventListener('click', () => deliver(entry.clientId));
+                meta.append(retry);
+            }
+            article.append(meta);
+            history.append(article);
+        }
+    }
+    function clearComposer() {
+        if (!form) return;
+        form.reset();
+        field?.dispatchEvent(new Event('input', {bubbles: true}));
+        attachmentInput?.dispatchEvent(new Event('change', {bubbles: true}));
+        form.dispatchEvent(new Event('chat-reset'));
+        if (sendButton) sendButton.disabled = false;
+    }
+    let acking = false;
+    async function syncReceipts() {
+        if (!receiptUrl || acking) return;
+        const visible = !document.hidden && document.visibilityState === 'visible' && document.hasFocus();
+        const state = visible ? 'read' : 'delivered';
+        const ids = [];
+        history.querySelectorAll('[data-receipt-state]').forEach(el => {
+            const current = el.dataset.receiptState;
+            if (current === 'read') return;
+            if (state === 'delivered' && current === 'delivered') return;
+            const id = Number((el.id || '').replace('chat-message-', ''));
+            if (Number.isInteger(id) && id > 0) ids.push(id);
+        });
+        if (!ids.length) return;
+        acking = true;
+        try {
+            // The endpoint accepts at most 100 ids per acknowledgement. Chunk a
+            // long unread backlog so one oversized request cannot block sync.
+            for (let offset = 0; offset < ids.length; offset += 100) {
+                const chunk = ids.slice(offset, offset + 100);
+                const response = await fetch(receiptUrl, {
+                    method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                    headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf},
+                    body: JSON.stringify({message_ids: chunk, state})
+                });
+                if (response.redirected || response.status === 401 || response.status === 419) {
+                    location.reload();
+                    return;
+                }
+                if (!response.ok) return;
+                const reply = await response.json().catch(() => null);
+                history.querySelectorAll('[data-receipt-state]').forEach(el => {
+                    const id = Number((el.id || '').replace('chat-message-', ''));
+                    if (!chunk.includes(id)) return;
+                    if (state === 'read' || el.dataset.receiptState === 'pending') el.dataset.receiptState = state;
+                });
+                if (reply && typeof reply.chat_unread === 'number') {
+                    updateUnreadBadge(reply.chat_unread);
+                    try {
+                        localStorage.setItem('educore-agent-chat-unread', String(Date.now()));
+                    } catch {
+                        // Cross-tab badge sync is best-effort.
+                    }
+                }
+            }
+        } catch {
+            // Keep the current receipt state and retry on the next poll/visibility event.
+        } finally {
+            acking = false;
+        }
+    }
+    let fetching = false;
+    let queuedRefresh = false;
     let previous = history.innerHTML.trim();
-    setInterval(async () => {
-        if (document.hidden || pending) return;
-        pending = true;
+    async function loadHistory(force) {
+        if (fetching) {
+            if (force) queuedRefresh = true;
+            return;
+        }
+        fetching = true;
         try {
             const response = await fetch(location.href, {headers: {'X-Requested-With': 'XMLHttpRequest'}, cache: 'no-store'});
             if (response.redirected || [401, 403, 404].includes(response.status)) {
@@ -186,21 +319,100 @@
             if (!response.ok) return;
             const html = (await response.text()).trim();
             if (Array.from(history.querySelectorAll('audio')).some(player => !player.paused)) return;
-            if (html === previous || history.contains(document.activeElement) && document.activeElement !== history) return;
+            if (!force && html === previous) {
+                renderOptimistic();
+                await syncReceipts();
+                return;
+            }
+            if (!force && history.contains(document.activeElement) && document.activeElement !== history) return;
             const nearBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 64;
             const anchor = Array.from(history.querySelectorAll('[data-message]')).find(el => el.getBoundingClientRect().bottom > history.getBoundingClientRect().top);
             const offset = anchor?.getBoundingClientRect().top;
             history.innerHTML = html;
             previous = html;
+            history.querySelectorAll('[data-client-id]').forEach(el => {
+                const id = el.dataset.clientId;
+                if (id && optimistic.has(id)) optimistic.delete(id);
+            });
+            renderOptimistic();
             const replacement = anchor && document.getElementById(anchor.id);
             if (nearBottom) history.scrollTop = history.scrollHeight;
             else if (replacement) history.scrollTop += replacement.getBoundingClientRect().top - offset;
+            await syncReceipts();
         } catch {
             // Retry when connectivity returns.
         } finally {
-            pending = false;
+            fetching = false;
+            if (queuedRefresh) {
+                queuedRefresh = false;
+                loadHistory(true);
+            }
         }
-    }, 10000);
+    }
+    async function deliver(clientId) {
+        const entry = optimistic.get(clientId);
+        if (!entry || entry.state === 'sending') return;
+        entry.state = 'sending';
+        entry.error = '';
+        renderOptimistic();
+        try {
+            const response = await fetch(location.href, {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                headers: {'Accept': 'application/json'},
+                body: entry.formData
+            });
+            if (response.redirected || response.status === 401 || response.status === 403 || response.status === 419) {
+                location.reload();
+                return;
+            }
+            const reply = await response.json().catch(() => null);
+            if (!response.ok) {
+                entry.state = 'failed';
+                const message = reply?.message;
+                entry.error = message && message !== 'Server Error' ? message
+                    : response.status >= 500 ? 'Server unavailable. Tap retry.' : 'Could not send. Tap retry.';
+                renderOptimistic();
+                return;
+            }
+            optimistic.delete(clientId);
+            renderOptimistic();
+            await loadHistory(true);
+        } catch {
+            entry.state = 'failed';
+            entry.error = 'No connection. Tap retry.';
+            renderOptimistic();
+        }
+    }
+    if (form && window.fetch && window.FormData) {
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            const data = new FormData(form);
+            const body = (field?.value || '').trim();
+            const attachment = data.get('attachment');
+            if (!body && !attachment) return;
+            const clientId = newClientId();
+            data.set('client_message_id', clientId);
+            optimistic.set(clientId, {
+                clientId, formData: data, body,
+                attachmentName: attachment && typeof attachment.name === 'string' ? attachment.name : null,
+                state: 'sending', error: ''
+            });
+            clearComposer();
+            renderOptimistic();
+            const nearBottom = history.scrollHeight - history.scrollTop - history.clientHeight < 64;
+            if (nearBottom) history.scrollTop = history.scrollHeight;
+            deliver(clientId);
+        });
+    }
+    ['focus', 'pageshow'].forEach(name => window.addEventListener(name, () => syncReceipts()));
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) syncReceipts();
+        else syncReceipts();
+    });
+    renderOptimistic();
+    syncReceipts();
+    if (new URLSearchParams(location.search).has('cursor')) return;
+    setInterval(() => loadHistory(false), 10000);
 })();
 </script>
 @endpush

@@ -7,6 +7,7 @@ use App\Models\PlatformAgent;
 use App\Models\AgentReferral;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
+use App\Services\AgentChat\AgentChatService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,8 @@ class AgentController extends Controller
             'unpaid'            => PlatformAgent::withTrashed()->selectRaw('SUM(total_earned - total_paid) as unpaid')->value('unpaid') ?? 0,
         ];
         $settings = $this->getSettings();
-        return view('super.agents', compact('agents', 'stats', 'settings'));
+        $chatUnread = app(AgentChatService::class)->unread(AgentChatService::RECIPIENT_ADMIN, (int) auth()->id());
+        return view('super.agents', compact('agents', 'stats', 'settings', 'chatUnread'));
     }
 
     public function store(Request $request)

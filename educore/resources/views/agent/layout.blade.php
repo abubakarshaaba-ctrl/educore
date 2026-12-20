@@ -108,6 +108,7 @@ h2{font-size:1rem}a{color:#164b94}
         <a href="{{ route('agent.portal.chat.show', 'private') }}" class="nav-item {{ request()->routeIs('agent.portal.chat.*') ? 'active':'' }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 4h14v10H7l-4 3V4zm16 4h2v13l-5-3H9v-2"/></svg>
             Chats
+            <span id="agent-chat-unread-badge" class="unread-badge" @if(($chatUnread ?? 0) <= 0) hidden @endif>{{ $chatUnread ?? 0 }}</span>
         </a>
         <a href="{{ route('agent.portal.profile') }}" class="nav-item {{ request()->routeIs('agent.portal.profile') ? 'active':'' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
