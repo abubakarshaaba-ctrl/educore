@@ -26,7 +26,7 @@ internal class OfflineChatOutbox(context: Context, account: String) {
     }
     private fun aad(id: String) = "agent-outbox-v1:$scope:$id"
 
-    fun save(entry: PendingChatMessage, autoRetry: Boolean = true) {
+    @Synchronized fun save(entry: PendingChatMessage, autoRetry: Boolean = true) {
         val location = file(entry.clientId)
         if ((entry.bytes?.size ?: 0) > 10 * 1024 * 1024) throw IOException("Attachment exceeds 10 MB.")
         val siblings = directory.listFiles { f -> f.name.endsWith(".msg") && f != location }.orEmpty()
@@ -40,12 +40,12 @@ internal class OfflineChatOutbox(context: Context, account: String) {
         ChatPrivateStorage.write(location, aad(entry.clientId), json.toString().toByteArray(Charsets.UTF_8))
     }
 
-    fun remove(id: String) = ChatPrivateStorage.delete(file(id))
+    @Synchronized fun remove(id: String) = ChatPrivateStorage.delete(file(id))
 
     data class Stored(val entry: PendingChatMessage, val auto: Boolean)
     data class Restored(val items: List<Stored>, val unreadable: Int)
 
-    fun restore(): Restored {
+    @Synchronized fun restore(): Restored {
         var unreadable = 0
         val items = directory.listFiles { f -> f.name.endsWith(".msg") }.orEmpty()
             .sortedBy { it.lastModified() }.mapNotNull { location ->
