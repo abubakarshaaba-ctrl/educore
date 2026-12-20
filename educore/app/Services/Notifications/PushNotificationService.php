@@ -252,12 +252,15 @@ class PushNotificationService
                 Log::warning('Agent chat push unavailable: Firebase project or OAuth2 credentials are not ready.');
                 return 'retry';
             }
+            // Chat alerts are individually tagged, high priority and non-collapsible.
+            // Allow a temporarily offline phone to receive the alert on reconnect.
+            $ttl = $type === 'agent_chat' ? 86400 : 3600;
             $response = Http::connectTimeout(5)->timeout(10)->withToken($access)->post(
                 "https://fcm.googleapis.com/v1/projects/{$project}/messages:send",
                 ['message' => ['token' => $token,
                     'data' => ['type' => $type, 'path' => $path, 'tag' => $tag,
                         'title' => $title, 'body' => $body],
-                    'android' => ['priority' => 'high', 'ttl' => '3600s'],
+                    'android' => ['priority' => 'high', 'ttl' => $ttl.'s'],
                     'webpush' => ['headers' => ['TTL' => '3600', 'Urgency' => 'high']]]]
             );
             if ($response->successful()) return 'sent';

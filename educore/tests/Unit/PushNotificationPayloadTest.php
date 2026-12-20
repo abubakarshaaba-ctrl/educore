@@ -136,5 +136,26 @@ class PushNotificationPayloadTest extends TestCase
         $this->assertSame('agent-123', $sent['data']['tag']);
         $this->assertArrayNotHasKey('notification', $sent);
     }
-}
 
+    public function test_chat_push_is_high_priority_non_collapsible_and_survives_temporary_offline_periods(): void
+    {
+        $sent = null;
+        Http::fake(function ($request) use (&$sent) {
+            if (str_contains($request->url(), 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'test-access-token'], 200);
+            }
+            $sent = $request->data()['message'];
+            return Http::response(['name' => 'projects/educore-test/messages/chat'], 200);
+        });
+        $this->assertSame('sent', app(PushNotificationService::class)->sendChatBrowserAlert(
+            'agent-token', '/agent/portal/chat/private', 'chat-123'
+        ));
+        $this->assertSame('agent_chat', $sent['data']['type']);
+        $this->assertSame('chat-123', $sent['data']['tag']);
+        $this->assertSame('high', $sent['android']['priority']);
+        $this->assertSame('86400s', $sent['android']['ttl']);
+        $this->assertArrayNotHasKey('collapse_key', $sent['android']);
+        $this->assertArrayNotHasKey('notification', $sent);
+        $this->assertArrayNotHasKey('notification', $sent['android']);
+    }
+}

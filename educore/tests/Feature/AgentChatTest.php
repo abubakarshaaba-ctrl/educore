@@ -134,6 +134,43 @@ class AgentChatTest extends TestCase
         $this->assertDatabaseMissing('agent_chat_push_devices', ['agent_id' => $second->id]);
     }
 
+
+    public function test_quick_dispatch_targets_private_recipient_beyond_unrelated_devices_and_retries_in_order(): void
+    {
+        [$adminId] = $this->createAdmins();
+        (require database_path('migrations/2026_12_18_230000_create_agent_chat_push_devices.php'))->up();
+        for ($i = 0; $i < 7; $i++) {
+            $unrelated = PlatformAgent::create(['name' => 'Unrelated '.$i, 'password' => 'one']);
+            $this->enterPortal($unrelated);
+            $this->postJson(route('agent.portal.chat.device'), ['token' => 'unrelated-'.$i])->assertNoContent();
+        }
+        $recipient = PlatformAgent::create(['name' => 'Recipient', 'password' => 'two']);
+        $this->enterPortal($recipient);
+        $this->postJson(route('agent.portal.chat.device'), ['token' => 'target-device'])->assertNoContent();
+        $chat = app(\App\Services\AgentChat\AgentChatService::class);
+        $first = $chat->createMessage('admin', $adminId, 'Admin', $recipient->id, 'First')['row'];
+        $second = $chat->createMessage('admin', $adminId, 'Admin', $recipient->id, 'Second')['row'];
+        $mock = $this->mock(\App\Services\Notifications\PushNotificationService::class);
+        $destination = route('agent.portal.chat.show', 'private', false);
+        $mock->shouldReceive('sendChatBrowserAlert')->once()->with('target-device', $destination, 'chat-'.$first->id)->ordered()->andReturn('sent');
+        $mock->shouldReceive('sendChatBrowserAlert')->once()->with('target-device', $destination, 'chat-'.$second->id)->ordered()->andReturn('sent');
+
+        $device = DB::table('agent_chat_push_devices')->where('agent_id', $recipient->id)->first();
+        $claim = \Illuminate\Support\Facades\Cache::lock('educore:agent-chat-push:device:'.$device->id, 180);
+        $this->assertTrue($claim->get());
+        try {
+            $this->artisan('agents:send-chat-push', ['--quick' => true, '--message-id' => $second->id])->assertSuccessful();
+            $this->assertDatabaseHas('agent_chat_push_devices', ['id' => $device->id, 'last_message_id' => 0]);
+        } finally {
+            $claim->release();
+        }
+
+        $this->artisan('agents:send-chat-push', ['--quick' => true, '--message-id' => $second->id])->assertSuccessful();
+        $this->assertDatabaseHas('agent_chat_push_devices', ['id' => $device->id, 'last_message_id' => $second->id]);
+        $this->artisan('agents:send-chat-push', ['--quick' => true, '--message-id' => $second->id])->assertSuccessful();
+        $this->artisan('agents:send-chat-push')->assertSuccessful();
+    }
+
     public function test_notification_registration_is_idempotent_and_reports_missing_storage(): void
     {
         $agent = PlatformAgent::create(['name' => 'Agent', 'password' => 'one']);

@@ -97,7 +97,7 @@ Schedule::call(new \App\Support\MarketingIndex())
     ->withoutOverlapping(10);
 
 app(ConsoleKernel::class)->registerCommand(app(\App\Console\Commands\SendAgentChatPush::class));
-Schedule::command('agents:send-chat-push')->everyMinute()->withoutOverlapping(5)
+Schedule::command('agents:send-chat-push')->everyTenSeconds()->withoutOverlapping(5)->runInBackground()
     ->onFailure(fn () => Log::warning('Agent chat push scheduler reported a delivery failure. Check System Health.'));
 
 

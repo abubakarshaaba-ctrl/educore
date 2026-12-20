@@ -13,16 +13,17 @@ use Illuminate\Support\Facades\Log;
 
 class SendAgentChatPush extends Command
 {
-    protected $signature = 'agents:send-chat-push {--quick : Bound work when invoked after an HTTP response}';
+    protected $signature = 'agents:send-chat-push {--quick : Bound work when invoked after an HTTP response} {--message-id= : Target recipients of a newly persisted message}';
     protected $description = 'Deliver new agent chat notifications to opted-in agent and Super Admin devices';
 
     public function handle(PushNotificationService $push): int
     {
-        // The scheduler and quick-response path share the same lock.
-        $lock = Cache::lock('educore:agent-chat-push:dispatch', 600);
-        if (!$lock->get()) return self::SUCCESS;
-        $stats = ['sent' => 0, 'retry' => 0, 'expired' => 0, 'checked' => 0];
         $quick = (bool) $this->option('quick');
+        // Only scheduled sweeps need a global lock. Both paths claim individual
+        // devices below, so an unrelated slow device cannot block a new chat.
+        $lock = $quick ? null : Cache::lock('educore:agent-chat-push:dispatch', 600);
+        if ($lock && !$lock->get()) return self::SUCCESS;
+        $stats = ['sent' => 0, 'retry' => 0, 'expired' => 0, 'checked' => 0];
         $deadline = microtime(true) + ($quick ? 12 : 120);
         try {
             if (!Schema::hasTable('agent_chat_push_devices') || !Schema::hasTable('agent_chat_messages')) {
@@ -30,22 +31,50 @@ class SendAgentChatPush extends Command
                 $stats['retry']++;
                 return self::FAILURE;
             }
-            $latest = DB::table('agent_chat_messages')->max('id');
+            $targetId = $quick ? (int) $this->option('message-id') : 0;
+            $target = $targetId > 0 ? DB::table('agent_chat_messages')->where('id', $targetId)->first() : null;
+            if ($targetId > 0 && !$target) return self::SUCCESS;
+            $latest = $target ? (int) $target->id : DB::table('agent_chat_messages')->max('id');
             if (!$latest) return self::SUCCESS;
-            DB::table('agent_chat_push_devices')->where('last_message_id', '<', $latest)
-                ->chunkById(100, function ($devices) use ($push, $latest, &$stats, $deadline, $quick) {
-                    foreach ($devices as $device) {
-                        if (microtime(true) >= $deadline || ($quick && $stats['checked'] >= 5)) return false;
-                        $stats['checked']++;
-                        try {
-                            $this->deliver($push, $device, $latest, $stats, $deadline);
-                        } catch (\Throwable $error) {
-                            $stats['retry']++;
-                            Log::warning('Agent chat delivery failed.', ['exception' => get_class($error)]);
-                        }
-                    }
-                    return true;
+
+            $devices = DB::table('agent_chat_push_devices')->where('last_message_id', '<', $latest);
+            if ($target) {
+                // Match the existing conversation visibility rules. Process any
+                // older pending messages for selected devices before this one.
+                $devices->where(function ($query) use ($target) {
+                    $query->where(function ($agents) use ($target) {
+                        $agents->whereNotNull('agent_id');
+                        if ($target->private_agent_id !== null) $agents->where('agent_id', $target->private_agent_id);
+                        if ($target->sender_agent_id !== null) $agents->where('agent_id', '!=', $target->sender_agent_id);
+                    })->orWhere(function ($admins) use ($target) {
+                        $admins->whereNotNull('admin_id');
+                        if ($target->sender_admin_id !== null) $admins->where('admin_id', '!=', $target->sender_admin_id);
+                    });
                 });
+            }
+            $devices->chunkById(100, function ($devices) use ($push, $latest, &$stats, $deadline, $quick) {
+                foreach ($devices as $device) {
+                    if (microtime(true) >= $deadline || ($quick && $stats['checked'] >= 25)) return false;
+                    $claim = Cache::lock('educore:agent-chat-push:device:'.$device->id, 180);
+                    if (!$claim->get()) continue;
+                    $stats['checked']++;
+                    try {
+                        // Refresh the cursor and owner after acquiring the lock.
+                        $current = DB::table('agent_chat_push_devices')->where('id', $device->id)->first();
+                        if ($current && $current->last_message_id < $latest
+                            && $current->agent_id === $device->agent_id && $current->admin_id === $device->admin_id
+                            && $current->token_hash === $device->token_hash) {
+                            $this->deliver($push, $current, $latest, $stats, $deadline);
+                        }
+                    } catch (\Throwable $error) {
+                        $stats['retry']++;
+                        Log::warning('Agent chat delivery failed.', ['exception' => get_class($error)]);
+                    } finally {
+                        $claim->release();
+                    }
+                }
+                return true;
+            });
             return $stats['retry'] ? self::FAILURE : self::SUCCESS;
         } finally {
             try {
@@ -53,7 +82,7 @@ class SendAgentChatPush extends Command
                 Cache::put($key, $stats + ['at' => now()->toIso8601String()], now()->addDays(2));
                 if ($stats['sent']) Cache::put('agent_chat_push_last_accepted', now()->toIso8601String(), now()->addDays(7));
                 if ($stats['retry']) Cache::put('agent_chat_push_last_retry', now()->toIso8601String(), now()->addDays(7));
-            } finally { $lock->release(); }
+            } finally { $lock?->release(); }
         }
     }
 

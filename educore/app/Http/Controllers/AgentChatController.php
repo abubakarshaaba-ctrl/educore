@@ -299,14 +299,14 @@ class AgentChatController extends Controller
         if ($duplicate) {
             $this->chat->discardDuplicateAttachment($path, (string) ($row->attachment_path ?? ''));
         } elseif (!app()->runningUnitTests() && (function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request'))) {
-            // Durable cursors are advanced by the scheduled worker. On PHP-FPM,
-            // also nudge a bounded dispatch after the response has been flushed.
-            // The shared worker lock and a short debounce prevent concurrent sends.
-            app()->terminating(function () {
+            // After the response, target this message's eligible devices.
+            // Device-level claims keep concurrent nudges safe without a global debounce.
+            $messageId = (int) $row->id;
+            app()->terminating(function () use ($messageId) {
                 try {
-                    if (\Illuminate\Support\Facades\Cache::add('agent_chat_push_quick_nudge', true, 10)) {
-                        \Illuminate\Support\Facades\Artisan::call('agents:send-chat-push', ['--quick' => true]);
-                    }
+                    \Illuminate\Support\Facades\Artisan::call('agents:send-chat-push', [
+                        '--quick' => true, '--message-id' => $messageId,
+                    ]);
                 } catch (\Throwable $error) {
                     \Illuminate\Support\Facades\Log::warning('Agent chat quick dispatch failed; scheduler will retry.', [
                         'exception' => get_class($error),
