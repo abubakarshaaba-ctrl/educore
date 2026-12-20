@@ -496,7 +496,11 @@ internal fun AgentConversation(data: JSONObject, path: String, client: AgentPort
                         entry.attachmentName?.takeIf { it.isNotBlank() }?.let { "Attachment: $it" },
                     ).joinToString("\n")
                     ChatBubble(
-                        body = body, sender = "", time = if (entry.state == "sending") "Sending…" else "Not sent",
+                        body = body, sender = "", time = when {
+                            entry.state == "sending" -> "Sending…"
+                            entry.error.startsWith("Queued.") -> "Queued"
+                            else -> "Not sent"
+                        },
                         mine = true, sending = entry.state == "sending", failed = entry.state == "failed",
                         status = if (entry.state == "failed") "failed" else "pending",
                         onRetry = { onRetry(entry) },
