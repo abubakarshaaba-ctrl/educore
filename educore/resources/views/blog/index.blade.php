@@ -40,7 +40,7 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 </nav>
 <div class="wrap">
     <h1>School guides and calculators</h1>
-    <p class="sub">Practical guides and free calculators for Nigerian schools. Check a score, plan a CBT sitting or reconcile fees using sample figures.</p>
+    <p class="sub">Practical guides and free calculators from <a href="/#about">EduCoreNG</a>, the Nigerian school management software at educoreng.online. Check a score, plan a CBT sitting or reconcile fees using sample figures.</p>
 
     <section id="tools" class="tools">
         <h2>Free school tools</h2>
