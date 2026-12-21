@@ -190,7 +190,7 @@
     </main>
     <footer class="site-footer">
         <div class="wrap footer-row"><a href="{{ route('home') }}" class="wordmark"><img src="/brand/educore-icon.svg" width="31" height="31" alt="">Edu<span>CoreNG</span></a>
-            <nav aria-label="Footer navigation"><a href="#about">About</a><a href="/blog">Guides &amp; calculators</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
+            <nav aria-label="Footer navigation"><a href="#about">About</a><a href="/blog">Guides &amp; calculators</a><a href="{{ route('app.download') }}">Android app</a><a href="{{ route('marketing.whatsapp') }}" target="_blank" rel="noopener">WhatsApp</a><a href="{{ route('legal.privacy') }}">Privacy</a><a href="{{ route('legal.terms') }}">Terms</a></nav>
         </div>
     </footer>
 </body>

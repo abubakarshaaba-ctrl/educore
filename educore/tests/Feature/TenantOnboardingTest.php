@@ -15,10 +15,13 @@ use App\Services\TenantOnboardingService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\CreatesOnboardingDependencies;
 use Tests\TestCase;
 
 class TenantOnboardingTest extends TestCase
 {
+    use CreatesOnboardingDependencies;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -196,6 +199,9 @@ class TenantOnboardingTest extends TestCase
             'subjects',
             'class_arms',
             'class_levels',
+            'assessment_type_class_level',
+            'assessment_types',
+            'students',
             'terms',
             'academic_sessions',
             'admission_portal_settings',
@@ -211,6 +217,7 @@ class TenantOnboardingTest extends TestCase
         $this->createTenantTables();
         $this->createUserTable();
         $this->createReadinessTables();
+        $this->createOnboardingDependencies();
     }
 
     private function createTenantTables(): void

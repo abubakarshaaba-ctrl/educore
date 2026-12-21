@@ -89,7 +89,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
 
     <article class="content">
         <div class="meta">
-            <div class="meta-card"><span>Effective and last updated</span><strong>July 28, 2026</strong></div>
+            <div class="meta-card"><span>Effective and last updated</span><strong>December 21, 2026</strong></div>
             <div class="meta-card"><span>Privacy contact</span><a href="mailto:support@educoreng.online?subject=Privacy%20Request">support@educoreng.online</a></div>
         </div>
 
@@ -129,6 +129,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
         </ul>
         <h3>2.2 Cookies and similar technologies</h3>
         <p>Our web Service uses necessary cookies and local storage for login sessions, security, preferences, and core functionality. We may use limited diagnostics to understand errors and performance. We do not use student records for behavioural advertising.</p>
+        <p>On the public EduCoreNG website we use first-party aggregate analytics to understand page views, approximate daily visits, referral channels, school registration, agent applications, Android APK requests and WhatsApp link clicks. The existing browser session holds a daily visit marker and broad traffic-source label; no additional analytics cookie or external analytics SDK is used. Analytics reports store daily counts, public page paths and fixed source categories, not IP addresses, raw referrer URLs, search or campaign text, account identifiers, form contents, student records, or individual browsing histories. Requests with Do Not Track or Global Privacy Control enabled are excluded from these analytics counters. We cannot tell from a download request whether the app was installed, or from a WhatsApp redirect whether a message was sent.</p>
 
         <h2 id="sources">3. How We Obtain Personal Data</h2>
         <p>We receive personal data directly from users; from schools and their authorised administrators; from parents, guardians, staff, students, and applicants; from the Android app and connected devices when permissions are used; from payment, messaging, or email providers; and from technical logs generated when the Service is accessed.</p>
@@ -219,7 +220,7 @@ footer{background:var(--dark);color:rgba(255,255,255,.6);padding:38px 0;text-ali
                 </li>
                 <li>
                     <span class="contact-icon whatsapp" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5Z"></path><path d="M8.3 7.8c.4 3.4 2.4 5.5 5.9 6l1.1-1.6-2.2-1-1 1a6.5 6.5 0 0 1-2.4-2.4l1-1-1-2.2-1.4 1.2Z"></path></svg></span>
-                    <span class="contact-copy"><strong>WhatsApp</strong><a href="https://wa.me/2347065595768" target="_blank" rel="noopener">+2347065595768</a></span>
+                    <span class="contact-copy"><strong>WhatsApp</strong><a href="{{ route('marketing.whatsapp') }}" target="_blank" rel="noopener">+2347065595768</a></span>
                 </li>
                 <li>
                     <span class="contact-icon website" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></span>

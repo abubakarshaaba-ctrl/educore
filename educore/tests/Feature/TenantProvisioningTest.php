@@ -269,6 +269,7 @@ class TenantProvisioningTest extends TestCase
             $table->string('status')->default('confirmed');
             $table->string('payment_method')->nullable();
             $table->timestamp('paid_at')->nullable();
+            $table->timestamp('reversed_at')->nullable();
             $table->timestamps();
         });
     }

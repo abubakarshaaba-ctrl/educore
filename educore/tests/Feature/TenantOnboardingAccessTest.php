@@ -16,10 +16,13 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Concerns\CreatesOnboardingDependencies;
 use Tests\TestCase;
 
 class TenantOnboardingAccessTest extends TestCase
 {
+    use CreatesOnboardingDependencies;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -193,6 +196,9 @@ class TenantOnboardingAccessTest extends TestCase
             'subjects',
             'class_arms',
             'class_levels',
+            'assessment_type_class_level',
+            'assessment_types',
+            'students',
             'terms',
             'academic_sessions',
             'admission_portal_settings',
@@ -209,6 +215,7 @@ class TenantOnboardingAccessTest extends TestCase
         $this->createUserTable();
         $this->createPermissionTables();
         $this->createReadinessTables();
+        $this->createOnboardingDependencies();
         $this->createAuditLogsTable();
     }
 
