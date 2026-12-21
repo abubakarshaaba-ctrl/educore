@@ -63,7 +63,16 @@
 
 Before running a computer-based test (CBT), rehearse the full exam with every seat occupied. A successful login from the teacher’s laptop tells you little about what will happen when 30 students start together.
 
-[EduCoreNG](https://educoreng.online/) supports supervised local area network (LAN) exams. A LAN connects devices within the school. Whether the entire exam can run without internet access depends on the setup. Test that requirement before exam day.
+[EduCoreNG](https://educoreng.online/) supports supervised local area network (LAN) exams. A LAN connects devices within the school. EduCoreNG supports offline exam delivery on a dedicated, compatible LAN installation. Internet connectivity is required for the online preparation and later cloud synchronization. The school’s ordinary cloud login alone does not provide offline exam delivery.
+
+## How does EduCoreNG offline CBT work?
+
+1. Prepare the exam online and export its LAN exam package before the sitting.
+2. Import that package on the dedicated school LAN installation. Use the compatible release and a separate installation for each school.
+3. Connect candidates to the local server, test supervised student access and run the examination over the school network.
+4. After submission, restore internet connectivity and synchronize completed attempts to the cloud. Compare candidate counts and marks against the local result before publishing grades.
+
+The exported package contains examination data and student information. Keep it and the local server under authorised school control. Test the entire workflow, including disconnection and later synchronization, on fictional accounts before exam day.
 
 ## What should a 30-seat rehearsal cover?
 
