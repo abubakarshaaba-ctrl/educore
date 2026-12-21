@@ -350,6 +350,10 @@ table { width:100%; border-collapse:collapse; }
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
             Platform Analytics
         </a>
+        <a href="{{ route('super.website-analytics') }}" class="nav-item {{ request()->routeIs('super.website-analytics') ? 'active' : '' }}">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h18v18H3V3zm2 2v14h14V5H5zm2 11 3-4 3 2 4-6v4l-4 5-3-2-3 3v-2z"/></svg>
+            Website Analytics
+        </a>
         <a href="{{ route('super.payment-gateways') }}" class="nav-item {{ request()->routeIs('super.payment-gateways*') ? 'active' : '' }}">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>
             Payment Gateways
