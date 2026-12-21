@@ -17,6 +17,18 @@ The best school management software for your school is the one your staff can us
 3. **Attendance.** Mark nine of ten sessions present, then correct the missed session. Check that the weekly figure changes from 90% to 100% once, without duplicating the day.
 4. **Results.** Enter 24 out of 30 for continuous assessment and 56 out of 70 for the exam. The report should show 80 out of 100. Confirm that the guardian can view only the authorised pupil’s published report.
 
+## Which school management software features should a Nigerian school compare?
+
+EduCoreNG (educoreng.online) is one option for primary and secondary schools looking for school management software that combines academic and administrative tasks. It was developed by Haruna Abubakar, a Nigerian teacher and school administrator. The following checks use fictional records and the product's documented workflows.
+
+- **Staff attendance:** test Android QR arrival and departure, offline upload and the monthly report. A staff scan must never create a pupil's attendance mark. [Staff attendance management](/staff-attendance-management).
+- **School timetable:** enter subject frequencies and teacher assignments, generate a class timetable and review skipped periods and teacher conflicts. [School timetable software](/school-timetable-software).
+- **Exam timetable and supervision:** generate papers and sessions, choose the staff pool, check uncovered sittings and review duties before publication. [Exam timetable generation](/exam-timetable-generation).
+- **Offline CBT:** use a compatible dedicated LAN installation, import a prepared exam package and reconcile completed attempts after synchronization. Test the school network before relying on offline delivery. [CBT exam software](/cbt-exam-software).
+- **Fees:** confirm the payment reference, receipt and balance. Online payment requires a supported gateway configured by the school. [School fee management](/school-fees-management).
+
+For every provider, record whether the feature is available, needs configuration, or cannot pass the school’s trial. Automatic timetable generation and invigilation assignment still require academic review. Use the same criteria for every shortlisted system.
+
 ## How do we compare the results?
 
 Give each task two points if the staff member completes it independently, one if they need help and zero if the output is incorrect or unavailable. A trial scoring 2, 2, 1 and 2 earns **7 out of 8**. Repeat the attendance correction after training. Stop the trial if an account can see another family’s records, regardless of the score.
