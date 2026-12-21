@@ -12,7 +12,9 @@
                 'publisher' => ['@type' => 'Organization', '@id' => $home.'#publisher', 'name' => 'EduCoreNG', 'url' => $home],
                 'inLanguage' => 'en-NG', 'isPartOf' => ['@id' => $home.'#website'],
                 'about' => ['@type' => 'WebApplication', '@id' => $home.'#software',
-                    'name' => 'EduCoreNG', 'url' => $home, 'applicationCategory' => 'EducationalApplication'],
+                    'name' => 'EduCoreNG', 'url' => $home, 'applicationCategory' => 'EducationalApplication',
+                    'publisher' => ['@id' => $home.'#publisher'],
+                    'creator' => ['@type' => 'Person', '@id' => $home.'#developer', 'name' => 'Haruna Abubakar', 'url' => $home.'#developer']],
                 'breadcrumb' => ['@id' => $canonical.'#breadcrumb'],
             ],
             [
