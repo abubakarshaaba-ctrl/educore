@@ -56,6 +56,10 @@ English needs five periods, Mathematics five, Basic Science four and ten other s
 
 One teacher covering seven classes for five periods each needs 35 slots. If the teacher has only 32 available, reassign at least three periods to a qualified colleague or review availability. Check the [teacher workload example](/blog/teacher-workload-timetable).
 
+## How does EduCoreNG generate a lesson timetable?
+
+Configure teaching days, opening and closing times, breaks and period length. Assign subjects and teachers, set the required weekly frequencies and double-period rules, then generate the timetable for the class and academic session. Review the generated and skipped-period counts, open the teacher view and resolve shared teacher or room constraints. Keep a copy before overwriting an existing timetable.
+
 ## How do we check the generated draft?
 
 - Count a double lesson as two periods and make sure both fit before a break.
