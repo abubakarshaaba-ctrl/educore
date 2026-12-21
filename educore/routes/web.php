@@ -109,23 +109,25 @@ Route::domain('{customSubdomain}.{customDomain}.{customTld}')
     });
 
 // â”€â”€ Authentication â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-Route::get('/', [PublicMarketingController::class, 'index'])->name('home');
-Route::view('/school-management-software-nigeria', 'product', ['slug' => 'school-management-software-nigeria']);
-Route::view('/school-fees-management', 'product', ['slug' => 'school-fees-management']);
-Route::view('/student-attendance-software', 'product', ['slug' => 'student-attendance-software']);
-Route::view('/online-school-admissions', 'product', ['slug' => 'online-school-admissions']);
-Route::view('/cbt-exam-software', 'product', ['slug' => 'cbt-exam-software']);
-Route::view('/parent-student-portal', 'product', ['slug' => 'parent-student-portal']);
-Route::view('/school-result-management', 'product', ['slug' => 'school-result-management']);
-Route::view('/school-timetable-software', 'product', ['slug' => 'school-timetable-software']);
-Route::view('/staff-attendance-management', 'product', ['slug' => 'staff-attendance-management']);
-Route::view('/exam-timetable-generation', 'product', ['slug' => 'exam-timetable-generation']);
-Route::view('/islamic-school-management', 'product', ['slug' => 'islamic-school-management']);
+Route::middleware(\App\Http\Middleware\RecordMarketingAnalytics::class)->group(function () {
+    Route::get('/', [PublicMarketingController::class, 'index'])->name('home');
+    Route::view('/school-management-software-nigeria', 'product', ['slug' => 'school-management-software-nigeria']);
+    Route::view('/school-fees-management', 'product', ['slug' => 'school-fees-management']);
+    Route::view('/student-attendance-software', 'product', ['slug' => 'student-attendance-software']);
+    Route::view('/online-school-admissions', 'product', ['slug' => 'online-school-admissions']);
+    Route::view('/cbt-exam-software', 'product', ['slug' => 'cbt-exam-software']);
+    Route::view('/parent-student-portal', 'product', ['slug' => 'parent-student-portal']);
+    Route::view('/school-result-management', 'product', ['slug' => 'school-result-management']);
+    Route::view('/school-timetable-software', 'product', ['slug' => 'school-timetable-software']);
+    Route::view('/staff-attendance-management', 'product', ['slug' => 'staff-attendance-management']);
+    Route::view('/exam-timetable-generation', 'product', ['slug' => 'exam-timetable-generation']);
+    Route::view('/islamic-school-management', 'product', ['slug' => 'islamic-school-management']);
+    Route::get('/privacy', [PublicMarketingController::class, 'privacy'])->name('legal.privacy');
+    Route::get('/terms', [PublicMarketingController::class, 'terms'])->name('legal.terms');
+    Route::get('/blog', [\App\Http\Controllers\BlogController::class, 'index'])->name('blog.index');
+    Route::get('/blog/{slug}', [\App\Http\Controllers\BlogController::class, 'show'])->name('blog.show');
+});
 Route::get('/85ccd7e40a47840546ebf08719f892a8.txt', [\App\Support\MarketingIndex::class, 'key']);
-Route::get('/privacy', [PublicMarketingController::class, 'privacy'])->name('legal.privacy');
-Route::get('/terms', [PublicMarketingController::class, 'terms'])->name('legal.terms');
-Route::get('/blog', [\App\Http\Controllers\BlogController::class, 'index'])->name('blog.index');
-Route::get('/blog/{slug}', [\App\Http\Controllers\BlogController::class, 'show'])->name('blog.show');
 
 // Shell-free deployment (cPanel Git deploy requires shell access this host
 // lacks). Pulls master from GitHub and syncs the deployable paths.
@@ -156,7 +158,7 @@ Route::get('/download/app', function () {
     return response()->download($apk, 'EduCore.apk', [
         'Content-Type' => 'application/vnd.android.package-archive',
     ]);
-})->name('app.download');
+})->middleware(\App\Http\Middleware\RecordMarketingAnalytics::class)->name('app.download');
 
 // Quick diagnostic: what .apk files exist in the downloads folder.
 Route::get('/download/app/_debug', function (Illuminate\Http\Request $r) {
@@ -169,8 +171,17 @@ Route::get('/download/app/_debug', function (Illuminate\Http\Request $r) {
 });
 Route::post('/contact', [PublicMarketingController::class, 'sendContact'])->middleware('throttle:public-form')->name('contact.submit');
 Route::post('/school-onboarding', [PublicMarketingController::class, 'sendSchoolOnboarding'])->middleware('throttle:public-form')->name('school-onboarding.submit');
-Route::get('/get-started',  [\App\Http\Controllers\SchoolRegistrationController::class, 'show'])->name('school.register');
+Route::get('/get-started',  [\App\Http\Controllers\SchoolRegistrationController::class, 'show'])
+    ->middleware(\App\Http\Middleware\RecordMarketingAnalytics::class)->name('school.register');
 Route::post('/get-started', [\App\Http\Controllers\SchoolRegistrationController::class, 'store'])->middleware('throttle:6,1')->name('school.register.post');
+Route::get('/contact/whatsapp', function () {
+    return redirect()->away('https://wa.me/2347065595768', 302, [
+        'X-Robots-Tag' => 'noindex, nofollow',
+        'Cache-Control' => 'no-store',
+        'Referrer-Policy' => 'no-referrer',
+    ]);
+})->middleware(\App\Http\Middleware\RecordMarketingAnalytics::class)->name('marketing.whatsapp');
+
 
 // Passwordless access exists only on an activated private LAN installation.
 // The controller returns 404 on the public/cloud host.
@@ -1274,6 +1285,7 @@ Route::middleware(['auth', 'active.account', 'super.admin'])->prefix('super')->n
     Route::get('payment-gateways',       [SuperAdminController::class, 'paymentGateways'])->name('payment-gateways');
     Route::post('payment-gateways',      [SuperAdminController::class, 'savePaymentGateways'])->name('payment-gateways.save');
     Route::get('analytics',      [SuperAdminController::class, 'analytics'])->name('analytics');
+    Route::get('website-analytics', [\App\Http\Controllers\WebsiteAnalyticsController::class, 'index'])->name('website-analytics');
     Route::post('send-renewals', [SuperAdminController::class, 'sendRenewalReminders'])->name('send-renewals');
 
     // â”€â”€ Tenant Self-Service Subscription Payment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -1422,7 +1434,8 @@ Route::prefix('agent/portal')->name('agent.portal.')->group(function () {
 Route::get('agent/login', fn () => redirect()->route('agent.portal.login'))->name('agent.login');
 
 // â”€â”€ Agent Registration (public onboarding) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-Route::get('agent/register',  [\App\Http\Controllers\AgentPortalController::class, 'registerForm'])->name('agent.register');
+Route::get('agent/register',  [\App\Http\Controllers\AgentPortalController::class, 'registerForm'])
+    ->middleware(\App\Http\Middleware\RecordMarketingAnalytics::class)->name('agent.register');
 Route::post('agent/register', [\App\Http\Controllers\AgentPortalController::class, 'register'])->name('agent.register.post');
 
 // â”€â”€ CBT Exam Routes (accessible to students AND staff) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
