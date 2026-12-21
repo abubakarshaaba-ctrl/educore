@@ -90,6 +90,9 @@ class AgentPortalController extends Controller
             'referral_code'   => strtoupper(\Illuminate\Support\Str::random(8)),
         ]);
 
+        // A saved application is a conversion; it does not mean approval.
+        app(\App\Services\MarketingAnalytics::class)->registration($request, 'agent_applied');
+
         AgentUpdateNotification::send($agent, 'Agent application received', 'The EduCoreNG team will review your application and email you when your account is approved.', false);
 
         if ($request->wantsJson()) return response()->json(['message' => 'Application received and awaiting approval.'], 201);
