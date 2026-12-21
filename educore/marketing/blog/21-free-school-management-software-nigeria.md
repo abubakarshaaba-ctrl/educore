@@ -47,6 +47,10 @@ Use the [termly cost example](/blog/school-management-software-cost-nigeria) to 
 - Issue a fictional invoice, record a part payment and confirm that the balance changes.
 - Prepare a sample report and check access from the intended guardian account.
 
+## Does the free plan include staff attendance and timetables?
+
+The enrolment-based plan includes [staff attendance management](/staff-attendance-management), [school timetable generation](/school-timetable-software), [exam timetables and supervision](/exam-timetable-generation), [CBT](/cbt-exam-software), admissions, fee management and results. No separate feature tier is needed within the free limit. Offline CBT requires a suitable local installation and equipment, and online fee payments require payment gateway setup; these operational costs are distinct from the subscription.
+
 ## What does “free” cover?
 
 Distinguish the software subscription from costs the school may incur for internet access, devices and training. When comparing another provider, ask whether its free offer expires after a set number of days, limits particular features or depends on enrolment.
