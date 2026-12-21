@@ -42,7 +42,7 @@ class SuperAdminControlCentreRouteTest extends TestCase
         $route = app('router')->getRoutes()->match(Request::create($uri, 'GET'));
 
         $this->assertSame($name, $route->getName());
-        $this->assertSame($action, $route->getActionName());
+        $this->assertSame($action, ltrim($route->getActionName(), '\\'));
 
         $middleware = $route->gatherMiddleware();
         $this->assertContains('web', $middleware);
