@@ -100,6 +100,9 @@ class SchoolRegistrationController extends Controller
             return $tenant;
         });
 
+        // Count only after the successful provisioning transaction.
+        app(\App\Services\MarketingAnalytics::class)->registration($request, 'school_registered');
+
         $user = User::where('tenant_id', $tenant->id)->where('role', 'admin')->first();
 
         try {
