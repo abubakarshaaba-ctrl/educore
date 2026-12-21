@@ -6,7 +6,7 @@
 }
 ---
 
-For a school that takes attendance twice a day, count each morning and afternoon separately. Divide the number of sessions attended by the number of sessions the pupil was expected to attend, then multiply by 100.
+For a school with morning and afternoon registers, count each session separately. Divide the number of sessions attended by the number of sessions the pupil was expected to attend, then multiply by 100.
 
 ## Worked example for one pupil
 
@@ -36,3 +36,5 @@ If a pupil joined on Wednesday, remove the four earlier sessions from that pupil
 4. Match the class totals against the individual registers before sending a summary to the academic office.
 
 [EduCoreNG](https://educoreng.online/) helps teachers record attendance and gives school users access according to their roles. Test [student attendance tracking](/student-attendance-software) with a sample class with one late admission and one missed morning. For enrolment checks, see the [online admissions guide](/blog/online-school-admission-portal-nigeria).
+
+For longer reporting periods, see [how to calculate average attendance for the term in Nigeria](/blog/termly-student-attendance), including the difference between average daily attendance and a percentage.

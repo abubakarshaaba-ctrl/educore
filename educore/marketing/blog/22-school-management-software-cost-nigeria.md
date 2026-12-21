@@ -50,6 +50,10 @@ At the December 2026 rate of ₦300 per active student per term above the 50-stu
 
 Once the limit is exceeded, count all active students. Confirm the [current rate and threshold](/#pricing) before approving a budget.
 
+## What should a school include in its total cost estimate?
+
+An annual budget should also account for internet, electricity, suitable computers or Android devices, any payment processing charges and staff training. For offline CBT, first estimate the required local server, network and candidate seats using the [CBT infrastructure planner](/blog/school-cbt-local-network-nigeria#tool). Ask each provider to identify which costs are mandatory and which are optional before comparing quotes.
+
 ## What if enrolment changes each term?
 
 For 120 students in first term, 125 in second term and 130 in third term, the subscription would be ₦36,000 + ₦37,500 + ₦39,000 = **₦112,500 for the session** at the example rate. Multiplying the first invoice by three would understate the budget by ₦4,500.

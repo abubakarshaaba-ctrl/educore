@@ -13,6 +13,28 @@ class PublicGuidesTest extends TestCase
             ->assertSee('href="/blog"', false);
     }
 
+    public function test_termly_attendance_guide_preserves_url_and_publisher_identity(): void
+    {
+        $url = 'https://educoreng.online/blog/termly-student-attendance';
+        $body = $this->get('/blog/termly-student-attendance')->assertOk()
+            ->assertSee('How to calculate average attendance for the term in Nigeria')
+            ->assertSee('rel="canonical" href="'.$url.'"', false)
+            ->assertSeeText('36 pupils')
+            ->assertSeeText('90%')
+            ->assertSeeText('Published by')
+            ->assertSeeText('educoreng.online')
+            ->getContent();
+        $this->assertSame(1, preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $body, $match));
+        $article = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($url.'#article', $article['@id']);
+        $this->assertSame($url, $article['mainEntityOfPage']);
+        $this->assertSame('https://educoreng.online/#publisher', $article['author']['@id']);
+        $this->assertSame($article['publisher'], $article['author']);
+        $this->assertSame('https://educoreng.online/#software', $article['about']['@id']);
+        $this->get('/blog/school-attendance-register-nigeria')->assertOk()
+            ->assertSee('href="/blog/termly-student-attendance"', false);
+    }
+
     public function test_public_guides_are_discoverable_and_render_without_yaml(): void
     {
         $root = dirname(base_path());

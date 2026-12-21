@@ -9,7 +9,7 @@ return [
         'resource' => ['slug' => 'school-software-pilot', 'label' => 'Plan a school pilot'],
         'label' => 'School management',
         'title' => 'School management software for Nigerian schools',
-        'description' => 'Run admissions, attendance, fees, CBT and term results in EduCoreNG. See how one student record connects the school office, bursar and classroom.',
+        'description' => 'EduCoreNG is school management software for Nigerian primary and secondary schools, integrating admissions, staff and student attendance, fees, timetables, CBT and report cards.',
         'example' => 'Following one JSS 1 student',
         'story' => 'The admissions officer enrols a learner in JSS 1B. The bursar checks the learner’s invoice, the class teacher marks attendance and subject teachers enter scores. At term end, the parent checks the published result through the portal.',
         'steps' => [
@@ -29,7 +29,7 @@ return [
         'questions' => [
             [
                 'How is EduCoreNG priced?',
-                'Small schools can use all features free up to the active student limit. Once the school exceeds that limit, the termly rate applies to every active student. See pricing for the current figures.',
+                'EduCoreNG offers all features free within its active-student limit. Once the school exceeds the limit, the termly rate applies to every active student. Use the pricing section on educoreng.online for the current limit and rate, then check connectivity, devices and training costs separately.',
             ],
             [
                 'How can a private school test EduCoreNG?',
@@ -84,7 +84,7 @@ return [
     ],
     'student-attendance-software' => [
         'guides' => [
-            'termly-student-attendance' => 'How to calculate termly student attendance in Nigeria',
+            'termly-student-attendance' => 'How to calculate average attendance for the term in Nigeria',
         ],
         'resource' => ['slug' => 'monthly-attendance-calculator', 'label' => 'Calculate monthly attendance'],
         'label' => 'Student attendance',
@@ -182,7 +182,7 @@ return [
         'questions' => [
             [
                 'Can we run CBT on a local network?',
-                'EduCoreNG supports supervised LAN exams. Test login, saving, submission and result retrieval on your own setup before relying on offline operation.',
+                'Yes, with a dedicated EduCoreNG LAN installation. Export the exam package online, import it into the compatible school LAN installation, run the supervised sitting locally and synchronize submitted attempts to the cloud when internet access returns. Rehearse this workflow on the planned devices before exam day.',
             ],
             [
                 'Is this an official JAMB examination system?',
@@ -290,7 +290,7 @@ return [
         ],
         'questions' => [
             ['Does a staff scan mark pupils present?', 'No. Class teachers record pupil attendance separately for the morning and afternoon. A staff scan records only the staff member’s own attendance.'],
-            ['What should we test in a school management system with staff attendance?', 'Try a normal day, a missing departure and a scan without internet. Compare the daily entries with the monthly report for the same staff member.'],
+            ['What should we test in a school management system with staff attendance?', 'Use test staff accounts to record a normal arrival and departure, a missing departure and a scan without internet. Check pending offline uploads, then compare the daily entries with the monthly report. Keep approved leave and missing scans distinct from confirmed absence.'],
         ],
         'guide' => 'school-software-pilot',
         'related' => ['student-attendance-software', 'school-timetable-software', 'school-management-software-nigeria'],
@@ -312,7 +312,7 @@ return [
             ['Plan exam supervision', 'Select the staff pool and generate assignments. Review uncovered papers and distribute the duty roster alongside the final timetable.'],
         ],
         'questions' => [
-            ['Can one teacher supervise two papers at the same time?', 'The planner avoids assigning the same person twice on the same date and session. It favours staff with fewer duties and avoids the subject teacher when another suitable person is available.'],
+            ['Can one teacher supervise two papers at the same time?', 'The generated supervision plan avoids assigning the same person twice on the same date and session. It favours staff with fewer duties and avoids the subject teacher when another suitable person is available. Check any uncovered sittings and review the roster before publishing to staff. The assignment tool does not replace in-person invigilators.'],
             ['What happens if we regenerate the timetable?', 'Generating a new timetable replaces the previous entries and clears their supervisor assignments. Save a copy of the old roster first, then generate and review supervision again.'],
         ],
         'guide' => 'cbt-batch-planner',
@@ -349,7 +349,7 @@ return [
             ],
             [
                 'How can a school management system with timetable generation help us spot overload?',
-                'Compare requested periods with actual capacity. Check teachers shared across classes and rooms required by several subjects.',
+                'EduCoreNG generates a draft by class and reports skipped periods caused by clashes. Compare requested periods with actual capacity, review the class and teacher views, and check teachers and rooms shared across classes before publishing.',
             ],
         ],
         'guide' => 'teacher-workload-timetable',

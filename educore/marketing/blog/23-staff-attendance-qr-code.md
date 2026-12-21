@@ -68,6 +68,10 @@ Suppose 24 staff are expected. At closing, 21 have both scans, two have only an 
 
 If one pending departure syncs, the missing count falls to three. For the remaining records, check approved leave, duty away from school and device issues. A missing scan alone cannot tell you why a person was away.
 
+## How do we verify the monthly staff attendance report?
+
+Select the same test staff member and month in the daily register and monthly report. For a fictional five-day working week with four complete arrival/departure pairs and one arrival only, expect nine of ten scans and one missing departure. Check the offline queue for the missing event; if the departure was genuinely missed, follow the school’s authorised correction process. Reconcile approved leave and actual workdays before closing the report. Do not count incomplete scan pairs as full-day absences automatically.
+
 ## Does scanning also mark the teacher’s class present?
 
 No. The [staff register](/staff-attendance-management) records the employee’s attendance. Class teachers separately record pupils’ morning and afternoon marks. See [how to calculate pupil attendance](/blog/termly-student-attendance).

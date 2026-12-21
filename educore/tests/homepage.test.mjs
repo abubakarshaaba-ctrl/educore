@@ -132,3 +132,39 @@ test('public pages allow snippets and linked resources appear in the sitemap', (
     assert.ok(resources.length > 0);
     for (const [, slug] of resources) assert.ok(paths.has('/blog/' + slug), slug);
 });
+
+test('brand identity resolves to the official domain and named developer', () => {
+    const entities = Array.from(home.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g), m => JSON.parse(m[1]));
+    const app = entities.find(n => n['@type'] === 'WebApplication');
+    const site = entities.find(n => n['@type'] === 'WebSite');
+    assert.equal(app.creator.url, base + '#developer');
+    assert.ok(home.includes('id="developer"'));
+    assert.match(home, /official website is educoreng\.online/);
+    assert.deepEqual(site.publisher.areaServed, {'@type': 'Country', name: 'Nigeria'});
+    const article = read('resources/views/blog/show.blade.php');
+    assert.match(article, /'author' => \['@type' => 'Organization', '@id' => 'https:\/\/educoreng\.online\/#publisher'/);
+    assert.match(article, /class="byline">Published by/);
+    const product = read('resources/views/product.blade.php');
+    assert.ok(product.includes("$home.'#developer'"));
+    assert.ok(product.includes("$home.'#software'"));
+    for (const content of [home, article, product]) assert.doesNotMatch(content, /https?:\/\/(?:www\.)?educore\.ng(?:\/|["'])/i);
+});
+
+test('termly attendance guide keeps its canonical path and illustrates both measures correctly', () => {
+    const raw = read('marketing/blog/27-termly-student-attendance.md');
+    const [front, article] = raw.split('\n---\n');
+    const meta = JSON.parse(front.slice(4));
+    assert.equal(meta.slug, 'termly-student-attendance');
+    assert.match(meta.title, /average attendance for the term in Nigeria/);
+    const held = 60 * 2, expected = 40 * held, present = 4320;
+    assert.equal(expected, 4800);
+    assert.equal(expected - present, 480);
+    assert.equal(present / expected * 100, 90);
+    assert.equal(present / held, 36);
+    assert.deepEqual(meta.example_table.rows.map(r => r[2]), ['4,800','4,320','90%','36 pupils']);
+    assert.match(article, /actual number of held sessions/);
+    assert.match(article, /Resolve unmarked entries/);
+    assert.match(article, /Present or Absent/);
+    assert.ok(read('marketing/blog/05-school-attendance-register-nigeria.md').includes('/blog/' + meta.slug));
+    assert.equal(read('public/sitemap.xml').split('<loc>' + base + 'blog/' + meta.slug + '</loc>').length, 2);
+});

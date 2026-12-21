@@ -35,6 +35,9 @@ class PublicProductsTest extends TestCase
             $graph = json_decode($match[1], true, 512, JSON_THROW_ON_ERROR)['@graph'];
             $this->assertSame('https://educoreng.online/#publisher', $graph[0]['publisher']['@id']);
             $this->assertSame($url, $graph[0]['url']);
+            $this->assertSame('https://educoreng.online/#software', $graph[0]['about']['@id']);
+            $this->assertSame('https://educoreng.online/#publisher', $graph[0]['about']['publisher']['@id']);
+            $this->assertSame('https://educoreng.online/#developer', $graph[0]['about']['creator']['@id']);
             $this->assertSame('BreadcrumbList', $graph[1]['@type']);
             foreach ($page['related'] as $other) {
                 $this->assertArrayHasKey($other, $catalog);
@@ -58,6 +61,10 @@ class PublicProductsTest extends TestCase
         $site = $entities['WebSite'];
         $app = $entities['WebApplication'];
         $this->assertSame('Haruna Abubakar', $app['creator']['name']);
+        $this->assertSame($app['creator']['@id'], $app['creator']['url']);
+        $this->assertStringContainsString('id="developer"', $html);
+        $this->assertStringContainsString('The official website is educoreng.online.', $html);
+        $this->assertSame('Nigeria', $site['publisher']['areaServed']['name']);
         $this->assertStringContainsString($app['creator']['name'], strip_tags($html));
         $this->assertStringContainsString('Common questions about EduCoreNG', $html);
         $this->assertSame('EduCoreNG', $app['name']);
