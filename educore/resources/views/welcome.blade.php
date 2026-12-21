@@ -25,10 +25,10 @@
         "url": "https://educoreng.online/",
         "publisher": { "@id": "https://educoreng.online/#publisher" },
         "image": "https://educoreng.online/brand/educore-icon.svg",
-        "creator": { "@type": "Person", "@id": "https://educoreng.online/#developer", "name": "Haruna Abubakar" },
+        "creator": { "@type": "Person", "@id": "https://educoreng.online/#developer", "name": "Haruna Abubakar", "url": "https://educoreng.online/#developer" },
         "applicationCategory": "EducationalApplication",
         "operatingSystem": "Web browser",
-        "description": "EduCoreNG is school management software for Nigerian schools. It supports admissions, attendance, fee tracking, computer-based testing and results.",
+        "description": "EduCoreNG is Nigerian school management software developed by Haruna Abubakar for primary and secondary schools, with admissions, staff and student attendance, fees, lesson and examination timetables, supervised CBT and report cards. Its official website is educoreng.online.",
         "featureList": ["Online admissions", "Student attendance", "Staff attendance", "School timetable generation", "Exam timetable generation", "Exam supervision", "School fee tracking", "Computer-based testing", "Report cards", "Parallel curriculum timetables"],
         "screenshot": "https://educoreng.online/brand/landing/dashboard-preview.webp"
     }
@@ -46,6 +46,8 @@
             "@id": "https://educoreng.online/#publisher",
             "name": "EduCoreNG",
             "url": "https://educoreng.online/",
+            "description": "The school management software brand of educoreng.online, serving Nigerian primary and secondary schools.",
+            "areaServed": { "@type": "Country", "name": "Nigeria" },
             "logo": "https://educoreng.online/brand/educore-icon.svg"
         },
         "about": { "@id": "https://educoreng.online/#software" }
@@ -145,7 +147,7 @@
                 <div>
                     <p class="kicker">About EduCoreNG</p>
                     <h2 id="about-title">Built for the way<br> <span>Nigerian schools</span> work.</h2>
-                    <p>EduCoreNG is school management software for primary and secondary schools in Nigeria. Haruna Abubakar, a teacher and school administrator, developed it to help school teams manage admissions, attendance, fees and results in one place.</p>
+                    <p id="developer">EduCoreNG is Nigerian school management software for primary and secondary schools, developed by Haruna Abubakar, a teacher and school administrator. The official website is educoreng.online. Manage admissions, staff and student attendance, school fees, lesson and exam timetables, CBT and results in one workspace.</p>
                     <p>Run conventional and parallel programmes side by side, each with its own teachers and timetable.</p>
                     <a class="about-link" href="/school-management-software-nigeria">Explore our school management software <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
                 </div>
@@ -163,7 +165,7 @@
                 </details>
                 <details>
                     <summary>How do teachers record staff and student attendance?</summary>
-                    <p>Staff scan the school QR code on Android when they arrive and leave. Class teachers mark each pupil present or absent for the morning and afternoon in one register. <a href="/staff-attendance-management">Review staff scans</a> or <a href="/blog/school-attendance-register-nigeria">calculate weekly pupil attendance</a>.</p>
+                    <p>Staff scan the school QR code on Android when they arrive and leave. Class teachers mark each pupil present or absent for the morning and afternoon in one register. <a href="/staff-attendance-management">Review staff scans</a> or <a href="/blog/school-attendance-register-nigeria">calculate weekly pupil attendance</a> and <a href="/blog/termly-student-attendance">check average attendance for the term</a>.</p>
                 </details>
                 <details>
                     <summary>Can we prepare lesson timetables and assign exam supervisors?</summary>
