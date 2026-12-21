@@ -30,6 +30,8 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0B1D3A;backgrou
 .brand{display:flex;align-items:center;gap:10px;color:white;font-weight:800;font-size:17px}
 .brand span{color:#D79A21}
 .wrap{max-width:720px;margin:0 auto;padding:64px 24px;background:white}
+.byline{color:#64748B;font-size:13px;margin:-20px 0 28px}
+.byline a{color:#1A56DB}
 .back{color:#1A56DB;text-decoration:none;font-size:13px;font-weight:600;display:inline-block;margin-bottom:24px}
 h1{font-size:32px;font-weight:800;letter-spacing:-0.02em;margin-bottom:32px;color:#0B1D3A}
 article h1{font-size:26px;margin-top:32px;margin-bottom:14px}
@@ -56,11 +58,20 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
         '@type' => 'Article',
         'headline' => $meta['title'],
         'description' => $meta['meta_description'] ?? '',
+        '@id' => 'https://educoreng.online/blog/'.$slug.'#article',
+        'url' => 'https://educoreng.online/blog/'.$slug,
         'mainEntityOfPage' => 'https://educoreng.online/blog/'.$slug,
         'inLanguage' => 'en-NG',
         'isPartOf' => ['@id' => 'https://educoreng.online/#website'],
         'publisher' => ['@type' => 'Organization', '@id' => 'https://educoreng.online/#publisher', 'name' => 'EduCoreNG', 'url' => 'https://educoreng.online/'],
+        'author' => ['@type' => 'Organization', '@id' => 'https://educoreng.online/#publisher', 'name' => 'EduCoreNG', 'url' => 'https://educoreng.online/'],
     ];
+    if (!empty($meta['product'])) {
+        $articleSchema['about'] = [
+            '@type' => 'WebApplication', '@id' => 'https://educoreng.online/#software',
+            'name' => 'EduCoreNG', 'url' => 'https://educoreng.online/',
+        ];
+    }
 @endphp
 <script type="application/ld+json">{!! json_encode($articleSchema, JSON_HEX_TAG | JSON_THROW_ON_ERROR) !!}</script>
 @if (isset($meta['calculator']) || isset($meta['planner']))
@@ -76,6 +87,7 @@ footer{text-align:center;padding:32px;color:#94A3B8;font-size:12px}
 <div class="wrap">
     <a href="{{ route('blog.index') }}" class="back">← All Posts</a>
     <h1>{{ $meta['title'] ?? '' }}</h1>
+    <p class="byline">Published by <a href="/#about">EduCoreNG</a> · educoreng.online</p>
     @if (isset($meta['fields']) && (isset($meta['calculator']) || isset($meta['planner'])))
         <section class="school-tool" id="tool" data-calculator="{{ $meta['planner'] ?? $meta['calculator'] }}" hidden>
             <h2>{{ $meta['tool_title'] ?? 'Try your figures' }}</h2>
