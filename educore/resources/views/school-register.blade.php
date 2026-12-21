@@ -6,7 +6,7 @@
 <meta name="description" content="Start using EduCoreNG with every feature included. Schools with up to 50 active students remain free with no expiry.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://educoreng.online/get-started">
-<title>Get Started — EduCoreNG</title>
+<title>Register Your School | EduCoreNG</title>
 <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg">
 <link rel="preconnect" href="https://fonts.bunny.net">
 <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800,900" rel="stylesheet">
@@ -37,7 +37,7 @@ body{font-family:var(--font);background:var(--off);color:var(--navy);min-height:
 .fg{display:flex;flex-direction:column;gap:4px;margin-bottom:16px}
 .fl{font-size:11px;font-weight:700;color:var(--slate);text-transform:uppercase;letter-spacing:.06em}
 .fc{padding:10px 13px;font-size:14px;font-family:inherit;border:1.5px solid var(--border);border-radius:9px;background:#F8FAFC;outline:none;width:100%;transition:border 180ms,background 180ms;color:var(--navy)}
-.fc:focus{border-color:var(--navy);background:white}
+.fc:focus{border-color:var(--navy);background:white;box-shadow:0 0 0 2px rgba(7,30,69,.2)}
 .fc.error{border-color:var(--red)}
 .err{font-size:12px;color:var(--red);margin-top:3px}
 
@@ -60,9 +60,10 @@ body{font-family:var(--font);background:var(--off);color:var(--navy);min-height:
 .perk::before{content:'✓';width:18px;height:18px;background:#ECFDF5;color:var(--green);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
 
 .alert-err{background:#FEF2F2;border:1px solid #FECACA;border-radius:9px;padding:11px 14px;font-size:13px;color:var(--red);margin-bottom:16px}
-.hint{font-size:11px;color:var(--slate);margin-top:3px}
+.hint{font-size:12px;color:var(--slate);margin-top:3px;line-height:1.5}
+.legal-links{text-align:center;font-size:12px;color:var(--slate);margin-top:14px;line-height:1.6}.legal-links a{color:var(--navy);text-decoration:underline;text-underline-offset:2px}
 
-@media(max-width:480px){.row{grid-template-columns:1fr}.card-head,.card-body{padding:22px 20px}}
+@media(max-width:480px){.row{grid-template-columns:1fr}.card-head,.card-body{padding:22px 20px}.fc{font-size:16px;min-height:44px}.btn-submit{min-height:44px}}
 </style>
 </head>
 <body>
@@ -77,20 +78,20 @@ body{font-family:var(--font);background:var(--off);color:var(--navy);min-height:
 <div class="page">
 <div class="card">
     <div class="card-head">
-        <div class="trial-badge">⚡ Free for up to 50 students</div>
+        <div class="trial-badge">Free for up to {{ \App\Services\PricingService::FREE_THRESHOLD }} active students</div>
         <h1>Get started with EduCoreNG</h1>
         <p>Set up your school in minutes. No credit card required.</p>
     </div>
     <div class="card-body">
 
         <div class="perks">
-            <div class="perk">Every feature included with no expiry</div>
+            <div class="perk">All features free with no expiry for schools within the free enrolment limit</div>
             <div class="perk">Admissions, fees, payroll & student portals</div>
-            <div class="perk">From 51 students: &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per student per term</div>
+            <div class="perk">Above {{ \App\Services\PricingService::FREE_THRESHOLD }} active students: &#8358;{{ number_format(\App\Services\PricingService::paidRate()) }} per active student, per term (applies to every active student)</div>
         </div>
 
-        @if($errors->any() && !$errors->has('school_name') && !$errors->has('admin_name') && !$errors->has('admin_email') && !$errors->has('phone') && !$errors->has('password'))
-        <div class="alert-err">{{ $errors->first() }}</div>
+        @if($errors->any() && !$errors->has('school_name') && !$errors->has('admin_name') && !$errors->has('admin_email') && !$errors->has('phone') && !$errors->has('password') && !$errors->has('slug'))
+        <div class="alert-err" role="alert">{{ $errors->first() }}</div>
         @endif
 
         <form method="POST" action="{{ route('school.register.post') }}" id="regForm">
@@ -99,49 +100,57 @@ body{font-family:var(--font);background:var(--off);color:var(--navy);min-height:
             <input type="hidden" name="ref" value="{{ old('ref', $ref ?? '') }}">
 
             <div class="fg">
-                <label class="fl">School Name</label>
-                <input type="text" name="school_name" class="fc {{ $errors->has('school_name') || $errors->has('slug') ? 'error' : '' }}"
-                    value="{{ old('school_name') }}" placeholder="e.g. Bright Future Academy" required>
-                @if($errors->has('school_name'))<div class="err">{{ $errors->first('school_name') }}</div>@endif
-                @if($errors->has('slug'))<div class="err">This school name is already taken. Try a different name.</div>@endif
+                <label class="fl" for="school_name">School Name</label>
+                <input type="text" name="school_name" id="school_name" autocomplete="organization" maxlength="150" class="fc {{ $errors->has('school_name') || $errors->has('slug') ? 'error' : '' }}"
+                    value="{{ old('school_name') }}" placeholder="e.g. Bright Future Academy" required
+                    @if($errors->has('school_name') || $errors->has('slug')) aria-invalid="true" aria-describedby="{{ trim(($errors->has('school_name') ? 'school-name-error ' : '') . ($errors->has('slug') ? 'school-slug-error' : '')) }}" @endif>
+                @if($errors->has('school_name'))<div class="err" id="school-name-error">{{ $errors->first('school_name') }}</div>@endif
+                @if($errors->has('slug'))<div class="err" id="school-slug-error">This name cannot be used for your school's web address. Try a shorter or more distinctive school name.</div>@endif
             </div>
 
             <div class="row">
                 <div class="fg">
-                    <label class="fl">Your Full Name</label>
-                    <input type="text" name="admin_name" class="fc {{ $errors->has('admin_name') ? 'error' : '' }}"
-                        value="{{ old('admin_name') }}" placeholder="John Doe" required>
-                    @if($errors->has('admin_name'))<div class="err">{{ $errors->first('admin_name') }}</div>@endif
+                    <label class="fl" for="admin_name">Your Full Name</label>
+                    <input type="text" name="admin_name" id="admin_name" autocomplete="name" maxlength="120" class="fc {{ $errors->has('admin_name') ? 'error' : '' }}"
+                        value="{{ old('admin_name') }}" placeholder="e.g. Amina Yusuf" required
+                        @if($errors->has('admin_name')) aria-invalid="true" aria-describedby="admin-name-error" @endif>
+                    @if($errors->has('admin_name'))<div class="err" id="admin-name-error">{{ $errors->first('admin_name') }}</div>@endif
                 </div>
                 <div class="fg">
-                    <label class="fl">Phone Number</label>
-                    <input type="tel" name="phone" class="fc {{ $errors->has('phone') ? 'error' : '' }}"
-                        value="{{ old('phone') }}" placeholder="08012345678" required>
-                    @if($errors->has('phone'))<div class="err">{{ $errors->first('phone') }}</div>@endif
+                    <label class="fl" for="phone">Phone Number</label>
+                    <input type="tel" name="phone" id="phone" autocomplete="tel" maxlength="30" class="fc {{ $errors->has('phone') ? 'error' : '' }}"
+                        value="{{ old('phone') }}" placeholder="08012345678" required
+                        @if($errors->has('phone')) aria-invalid="true" aria-describedby="phone-error" @endif>
+                    @if($errors->has('phone'))<div class="err" id="phone-error">{{ $errors->first('phone') }}</div>@endif
                 </div>
             </div>
 
             <div class="fg">
-                <label class="fl">Email Address</label>
-                <input type="email" name="admin_email" class="fc {{ $errors->has('admin_email') ? 'error' : '' }}"
-                    value="{{ old('admin_email') }}" placeholder="admin@yourschool.edu.ng" required>
-                @if($errors->has('admin_email'))<div class="err">{{ $errors->first('admin_email') }}</div>@endif
+                <label class="fl" for="admin_email">Email Address</label>
+                <input type="email" name="admin_email" id="admin_email" autocomplete="email" maxlength="180" class="fc {{ $errors->has('admin_email') ? 'error' : '' }}"
+                    value="{{ old('admin_email') }}" placeholder="admin@yourschool.edu.ng" required
+                    @if($errors->has('admin_email')) aria-invalid="true" aria-describedby="admin-email-error" @endif>
+                @if($errors->has('admin_email'))<div class="err" id="admin-email-error">{{ $errors->first('admin_email') }}</div>@endif
             </div>
 
             <div class="row">
                 <div class="fg">
-                    <label class="fl">Password</label>
-                    <input type="password" name="password" class="fc {{ $errors->has('password') ? 'error' : '' }}"
-                        placeholder="Min. 8 characters" required>
-                    @if($errors->has('password'))<div class="err">{{ $errors->first('password') }}</div>@endif
+                    <label class="fl" for="password">Password</label>
+                    <input type="password" name="password" id="password" autocomplete="new-password" minlength="8" class="fc {{ $errors->has('password') ? 'error' : '' }}"
+                        required aria-describedby="registration-password-hint{{ $errors->has('password') ? ' registration-password-error' : '' }}"
+                        @if($errors->has('password')) aria-invalid="true" @endif>
+                    <div class="hint" id="registration-password-hint">Use at least 8 characters.</div>
+                    @if($errors->has('password'))<div class="err" id="registration-password-error">{{ $errors->first('password') }}</div>@endif
                 </div>
                 <div class="fg">
-                    <label class="fl">Confirm Password</label>
-                    <input type="password" name="password_confirmation" class="fc" placeholder="Repeat password" required>
+                    <label class="fl" for="password_confirmation">Confirm Password</label>
+                    <input type="password" name="password_confirmation" id="password_confirmation" autocomplete="new-password" minlength="8" class="fc" required>
                 </div>
             </div>
 
             <button type="submit" class="btn-submit">Create My School Account →</button>
+            <p class="hint">After creating your account, you can begin setting up your school.</p>
+            <p class="legal-links"><a href="{{ route('legal.privacy') }}">Privacy policy</a> · <a href="{{ route('legal.terms') }}">Terms of use</a></p>
         </form>
 
         <div class="divider">or</div>
