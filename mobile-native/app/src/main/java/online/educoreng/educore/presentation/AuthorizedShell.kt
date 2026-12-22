@@ -91,7 +91,9 @@ internal fun AuthorizedShell(
     onRefreshDashboard: () -> Unit,
     onOpenWebModule: (String) -> Unit,
     onLogout: () -> Unit,
+    onParentDrawerVisibility: (Boolean) -> Unit = {},
 ) {
+    val isParentPortal = ShellNavigationPolicy.isParent(session)
     val accountKey = SchoolPush.key(session)
     val navController = rememberNavController()
     val classesViewModel: ClassesViewModel = hiltViewModel(key = "$accountKey:classesViewModel")
@@ -321,6 +323,9 @@ internal fun AuthorizedShell(
                                         }
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
+    val drawerVisible = drawerState.currentValue == androidx.compose.material3.DrawerValue.Open ||
+        drawerState.targetValue == androidx.compose.material3.DrawerValue.Open
+    LaunchedEffect(isParentPortal, drawerVisible) { onParentDrawerVisibility(isParentPortal && drawerVisible) }
     val canUseStaffAttendance = visibleKeys.any(ShellNavigationPolicy.staffAttendanceKeys::contains)
     LaunchedEffect(session.user.id, session.school.id, currentRoute == ShellTabId.HOME.route, online, canUseStaffAttendance) {
         if (currentRoute == ShellTabId.HOME.route && online && canUseStaffAttendance) {
@@ -359,6 +364,17 @@ internal fun AuthorizedShell(
                 homeSelected = currentRoute == ShellTabId.HOME.route,
                 inboxSelected = selectedNavigationRoute == ShellTabId.INBOX.route,
                 profileSelected = selectedNavigationRoute == ShellTabId.MORE.route,
+                parentSelectedKey = when {
+                    currentRoute == ShellTabId.HOME.route -> "home"
+                    currentRoute == NativeRoute.CHILD_OVERVIEW -> "parent.dashboard"
+                    currentRoute == NativeRoute.RESULTS -> "parent.results"
+                    currentRoute == NativeRoute.PORTAL_ATTENDANCE -> "parent.attendance"
+                    currentRoute == NativeRoute.SCHEDULE -> "parent.timetable"
+                    currentRoute.startsWith(NativeRoute.PARENT_FEES) -> "parent.fees"
+                    currentRoute == NativeRoute.SCHOOL_CALENDAR -> "parent.calendar"
+                    selectedNavigationRoute == ShellTabId.INBOX.route -> "inbox"
+                    else -> null
+                },
                 onInbox = tabs.firstOrNull { it.id == ShellTabId.INBOX }?.let { tab ->
                     { closeDrawer(); navigate(tab) }
                 },
@@ -424,7 +440,19 @@ internal fun AuthorizedShell(
                                 }
                             }
                     }
-                    if (isHome) {
+                    if (isParentPortal) {
+                        ParentWorkspaceHeader(
+                            title = when (currentRoute) {
+                                ShellTabId.HOME.route -> "EduCoreNG"
+                                NativeRoute.RESULTS -> "Results"
+                                NativeRoute.SCHEDULE -> "Timetable"
+                                else -> currentTitle
+                            },
+                            school = session.school.name,
+                            onMenu = openDrawer,
+                            actions = actions,
+                        )
+                    } else if (isHome) {
                         HomeWorkspaceHeader(
                             workspace = if (tabs.any { it.label == "Classes" }) "Teacher Workspace" else session.school.name ?: "Home",
                             onMenu = openDrawer,
@@ -463,6 +491,7 @@ internal fun AuthorizedShell(
                                         selected?.let { communicationViewModel.selectTab(it.ordinal) }
                                     }
                                     CommunicationCenterScreen(
+                                        parentMode = isParentPortal,
                                         state = communicationState,
                                         tabs = communicationTabs,
                                         canCreateEvent = session.can("calendar"),
@@ -678,6 +707,7 @@ internal fun AuthorizedShell(
                         }
                         composable(NativeRoute.RESULTS) {
                             PublishedResultsScreen(
+                                parentMode = isParentPortal,
                                 state = scoresState,
                                 onBack = navController::popBackStack,
                                 onRetry = { scoresViewModel.loadResults() },
@@ -763,6 +793,7 @@ internal fun AuthorizedShell(
                         ) { entry ->
                             val classId = requireNotNull(entry.arguments).getLong("classId").takeIf { it > 0 }
                             ScheduleScreen(
+                                parentMode = isParentPortal,
                                 state = scheduleState,
                                 onBack = navController::popBackStack,
                                 onSection = scheduleViewModel::selectSection,
@@ -778,6 +809,7 @@ internal fun AuthorizedShell(
                         }
                         composable(NativeRoute.PORTAL_ATTENDANCE) {
                             PortalAttendanceScreen(
+                                parentMode = isParentPortal,
                                 state = portalAttendanceState,
                                 onBack = navController::popBackStack,
                                 onChild = portalAttendanceViewModel::selectChild,
@@ -991,7 +1023,7 @@ private fun ShellTabScreen(
     val modules = ShellNavigationPolicy.modulesFor(tab.id, session)
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(eduCoreScaledLayoutWidth(166.dp, fontScale)),
+        columns = GridCells.Adaptive(eduCoreScaledLayoutWidth(if (ShellNavigationPolicy.isParent(session)) 146.dp else 166.dp, fontScale)),
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(if (tab.id == ShellTabId.HOME && width == EduCoreWindowWidth.Compact) 12.dp else eduCoreScreenPadding()),
         horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),

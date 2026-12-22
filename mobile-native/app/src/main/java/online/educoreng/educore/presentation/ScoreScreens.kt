@@ -214,6 +214,7 @@ private fun ScoreHeader(sheet: ScoreSheet, onBack: () -> Unit) {
 @Composable
 internal fun PublishedResultsScreen(
     state: ScoresUiState,
+    parentMode: Boolean = false,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onChild: (Long) -> Unit = {},
@@ -230,7 +231,10 @@ internal fun PublishedResultsScreen(
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
         item {
-            EduCorePageHeader(
+            if (parentMode) ParentPageContext(
+                listOfNotNull(results.studentName, results.admissionNumber, results.className).joinToString(" · "),
+                onBack,
+            ) else EduCorePageHeader(
                 "Published results",
                 listOfNotNull(results.studentName, results.admissionNumber, results.className).joinToString(" · "),
                 onBack = onBack,
@@ -238,7 +242,10 @@ internal fun PublishedResultsScreen(
         }
         if (results.children.size > 1) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
+                if (parentMode) ParentChoiceSelector("Child",
+                    results.children.map { ParentChoice(it.id, listOfNotNull(it.name, it.className).joinToString(" · ")) },
+                    results.studentId, onChild,
+                ) else Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
                     Text(
                         "Select child",
                         style = MaterialTheme.typography.labelLarge,
@@ -284,7 +291,7 @@ internal fun PublishedResultsScreen(
                 )
             }
             items(results.results, key = { "conventional:${it.id}" }) { result ->
-                PublishedResultCard(result, parallel = false)
+                PublishedResultCard(result, parallel = false, parentMode = parentMode)
             }
         }
 
@@ -297,21 +304,21 @@ internal fun PublishedResultsScreen(
                 )
             }
             items(results.parallelResults, key = { "parallel:${it.id}" }) { result ->
-                PublishedResultCard(result, parallel = true)
+                PublishedResultCard(result, parallel = true, parentMode = parentMode)
             }
         }
     }
 }
 
 @Composable
-private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
+private fun PublishedResultCard(result: PublishedResult, parallel: Boolean, parentMode: Boolean) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, EduCoreColors.Line200),
+        border = BorderStroke(1.dp, if (parentMode) MaterialTheme.colorScheme.outlineVariant else EduCoreColors.Line200),
     ) {
         Column(
             Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg),
-            verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
+            verticalArrangement = Arrangement.spacedBy(if (parentMode) EduCoreSpacing.Sm else EduCoreSpacing.Md),
         ) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -358,14 +365,15 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
                 )
             }
 
-            result.subjects.forEach { subject ->
+            result.subjects.forEachIndexed { index, subject ->
+                if (parentMode && index > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (parentMode) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (parentMode) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     shape = MaterialTheme.shapes.medium,
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(EduCoreSpacing.Md),
+                        Modifier.fillMaxWidth().padding(if (parentMode) EduCoreSpacing.Xs else EduCoreSpacing.Md),
                         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs),
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

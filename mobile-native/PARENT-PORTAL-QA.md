@@ -14,3 +14,10 @@ Review the Android client together with [API PR #173](https://github.com/abubaka
 ## Type scale
 
 Use MaterialTheme.typography roles for all Compose text. Body text uses regular weight. Headings and labels use medium. Keep sizes in sp and make layout space for Android font scaling. Adjust the shared scale in EduCoreTheme.kt when a change applies across screens.
+
+## Parent layout follow-up (physical device)
+
+- Open the parent drawer in light and dark appearance, with regular and enlarged system fonts. The active route should be highlighted, the school and account shown above the links, and the system icons legible. Scroll to reach sign-out.
+- Toggle School notifications off/on using both the track and the text row. Off uses a visible light thumb and slate track/border; On uses a gold track and dark thumb. The switch must announce its state through accessibility services. Verify permission handling and persisted preference after relaunch.
+- Test every quick-access tile and menu destination using the same test account. Switch between children on overview, fees, results, attendance and timetable; ensure the selected full name and correct child-specific records are shown. Check larger font and narrow screen, light/dark appearance, and all existing actions.
+- Repeat agent notification delivery and chat smoke checks (agent screens/push code are unchanged). Confirm parent and agent alert preferences remain independent.

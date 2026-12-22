@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
@@ -36,6 +39,7 @@ import online.educoreng.educore.core.model.PortalAttendanceSummary
 @Composable
 fun PortalAttendanceScreen(
     state: PortalAttendanceUiState,
+    parentMode: Boolean = false,
     onBack: () -> Unit,
     onChild: (Long) -> Unit,
     onTerm: (Long) -> Unit,
@@ -57,7 +61,9 @@ fun PortalAttendanceScreen(
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
         item {
-            EduCorePageHeader(
+            if (parentMode) ParentPageContext(
+                listOfNotNull(workspace.student.name, workspace.student.admissionNumber).joinToString(" · "), onBack,
+            ) else EduCorePageHeader(
                 title = "Attendance",
                 subtitle = listOfNotNull(
                     workspace.student.name,
@@ -81,7 +87,9 @@ fun PortalAttendanceScreen(
 
         if (workspace.children.size > 1) {
             item {
-                Row(
+                if (parentMode) ParentChoiceSelector("Child",
+                    workspace.children.map { ParentChoice(it.id, it.name) }, workspace.student.id, onChild,
+                ) else Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
                 ) {
@@ -98,7 +106,10 @@ fun PortalAttendanceScreen(
 
         if (workspace.terms.isNotEmpty()) {
             item {
-                Row(
+                if (parentMode) ParentChoiceSelector("Term",
+                    workspace.terms.map { ParentChoice(it.id, listOfNotNull(it.name, it.sessionName).joinToString(" · ")) },
+                    workspace.selectedTermId, onTerm,
+                ) else Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
                 ) {
@@ -118,6 +129,7 @@ fun PortalAttendanceScreen(
                 title = "Conventional Attendance",
                 supporting = "Daily attendance recorded in the learner's conventional class.",
                 section = workspace.conventional,
+                parentMode = parentMode,
             )
         }
 
@@ -131,7 +143,7 @@ fun PortalAttendanceScreen(
         } else {
             workspace.parallelProgrammes.forEach { programme ->
                 item(key = "parallel-attendance-${programme.curriculumId}") {
-                    ParallelAttendanceProgrammeCard(programme)
+                    ParallelAttendanceProgrammeCard(programme, parentMode)
                 }
             }
         }
@@ -141,11 +153,12 @@ fun PortalAttendanceScreen(
 }
 
 @Composable
-private fun ParallelAttendanceProgrammeCard(programme: PortalAttendanceProgramme) {
+private fun ParallelAttendanceProgrammeCard(programme: PortalAttendanceProgramme, parentMode: Boolean) {
     AttendanceSectionCard(
         title = programme.curriculumName,
         supporting = listOfNotNull(programme.className, programme.armName).joinToString(" · "),
         section = PortalAttendanceSection(programme.stats, programme.records),
+        parentMode = parentMode,
     )
 }
 
@@ -154,14 +167,15 @@ private fun AttendanceSectionCard(
     title: String,
     supporting: String,
     section: PortalAttendanceSection,
+    parentMode: Boolean,
 ) {
     EduCoreDashboardCard(Modifier.fillMaxWidth()) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = EduCoreColors.Navy900)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = if (parentMode) MaterialTheme.colorScheme.onSurface else EduCoreColors.Navy900)
         if (supporting.isNotBlank()) {
             Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.height(EduCoreSpacing.Md))
-        AttendanceSummaryBlock(section.stats)
+        if (parentMode) ParentAttendanceSummary(section.stats) else AttendanceSummaryBlock(section.stats)
 
         if (section.records.isEmpty()) {
             Spacer(Modifier.height(EduCoreSpacing.Md))
@@ -175,8 +189,21 @@ private fun AttendanceSectionCard(
                 Spacer(Modifier.height(EduCoreSpacing.Sm))
                 HorizontalDivider()
                 Spacer(Modifier.height(EduCoreSpacing.Sm))
-                AttendanceRecordRow(record)
+                AttendanceRecordRow(record, parentMode)
             }
+        }
+    }
+}
+
+@Composable
+private fun ParentAttendanceSummary(stats: PortalAttendanceSummary) {
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Attendance rate", style = MaterialTheme.typography.labelMedium)
+            Text(if (stats.total > 0) "${stats.rate}%" else "—", style = MaterialTheme.typography.headlineMedium)
+            Text("${stats.present} present · ${stats.absent} absent · ${stats.total} recorded sessions",
+                style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -200,7 +227,7 @@ private fun SummaryLine(label: String, value: String) {
 }
 
 @Composable
-private fun AttendanceRecordRow(record: PortalAttendanceRecord) {
+private fun AttendanceRecordRow(record: PortalAttendanceRecord, parentMode: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = EduCoreSpacing.Xs),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -214,7 +241,7 @@ private fun AttendanceRecordRow(record: PortalAttendanceRecord) {
         Text(
             record.status.replaceFirstChar { it.uppercase() },
             style = MaterialTheme.typography.labelLarge,
-            color = EduCoreColors.Navy900,
+            color = if (parentMode) MaterialTheme.colorScheme.onSurface else EduCoreColors.Navy900,
         )
     }
 }

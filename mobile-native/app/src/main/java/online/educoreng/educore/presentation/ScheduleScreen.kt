@@ -48,6 +48,7 @@ import online.educoreng.educore.core.model.ScheduledExam
 @Composable
 internal fun ScheduleScreen(
     state: ScheduleUiState,
+    parentMode: Boolean = false,
     onBack: () -> Unit,
     onSection: (Int) -> Unit,
     onDay: (String) -> Unit,
@@ -67,7 +68,9 @@ internal fun ScheduleScreen(
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
         item {
-            EduCorePageHeader(
+            if (parentMode) ParentPageContext(
+                listOfNotNull(workspace.className, workspace.termName, workspace.sessionName).distinct().joinToString(" · "), onBack,
+            ) else EduCorePageHeader(
                 workspace.title,
                 listOfNotNull(workspace.className, workspace.termName, workspace.sessionName).distinct().joinToString(" · "),
                 onBack = onBack,
@@ -78,7 +81,9 @@ internal fun ScheduleScreen(
 
         if (workspace.children.size > 1) {
             item {
-                Row(
+                if (parentMode) ParentChoiceSelector("Child",
+                    workspace.children.map { ParentChoice(it.id, it.name) }, workspace.selectedChildId, onChild,
+                ) else Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
                 ) {
@@ -96,14 +101,18 @@ internal fun ScheduleScreen(
         val hasParallel = workspace.parallelProgrammes.isNotEmpty()
         val examSection = if (hasParallel) 2 else 1
         val dutySection = if (hasParallel) 3 else 2
+        val sections = buildList {
+            add("Timetable")
+            if (hasParallel) add("Parallel (${workspace.parallelProgrammes.size})")
+            add("Exams (${workspace.exams.size})")
+            add("Duties (${workspace.duties.size})")
+        }
         item {
-            EduCoreSegmentedControl(
-                options = buildList {
-                    add("Timetable")
-                    if (hasParallel) add("Parallel (${workspace.parallelProgrammes.size})")
-                    add("Exams (${workspace.exams.size})")
-                    add("Duties (${workspace.duties.size})")
-                },
+            if (parentMode) ParentChoiceSelector("Schedule",
+                sections.mapIndexed { index, label -> ParentChoice(index.toLong(), label) },
+                state.selectedSection.coerceAtMost(dutySection).toLong(), { onSection(it.toInt()) },
+            ) else EduCoreSegmentedControl(
+                options = sections,
                 selectedIndex = state.selectedSection.coerceAtMost(dutySection),
                 onSelected = onSection,
                 modifier = Modifier.fillMaxWidth(),
@@ -123,12 +132,21 @@ internal fun ScheduleScreen(
                 }
                 val periods = workspace.week.firstOrNull { it.day == state.selectedDay }?.periods.orEmpty()
                 if (periods.isEmpty()) item { EduCoreEmptyState("No periods", "There are no timetable periods for ${state.selectedDay}.") }
-                items(periods, key = SchedulePeriod::id) { PeriodCard(it) }
+                items(periods, key = SchedulePeriod::id) { PeriodCard(it, parentMode) }
             }
             1 -> if (hasParallel) {
+                if (parentMode && workspace.week.isNotEmpty()) item {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
+                        workspace.week.forEach { day ->
+                            EduCoreFilterChip(day.day.take(3), day.day == state.selectedDay, { onDay(day.day) })
+                        }
+                    }
+                }
                 workspace.parallelProgrammes.forEach { programme ->
                     item(key = "parallel-header-${programme.curriculumId}") {
-                        Surface(color = EduCoreColors.Info100, shape = MaterialTheme.shapes.medium) {
+                        Surface(color = if (parentMode) MaterialTheme.colorScheme.primaryContainer else EduCoreColors.Info100,
+                            contentColor = if (parentMode) MaterialTheme.colorScheme.onPrimaryContainer else EduCoreColors.Navy900, shape = MaterialTheme.shapes.medium) {
                             Column(Modifier.fillMaxWidth().padding(EduCoreSpacing.Md)) {
                                 Text(programme.curriculumName, style = MaterialTheme.typography.titleSmall)
                                 Text(
@@ -145,23 +163,23 @@ internal fun ScheduleScreen(
                             EduCoreEmptyState("No parallel periods", "There are no ${programme.curriculumName} periods for ${state.selectedDay}.")
                         }
                     } else {
-                        items(periods, key = { "parallel-${programme.curriculumId}-${it.id}" }) { PeriodCard(it) }
+                        items(periods, key = { "parallel-${programme.curriculumId}-${it.id}" }) { PeriodCard(it, parentMode) }
                     }
                 }
             } else {
                 item { DateRangeBanner(workspace.from, workspace.to) }
                 if (workspace.exams.isEmpty()) item { EduCoreEmptyState("No published examinations", "No published examination falls within this schedule range.") }
-                items(workspace.exams, key = ScheduledExam::id) { ExamCard(it) }
+                items(workspace.exams, key = ScheduledExam::id) { ExamCard(it, parentMode) }
             }
             examSection -> {
                 item { DateRangeBanner(workspace.from, workspace.to) }
                 if (workspace.exams.isEmpty()) item { EduCoreEmptyState("No published examinations", "No published examination falls within this schedule range.") }
-                items(workspace.exams, key = ScheduledExam::id) { ExamCard(it) }
+                items(workspace.exams, key = ScheduledExam::id) { ExamCard(it, parentMode) }
             }
             else -> {
                 item { DateRangeBanner(workspace.from, workspace.to) }
                 if (workspace.duties.isEmpty()) item { EduCoreEmptyState("No supervision duties", "No published examination duty is assigned within this schedule range.") }
-                items(workspace.duties, key = ExamDuty::id) { DutyCard(it) }
+                items(workspace.duties, key = ExamDuty::id) { DutyCard(it, parentMode) }
             }
         }
         item { Spacer(Modifier.height(EduCoreSpacing.Lg)) }
@@ -169,28 +187,29 @@ internal fun ScheduleScreen(
 }
 
 @Composable
-private fun PeriodCard(period: SchedulePeriod) {
+private fun PeriodCard(period: SchedulePeriod, parentMode: Boolean) {
     ScheduleCard(
         title = period.subject,
         supporting = listOfNotNull(period.className, period.teacher).joinToString(" · "),
         date = null,
         time = listOfNotNull(period.startTime, period.endTime).joinToString(" – "),
         venue = period.venue,
+        parentMode = parentMode,
     )
 }
 
 @Composable
-private fun ExamCard(exam: ScheduledExam) {
-    ScheduleCard(exam.subject, listOfNotNull(exam.title, exam.session, exam.classLevel).joinToString(" · "), exam.date, listOfNotNull(exam.startTime, exam.endTime).joinToString(" – "), exam.venue)
+private fun ExamCard(exam: ScheduledExam, parentMode: Boolean) {
+    ScheduleCard(exam.subject, listOfNotNull(exam.title, exam.session, exam.classLevel).joinToString(" · "), exam.date, listOfNotNull(exam.startTime, exam.endTime).joinToString(" – "), exam.venue, parentMode)
 }
 
 @Composable
-private fun DutyCard(duty: ExamDuty) {
-    ScheduleCard(duty.subject, listOfNotNull(duty.examTitle, duty.session, duty.classLevel).joinToString(" · "), duty.date, listOfNotNull(duty.startTime, duty.endTime).joinToString(" – "), duty.venue)
+private fun DutyCard(duty: ExamDuty, parentMode: Boolean) {
+    ScheduleCard(duty.subject, listOfNotNull(duty.examTitle, duty.session, duty.classLevel).joinToString(" · "), duty.date, listOfNotNull(duty.startTime, duty.endTime).joinToString(" – "), duty.venue, parentMode)
 }
 
 @Composable
-private fun ScheduleCard(title: String, supporting: String, date: String?, time: String, venue: String?) {
+private fun ScheduleCard(title: String, supporting: String, date: String?, time: String, venue: String?, parentMode: Boolean) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = MaterialTheme.shapes.medium, color = EduCoreColors.Info100) {
@@ -200,7 +219,7 @@ private fun ScheduleCard(title: String, supporting: String, date: String?, time:
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (supporting.isNotBlank()) Text(supporting, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                Text(listOfNotNull(date, time.takeIf(String::isNotBlank)).joinToString(" · "), color = EduCoreColors.Navy900)
+                Text(listOfNotNull(date, time.takeIf(String::isNotBlank)).joinToString(" · "), color = if (parentMode) MaterialTheme.colorScheme.onSurface else EduCoreColors.Navy900)
                 venue?.takeIf(String::isNotBlank)?.let {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.LocationOn, null, Modifier.width(14.dp), tint = EduCoreColors.Muted500)

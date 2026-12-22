@@ -81,6 +81,7 @@ import online.educoreng.educore.core.model.SchoolEvent
 @Composable
 internal fun CommunicationCenterScreen(
     state: CommunicationUiState,
+    parentMode: Boolean = false,
     tabs: List<CommunicationTab>,
     canCreateEvent: Boolean,
     onBack: () -> Unit,
@@ -107,12 +108,19 @@ internal fun CommunicationCenterScreen(
         contentPadding = PaddingValues(eduCoreScreenPadding()),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
-        item { CommunicationHeader("Inbox", tabs.joinToString(" · ") { it.label }, onBack) }
+        item {
+            if (parentMode) ParentPageContext(null, onBack)
+            else CommunicationHeader("Inbox", tabs.joinToString(" · ") { it.label }, onBack)
+        }
         if (tabs.size > 1) item {
-            EduCoreTabs(
-                labels = tabs.map { tab ->
-                    if (tab == CommunicationTab.NOTICES && state.unreadNotifications > 0) "${tab.label} (${state.unreadNotifications})" else tab.label
-                },
+            val labels = tabs.map { tab ->
+                if (tab == CommunicationTab.NOTICES && state.unreadNotifications > 0) "${tab.label} (${state.unreadNotifications})" else tab.label
+            }
+            if (parentMode) ParentChoiceSelector("Inbox section",
+                tabs.mapIndexed { index, tab -> ParentChoice(tab.ordinal.toLong(), labels[index]) },
+                selected.ordinal.toLong(), { onTab(it.toInt()) },
+            ) else EduCoreTabs(
+                labels = labels,
                 selectedIndex = tabs.indexOf(selected),
                 onSelected = { onTab(tabs[it].ordinal) },
                 modifier = Modifier.fillMaxWidth(),

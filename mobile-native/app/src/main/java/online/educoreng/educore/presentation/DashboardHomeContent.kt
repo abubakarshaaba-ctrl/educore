@@ -89,6 +89,10 @@ internal fun LazyGridScope.dashboardHomeContent(
 ) {
     val staffHome = ShellNavigationPolicy.isStaffPortal(session)
     val visibleModules = ShellNavigationPolicy.visibleModules(session)
+    if (ShellNavigationPolicy.isParent(session)) {
+        parentDashboardContent(session, state, visibleModules, onModuleClick, onRetry)
+        return
+    }
     item(key = "profile", span = { GridItemSpan(maxLineSpan) }) {
         if (staffHome) {
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -203,17 +207,6 @@ internal fun LazyGridScope.dashboardHomeContent(
         }
     }
 
-    if (session.user.portal.equals("parent", true)) {
-        item(key = "family-header", span = { GridItemSpan(maxLineSpan) }) {
-            Surface(color = Color(0xFF0B1F3A), contentColor = Color.White, shape = MaterialTheme.shapes.large) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Parent workspace", color = Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
-                    Text(session.school.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
-                    Text("Your children's school activity, attendance and updates.", style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-    }
     val snapshot = state.snapshot
     if (staffHome) {
         val staffSections = snapshot?.sections.orEmpty()
@@ -353,6 +346,82 @@ internal fun LazyGridScope.dashboardHomeContent(
                 onModuleClick = onModuleClick,
                 compact = width == EduCoreWindowWidth.Compact,
             )
+        }
+    }
+}
+
+private fun LazyGridScope.parentDashboardContent(
+    session: SessionSnapshot,
+    state: DashboardUiState,
+    modules: List<ModuleDescriptor>,
+    onModuleClick: (ModuleDescriptor) -> Unit,
+    onRetry: () -> Unit,
+) {
+    item(key = "parent-welcome", span = { GridItemSpan(maxLineSpan) }) {
+        Surface(
+            color = EduCoreColors.Navy900, contentColor = Color.White,
+            shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Parent portal", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Gold400)
+                Text("${timeGreeting(session.serverTime)}, ${session.user.name}", style = MaterialTheme.typography.headlineSmall)
+                session.academicPeriod.termName?.takeIf(String::isNotBlank)?.let { term ->
+                    Text(term, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD8E4F4))
+                }
+            }
+        }
+    }
+    val permitted = modules.associateBy { it.key }
+    val destinations = parentDestinations.filter { it.key in permitted }
+    val inbox = modules.firstOrNull { it.key == "parent.notifications" }
+        ?: modules.firstOrNull { it.key == "parent.messages" }
+    if (destinations.isNotEmpty() || inbox != null) {
+        item(key = "parent-actions-heading", span = { GridItemSpan(maxLineSpan) }) {
+            Text("Quick access", style = MaterialTheme.typography.titleMedium)
+        }
+        items(destinations, key = { "action:${it.key}" }) { destination ->
+            ParentActionCard(destination.label, destination.icon) { onModuleClick(permitted.getValue(destination.key)) }
+        }
+        inbox?.let { module ->
+            item(key = "action:inbox") {
+                ParentActionCard("Inbox", EduCoreIcons.Notices) { onModuleClick(module) }
+            }
+        }
+    }
+    val snapshot = state.snapshot
+    if (snapshot == null) {
+        item(key = "parent-dashboard-state", span = { GridItemSpan(maxLineSpan) }) {
+            when {
+                state.isLoading -> EduCoreLoadingState(message = "Loading family overview")
+                state.errorMessage != null -> EduCoreErrorState(state.errorMessage, title = "Family overview unavailable", onRetry = onRetry)
+                else -> EduCoreEmptyState("No dashboard data", "Refresh to load your school updates.", actionLabel = "Refresh", onAction = onRetry)
+            }
+        }
+        return
+    }
+    if (snapshot.isFromCache) item(key = "parent-cached", span = { GridItemSpan(maxLineSpan) }) {
+        EduCoreWarningBanner(title = "Saved dashboard", message = "Live data could not be reached; saved information is shown.")
+    }
+    if (snapshot.metrics.isNotEmpty()) {
+        item(key = "parent-overview-heading", span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Family overview", style = MaterialTheme.typography.titleMedium)
+                Text("Updated ${sourceTime(snapshot.generatedAt)}", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        items(snapshot.metrics, key = { "parent-metric:${it.key}" }) { metric ->
+            EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(metric.displayValue, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                    Text(metric.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    snapshot.sections.forEach { section ->
+        item(key = "parent-section:${section.key}", span = { GridItemSpan(maxLineSpan) }) {
+            DashboardSectionCard(section.title, section.items, modules, onModuleClick, compact = false)
         }
     }
 }

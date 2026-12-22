@@ -4,6 +4,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import online.educoreng.educore.core.designsystem.icon.EduCoreIcons
+import online.educoreng.educore.core.designsystem.theme.EduCoreColors
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,7 +94,7 @@ internal fun ChildOverviewScreen(
     vm: FamilyScreensViewModel = hiltViewModel(),
 ) {
     var child by remember { mutableStateOf<Long?>(null) }
-    FamilyWorkspace("Child overview", onBack, child, { id ->
+    FamilyWorkspace(onBack, child, { id ->
         val overview = vm.overview(id)
         val upcoming = if (onCalendar == null) emptyList() else try {
             val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
@@ -103,27 +112,38 @@ internal fun ChildOverviewScreen(
         if (selected == null) {
             EduCoreEmptyState("No linked children", "Contact your school to link a child to your account.")
         } else {
-            SummaryCard(selected.label("name"), selected.optJSONObject("class")?.label("name").orEmpty(), selected.label("admission_number"))
+            Surface(color = EduCoreColors.Navy900, contentColor = Color.White, shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(selected.label("name"), style = MaterialTheme.typography.headlineSmall)
+                    Text(listOf(selected.optJSONObject("class")?.label("name").orEmpty(), selected.label("admission_number"))
+                        .filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFD8E4F4))
+                }
+            }
             val term = data.optJSONObject("current_term")?.label("name").orEmpty()
             val attendance = data.optJSONObject("attendance")
             val total = attendance?.optInt("total") ?: 0
-            SummaryCard("Attendance", term, if (total == 0) "No attendance recorded for this term." else "${attendance?.optInt("present")} of $total sessions present")
+            Text(term.ifBlank { "Academic summary" }, style = MaterialTheme.typography.titleMedium)
+            SummaryCard("Attendance", "", if (total == 0) "No attendance recorded for this term." else "${attendance?.optInt("present")} of $total sessions present")
             val result = data.optJSONObject("result")
-            SummaryCard("Latest result", term, result?.label("average")?.takeIf(String::isNotBlank)?.let { "Average $it%" } ?: "No published result for this term.")
-            data.rows("announcements").take(4).forEach { SummaryCard(it.label("title"), "", it.label("body")) }
-            if (upcoming.isNotEmpty()) {
-                Text("Upcoming dates", style = MaterialTheme.typography.titleLarge)
-                upcoming.forEach { SummaryCard(it.title, it.startDate.take(10), "") }
-            }
-            onCalendar?.let { EduCoreSecondaryButton("School calendar", it, Modifier.fillMaxWidth()) }
+            SummaryCard("Latest result", "", result?.label("average")?.takeIf(String::isNotBlank)?.let { "Average $it%" } ?: "No published result for this term.")
             val id = selected.getLong("id")
             onFees?.let { open ->
-                SummaryCard("Outstanding fees", "", amount(data.optDouble("outstanding_balance", 0.0)))
+                BalanceCard(amount(data.optDouble("outstanding_balance", 0.0)), "Outstanding fees")
                 EduCoreSecondaryButton("Fees & receipts", { open(id) }, Modifier.fillMaxWidth())
             }
             onReports?.let { open ->
                 EduCoreSecondaryButton("All results & report PDFs", { open(id) }, Modifier.fillMaxWidth())
             }
+            val announcements = data.rows("announcements").take(4)
+            if (announcements.isNotEmpty()) Text("School announcements", style = MaterialTheme.typography.titleMedium)
+            announcements.forEach { SummaryCard(it.label("title"), "", it.label("body")) }
+            if (upcoming.isNotEmpty()) {
+                Text("Upcoming dates", style = MaterialTheme.typography.titleLarge)
+                upcoming.forEach { SummaryCard(it.title, it.startDate.take(10), "") }
+            }
+            onCalendar?.let { EduCoreSecondaryButton("School calendar", it, Modifier.fillMaxWidth()) }
             EduCoreSecondaryButton("Open full parent portal", onPortal, Modifier.fillMaxWidth())
         }
     }
@@ -131,7 +151,7 @@ internal fun ChildOverviewScreen(
 
 @Composable
 internal fun SchoolCalendarScreen(onBack: () -> Unit, vm: FamilyScreensViewModel = hiltViewModel()) {
-    FamilyWorkspace("School calendar", onBack, Unit, { vm.events() }) { events ->
+    FamilyWorkspace(onBack, Unit, { vm.events() }) { events ->
         if (events.isEmpty()) EduCoreEmptyState("No school events", "Upcoming events will appear here when published.")
         events.sortedBy { it.startDate }.forEach { event ->
             SummaryCard(
@@ -167,7 +187,7 @@ internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, onCheck
             }
         }
     }
-    FamilyWorkspace("Fees & receipts", onBack, child, vm::fees) { data ->
+    FamilyWorkspace(onBack, child, vm::fees) { data ->
         val selected = data.optLong("selected_child_id")
         val children = data.rows("children")
         val selectedName = children.firstOrNull { it.optLong("id") == selected }?.label("name").orEmpty()
@@ -175,7 +195,8 @@ internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, onCheck
         val invoices = data.rows("invoices")
         if (invoices.isEmpty()) EduCoreEmptyState("No invoices", "There are no invoices for this child.")
         else {
-            SummaryCard("Outstanding balance", "", amount(invoices.sumOf { it.optDouble("balance", 0.0) }))
+            BalanceCard(amount(invoices.sumOf { it.optDouble("balance", 0.0) }), "Outstanding balance")
+            Text("Invoices", style = MaterialTheme.typography.titleMedium)
             if (selected > 0 && invoices.any { it.optDouble("balance", 0.0) > 0 }) {
                 EduCoreSecondaryButton("Review & pay fees online", { onCheckout(selected) }, Modifier.fillMaxWidth())
             }
@@ -217,11 +238,24 @@ internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, onCheck
 @Composable
 private fun ChildChoices(children: List<JSONObject>, selected: Long?, onSelect: (Long) -> Unit) {
     if (children.size < 2) return
-    Text("Choose a child", style = MaterialTheme.typography.titleMedium)
-    children.forEach { child ->
-        val id = child.optLong("id")
-        OutlinedButton(onClick = { onSelect(id) }, enabled = id > 0 && id != selected, modifier = Modifier.fillMaxWidth()) {
-            Text(child.label("name") + if (id == selected) " · Selected" else "")
+    ParentChoiceSelector("Child", children.mapNotNull { child ->
+        child.optLong("id").takeIf { it > 0 }?.let { ParentChoice(it, child.label("name")) }
+    }, selected, onSelect)
+}
+
+@Composable
+private fun BalanceCard(value: String, label: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(EduCoreIcons.Payments, null, Modifier.size(26.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(label, style = MaterialTheme.typography.bodySmall)
+                Text(value, style = MaterialTheme.typography.headlineMedium)
+            }
         }
     }
 }
@@ -231,7 +265,7 @@ private fun SummaryCard(title: String, subtitle: String, content: String) {
     EduCoreDashboardCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (content.isNotBlank()) Text(content, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -239,7 +273,6 @@ private fun SummaryCard(title: String, subtitle: String, content: String) {
 
 @Composable
 private fun <Key, Data> FamilyWorkspace(
-    title: String,
     onBack: () -> Unit,
     requestKey: Key,
     load: suspend (Key) -> Data,
@@ -262,10 +295,7 @@ private fun <Key, Data> FamilyWorkspace(
         contentPadding = PaddingValues(eduCoreScreenPadding()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { EduCorePageHeader(title, onBack = onBack) }
-        if (data != null) item {
-            EduCoreSecondaryButton("Refresh", { attempt++ }, Modifier.fillMaxWidth())
-        }
+        item { ParentPageContext(null, onBack, onRefresh = if (data != null) ({ attempt++ }) else null) }
         item {
             val loaded = data
             when {

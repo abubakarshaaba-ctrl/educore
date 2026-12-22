@@ -105,6 +105,7 @@ internal fun WorkspaceDrawer(
     homeSelected: Boolean,
     inboxSelected: Boolean,
     profileSelected: Boolean,
+    parentSelectedKey: String? = null,
     onInbox: (() -> Unit)?,
     onProfile: (() -> Unit)?,
     onFriendClockIn: (() -> Unit)?,
@@ -114,6 +115,32 @@ internal fun WorkspaceDrawer(
     iconForModule: (ModuleDescriptor) -> ImageVector,
     onSignOut: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val recipient = SchoolPush.key(session)
+    val alerts = remember(recipient) { mutableStateOf(SchoolPush.enabled(context, recipient)) }
+    val changeAlerts: (Boolean) -> Unit = { enabled ->
+        alerts.value = enabled
+        SchoolPush.setEnabled(context, session, enabled)
+        if (enabled && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            val settings = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:${context.packageName}"))
+            runCatching { context.startActivity(settings) }
+        }
+    }
+    if (ShellNavigationPolicy.isParent(session)) {
+        ParentWorkspaceDrawer(
+            session = session,
+            selectedKey = parentSelectedKey,
+            onHome = onHome,
+            onInbox = onInbox,
+            onModule = onModule,
+            onClose = onClose,
+            notificationsEnabled = alerts.value,
+            onNotificationsChanged = changeAlerts,
+            onSignOut = onSignOut,
+        )
+        return
+    }
     val drawerText = Color(0xFFF3F6FC)
     val drawerLine = Color(0xFF36506B)
     val itemColors = NavigationDrawerItemDefaults.colors(
@@ -231,22 +258,11 @@ internal fun WorkspaceDrawer(
                 }
             }
             HorizontalDivider(color = drawerLine)
-            val context = LocalContext.current
-            val recipient = SchoolPush.key(session)
-            val alerts = remember(recipient) { mutableStateOf(SchoolPush.enabled(context, recipient)) }
             NavigationDrawerItem(
                 label = { Text("School notifications") },
                 badge = { androidx.compose.material3.Switch(checked = alerts.value, onCheckedChange = null) },
                 selected = false,
-                onClick = {
-                    alerts.value = !alerts.value
-                    SchoolPush.setEnabled(context, session, alerts.value)
-                    if (alerts.value && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-                        val settings = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            android.net.Uri.parse("package:${context.packageName}"))
-                        runCatching { context.startActivity(settings) }
-                    }
-                },
+                onClick = { changeAlerts(!alerts.value) },
                 colors = itemColors,
             )
             NavigationDrawerItem(
