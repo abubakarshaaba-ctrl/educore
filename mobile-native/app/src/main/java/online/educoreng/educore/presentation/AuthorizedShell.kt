@@ -91,7 +91,7 @@ internal fun AuthorizedShell(
     onRefreshDashboard: () -> Unit,
     onOpenWebModule: (String) -> Unit,
     onLogout: () -> Unit,
-    onParentDrawerVisibility: (Boolean) -> Unit = {},
+    onWorkspaceDrawerVisibility: (Boolean) -> Unit = {},
 ) {
     val isParentPortal = ShellNavigationPolicy.isParent(session)
     val accountKey = SchoolPush.key(session)
@@ -325,7 +325,7 @@ internal fun AuthorizedShell(
     val drawerScope = rememberCoroutineScope()
     val drawerVisible = drawerState.currentValue == androidx.compose.material3.DrawerValue.Open ||
         drawerState.targetValue == androidx.compose.material3.DrawerValue.Open
-    LaunchedEffect(isParentPortal, drawerVisible) { onParentDrawerVisibility(isParentPortal && drawerVisible) }
+    LaunchedEffect(drawerVisible) { onWorkspaceDrawerVisibility(drawerVisible) }
     val canUseStaffAttendance = visibleKeys.any(ShellNavigationPolicy.staffAttendanceKeys::contains)
     LaunchedEffect(session.user.id, session.school.id, currentRoute == ShellTabId.HOME.route, online, canUseStaffAttendance) {
         if (currentRoute == ShellTabId.HOME.route && online && canUseStaffAttendance) {
@@ -1023,9 +1023,9 @@ private fun ShellTabScreen(
     val modules = ShellNavigationPolicy.modulesFor(tab.id, session)
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(eduCoreScaledLayoutWidth(if (ShellNavigationPolicy.isParent(session)) 146.dp else 166.dp, fontScale)),
+        columns = GridCells.Adaptive(eduCoreScaledLayoutWidth(if (ShellNavigationPolicy.isParent(session)) 146.dp else 150.dp, fontScale)),
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(if (tab.id == ShellTabId.HOME && width == EduCoreWindowWidth.Compact) 12.dp else eduCoreScreenPadding()),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(eduCoreScreenPadding()),
         horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
         verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
@@ -1191,10 +1191,10 @@ private fun StaffIdentityCard(session: SessionSnapshot, dashboard: DashboardUiSt
         contentColor = androidx.compose.ui.graphics.Color.White,
         shape = MaterialTheme.shapes.large,
     ) {
-        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("EduCore  /  Staff identity", color = androidx.compose.ui.graphics.Color(0xFFD4A017), style = MaterialTheme.typography.titleMedium)
             Text(session.school.name.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (photo != null) {
                     androidx.compose.foundation.Image(bitmap = photo.asImageBitmap(), contentDescription = "Staff photograph", modifier = Modifier.size(72.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 }

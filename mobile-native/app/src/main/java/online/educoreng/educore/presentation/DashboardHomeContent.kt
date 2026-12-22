@@ -145,7 +145,7 @@ internal fun LazyGridScope.dashboardHomeContent(
             val clockedOut = record?.today?.clockOut != null
             Surface(color = EduCoreColors.Navy900, contentColor = Color.White, shape = RoundedCornerShape(16.dp)) {
                 Column(
-                    Modifier.fillMaxWidth().padding(14.dp),
+                    Modifier.fillMaxWidth().padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val status = when {
@@ -362,7 +362,7 @@ private fun LazyGridScope.parentDashboardContent(
             color = EduCoreColors.Navy900, contentColor = Color.White,
             shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Parent portal", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Gold400)
                 Text("${timeGreeting(session.serverTime)}, ${session.user.name}", style = MaterialTheme.typography.headlineSmall)
                 session.academicPeriod.termName?.takeIf(String::isNotBlank)?.let { term ->

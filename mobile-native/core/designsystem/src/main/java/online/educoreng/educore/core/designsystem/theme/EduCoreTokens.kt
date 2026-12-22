@@ -6,14 +6,14 @@ object EduCoreSpacing {
     val None = 0.dp
     val Xxs = 2.dp
     val Xs = 4.dp
-    val Sm = 8.dp
-    val Md = 12.dp
-    val Lg = 16.dp
-    val Xl = 20.dp
-    val Xxl = 24.dp
-    val Xxxl = 32.dp
-    val Screen = 16.dp
-    val NarrowScreen = 12.dp
+    val Sm = 6.dp
+    val Md = 8.dp
+    val Lg = 12.dp
+    val Xl = 16.dp
+    val Xxl = 20.dp
+    val Xxxl = 24.dp
+    val Screen = 12.dp
+    val NarrowScreen = 8.dp
 }
 
 object EduCoreElevation {
@@ -31,6 +31,6 @@ object EduCoreSizes {
     val Avatar = 42.dp
     val LargeAvatar = 64.dp
     val ContentMaxWidth = 760.dp
-    val MetricCardHeight = 112.dp
-    val ModuleCardHeight = 136.dp
+    val MetricCardHeight = 76.dp
+    val ModuleCardHeight = 96.dp
 }

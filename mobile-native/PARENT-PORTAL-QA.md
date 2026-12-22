@@ -21,3 +21,12 @@ Use MaterialTheme.typography roles for all Compose text. Body text uses regular 
 - Toggle School notifications off/on using both the track and the text row. Off uses a visible light thumb and slate track/border; On uses a gold track and dark thumb. The switch must announce its state through accessibility services. Verify permission handling and persisted preference after relaunch.
 - Test every quick-access tile and menu destination using the same test account. Switch between children on overview, fees, results, attendance and timetable; ensure the selected full name and correct child-specific records are shown. Check larger font and narrow screen, light/dark appearance, and all existing actions.
 - Repeat agent notification delivery and chat smoke checks (agent screens/push code are unchanged). Confirm parent and agent alert preferences remain independent.
+
+## Cross-account compact layout follow-up
+
+- On 320, 360 and 480 dp screens compare the common staff/parent drawer widths with the prior build. Default width is 75% of the window capped at 288 dp; enlarged font settings use 82% capped at 320 dp. The drawer must remain scrollable and every destination reachable; navigation rows remain at least 48 dp high and expand for wrapped labels.
+- Check the high-contrast school-notification control in both staff and parent accounts, including persisted state, OS permission and accessible label. Verify system-bar icon contrast while the drawer opens/closes.
+- Test all permitted account destinations including parent child selector, school fees, results, staff attendance clock-in/out, conventional and parallel programmes, academic tools and messages. Layout density must not affect calculations, permissions or API calls.
+- Test the agent and super-admin compact bottom navigation, including unread chat count, disabled controls during loading, and profile/settings actions. Verify agent private/group chat, attachments, receipts and notification delivery in foreground, background and after app termination.
+- Test sign-in and account selection at normal/enlarged font sizes, light and dark themes, with keyboard shown. Ensure the account selector and form controls remain accessible.
+- Confirm progress bars correspond only to reported attendance sessions and active-agent counts. Labels/counts must remain visible, and narrow/large-font layouts must wrap instead of clipping.

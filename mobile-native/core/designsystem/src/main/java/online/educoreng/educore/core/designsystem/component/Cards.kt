@@ -97,7 +97,7 @@ fun EduCoreMetricCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        modifier = Modifier.padding(EduCoreSpacing.Sm).size(EduCoreSizes.Icon),
+                        modifier = Modifier.padding(EduCoreSpacing.Xs).size(EduCoreSizes.Icon),
                     )
                 }
                 Spacer(Modifier.size(EduCoreSpacing.Md))
@@ -106,7 +106,7 @@ fun EduCoreMetricCard(
                 Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                 Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 supportingText?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = tone.foreground())
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -122,7 +122,7 @@ fun EduCoreStatCard(
     tone: EduCoreTone = EduCoreTone.Neutral,
 ) {
     EduCoreDashboardCard(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = tone.foreground())
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
         Text(label, style = MaterialTheme.typography.labelLarge)
         supportingText?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -149,7 +149,7 @@ fun EduCoreModuleCard(
         elevation = CardDefaults.cardElevation(defaultElevation = EduCoreElevation.Resting),
     ) {
         Column(
-            modifier = Modifier.padding(EduCoreSpacing.Lg),
+            modifier = Modifier.padding(EduCoreSpacing.Md),
             verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
         ) {
             Row(
@@ -165,7 +165,7 @@ fun EduCoreModuleCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        modifier = Modifier.padding(EduCoreSpacing.Sm).size(EduCoreSizes.Icon),
+                        modifier = Modifier.padding(EduCoreSpacing.Xs).size(EduCoreSizes.Icon),
                     )
                 }
                 badge?.let { EduCoreStatusBadge(it, EduCoreTone.Accent) }
@@ -205,7 +205,7 @@ fun EduCoreQuickAction(
         border = BorderStroke(EduCoreElevation.Resting, EduCoreColors.Gold200),
     ) {
         Row(
-            modifier = Modifier.padding(EduCoreSpacing.Md),
+            modifier = Modifier.heightIn(min = EduCoreSizes.TouchTarget).padding(EduCoreSpacing.Md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm),
         ) {

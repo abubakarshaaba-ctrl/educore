@@ -18,9 +18,9 @@ import online.educoreng.educore.core.designsystem.theme.EduCoreColors
 
 @Composable
 internal fun EduCoreBrand(onDark: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(shape = RoundedCornerShape(10.dp), color = EduCoreColors.Navy900,
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(32.dp),
             border = BorderStroke(1.dp, Color.White.copy(alpha = .18f))) {
             Image(painterResource(R.drawable.ic_educore_mark), null, Modifier.padding(5.dp))
         }
@@ -60,14 +60,14 @@ internal fun PortalCard(modifier: Modifier = Modifier, content: @Composable Colu
     Surface(modifier = modifier, shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
 }
 
 @Composable
 internal fun PortalSectionTitle(title: String, detail: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall)
+        Text(title, style = MaterialTheme.typography.titleLarge)
         detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -78,6 +78,6 @@ internal fun PortalNotice(message: String, error: Boolean = false) {
     Surface(color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
         shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-        Text(message, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(message, Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }

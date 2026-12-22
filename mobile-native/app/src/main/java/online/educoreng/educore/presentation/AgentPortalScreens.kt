@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -53,7 +55,7 @@ internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit
         "Your agent workspace")
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = EduCoreColors.Navy900,
         contentColor = Color.White) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Total commission earned", style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = .86f), modifier = Modifier.weight(1f))
@@ -72,16 +74,16 @@ internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit
             }
         }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AgentMetric("Referred schools", data.optString("total_schools", "—"), Icons.Default.School, Modifier.weight(1f))
-        AgentMetric("Approved schools", data.optString("approved", "—"), Icons.Default.CheckCircle, Modifier.weight(1f))
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        AgentMetric("Other referrals", if (data.has("total_schools") && data.has("approved"))
+    AgentMetricPair(
+        first = { AgentMetric("Referred schools", data.optString("total_schools", "—"), Icons.Default.School, it) },
+        second = { AgentMetric("Approved schools", data.optString("approved", "—"), Icons.Default.CheckCircle, it) },
+    )
+    AgentMetricPair(
+        first = { AgentMetric("Other referrals", if (data.has("total_schools") && data.has("approved"))
             (data.optInt("total_schools") - data.optInt("approved")).coerceAtLeast(0).toString() else "—",
-            Icons.Default.People, Modifier.weight(1f))
-        AgentMetric("Unread announcements", data.optString("unread", "—"), Icons.Default.Notifications, Modifier.weight(1f))
-    }
+            Icons.Default.People, it) },
+        second = { AgentMetric("Unread announcements", data.optString("unread", "—"), Icons.Default.Notifications, it) },
+    )
     Text("Quick actions", style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AgentShortcut("Schools", Icons.Default.School, Modifier.weight(1f)) { navigate("/schools", "My schools") }
@@ -122,11 +124,33 @@ internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit
 }
 
 @Composable
+private fun AgentMetricPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 300.dp * scale) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                first(Modifier.weight(1f)); second(Modifier.weight(1f))
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                first(Modifier.fillMaxWidth()); second(Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
 private fun AgentMetric(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     PortalCard(modifier) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                Icon(icon, null, Modifier.padding(4.dp).size(18.dp))
+            }
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(value, style = MaterialTheme.typography.headlineSmall)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -134,10 +158,10 @@ private fun AgentMetric(label: String, value: String, icon: ImageVector, modifie
 private fun AgentShortcut(label: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
         }
     }
 }
@@ -150,7 +174,7 @@ private fun AgentStatus(status: String) {
             else MaterialTheme.colorScheme.secondaryContainer,
         contentColor = if (normalized in setOf("approved", "paid", "active")) MaterialTheme.colorScheme.onPrimaryContainer
             else MaterialTheme.colorScheme.onSecondaryContainer) {
-        Text(status.replace('_', ' ').replaceFirstChar { it.uppercase() }, Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+        Text(status.replace('_', ' ').replaceFirstChar { it.uppercase() }, Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -158,7 +182,7 @@ private fun AgentStatus(status: String) {
 @Composable
 private fun AgentEmpty(title: String, detail: String, icon: ImageVector) {
     PortalCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -175,7 +199,7 @@ internal fun SuperAdminOverview(data: JSONObject, open: (String, String) -> Unit
     val active = summary?.optInt("active") ?: agents.count { it.optBoolean("active") }
     Surface(shape = RoundedCornerShape(18.dp), color = EduCoreColors.Navy900, contentColor = Color.White,
         modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Super Admin", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Gold400)
@@ -186,8 +210,17 @@ internal fun SuperAdminOverview(data: JSONObject, open: (String, String) -> Unit
             Text(total.toString(), style = MaterialTheme.typography.displaySmall)
             Text(if (summary != null) "Registered agents" else "Agents on this page", style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = .78f))
+            if (total > 0 && active in 0..total && (summary == null ||
+                    (summary.has("total") && !summary.isNull("total") && summary.has("active") && !summary.isNull("active")))) {
+                LinearProgressIndicator(
+                    progress = { active.toFloat() / total },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = EduCoreColors.Gold400,
+                    trackColor = Color.White.copy(alpha = .20f),
+                )
+            }
             HorizontalDivider(color = Color.White.copy(alpha = .2f))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(active.toString(), style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text("Active", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .8f))
@@ -200,10 +233,10 @@ internal fun SuperAdminOverview(data: JSONObject, open: (String, String) -> Unit
         }
     }
     if (summary != null) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AgentMetric("Commission earned", money(summary.optString("earned")), Icons.Default.AccountBalanceWallet, Modifier.weight(1f))
-            AgentMetric("Commission paid", money(summary.optString("paid")), Icons.Default.Payments, Modifier.weight(1f))
-        }
+        AgentMetricPair(
+            first = { AgentMetric("Commission earned", money(summary.optString("earned")), Icons.Default.AccountBalanceWallet, it) },
+            second = { AgentMetric("Commission paid", money(summary.optString("paid")), Icons.Default.Payments, it) },
+        )
     }
     Text("Manage", style = MaterialTheme.typography.titleMedium)
     AdminActionRow("Agent directory", "Find agents and manage access", Icons.Default.People) { open("", "Agents") }
@@ -215,8 +248,8 @@ internal fun SuperAdminOverview(data: JSONObject, open: (String, String) -> Unit
 private fun AdminActionRow(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
     Surface(onClick = onClick, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(42.dp)) {
+        Row(Modifier.heightIn(min = 48.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(34.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
             }
             Column(Modifier.weight(1f)) {
@@ -238,7 +271,7 @@ internal fun AgentDirectory(data: JSONObject, busy: Boolean, page: Int, modifier
         agents.filter { (filter == "All" || it.optBoolean("active") == (filter == "Active")) &&
             (it.optString("name").contains(query, true) || it.optString("email").contains(query, true)) }
     }
-    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
         OutlinedTextField(query, { query = it }, placeholder = { Text("Search this page") }, singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear search") } },
@@ -257,11 +290,11 @@ internal fun AgentDirectory(data: JSONObject, busy: Boolean, page: Int, modifier
                 var expanded by remember { mutableStateOf(false) }
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         val initials = agent.optString("name").trim().split(Regex("\\s+")).take(2)
                             .mapNotNull { it.firstOrNull()?.uppercaseChar() }.joinToString("")
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(42.dp)) {
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(34.dp)) {
                             Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge) }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -309,7 +342,7 @@ internal fun AgentRecords(data: JSONObject, path: String, dashboard: JSONObject)
     })
     if (earnings) Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         color = EduCoreColors.Navy900, contentColor = Color.White) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Total commission earned", color = Color.White.copy(alpha = .85f),
                 style = MaterialTheme.typography.labelMedium)
             Text(money(dashboard.optString("total_earned")), style = MaterialTheme.typography.headlineMedium)
@@ -353,10 +386,10 @@ internal fun AgentProfileField(field: String, data: JSONObject, fields: MutableM
 @Composable
 internal fun AgentConversationHeader(title: String, group: Boolean, onBack: () -> Unit, busy: Boolean, onRefresh: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+        Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             IconButton(onClick = onBack, enabled = !busy) { Icon(Icons.Default.ArrowBack, "Back to chats") }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(42.dp)) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(34.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(if (group) Icons.Default.Groups else Icons.Default.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
@@ -387,7 +420,7 @@ internal fun AgentChatInbox(admin: Boolean, directory: JSONObject, history: Map<
         else JSONObject().put("group_unread", directory.optInt("chat_group_unread", 0))
             .put("private_unread", directory.optInt("chat_private_unread", 0))
     }
-    Column(modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !group, onClick = { group = false }, label = {
                 val unread = chatCounts.optInt("private_unread", 0)
@@ -435,7 +468,7 @@ private fun ConversationPreview(name: String, path: String, group: Boolean, hist
     Surface(onClick = { open(path, name) }, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.heightIn(min = 48.dp).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(48.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(if (group) Icons.Default.Groups else Icons.Default.Person, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)

@@ -129,8 +129,8 @@ internal fun PortalAuthFrame(
             val compact = maxHeight < 580.dp
             val wide = maxWidth >= 800.dp && !compact
             val pageContent: @Composable (Modifier) -> Unit = { modifier ->
-                Column(modifier.widthIn(max = 500.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+                Column(modifier.widthIn(max = 500.dp).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
             }
             val brand: @Composable (Modifier) -> Unit = { modifier ->
                 Box(modifier.background(Brush.verticalGradient(listOf(EduCoreColors.Navy900, EduCoreColors.Navy800)))) {
@@ -142,15 +142,12 @@ internal fun PortalAuthFrame(
                         drawLine(EduCoreColors.Gold400, Offset(0f, size.height - 2.dp.toPx()),
                             Offset(size.width, size.height - 2.dp.toPx()), 2.dp.toPx())
                     }
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = if (compact) 16.dp else 26.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 20.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.weight(1f))
-                            AppearanceMenu(appearance, onAppearance, onDark = true)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Surface(shape = RoundedCornerShape(16.dp), color = Color.White.copy(alpha = .09f),
-                                modifier = Modifier.size(if (compact) 46.dp else 66.dp),
+                                modifier = Modifier.size(if (compact) 42.dp else 52.dp),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = .2f))) {
                                 Image(painterResource(R.drawable.ic_educore_mark), "EduCoreNG logo", Modifier.padding(7.dp))
                             }
@@ -160,6 +157,7 @@ internal fun PortalAuthFrame(
                                 Text("School management & partnerships", color = Color.White.copy(alpha = .78f),
                                     style = MaterialTheme.typography.bodySmall)
                             }
+                            AppearanceMenu(appearance, onAppearance, onDark = true)
                         }
                     }
                 }
@@ -211,7 +209,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String, Boolean) -> U
                     shape = RoundedCornerShape(8.dp),
                     color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                 ) {
-                    Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                         Text(label, style = if (selected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium)
                     }
                 }

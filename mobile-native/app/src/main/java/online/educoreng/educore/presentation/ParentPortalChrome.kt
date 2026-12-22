@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import online.educoreng.educore.core.designsystem.layout.eduCoreDrawerWidth
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -53,7 +55,7 @@ internal val ParentSwitchOffThumb = Color(0xFFFFFFFF)
 internal val ParentSwitchOffBorder = Color(0xFFAEC4DC)
 
 @Composable
-internal fun ParentNotificationControl(checked: Boolean, onToggle: (Boolean) -> Unit) {
+internal fun WorkspaceNotificationControl(checked: Boolean, onToggle: (Boolean) -> Unit) {
     // A single accessible switch target, including the label and visual state.
     Surface(
         shape = MaterialTheme.shapes.small,
@@ -64,9 +66,9 @@ internal fun ParentNotificationControl(checked: Boolean, onToggle: (Boolean) -> 
         Row(
             Modifier.fillMaxWidth()
                 .toggleable(value = checked, role = Role.Switch, onValueChange = onToggle)
-                .heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("School notifications", style = MaterialTheme.typography.titleSmall, color = DrawerText)
@@ -103,27 +105,27 @@ internal fun ParentWorkspaceDrawer(
 ) {
     val modules = ShellNavigationPolicy.visibleModules(session).associateBy { it.key }
     ModalDrawerSheet(
-        modifier = Modifier.width((LocalConfiguration.current.screenWidthDp * .86f).coerceAtMost(340f).dp),
-        drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
+        modifier = Modifier.width(eduCoreDrawerWidth(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)),
+        drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp),
         drawerContainerColor = EduCoreColors.Navy900,
         drawerContentColor = DrawerText,
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
     ) {
         // The scroll viewport stays within both system bars even at enlarged text sizes.
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("EduCoreNG", style = MaterialTheme.typography.titleLarge, color = ParentSwitchOnTrack)
+                    Text("EduCoreNG", style = MaterialTheme.typography.titleMedium, color = ParentSwitchOnTrack)
                     Text(session.school.name.orEmpty(), style = MaterialTheme.typography.bodySmall, color = DrawerMuted)
                 }
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close navigation menu", tint = DrawerText) }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = MaterialTheme.shapes.small, color = DrawerSelected, modifier = Modifier.size(36.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = MaterialTheme.shapes.small, color = DrawerSelected, modifier = Modifier.size(32.dp)) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Person, null, Modifier.size(20.dp), tint = ParentSwitchOnTrack)
                     }
@@ -134,54 +136,54 @@ internal fun ParentWorkspaceDrawer(
                 }
             }
             HorizontalDivider(color = DrawerLine)
-            ParentDrawerLink("Home", EduCoreIcons.Home, selectedKey == "home", onHome)
+            WorkspaceDrawerLink("Home", EduCoreIcons.Home, selectedKey == "home", onHome)
             fun labelFor(key: String) = parentDestinations.first { it.key == key }
             val academics = listOf("parent.dashboard", "parent.results", "parent.attendance", "parent.timetable").filter(modules::containsKey)
             if (academics.isNotEmpty()) {
-                ParentDrawerHeading("Children & academics")
+                WorkspaceDrawerHeading("Children & academics")
                 academics.forEach { key ->
                     val destination = labelFor(key)
-                    ParentDrawerLink(destination.label, destination.icon, key == selectedKey) { onModule(modules.getValue(key)) }
+                    WorkspaceDrawerLink(destination.label, destination.icon, key == selectedKey) { onModule(modules.getValue(key)) }
                 }
             }
             modules["parent.fees"]?.let { module ->
-                ParentDrawerHeading("Finance")
+                WorkspaceDrawerHeading("Finance")
                 val destination = labelFor(module.key)
-                ParentDrawerLink(destination.label, destination.icon, module.key == selectedKey) { onModule(module) }
+                WorkspaceDrawerLink(destination.label, destination.icon, module.key == selectedKey) { onModule(module) }
             }
             if (onInbox != null || "parent.calendar" in modules) {
-                ParentDrawerHeading("School updates")
-                onInbox?.let { ParentDrawerLink("Inbox", EduCoreIcons.Notices, selectedKey == "inbox", it) }
+                WorkspaceDrawerHeading("School updates")
+                onInbox?.let { WorkspaceDrawerLink("Inbox", EduCoreIcons.Notices, selectedKey == "inbox", it) }
                 modules["parent.calendar"]?.let { module ->
                     val destination = labelFor(module.key)
-                    ParentDrawerLink(destination.label, destination.icon, module.key == selectedKey) { onModule(module) }
+                    WorkspaceDrawerLink(destination.label, destination.icon, module.key == selectedKey) { onModule(module) }
                 }
             }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = DrawerLine)
-            ParentNotificationControl(notificationsEnabled, onNotificationsChanged)
-            ParentDrawerLink("Sign out", Icons.AutoMirrored.Filled.Logout, false, onSignOut)
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = DrawerLine)
+            WorkspaceNotificationControl(notificationsEnabled, onNotificationsChanged)
+            WorkspaceDrawerLink("Sign out", Icons.AutoMirrored.Filled.Logout, false, onSignOut)
         }
     }
 }
 
 @Composable
-private fun ParentDrawerHeading(label: String) {
-    Text(label, Modifier.padding(start = 12.dp, top = 8.dp, bottom = 2.dp),
+internal fun WorkspaceDrawerHeading(label: String) {
+    Text(label, Modifier.padding(start = 8.dp, top = 5.dp, bottom = 1.dp),
         style = MaterialTheme.typography.labelMedium, color = DrawerMuted)
 }
 
 @Composable
-private fun ParentDrawerLink(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+internal fun WorkspaceDrawerLink(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth().semantics { this.selected = selected }, shape = MaterialTheme.shapes.small,
         color = if (selected) DrawerSelected else Color.Transparent,
         contentColor = if (selected) ParentSwitchOnTrack else DrawerText,
         border = if (selected) BorderStroke(1.dp, DrawerLine) else null) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(icon, null, Modifier.size(21.dp))
+            Icon(icon, null, Modifier.size(20.dp))
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (selected) Icon(Icons.Default.Check, "Current page", Modifier.size(18.dp))
         }
@@ -192,7 +194,7 @@ private fun ParentDrawerLink(label: String, icon: ImageVector, selected: Boolean
 internal fun ParentWorkspaceHeader(title: String, school: String?, onMenu: () -> Unit, actions: @Composable RowScope.() -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, "Open navigation menu") }
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
@@ -221,7 +223,7 @@ internal fun ParentChoiceSelector(label: String, options: List<ParentChoice>, se
         Box(Modifier.fillMaxWidth()) {
             Surface(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), color = MaterialTheme.colorScheme.surface) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 11.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(current?.label ?: "Select", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Icon(Icons.Default.ExpandMore, "Choose ${label.lowercase()}", Modifier.size(20.dp))
@@ -255,13 +257,13 @@ internal fun ParentPageContext(detail: String? = null, onBack: () -> Unit, onRef
 internal fun ParentActionCard(label: String, icon: ImageVector, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 86.dp).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-                Icon(icon, null, Modifier.padding(8.dp).size(20.dp))
+                Icon(icon, null, Modifier.padding(5.dp).size(18.dp))
             }
-            Text(label, style = MaterialTheme.typography.titleSmall)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         }
     }
 }

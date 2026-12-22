@@ -76,13 +76,13 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
     val preferences = remember(context) { context.getSharedPreferences("educore_appearance", android.content.Context.MODE_PRIVATE) }
     var appearance by remember { mutableStateOf(preferences.getString("mode", "System") ?: "System") }
     val dark = when (appearance) { "Dark" -> true; "Light" -> false; else -> isSystemInDarkTheme() }
-    var parentDrawerVisible by remember { mutableStateOf(false) }
-    val parentReady = state.phase == AppPhase.READY && state.session?.let(ShellNavigationPolicy::isParent) == true
-    DisposableEffect(parentReady, view) {
+    var workspaceDrawerVisible by remember { mutableStateOf(false) }
+    val workspaceReady = state.phase == AppPhase.READY
+    DisposableEffect(workspaceReady, view) {
         val controller = (context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
         val previousNavAppearance = controller?.isAppearanceLightNavigationBars
         onDispose {
-            if (parentReady && previousNavAppearance != null) {
+            if (workspaceReady && previousNavAppearance != null) {
                 controller?.isAppearanceLightNavigationBars = previousNavAppearance
             }
         }
@@ -90,8 +90,8 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
     SideEffect {
         (context as? Activity)?.window?.let { window ->
             val bars = WindowCompat.getInsetsController(window, view)
-            bars.isAppearanceLightStatusBars = !dark && !(parentReady && parentDrawerVisible)
-            if (parentReady) bars.isAppearanceLightNavigationBars = !dark && !parentDrawerVisible
+            bars.isAppearanceLightStatusBars = !dark && !(workspaceReady && workspaceDrawerVisible)
+            if (workspaceReady) bars.isAppearanceLightNavigationBars = !dark && !workspaceDrawerVisible
         }
     }
     EduCoreTheme(darkTheme = dark) {
@@ -130,7 +130,7 @@ fun EduCoreFoundationApp(viewModel: MainViewModel = hiltViewModel()) {
                     onRefreshDashboard = viewModel::retryDashboard,
                     onOpenWebModule = viewModel::openWebModule,
                     onLogout = viewModel::logout,
-                    onParentDrawerVisibility = { parentDrawerVisible = it },
+                    onWorkspaceDrawerVisibility = { workspaceDrawerVisible = it },
                 )
             }
             SnackbarHost(

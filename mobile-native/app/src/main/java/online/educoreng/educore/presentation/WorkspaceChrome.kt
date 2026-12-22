@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -15,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import online.educoreng.educore.core.designsystem.layout.eduCoreDrawerWidth
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -30,8 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +65,7 @@ internal fun HomeWorkspaceHeader(
             ),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -143,69 +145,45 @@ internal fun WorkspaceDrawer(
     }
     val drawerText = Color(0xFFF3F6FC)
     val drawerLine = Color(0xFF36506B)
-    val itemColors = NavigationDrawerItemDefaults.colors(
-        selectedContainerColor = Color(0xFF1C3855),
-        selectedIconColor = EduCoreColors.Gold400,
-        selectedTextColor = Color.White,
-        unselectedIconColor = drawerText,
-        unselectedTextColor = drawerText,
-    )
     ModalDrawerSheet(
-        modifier = Modifier.width((LocalConfiguration.current.screenWidthDp * 0.86f).coerceAtMost(340f).dp),
+        modifier = Modifier.width(eduCoreDrawerWidth(LocalConfiguration.current.screenWidthDp, LocalDensity.current.fontScale)),
+        drawerShape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp),
         drawerContainerColor = EduCoreColors.Navy900,
         drawerContentColor = drawerText,
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            Surface(shape = MaterialTheme.shapes.large, color = EduCoreColors.Navy900) {
-                Column(
-                    Modifier.fillMaxWidth()
-                        .padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            WorkspaceWordmark(Color.White)
-                            session.school.name?.takeIf(String::isNotBlank)?.let { school ->
-                                Text(school, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.Default.Close, "Close navigation menu", tint = Color.White)
-                        }
-                    }
-                    HorizontalDivider(Modifier.padding(end = 8.dp), color = Color.White.copy(alpha = 0.24f))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(
-                            Modifier.size(38.dp).background(EduCoreColors.Gold400, MaterialTheme.shapes.small),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.Person, null, tint = EduCoreColors.Navy900)
-                        }
-                        Column {
-                            Text(session.user.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                            Text(session.user.roleLabel, color = EduCoreColors.Gold100, style = MaterialTheme.typography.bodySmall)
-                        }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    WorkspaceWordmark(Color.White)
+                    session.school.name?.takeIf(String::isNotBlank)?.let { school ->
+                        Text(school, style = MaterialTheme.typography.bodySmall, color = Color(0xFFBFCEE0))
                     }
                 }
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Default.Close, "Close navigation menu", tint = Color.White)
+                }
             }
-            NavigationDrawerItem(
-                label = { Text("Home") },
-                icon = { Icon(Icons.Default.Home, null) },
-                selected = homeSelected,
-                onClick = onHome,
-                colors = itemColors,
-            )
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier.size(32.dp).background(EduCoreColors.Gold400, MaterialTheme.shapes.small),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Person, null, Modifier.size(20.dp), tint = EduCoreColors.Navy900)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(session.user.name, color = Color.White, style = MaterialTheme.typography.titleSmall)
+                    Text(session.user.roleLabel, color = EduCoreColors.Gold100, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            HorizontalDivider(color = drawerLine)
+            WorkspaceDrawerLink("Home", Icons.Default.Home, homeSelected, onHome)
             onFriendClockIn?.let { open ->
-                NavigationDrawerItem(
-                    label = { Text("Clock in for a friend") },
-                    icon = { Icon(online.educoreng.educore.core.designsystem.icon.EduCoreIcons.Attendance, null) },
-                    selected = false,
-                    onClick = open,
-                    colors = itemColors,
-                )
+                WorkspaceDrawerLink("Clock in for a friend", online.educoreng.educore.core.designsystem.icon.EduCoreIcons.Attendance, false, open)
             }
             ShellNavigationPolicy.groupedModules(session).forEach { (group, modules) ->
                 val links = modules.filterNot {
@@ -217,74 +195,40 @@ internal fun WorkspaceDrawer(
                 val profile = onProfile.takeIf { group == ModuleGroup.ACCOUNT }
                 if (links.isNotEmpty() || inbox != null || profile != null) {
                     HorizontalDivider(color = drawerLine)
-                    Text(
-                        group.label,
-                        modifier = Modifier.padding(start = 14.dp, top = 6.dp),
-                        color = Color(0xFFB7C7DA),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    if (inbox != null) {
-                        NavigationDrawerItem(
-                            label = { Text("Inbox") },
-                            icon = { Icon(online.educoreng.educore.core.designsystem.icon.EduCoreIcons.Notices, null) },
-                            selected = inboxSelected,
-                            onClick = inbox,
-                            colors = itemColors,
-                        )
-                    }
-                    if (profile != null) {
-                        NavigationDrawerItem(
-                            label = { Text("Profile") },
-                            icon = { Icon(Icons.Default.Person, null) },
-                            selected = profileSelected,
-                            onClick = profile,
-                            colors = itemColors,
-                        )
-                    }
+                    WorkspaceDrawerHeading(group.label)
+                    if (inbox != null) WorkspaceDrawerLink("Inbox", online.educoreng.educore.core.designsystem.icon.EduCoreIcons.Notices, inboxSelected, inbox)
+                    if (profile != null) WorkspaceDrawerLink("Profile", Icons.Default.Person, profileSelected, profile)
                     links.forEach { module ->
-                        NavigationDrawerItem(
-                            label = { Text(when {
+                        WorkspaceDrawerLink(
+                            label = when {
                                 module.key == "parent.dashboard" -> "Child overview"
                                 module.key == "parent.fees" -> "Fees & receipts"
                                 module.key in NativeRoute.CALENDAR_MODULES -> "School calendar"
                                 else -> module.title
-                            }) },
-                            icon = { Icon(iconForModule(module), null) },
+                            },
+                            icon = iconForModule(module),
                             selected = false,
                             onClick = { onModule(module) },
-                            colors = itemColors,
                         )
                     }
                 }
             }
-            HorizontalDivider(color = drawerLine)
-            NavigationDrawerItem(
-                label = { Text("School notifications") },
-                badge = { androidx.compose.material3.Switch(checked = alerts.value, onCheckedChange = null) },
-                selected = false,
-                onClick = { changeAlerts(!alerts.value) },
-                colors = itemColors,
-            )
-            NavigationDrawerItem(
-                label = { Text("Sign out") },
-                icon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },
-                selected = false,
-                onClick = onSignOut,
-                colors = itemColors,
-            )
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = drawerLine)
+            WorkspaceNotificationControl(alerts.value, changeAlerts)
+            WorkspaceDrawerLink("Sign out", Icons.AutoMirrored.Filled.Logout, false, onSignOut)
         }
     }
 }
 
 @Composable
 private fun WorkspaceWordmark(foreground: Color) {
-    val style = MaterialTheme.typography.titleLarge
+    val style = MaterialTheme.typography.titleMedium
     val gold = if (foreground.luminance() > 0.5f) EduCoreColors.Gold400 else EduCoreColors.Warning700
     Text(
         text = androidx.compose.ui.text.buildAnnotatedString {
             append("Edu")
             pushStyle(androidx.compose.ui.text.SpanStyle(color = gold))
-            append("Core")
+            append("CoreNG")
             pop()
         },
         color = foreground,

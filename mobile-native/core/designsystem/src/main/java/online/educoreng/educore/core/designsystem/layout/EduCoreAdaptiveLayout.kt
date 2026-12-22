@@ -29,10 +29,10 @@ fun EduCoreAdaptiveLayout(
 }
 
 fun eduCoreHorizontalPadding(widthDp: Int): Dp = when {
-    widthDp < 360 -> 12.dp
-    widthDp < 600 -> 16.dp
-    widthDp < 840 -> 20.dp
-    else -> 24.dp
+    widthDp < 360 -> 8.dp
+    widthDp < 600 -> 12.dp
+    widthDp < 840 -> 16.dp
+    else -> 20.dp
 }
 
 @Composable
@@ -41,3 +41,8 @@ fun eduCoreScreenPadding(): Dp = eduCoreHorizontalPadding(LocalConfiguration.cur
 // Reserve more room for side-by-side content when the system text size grows.
 fun eduCoreScaledLayoutWidth(base: Dp, fontScale: Float): Dp =
     base * fontScale.coerceAtLeast(1f)
+
+// Keep the surrounding screen visible; provide more room for enlarged text.
+fun eduCoreDrawerWidth(widthDp: Int, fontScale: Float): Dp =
+    if (fontScale >= 1.3f) (widthDp * .82f).coerceAtMost(320f).dp
+    else (widthDp * .75f).coerceAtMost(288f).dp

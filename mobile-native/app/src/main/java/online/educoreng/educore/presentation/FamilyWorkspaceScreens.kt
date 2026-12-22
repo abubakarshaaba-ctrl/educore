@@ -15,6 +15,7 @@ import online.educoreng.educore.core.designsystem.icon.EduCoreIcons
 import online.educoreng.educore.core.designsystem.theme.EduCoreColors
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
@@ -114,7 +115,7 @@ internal fun ChildOverviewScreen(
         } else {
             Surface(color = EduCoreColors.Navy900, contentColor = Color.White, shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(selected.label("name"), style = MaterialTheme.typography.headlineSmall)
                     Text(listOf(selected.optJSONObject("class")?.label("name").orEmpty(), selected.label("admission_number"))
                         .filter(String::isNotBlank).joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
@@ -125,7 +126,8 @@ internal fun ChildOverviewScreen(
             val attendance = data.optJSONObject("attendance")
             val total = attendance?.optInt("total") ?: 0
             Text(term.ifBlank { "Academic summary" }, style = MaterialTheme.typography.titleMedium)
-            SummaryCard("Attendance", "", if (total == 0) "No attendance recorded for this term." else "${attendance?.optInt("present")} of $total sessions present")
+            SummaryCard("Attendance", "", if (total == 0) "No attendance recorded for this term." else "${attendance?.optInt("present")} of $total sessions present",
+                progress = attendance?.optInt("present", -1)?.takeIf { total > 0 && it in 0..total }?.let { it.toFloat() / total })
             val result = data.optJSONObject("result")
             SummaryCard("Latest result", "", result?.label("average")?.takeIf(String::isNotBlank)?.let { "Average $it%" } ?: "No published result for this term.")
             val id = selected.getLong("id")
@@ -249,8 +251,8 @@ private fun BalanceCard(value: String, label: String) {
         modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shape = MaterialTheme.shapes.medium,
     ) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(EduCoreIcons.Payments, null, Modifier.size(26.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(label, style = MaterialTheme.typography.bodySmall)
@@ -261,12 +263,16 @@ private fun BalanceCard(value: String, label: String) {
 }
 
 @Composable
-private fun SummaryCard(title: String, subtitle: String, content: String) {
+private fun SummaryCard(title: String, subtitle: String, content: String, progress: Float? = null) {
     EduCoreDashboardCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (content.isNotBlank()) Text(content, style = MaterialTheme.typography.bodyMedium)
+            progress?.let {
+                androidx.compose.material3.LinearProgressIndicator(progress = { it },
+                    modifier = Modifier.fillMaxWidth().height(6.dp))
+            }
         }
     }
 }
@@ -293,14 +299,14 @@ private fun <Key, Data> FamilyWorkspace(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(eduCoreScreenPadding()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { ParentPageContext(null, onBack, onRefresh = if (data != null) ({ attempt++ }) else null) }
         item {
             val loaded = data
             when {
                 failed -> EduCoreErrorState("Could not load this page.", onRetry = { attempt++ })
-                loaded != null -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { content(loaded) }
+                loaded != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content(loaded) }
                 else -> EduCoreLoadingState(message = "Loading…")
             }
         }

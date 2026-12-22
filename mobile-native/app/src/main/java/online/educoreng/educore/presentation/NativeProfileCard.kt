@@ -72,7 +72,7 @@ internal fun NativeProfileCard(
         name.trim().split(Regex("""\s+""")).filter(String::isNotEmpty)
             .take(2).map { it.first().uppercaseChar() }.joinToString("")
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
@@ -80,9 +80,9 @@ internal fun NativeProfileCard(
             contentColor = Color.White,
         ) {
             Row(
-                Modifier.padding(18.dp),
+                Modifier.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (avatar != null) {
                     Image(avatar, null, Modifier.size(54.dp).clip(CircleShape), contentScale = ContentScale.Crop)
@@ -100,7 +100,7 @@ internal fun NativeProfileCard(
             }
         }
         EduCoreDashboardCard(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Account details", style = MaterialTheme.typography.titleLarge)
                 listOf(
                     "School" to session.school.name,

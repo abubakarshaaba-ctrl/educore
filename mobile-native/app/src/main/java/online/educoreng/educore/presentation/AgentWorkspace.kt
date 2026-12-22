@@ -2,6 +2,11 @@ package online.educoreng.educore.presentation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import online.educoreng.educore.core.designsystem.layout.eduCoreScreenPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -703,7 +708,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 )
             } else {
             Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         EduCoreBrand()
                         Spacer(Modifier.weight(1f))
@@ -794,8 +799,8 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 }
             } else {
                 key(path, page) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(eduCoreScreenPadding()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when {
                         admin && path == "/overview" -> SuperAdminOverview(data, open)
                         path == "/dashboard" -> {
@@ -855,9 +860,10 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                 }
             }
             if (!chat) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0, 0, 0, 0)) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                     tabs.forEach { tab ->
-                        NavigationBarItem(selected = selected == tab.path, enabled = !busy,
+                        CompactAgentNavItem(selected = selected == tab.path, enabled = !busy,
                             onClick = { if (selected != tab.path) open(tab.path, if (tab.path == homePath) homeTitle else tab.label) },
                             icon = {
                                 if (tab.path == "/chats" && navChatUnread > 0) {
@@ -865,11 +871,12 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                                         Icon(tab.icon, null)
                                     }
                                 } else Icon(tab.icon, null)
-                            }, label = { Text(tab.label) })
+                            }, label = tab.label)
                     }
-                    if (!admin) NavigationBarItem(selected = path == "/profile",
+                    if (!admin) CompactAgentNavItem(selected = path == "/profile",
                         enabled = !busy, onClick = { open("/profile", "Profile & bank") },
-                        icon = { Icon(Icons.Default.Person, null) }, label = { Text("Profile") })
+                        icon = { Icon(Icons.Default.Person, null) }, label = "Profile")
+                }
                 }
             }
         }
@@ -900,3 +907,31 @@ private data class AgentNavItem(val label: String, val path: String, val icon: I
 
 private data class CachedAgentPage(val data: JSONObject, val fetchedAt: Long)
 
+
+@Composable
+private fun RowScope.CompactAgentNavItem(
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    label: String,
+) {
+    Column(
+        Modifier.weight(1f).heightIn(min = 60.dp)
+            .selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = if (!enabled) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .45f)
+                else if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        ) {
+            Box(Modifier.padding(horizontal = 10.dp, vertical = 2.dp), contentAlignment = Alignment.Center) { icon() }
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+            color = if (selected && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

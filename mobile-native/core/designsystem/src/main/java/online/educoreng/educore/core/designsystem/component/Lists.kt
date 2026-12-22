@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -55,7 +56,7 @@ fun EduCoreStatusBadge(
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = EduCoreSpacing.Sm, vertical = EduCoreSpacing.Xs),
+            modifier = Modifier.padding(horizontal = EduCoreSpacing.Sm, vertical = EduCoreSpacing.Xxs),
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
         )
@@ -71,7 +72,7 @@ fun EduCoreSectionHeader(
     onAction: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = EduCoreSpacing.Sm),
+        modifier = modifier.fillMaxWidth().padding(vertical = EduCoreSpacing.Xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
@@ -100,7 +101,7 @@ fun EduCoreListItem(
 ) {
     val clickableModifier = if (onClick == null) modifier else modifier.clickable(onClick = onClick)
     Row(
-        modifier = clickableModifier.fillMaxWidth().padding(EduCoreSpacing.Lg),
+        modifier = clickableModifier.fillMaxWidth().heightIn(min = EduCoreSizes.TouchTarget).padding(horizontal = EduCoreSpacing.Md, vertical = EduCoreSpacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
     ) {
@@ -110,7 +111,7 @@ fun EduCoreListItem(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
-                Icon(it, contentDescription = null, modifier = Modifier.padding(EduCoreSpacing.Sm).size(EduCoreSizes.Icon))
+                Icon(it, contentDescription = null, modifier = Modifier.padding(EduCoreSpacing.Xs).size(EduCoreSizes.Icon))
             }
         }
         Column(Modifier.weight(1f)) {
@@ -249,7 +250,8 @@ fun EduCoreExpandableSection(
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
                 .clickable { expanded = !expanded }
-                .padding(EduCoreSpacing.Lg),
+                .heightIn(min = EduCoreSizes.TouchTarget)
+                .padding(EduCoreSpacing.Md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
