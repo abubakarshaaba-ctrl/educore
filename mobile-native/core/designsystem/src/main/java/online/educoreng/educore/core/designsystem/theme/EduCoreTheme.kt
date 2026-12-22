@@ -55,80 +55,30 @@ private val EduCoreDarkScheme = darkColorScheme(
     error = Color(0xFFFCA5A5),
 )
 
-private val EduCoreTypography = Typography(
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp,
-    ),
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 17.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-    ),
+// Shared across every portal. Keep text in sp so Android font scaling is respected.
+private fun typeStyle(size: Int, height: Int, weight: FontWeight = FontWeight.Medium) = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontSize = size.sp,
+    lineHeight = height.sp,
+    fontWeight = weight,
+)
+
+internal val EduCoreTypography = Typography(
+    displayLarge = typeStyle(24, 32),
+    displayMedium = typeStyle(23, 30),
+    displaySmall = typeStyle(22, 30),
+    headlineLarge = typeStyle(22, 30),
+    headlineMedium = typeStyle(20, 28),
+    headlineSmall = typeStyle(18, 26),
+    titleLarge = typeStyle(17, 24),
+    titleMedium = typeStyle(16, 22),
+    titleSmall = typeStyle(14, 20),
+    bodyLarge = typeStyle(16, 24, FontWeight.Normal),
+    bodyMedium = typeStyle(14, 20, FontWeight.Normal),
+    bodySmall = typeStyle(13, 18, FontWeight.Normal),
+    labelLarge = typeStyle(14, 20),
+    labelMedium = typeStyle(12, 16),
+    labelSmall = typeStyle(11, 16),
 )
 
 private val EduCoreShapes = Shapes(

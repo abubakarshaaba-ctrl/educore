@@ -26,7 +26,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import online.educoreng.educore.core.designsystem.theme.EduCoreColors
@@ -60,7 +59,7 @@ internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit
                     color = Color.White.copy(alpha = .86f), modifier = Modifier.weight(1f))
                 Icon(Icons.Default.AccountBalanceWallet, null, tint = EduCoreColors.Gold400)
             }
-            Text(money(data.optString("total_earned")), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold)
+            Text(money(data.optString("total_earned")), style = MaterialTheme.typography.headlineLarge)
             HorizontalDivider(color = Color.White.copy(alpha = .18f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -83,7 +82,7 @@ internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit
             Icons.Default.People, Modifier.weight(1f))
         AgentMetric("Unread announcements", data.optString("unread", "—"), Icons.Default.Notifications, Modifier.weight(1f))
     }
-    Text("Quick actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+    Text("Quick actions", style = MaterialTheme.typography.titleMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AgentShortcut("Schools", Icons.Default.School, Modifier.weight(1f)) { navigate("/schools", "My schools") }
         AgentShortcut("Chats", Icons.Default.Chat, Modifier.weight(1f)) { navigate("/chats", "Chats") }
@@ -126,7 +125,7 @@ internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit
 private fun AgentMetric(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     PortalCard(modifier) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(value, style = MaterialTheme.typography.headlineSmall)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -180,11 +179,11 @@ internal fun SuperAdminOverview(data: JSONObject, open: (String, String) -> Unit
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Super Admin", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Gold400)
-                    Text("Agent network", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Agent network", style = MaterialTheme.typography.headlineSmall)
                 }
                 Icon(Icons.Default.AdminPanelSettings, null, Modifier.size(32.dp), tint = EduCoreColors.Gold400)
             }
-            Text(total.toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+            Text(total.toString(), style = MaterialTheme.typography.displaySmall)
             Text(if (summary != null) "Registered agents" else "Agents on this page", style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = .78f))
             HorizontalDivider(color = Color.White.copy(alpha = .2f))
@@ -206,7 +205,7 @@ internal fun SuperAdminOverview(data: JSONObject, open: (String, String) -> Unit
             AgentMetric("Commission paid", money(summary.optString("paid")), Icons.Default.Payments, Modifier.weight(1f))
         }
     }
-    Text("Manage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Text("Manage", style = MaterialTheme.typography.titleMedium)
     AdminActionRow("Agent directory", "Find agents and manage access", Icons.Default.People) { open("", "Agents") }
     AdminActionRow("Agent conversations", "Private and group chats", Icons.Default.Chat) { open("/chats", "Chats") }
     AdminActionRow("Settings", "Chat notifications and account", Icons.Default.Settings) { open("/settings", "Settings") }
@@ -266,7 +265,7 @@ internal fun AgentDirectory(data: JSONObject, busy: Boolean, page: Int, modifier
                             Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge) }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(agent.optString("name"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                            Text(agent.optString("name"), style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(agent.optString("email"), style = MaterialTheme.typography.bodySmall, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -313,8 +312,7 @@ internal fun AgentRecords(data: JSONObject, path: String, dashboard: JSONObject)
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Total commission earned", color = Color.White.copy(alpha = .85f),
                 style = MaterialTheme.typography.labelMedium)
-            Text(money(dashboard.optString("total_earned")), style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold)
+            Text(money(dashboard.optString("total_earned")), style = MaterialTheme.typography.headlineMedium)
             HorizontalDivider(color = Color.White.copy(alpha = .2f))
             Text("Unpaid balance", color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.labelMedium)
             Text(money(dashboard.optString("unpaid")), style = MaterialTheme.typography.titleLarge)
@@ -364,7 +362,7 @@ internal fun AgentConversationHeader(title: String, group: Boolean, onBack: () -
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                Text(title, style = MaterialTheme.typography.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (group) "Agent community" else "Private conversation", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -444,7 +442,7 @@ private fun ConversationPreview(name: String, path: String, group: Boolean, hist
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                Text(name, style = MaterialTheme.typography.titleMedium)
                 Text(preview, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -562,7 +560,7 @@ private fun ChatBubble(body: String, sender: String, time: String, mine: Boolean
             } else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (sender.isNotBlank()) Text(sender, style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    color = MaterialTheme.colorScheme.primary)
                 attachment()
                 if (body.isNotBlank()) {
                     var expanded by remember(body) { mutableStateOf(false) }

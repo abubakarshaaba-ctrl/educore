@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -734,7 +733,7 @@ internal fun AgentWorkspace(admin: Boolean, onExit: () -> Unit, appearance: Stri
                             IconButton(onClick = back, enabled = !busy) { Icon(Icons.Default.ArrowBack, "Back to dashboard") }
                         }
                         Text(if (chat && !admin) "Chats" else heading,
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (admin) Text("Super Admin", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)

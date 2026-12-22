@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -96,7 +95,6 @@ internal fun LazyGridScope.dashboardHomeContent(
                 Text(
                     "${timeGreeting(session.serverTime)}, ${session.user.name}",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(EduCoreIcons.Calendar, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -154,7 +152,7 @@ internal fun LazyGridScope.dashboardHomeContent(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Icon(EduCoreIcons.Attendance, null, Modifier.size(19.dp), tint = EduCoreColors.Gold400)
-                        Text("Staff Attendance", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("Staff Attendance", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Surface(color = Color.Transparent, contentColor = EduCoreColors.Gold400, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, EduCoreColors.Gold400)) {
                             Text(status, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
                         }
@@ -162,11 +160,10 @@ internal fun LazyGridScope.dashboardHomeContent(
                     Text(
                         DateFormat.getTimeInstance(DateFormat.SHORT).format(now),
                         style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onClockIn, enabled = online && record != null && !attendance.isSaving && !clockedIn && !clockedOut, colors = ButtonDefaults.buttonColors(containerColor = EduCoreColors.Gold400, contentColor = EduCoreColors.Navy900), modifier = Modifier.weight(1f)) {
-                            Text("Clock In", fontWeight = FontWeight.Bold)
+                            Text("Clock In")
                         }
                         androidx.compose.material3.OutlinedButton(
                             onClick = onClockOut,
@@ -175,7 +172,7 @@ internal fun LazyGridScope.dashboardHomeContent(
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = if (clockedIn && !clockedOut) 0.9f else 0.4f)),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Clock Out", fontWeight = FontWeight.Bold)
+                            Text("Clock Out")
                         }
                     }
                     if (record == null && online && !attendance.isLoadingWorkspace) {
@@ -488,7 +485,7 @@ private fun SubscriptionCountdownTile(session: SessionSnapshot) {
 private fun AttendanceCount(label: String, value: Int, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
-        Text(value.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(value.toString(), style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -505,7 +502,7 @@ private fun StaffHomeSection(key: String, items: List<DashboardItem>, onOpen: ()
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = onOpen) { Text(action, style = MaterialTheme.typography.labelMedium) }
             }
             if (items.isEmpty() && emptyMessage.isNotBlank()) {
@@ -523,7 +520,7 @@ private fun StaffHomeSection(key: String, items: List<DashboardItem>, onOpen: ()
                                 if (key == "today") Text(schedule.substringBefore(' '), style = MaterialTheme.typography.labelMedium)
                                 else Icon(if (key == "classes") EduCoreIcons.Students else icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                                 Column(Modifier.weight(1f)) {
-                                    Text(listOfNotNull(entry.title, entry.subtitle.takeIf { key == "today" }).joinToString(" – "), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(listOfNotNull(entry.title, entry.subtitle.takeIf { key == "today" }).joinToString(" – "), style = MaterialTheme.typography.titleSmall)
                                     val detail = if (key == "today") schedule.substringAfter(' ', "") else listOfNotNull(entry.supportingText, entry.subtitle.takeIf { key == "announcements" }).joinToString(" · ")
                                     if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }

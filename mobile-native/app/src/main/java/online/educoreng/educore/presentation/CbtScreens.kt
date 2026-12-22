@@ -59,7 +59,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -111,7 +110,7 @@ private fun ExamAccessCard(preflight: CbtPreflight, onOpen: (Long) -> Unit) {
         Column(Modifier.padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(preflight.exam.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(preflight.exam.title, style = MaterialTheme.typography.titleMedium)
                     Text(preflight.exam.subject.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = EduCoreColors.Slate600)
                 }
                 StatusPill(preflight.windowState)
@@ -168,7 +167,7 @@ internal fun CbtPreflightScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Lock, null, tint = EduCoreColors.Navy900)
                         Spacer(Modifier.size(EduCoreSpacing.Sm))
-                        Text("Examination integrity", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("Examination integrity", style = MaterialTheme.typography.titleSmall)
                     }
                     Text(preflight.integrityNotice.message, style = MaterialTheme.typography.bodySmall)
                     Text("• Secure-screen protection is enabled.", style = MaterialTheme.typography.bodySmall)
@@ -254,10 +253,10 @@ internal fun CbtAttemptScreen(
                 Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("Attempt ${attempt.session.attemptNumber}", color = EduCoreColors.Gold400, style = MaterialTheme.typography.labelMedium)
-                        Text(section.name, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(section.name, color = Color.White, style = MaterialTheme.typography.titleLarge)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(formatTime(state.remainingSeconds), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(formatTime(state.remainingSeconds), color = Color.White, style = MaterialTheme.typography.titleLarge)
                         Text(if (state.isSaving) "Saving…" else "Saved", color = EduCoreColors.Gold100, style = MaterialTheme.typography.labelSmall)
                     }
                 }
@@ -312,10 +311,10 @@ private fun ObjectiveQuestionCard(
     Card(colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
         Column(Modifier.padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Question ${question.displayPath}", color = EduCoreColors.Gold700, fontWeight = FontWeight.Bold)
+                Text("Question ${question.displayPath}", color = EduCoreColors.Gold700)
                 IconButton(onClick = { onFlag(question.id) }) { Icon(Icons.Default.Flag, "Flag question", tint = if (question.id in flagged) EduCoreColors.Gold600 else EduCoreColors.Muted400) }
             }
-            Text(question.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(question.text, style = MaterialTheme.typography.titleMedium)
             QuestionImage(images[question.id])
             if (question.options.isEmpty()) {
                 OutlinedTextField(
@@ -336,7 +335,7 @@ private fun ObjectiveQuestionCard(
                 ) {
                     Row(Modifier.padding(EduCoreSpacing.Md), verticalAlignment = Alignment.CenterVertically) {
                         Surface(shape = MaterialTheme.shapes.small, color = if (selected) EduCoreColors.Navy900 else EduCoreColors.White, border = BorderStroke(1.dp, EduCoreColors.Line300)) {
-                            Text(key.uppercase(), color = if (selected) Color.White else EduCoreColors.Navy900, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                            Text(key.uppercase(), color = if (selected) Color.White else EduCoreColors.Navy900, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                         }
                         Spacer(Modifier.size(EduCoreSpacing.Md))
                         Text(value, style = MaterialTheme.typography.bodyLarge)
@@ -351,11 +350,11 @@ private fun ObjectiveQuestionCard(
 private fun TheoryQuestionCard(unit: CbtQuestionUnit, images: Map<Long, ByteArray>) {
     Card(colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
         Column(Modifier.padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md)) {
-            Text("Theory question ${unit.label}", color = EduCoreColors.Gold700, fontWeight = FontWeight.Bold)
+            Text("Theory question ${unit.label}", color = EduCoreColors.Gold700)
             unit.questions.forEach { question ->
                 Column(Modifier.fillMaxWidth().padding(start = (question.level * 10).dp)) {
                     Text(question.displayPath, style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Navy700)
-                    Text(question.text, style = if (question.level == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge, fontWeight = if (question.level == 0) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(question.text, style = if (question.level == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
                     QuestionImage(images[question.id])
                     if (question.marks > 0) Text("${question.marks.formatMark()} mark(s)", style = MaterialTheme.typography.labelSmall, color = EduCoreColors.Muted500)
                 }
@@ -399,7 +398,7 @@ private fun QuestionNavigator(state: CbtUiState, onQuestion: (Int) -> Unit) {
     val columns = if (units.size <= 10) units.size.coerceAtLeast(1) else ((units.size + 4) / 5)
     val rows = ((units.size + columns - 1) / columns).coerceAtLeast(1)
     Column(verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
-        Text("${state.activeSection?.name} question navigator", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text("${state.activeSection?.name} question navigator", style = MaterialTheme.typography.titleSmall)
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxWidth().height((rows * 46).dp),
@@ -464,7 +463,7 @@ private fun ScreenHeading(title: String, subtitle: String, onBack: () -> Unit) {
 @Composable
 private fun ExamMetric(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium)
         Text(label, color = EduCoreColors.Gold100, style = MaterialTheme.typography.labelSmall)
     }
 }

@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import online.educoreng.educore.core.designsystem.component.EduCoreEmptyState
@@ -93,7 +92,7 @@ private fun LessonPlanCard(plan: LessonPlan, onOpen: () -> Unit) {
             }
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f)) {
-                Text(plan.topic, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(plan.topic, style = MaterialTheme.typography.titleMedium)
                 Text(listOfNotNull(plan.subject?.name, plan.classArm?.name ?: plan.classLevel?.name, plan.term?.name).joinToString(" · "), color = EduCoreColors.Slate600)
                 Text("${plan.curriculumType.uppercase()} · ${plan.durationMinutes} min · ${if (plan.hasNote) "Student note ready" else "No student note"}", style = MaterialTheme.typography.bodySmall, color = EduCoreColors.Muted500)
             }

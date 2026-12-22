@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import online.educoreng.educore.core.designsystem.component.EduCoreEmptyState
 import online.educoreng.educore.core.designsystem.component.EduCoreErrorBanner
@@ -131,7 +130,7 @@ internal fun ScheduleScreen(
                     item(key = "parallel-header-${programme.curriculumId}") {
                         Surface(color = EduCoreColors.Info100, shape = MaterialTheme.shapes.medium) {
                             Column(Modifier.fillMaxWidth().padding(EduCoreSpacing.Md)) {
-                                Text(programme.curriculumName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(programme.curriculumName, style = MaterialTheme.typography.titleSmall)
                                 Text(
                                     listOfNotNull(programme.className, programme.armName).joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
@@ -199,7 +198,7 @@ private fun ScheduleCard(title: String, supporting: String, date: String?, time:
             }
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 if (supporting.isNotBlank()) Text(supporting, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Text(listOfNotNull(date, time.takeIf(String::isNotBlank)).joinToString(" · "), color = EduCoreColors.Navy900)
                 venue?.takeIf(String::isNotBlank)?.let {

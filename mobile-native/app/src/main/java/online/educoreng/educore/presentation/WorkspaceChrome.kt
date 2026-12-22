@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -264,10 +262,7 @@ internal fun WorkspaceDrawer(
 
 @Composable
 private fun WorkspaceWordmark(foreground: Color) {
-    val style = MaterialTheme.typography.titleLarge.copy(
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.4).sp,
-    )
+    val style = MaterialTheme.typography.titleLarge
     val gold = if (foreground.luminance() > 0.5f) EduCoreColors.Gold400 else EduCoreColors.Warning700
     Text(
         text = androidx.compose.ui.text.buildAnnotatedString {

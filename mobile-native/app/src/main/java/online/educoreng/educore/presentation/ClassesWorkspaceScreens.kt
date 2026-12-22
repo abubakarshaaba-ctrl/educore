@@ -53,7 +53,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -431,7 +430,7 @@ internal fun StudentProfileScreen(state: ClassesUiState, onBack: () -> Unit) {
 private fun ProfileLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = EduCoreSpacing.Sm)) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontWeight = FontWeight.SemiBold)
+        Text(value)
     }
 }
 

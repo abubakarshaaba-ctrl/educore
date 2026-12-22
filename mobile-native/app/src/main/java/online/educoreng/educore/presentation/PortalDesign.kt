@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import online.educoreng.educore.R
 import online.educoreng.educore.core.designsystem.theme.EduCoreColors
@@ -26,8 +25,7 @@ internal fun EduCoreBrand(onDark: Boolean = false) {
             Image(painterResource(R.drawable.ic_educore_mark), null, Modifier.padding(5.dp))
         }
         Text("EduCoreNG", style = MaterialTheme.typography.titleLarge,
-            color = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold)
+            color = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -53,7 +51,7 @@ internal fun PortalPrimaryButton(label: String, action: () -> Unit, enabled: Boo
         shape = RoundedCornerShape(10.dp),
         colors = ButtonDefaults.buttonColors(containerColor = EduCoreColors.Gold400,
             contentColor = EduCoreColors.Navy900)) {
-        Text(label, fontWeight = FontWeight.SemiBold)
+        Text(label)
     }
 }
 
@@ -69,7 +67,7 @@ internal fun PortalCard(modifier: Modifier = Modifier, content: @Composable Colu
 @Composable
 internal fun PortalSectionTitle(title: String, detail: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(title, style = MaterialTheme.typography.headlineSmall)
         detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

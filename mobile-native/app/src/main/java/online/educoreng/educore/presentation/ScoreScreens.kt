@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import online.educoreng.educore.core.designsystem.layout.eduCoreScaledLayoutWidth
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -155,7 +154,7 @@ internal fun ScoreSheetScreen(
                         val threshold = eduCoreScaledLayoutWidth(280.dp, LocalDensity.current.fontScale)
                         val label: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier) {
-                                Text(assessment.name, fontWeight = FontWeight.SemiBold)
+                                Text(assessment.name)
                                 Text(
                                     if (assessment.isSplit) "Theory / ${assessment.theoryMaximum ?: 0.0} · Objective ${cell?.objectiveScore ?: "—"}" else "Maximum ${assessment.maximum}",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -371,10 +370,10 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean) {
                     ) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(subject.name, fontWeight = FontWeight.SemiBold)
+                                Text(subject.name)
                                 Text("${subject.grade} · ${subject.remark}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(subject.total.formatScore(), fontWeight = FontWeight.Bold)
+                            Text(subject.total.formatScore())
                         }
                         if (parallel && subject.assessments.isNotEmpty()) {
                             Text(

@@ -36,7 +36,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import online.educoreng.educore.core.designsystem.component.EduCoreEmptyState
@@ -132,7 +131,6 @@ internal fun AcademicRepositoryScreen(
             Text(
                 listOfNotNull(state.selectedClass, state.selectedTerm, state.selectedSubject).ifEmpty { listOf("All resources") }.joinToString(" · "),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
             )
         }
         val resources = catalogue?.resources.orEmpty()
@@ -186,8 +184,8 @@ internal fun AcademicResourceDetailScreen(
             Card(colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
                 Column(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
                     fragment.theme?.takeIf(String::isNotBlank)?.let { Text(it.uppercase(), color = EduCoreColors.Gold600, style = MaterialTheme.typography.labelMedium) }
-                    Text(fragment.topic, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    fragment.subtopic?.takeIf(String::isNotBlank)?.let { Text(it, color = EduCoreColors.Navy900, fontWeight = FontWeight.SemiBold) }
+                    Text(fragment.topic, style = MaterialTheme.typography.titleMedium)
+                    fragment.subtopic?.takeIf(String::isNotBlank)?.let { Text(it, color = EduCoreColors.Navy900) }
                     Text(fragment.content, style = MaterialTheme.typography.bodyLarge)
                     fragment.learningExpectation?.takeIf(String::isNotBlank)?.let {
                         Surface(color = EduCoreColors.Info100, shape = MaterialTheme.shapes.small) {
@@ -209,7 +207,7 @@ private fun RepositoryHeader(title: String, subtitle: String, onBack: () -> Unit
 private fun RepositoryMetric(label: String, value: String) {
     Card(Modifier.width(132.dp), colors = CardDefaults.cardColors(containerColor = EduCoreColors.White), border = BorderStroke(1.dp, EduCoreColors.Line200)) {
         Column(Modifier.padding(EduCoreSpacing.Lg)) {
-            Text(value, style = MaterialTheme.typography.headlineSmall, color = EduCoreColors.Navy900, fontWeight = FontWeight.Bold)
+            Text(value, style = MaterialTheme.typography.headlineSmall, color = EduCoreColors.Navy900)
             Text(label, color = EduCoreColors.Slate600, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -226,7 +224,7 @@ private fun RepositoryResourceCard(resource: RepositoryResource, onOpen: () -> U
             }
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f)) {
-                Text(resource.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(resource.title, style = MaterialTheme.typography.titleMedium)
                 Text("${resource.className} · ${resource.term} · ${resource.subject}", color = EduCoreColors.Slate600, style = MaterialTheme.typography.bodySmall)
                 Text("${resource.fragmentsCount} sections · ${resource.filename.orEmpty()}", color = EduCoreColors.Muted500, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

@@ -62,7 +62,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -157,7 +156,7 @@ internal fun PortalAuthFrame(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("EduCoreNG", style = MaterialTheme.typography.headlineMedium,
-                                    color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    color = Color.White)
                                 Text("School management & partnerships", color = Color.White.copy(alpha = .78f),
                                     style = MaterialTheme.typography.bodySmall)
                             }
@@ -190,7 +189,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String, Boolean) -> U
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var attempted by remember { mutableStateOf(false) }
-    Text("Sign in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+    Text("Sign in", style = MaterialTheme.typography.headlineMedium)
     Text("Choose your account", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
@@ -213,7 +212,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String, Boolean) -> U
                     color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                 ) {
                     Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                        Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                        Text(label, style = if (selected) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

@@ -50,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -175,7 +174,7 @@ private fun LazyListScope.messagesContent(
     item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Conversations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("Conversations", style = MaterialTheme.typography.titleLarge)
                 Text("${state.messagePage?.unreadCount ?: 0} unread", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             EduCorePrimaryButton("New message", onCompose, leadingIcon = { Icon(Icons.AutoMirrored.Filled.Send, null) })
@@ -199,7 +198,7 @@ private fun LazyListScope.eventsContent(
     item {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("School calendar", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text("School calendar", style = MaterialTheme.typography.titleLarge)
                 Text("Events published here also appear as Notices.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -254,7 +253,7 @@ private fun EventCreateCard(
             Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg),
             verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Md),
         ) {
-            Text("Publish school event", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Publish school event", style = MaterialTheme.typography.titleMedium)
             Text("This creates a calendar event and a Notice. No response is required from recipients.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
                 value = state.eventTitle,
@@ -430,7 +429,7 @@ private fun NotificationCard(notice: NotificationItem, onMarkRead: (Long) -> Uni
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(notice.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(notice.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     EduCoreStatusBadge(notice.priority.replaceFirstChar(Char::uppercase), notice.priority.noticeTone())
                 }
                 if (notice.body.isNotBlank()) {
@@ -484,11 +483,11 @@ private fun MessageThreadCard(thread: MessageThreadSummary, onOpen: () -> Unit) 
     Card(onClick = onOpen, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.fillMaxWidth().padding(EduCoreSpacing.Lg), verticalAlignment = Alignment.CenterVertically) {
             Surface(color = if (thread.unreadCount > 0) EduCoreColors.Gold100 else EduCoreColors.Page50, shape = MaterialTheme.shapes.medium) {
-                Text(thread.unreadCount.takeIf { it > 0 }?.toString() ?: "✉", Modifier.padding(EduCoreSpacing.Md), color = EduCoreColors.Navy900, fontWeight = FontWeight.SemiBold)
+                Text(thread.unreadCount.takeIf { it > 0 }?.toString() ?: "✉", Modifier.padding(EduCoreSpacing.Md), color = EduCoreColors.Navy900)
             }
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f)) {
-                Text(thread.subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(thread.subject, style = MaterialTheme.typography.titleMedium)
                 Text(listOfNotNull(thread.studentName, thread.otherName).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 thread.lastMessage?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface) }
             }
@@ -506,8 +505,8 @@ private fun SchoolEventCard(event: SchoolEvent) {
             }
             Spacer(Modifier.width(EduCoreSpacing.Md))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Xs)) {
-                Text(event.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (event.endDate != null && event.endDate != event.startDate) "${event.startDate} – ${event.endDate}" else event.startDate, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text(event.title, style = MaterialTheme.typography.titleMedium)
+                Text(if (event.endDate != null && event.endDate != event.startDate) "${event.startDate} – ${event.endDate}" else event.startDate, color = MaterialTheme.colorScheme.primary)
                 event.description?.takeIf(String::isNotBlank)?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             EduCoreStatusBadge(event.type.replace('_', ' ').replaceFirstChar(Char::uppercase), EduCoreTone.Info)
@@ -526,7 +525,7 @@ private fun ReplyCard(reply: MessageReply, onDownload: (MessageAttachment) -> Un
             border = if (reply.isMine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column(Modifier.padding(EduCoreSpacing.Lg), verticalArrangement = Arrangement.spacedBy(EduCoreSpacing.Sm)) {
-                Text(reply.senderName ?: if (reply.isMine) "You" else "School", color = if (reply.isMine) EduCoreColors.Gold400 else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                Text(reply.senderName ?: if (reply.isMine) "You" else "School", color = if (reply.isMine) EduCoreColors.Gold400 else MaterialTheme.colorScheme.primary)
                 Text(reply.body)
                 reply.attachment?.let { attachment ->
                     OutlinedButton(
