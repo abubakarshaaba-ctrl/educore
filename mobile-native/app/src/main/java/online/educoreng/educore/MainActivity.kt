@@ -2,6 +2,7 @@ package online.educoreng.educore
 
 import android.content.Intent
 import android.os.Bundle
+import online.educoreng.educore.notification.SchoolPush
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -22,6 +23,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleNotification(intent: Intent?) {
+        intent?.getStringExtra(SchoolPush.RECIPIENT)?.let { recipient ->
+            if (!SchoolPush.matches(SchoolPush.active(this), recipient)) return
+        }
         val target = NotificationDeepLinkParser.parse(intent) ?: return
         if (target.type == "app_update") {
             if ((target.id?.toLongOrNull() ?: 0L) > BuildConfig.VERSION_CODE.toLong()) {

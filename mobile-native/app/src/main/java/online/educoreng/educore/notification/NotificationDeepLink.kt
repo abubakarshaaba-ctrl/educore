@@ -8,7 +8,7 @@ import online.educoreng.educore.core.model.DeepLinkTarget
 
 object NotificationDeepLinkParser {
     private val allowedTypes = setOf("announcement", "message_thread", "calendar_event", "exam_supervision",
-        "attendance", "app_update", "agent_private", "agent_group", "agent_announcements", "agent_earnings",
+        "attendance", "parent_results", "parent_fees", "app_update", "agent_private", "agent_group", "agent_announcements", "agent_earnings",
         "admin_agent_private", "admin_agent_group")
     private val adminPrivate = Regex("^/super/agents/chat/private(?:/([1-9][0-9]*))?(?:\\?agent=([1-9][0-9]*))?$")
 
@@ -30,7 +30,7 @@ object NotificationDeepLinkParser {
             ?.trim()?.lowercase()?.takeIf(allowedTypes::contains) ?: return null
         val id = (values["destination_id"] ?: if (type == "app_update") values["version_code"] else null)
             ?.trim()?.takeIf { value -> value.toLongOrNull()?.let { it > 0 } == true }
-        if (type in setOf("message_thread", "admin_agent_private", "app_update") && id == null) return null
+        if (type in setOf("message_thread", "admin_agent_private", "app_update", "parent_results", "parent_fees") && id == null) return null
         return DeepLinkTarget(type, id)
     }
 

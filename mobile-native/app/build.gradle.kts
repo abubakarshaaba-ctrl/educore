@@ -83,8 +83,8 @@ android {
         applicationId = releaseAppId
         minSdk = 23
         targetSdk = 36
-        versionCode = providers.gradleProperty("EDUCORE_VERSION_CODE").map(String::toInt).getOrElse(56)
-        versionName = providers.gradleProperty("EDUCORE_VERSION_NAME").getOrElse("2.0.0-alpha35")
+        versionCode = providers.gradleProperty("EDUCORE_VERSION_CODE").map(String::toInt).getOrElse(57)
+        versionName = providers.gradleProperty("EDUCORE_VERSION_NAME").getOrElse("2.0.0-alpha36")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

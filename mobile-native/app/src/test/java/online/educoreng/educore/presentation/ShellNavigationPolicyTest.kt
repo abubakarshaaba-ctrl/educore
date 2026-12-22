@@ -113,18 +113,18 @@ class ShellNavigationPolicyTest {
     }
 
     @Test
-    fun parent_result_modules_are_excluded_from_mobile() {
+    fun parent_results_are_available_to_parent_sessions() {
         val studentResults = ModuleDescriptor("student.results", "Results", "/student/results", "reports")
         val parentResults = ModuleDescriptor("parent.results", "Results", "/parent/results", "reports")
 
         assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(studentResults.key))
-        assertTrue(ShellNavigationPolicy.isRemovedFromMobile(parentResults.key))
+        assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(parentResults.key))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(studentResults))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(parentResults))
     }
 
     @Test
-    fun parent_attendance_is_excluded_even_with_cached_modules() {
+    fun parent_attendance_belongs_to_academics() {
         val studentAttendance = ModuleDescriptor(
             "student.attendance",
             "Attendance",
@@ -139,15 +139,15 @@ class ShellNavigationPolicyTest {
         )
 
         assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(studentAttendance.key))
-        assertTrue(ShellNavigationPolicy.isRemovedFromMobile(parentAttendance.key))
+        assertTrue(!ShellNavigationPolicy.isRemovedFromMobile(parentAttendance.key))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(studentAttendance))
         assertEquals(ModuleGroup.ACADEMICS, ShellNavigationPolicy.groupFor(parentAttendance))
 
         val parentSession = session(portal = "parent", role = "parent")
             .copy(modules = listOf(parentAttendance))
         assertEquals(
-            emptyList<String>(),
-            ShellNavigationPolicy.modulesFor(ShellTabId.PRIMARY, parentSession).map { it.key },
+            listOf("parent.attendance"),
+            ShellNavigationPolicy.modulesFor(ShellTabId.SECONDARY, parentSession).map { it.key },
         )
     }
 
@@ -186,8 +186,8 @@ class ShellNavigationPolicyTest {
     }
 
     @Test
-    fun school_session_gate_rejects_parent_student_and_platform_accounts() {
-        listOf("parent", "PARENT", "student", "platform").forEach { portal ->
+    fun school_session_gate_rejects_student_and_platform_accounts() {
+        listOf("student", "platform").forEach { portal ->
             val account = session(portal, portal)
             assertTrue(!ShellNavigationPolicy.allowsNativeSchoolSession(account))
             assertTrue(ShellNavigationPolicy.visibleModules(account).isEmpty())
@@ -195,6 +195,23 @@ class ShellNavigationPolicyTest {
         assertTrue(ShellNavigationPolicy.allowsNativeSchoolSession(session("staff", "teacher")))
         assertTrue(ShellNavigationPolicy.allowsNativeSchoolSession(session("admin", "principal")))
         assertTrue(!ShellNavigationPolicy.allowsNativeSchoolSession(session("staff", "parent")))
+    }
+
+    @Test
+    fun parent_catalogue_excludes_staff_tools_and_unknown_cached_destinations() {
+        val keys = listOf("dashboard", "fees", "results", "attendance", "timetable", "messages", "notifications", "calendar")
+        val parent = session("parent", "parent")
+        val mixed = parent.copy(modules = parent.modules + (keys + "unknown").map {
+            ModuleDescriptor("parent.$it", it, "/parent/$it", it)
+        })
+        assertTrue(ShellNavigationPolicy.allowsNativeSchoolSession(mixed))
+        assertEquals(keys.map { "parent.$it" }, ShellNavigationPolicy.visibleModules(mixed).map { it.key })
+        assertEquals(listOf("Home", "Children", "Academics", "Inbox"), ShellNavigationPolicy.tabs(mixed).map { it.label })
+        assertEquals(3, ShellNavigationPolicy.communicationTabs(mixed).size)
+        assertTrue(!ShellNavigationPolicy.allowsNativeSchoolSession(session("parent", "teacher")))
+        assertTrue(!ShellNavigationPolicy.allowsNativeSchoolSession(parent.copy(school = parent.school.copy(id = null))))
+        val staff = session("staff", "teacher").copy(modules = mixed.modules)
+        assertTrue(ShellNavigationPolicy.visibleModules(staff).none { it.key.startsWith("parent.") })
     }
 
     private fun session(portal: String, role: String): SessionSnapshot = SessionSnapshot(

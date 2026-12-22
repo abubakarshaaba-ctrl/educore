@@ -33,13 +33,14 @@ object ShellNavigationPolicy {
             val primary = modulesFor(ShellTabId.PRIMARY, session)
             if (primary.isNotEmpty()) {
                 val label = when {
+                    isParent(session) -> "Children"
                     primary.any { it.key in setOf("classes", "students", "parallel-curriculum") } -> "Classes"
                     else -> "Staff ID"
                 }
                 add(ShellTab(ShellTabId.PRIMARY, label))
             }
             if (modulesFor(ShellTabId.SECONDARY, session).isNotEmpty()) {
-                add(ShellTab(ShellTabId.SECONDARY, "Attendance"))
+                add(ShellTab(ShellTabId.SECONDARY, if (isParent(session)) "Academics" else "Attendance"))
             }
             if (communicationTabs(session).isNotEmpty()) add(ShellTab(ShellTabId.INBOX, "Inbox"))
             if (modulesFor(ShellTabId.MORE, session).any { it.key !in payslipKeys }) add(ShellTab(ShellTabId.MORE, "Profile"))
@@ -59,8 +60,8 @@ object ShellNavigationPolicy {
         val visible = visibleModules(session)
         return when (tab) {
             ShellTabId.HOME -> emptyList()
-            ShellTabId.PRIMARY -> visible.filter { it.key in setOf("classes", "students", "parallel-curriculum", "staff-id", "staff.id") }
-            ShellTabId.SECONDARY -> visible.filter { it.key in staffAttendanceKeys }
+            ShellTabId.PRIMARY -> if (isParent(session)) visible.filter { it.key in familyKeys } else visible.filter { it.key in setOf("classes", "students", "parallel-curriculum", "staff-id", "staff.id") }
+            ShellTabId.SECONDARY -> if (isParent(session)) visible.filter { it.key in academicKeys } else visible.filter { it.key in staffAttendanceKeys }
             ShellTabId.INBOX -> visible.filter { groupFor(it) == ModuleGroup.COMMUNICATION }
             ShellTabId.MORE -> visible.filter { groupFor(it) == ModuleGroup.ACCOUNT }
         }
@@ -84,6 +85,7 @@ object ShellNavigationPolicy {
             val portal = session.user.portal.lowercase()
             val role = session.user.roleKey.lowercase()
             !isRemovedFromMobile(key) && when {
+                isParent(session) -> key in parentKeys
                 portal == "admin" || role in FINANCE_ROLES -> key in PERSONAL_KEYS
                 isStaffPortal(session) -> key in PERSONAL_KEYS || key in TEACHING_KEYS
                 else -> false
@@ -100,12 +102,18 @@ object ShellNavigationPolicy {
 
     private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
 
-    // Reject parent/student/platform sessions before constructing the school shell,
-    // including upgraded sessions restored from disk. Admin/finance staff retain
-    // their existing personal attendance and self-service policy.
+    private val familyKeys = setOf("parent.dashboard", "parent.fees")
+    private val academicKeys = setOf("parent.results", "parent.attendance", "parent.timetable")
+    private val parentKeys = familyKeys + academicKeys +
+        setOf("parent.messages", "parent.notifications", "parent.calendar")
+
+    fun isParent(session: SessionSnapshot): Boolean =
+        session.user.portal.equals("parent", true) && session.user.roleKey.equals("parent", true) &&
+            session.school.id != null
+
     fun allowsNativeSchoolSession(session: SessionSnapshot): Boolean =
-        isStaffPortal(session) && !session.user.roleKey.equals("parent", true) &&
-            !session.user.roleKey.equals("student", true)
+        isParent(session) || (isStaffPortal(session) && !session.user.roleKey.equals("parent", true) &&
+            !session.user.roleKey.equals("student", true))
 
     fun isStaffPortal(session: SessionSnapshot): Boolean =
         session.user.portal.equals("staff", true) || session.user.portal.equals("admin", true)
@@ -117,7 +125,7 @@ object ShellNavigationPolicy {
 
     fun isRemovedFromMobile(moduleKey: String): Boolean {
         val key = moduleKey.lowercase()
-        return key.startsWith("parent.") || key in setOf("lesson-planner", "academic-repository", "lesson-plans", "resources") ||
+        return (key.startsWith("parent.") && key !in parentKeys) || key in setOf("lesson-planner", "academic-repository", "lesson-plans", "resources") ||
             key == "cbt" ||
             key == "cbt-exams" ||
             key == "examinations" ||

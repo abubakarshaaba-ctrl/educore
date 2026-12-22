@@ -79,7 +79,9 @@ private fun amount(value: Double, currency: String = "NGN"): String =
 internal fun ChildOverviewScreen(
     onBack: () -> Unit,
     onCalendar: (() -> Unit)?,
-    onFees: (() -> Unit)?,
+    onFees: ((Long) -> Unit)?,
+    onReports: ((Long) -> Unit)?,
+    onPortal: () -> Unit,
     vm: FamilyScreensViewModel = hiltViewModel(),
 ) {
     var child by remember { mutableStateOf<Long?>(null) }
@@ -114,7 +116,15 @@ internal fun ChildOverviewScreen(
                 upcoming.forEach { SummaryCard(it.title, it.startDate.take(10), "") }
             }
             onCalendar?.let { EduCoreSecondaryButton("School calendar", it, Modifier.fillMaxWidth()) }
-            onFees?.let { EduCoreSecondaryButton("Fees & receipts", it, Modifier.fillMaxWidth()) }
+            val id = selected.getLong("id")
+            onFees?.let { open ->
+                SummaryCard("Outstanding fees", "", amount(data.optDouble("outstanding_balance", 0.0)))
+                EduCoreSecondaryButton("Fees & receipts", { open(id) }, Modifier.fillMaxWidth())
+            }
+            onReports?.let { open ->
+                EduCoreSecondaryButton("All results & report PDFs", { open(id) }, Modifier.fillMaxWidth())
+            }
+            EduCoreSecondaryButton("Open full parent portal", onPortal, Modifier.fillMaxWidth())
         }
     }
 }
@@ -134,8 +144,8 @@ internal fun SchoolCalendarScreen(onBack: () -> Unit, vm: FamilyScreensViewModel
 }
 
 @Composable
-internal fun FeesReceiptsScreen(onBack: () -> Unit, vm: FamilyScreensViewModel = hiltViewModel()) {
-    var child by remember { mutableStateOf<Long?>(null) }
+internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, onCheckout: (Long) -> Unit, vm: FamilyScreensViewModel = hiltViewModel()) {
+    var child by remember { mutableStateOf(initialChild) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -166,6 +176,9 @@ internal fun FeesReceiptsScreen(onBack: () -> Unit, vm: FamilyScreensViewModel =
         if (invoices.isEmpty()) EduCoreEmptyState("No invoices", "There are no invoices for this child.")
         else {
             SummaryCard("Outstanding balance", "", amount(invoices.sumOf { it.optDouble("balance", 0.0) }))
+            if (selected > 0 && invoices.any { it.optDouble("balance", 0.0) > 0 }) {
+                EduCoreSecondaryButton("Review & pay fees online", { onCheckout(selected) }, Modifier.fillMaxWidth())
+            }
             invoices.forEach { invoice ->
                 val due = invoice.label("due_date")
                 SummaryCard(
@@ -250,6 +263,9 @@ private fun <Key, Data> FamilyWorkspace(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { EduCorePageHeader(title, onBack = onBack) }
+        if (data != null) item {
+            EduCoreSecondaryButton("Refresh", { attempt++ }, Modifier.fillMaxWidth())
+        }
         item {
             val loaded = data
             when {

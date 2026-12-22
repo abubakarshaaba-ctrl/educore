@@ -37,6 +37,10 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import online.educoreng.educore.notification.SchoolPush
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -229,6 +233,24 @@ internal fun WorkspaceDrawer(
                 }
             }
             HorizontalDivider(color = drawerLine)
+            val context = LocalContext.current
+            val recipient = SchoolPush.key(session)
+            val alerts = remember(recipient) { mutableStateOf(SchoolPush.enabled(context, recipient)) }
+            NavigationDrawerItem(
+                label = { Text("School notifications") },
+                badge = { androidx.compose.material3.Switch(checked = alerts.value, onCheckedChange = null) },
+                selected = false,
+                onClick = {
+                    alerts.value = !alerts.value
+                    SchoolPush.setEnabled(context, session, alerts.value)
+                    if (alerts.value && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                        val settings = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:${context.packageName}"))
+                        runCatching { context.startActivity(settings) }
+                    }
+                },
+                colors = itemColors,
+            )
             NavigationDrawerItem(
                 label = { Text("Sign out") },
                 icon = { Icon(Icons.AutoMirrored.Filled.Logout, null) },

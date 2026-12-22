@@ -11,32 +11,27 @@ import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 import online.educoreng.educore.MainActivity
 import online.educoreng.educore.BuildConfig
 import online.educoreng.educore.subscribeToReleaseUpdates
 import online.educoreng.educore.R
-import online.educoreng.educore.core.data.repository.CommunicationRepository
 
 @AndroidEntryPoint
 class EduCoreMessagingService : FirebaseMessagingService() {
-    @Inject lateinit var communicationRepository: CommunicationRepository
-
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onNewToken(token: String) {
         subscribeToReleaseUpdates()
         NotificationTokenStore.publish(token)
         runCatching { NativeChatWork.renew(applicationContext) }
-        serviceScope.launch { communicationRepository.registerPushToken(token) }
+        SchoolPush.register(applicationContext)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        val recipient = message.data[SchoolPush.RECIPIENT]
+        if (recipient != null) {
+            if (!SchoolPush.matches(SchoolPush.active(this), recipient) || !SchoolPush.enabled(this, recipient)) return
+            SchoolPush.updates.tryEmit(message.data["destination_type"].orEmpty())
+            if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return
+        }
         val target = NotificationDeepLinkParser.parse(message.data)
         // Delivery is not navigation: only a user tap may open the destination.
         if (message.data["type"] == "app_update" &&
@@ -64,6 +59,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             target = target,
             chat = chat,
             notificationKey = key,
+            recipient = recipient,
         )
         if (chat && key != null) ChatAlertDedup.record(this, key)
     }
@@ -74,12 +70,7 @@ class EduCoreMessagingService : FirebaseMessagingService() {
         ChatRefreshSignal.publish()
     }
 
-    override fun onDestroy() {
-        serviceScope.cancel()
-        super.onDestroy()
-    }
-
-    private fun showNotification(title: String, body: String, target: online.educoreng.educore.core.model.DeepLinkTarget?, chat: Boolean, notificationKey: String?) {
+    private fun showNotification(title: String, body: String, target: online.educoreng.educore.core.model.DeepLinkTarget?, chat: Boolean, notificationKey: String?, recipient: String?) {
         val channel = if (chat) CHAT_CHANNEL_ID else CHANNEL_ID
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -93,6 +84,10 @@ class EduCoreMessagingService : FirebaseMessagingService() {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("destination_type", target?.type)
             putExtra("destination_id", target?.id)
+            if (recipient != null) {
+                putExtra(SchoolPush.RECIPIENT, recipient)
+                action = SchoolPush.tag(recipient, notificationKey ?: System.nanoTime().toString())
+            }
             if (chat && notificationKey != null) action = "educoreng.chat.open:$notificationKey"
         }
         val requestCode = notificationKey?.hashCode() ?: (System.currentTimeMillis() and 0x7fffffff).toInt()
@@ -151,7 +146,13 @@ class EduCoreMessagingService : FirebaseMessagingService() {
                     .setContentIntent(summaryIntent).build())
         } else {
             if (chat) builder.setCategory(NotificationCompat.CATEGORY_MESSAGE).setOnlyAlertOnce(true)
-            manager.notify(requestCode, builder.build())
+            if (recipient != null) {
+                val tag = SchoolPush.tag(recipient, notificationKey ?: requestCode.toString())
+                builder.setOnlyAlertOnce(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                synchronized(SchoolPush) {
+                    if (SchoolPush.matches(SchoolPush.active(this), recipient)) manager.notify(tag, 1, builder.build())
+                }
+            } else manager.notify(requestCode, builder.build())
         }
     }
 

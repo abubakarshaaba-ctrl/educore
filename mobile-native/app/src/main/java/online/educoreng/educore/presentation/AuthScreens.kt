@@ -84,7 +84,7 @@ import online.educoreng.educore.core.model.SessionSnapshot
 @Composable
 internal fun AuthenticationScreen(
     state: AppUiState,
-    onLogin: (String, String) -> Unit,
+    onLogin: (String, String, Boolean) -> Unit,
     onForgotPassword: () -> Unit,
     onRequestReset: (String) -> Unit,
     onBackToLogin: () -> Unit,
@@ -183,39 +183,42 @@ internal fun PortalAuthFrame(
 }
 
 @Composable
-private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit,
+private fun LoginForm(state: AppUiState, onLogin: (String, String, Boolean) -> Unit,
                       onForgotPassword: () -> Unit, onPortal: (String) -> Unit) {
+    var schoolPortal by remember { mutableStateOf("Staff") }
+    var loginId by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var attempted by remember { mutableStateOf(false) }
     Text("Sign in", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
     Text("Choose your account", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Surface(Modifier.weight(1f), shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.School, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Staff", fontWeight = FontWeight.Medium)
-                }
-            }
-            Surface(onClick = { onPortal("Agent") }, enabled = !state.isBusy,
-                modifier = Modifier.weight(1f), shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Person, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Agent")
+            listOf("Staff", "Parent", "Agent").forEach { label ->
+                val selected = label == schoolPortal
+                Surface(
+                    onClick = {
+                        if (label == "Agent") onPortal(label)
+                        else if (!selected) {
+                            schoolPortal = label
+                            password = ""
+                            loginId = ""
+                            attempted = false
+                            passwordVisible = false
+                        }
+                    },
+                    enabled = !state.isBusy, modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                ) {
+                    Box(Modifier.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                        Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                    }
                 }
             }
         }
     }
-    var loginId by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
-    var attempted by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val canSubmit = state.isOnline && !state.isBusy
     val submit = {
@@ -223,12 +226,12 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit,
             attempted = true
             if (loginId.isNotBlank() && password.isNotBlank()) {
                 keyboard?.hide()
-                onLogin(loginId.trim(), password)
+                onLogin(loginId.trim(), password, schoolPortal == "Parent")
             }
         }
     }
-    Text("Staff", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    EduCoreTextField(value = loginId, onValueChange = { loginId = it }, label = "Staff ID / Login ID",
+    Text(schoolPortal, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    EduCoreTextField(value = loginId, onValueChange = { loginId = it }, label = if (schoolPortal == "Parent") "Parent email or login ID" else "Staff ID / Login ID",
         modifier = Modifier.fillMaxWidth(), enabled = !state.isBusy,
         error = if (attempted && loginId.isBlank()) "Enter your login ID." else state.fieldErrors["login_id"],
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
@@ -249,6 +252,12 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String) -> Unit,
     PortalPrimaryButton(if (state.isBusy) "Signing in…" else "Sign in", submit, canSubmit)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
         EduCoreTextButton("Forgot password?", onForgotPassword, enabled = !state.isBusy)
+    }
+    if (schoolPortal == "Parent") {
+        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+        EduCoreTextButton("Use a separate parent portal account", {
+            runCatching { uriHandler.openUri("https://educoreng.online/portal/login") }
+        }, enabled = !state.isBusy)
     }
     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

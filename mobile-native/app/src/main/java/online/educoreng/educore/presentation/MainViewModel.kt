@@ -1,6 +1,9 @@
 package online.educoreng.educore.presentation
 
 import android.os.Build
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import online.educoreng.educore.notification.SchoolPush
 import com.google.firebase.messaging.FirebaseMessaging
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +26,7 @@ import online.educoreng.educore.sync.OfflineSyncCoordinator
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val sessionRepository: SessionRepository,
     private val dashboardRepository: DashboardRepository,
     private val communicationRepository: CommunicationRepository,
@@ -42,12 +46,19 @@ class MainViewModel @Inject constructor(
         restoreSession()
     }
 
-    fun login(loginId: String, password: String) {
+    fun login(loginId: String, password: String, parent: Boolean) {
         if (_uiState.value.isBusy) return
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, message = null, fieldErrors = emptyMap()) }
             when (val result = sessionRepository.login(loginId, password, deviceName())) {
-                is AppResult.Success -> showSession(result.value)
+                is AppResult.Success -> {
+                    if (parent == ShellNavigationPolicy.isParent(result.value)) {
+                        showSession(result.value)
+                    } else {
+                        sessionRepository.logout()
+                        _uiState.update { it.copy(isBusy = false, message = "Select the matching account type and sign in again.") }
+                    }
+                }
                 is AppResult.Failure -> _uiState.update {
                     it.copy(
                         phase = AppPhase.SIGNED_OUT,
@@ -142,23 +153,28 @@ class MainViewModel @Inject constructor(
     fun logout() {
         if (_uiState.value.isBusy) return
         _uiState.update { it.copy(isBusy = true, message = null) }
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            viewModelScope.launch {
-                task.takeIf { it.isSuccessful }?.result?.takeIf(String::isNotBlank)?.let { token ->
-                    communicationRepository.unregisterPushToken(token)
-                }
-                sessionRepository.logout()
-                _uiState.value = AppUiState(
-                    phase = AppPhase.SIGNED_OUT,
-                    isOnline = _uiState.value.isOnline,
-                )
+        SchoolPush.bind(context, null)
+        viewModelScope.launch {
+            // Do not block local sign-out on Firebase availability.
+            val cachedToken = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    com.google.android.gms.tasks.Tasks.await(
+                        FirebaseMessaging.getInstance().token, 3, java.util.concurrent.TimeUnit.SECONDS,
+                    )
+                }.getOrNull()
             }
+            if (!cachedToken.isNullOrBlank()) {
+                kotlinx.coroutines.withTimeoutOrNull(3000) { communicationRepository.unregisterPushToken(cachedToken) }
+            }
+            sessionRepository.logout()
+            _uiState.value = AppUiState(phase = AppPhase.SIGNED_OUT, isOnline = _uiState.value.isOnline)
         }
     }
 
     private fun restoreSession() {
         viewModelScope.launch {
             if (!sessionRepository.hasStoredToken()) {
+                SchoolPush.bind(context, null)
                 _uiState.update { it.copy(phase = AppPhase.SIGNED_OUT) }
                 return@launch
             }
@@ -179,6 +195,7 @@ class MainViewModel @Inject constructor(
             when (val result = sessionRepository.refresh()) {
                 is AppResult.Success -> showSession(result.value)
                 is AppResult.Failure -> if (result.error.requiresFreshSignIn()) {
+                    SchoolPush.bind(context, null)
                     sessionRepository.logout()
                     _uiState.update {
                         it.copy(
@@ -210,13 +227,12 @@ class MainViewModel @Inject constructor(
 
     private suspend fun showSession(session: SessionSnapshot) {
         if (!ShellNavigationPolicy.allowsNativeSchoolSession(session)) {
+            SchoolPush.bind(context, null)
             sessionRepository.logout()
             _uiState.value = AppUiState(
                 phase = AppPhase.SIGNED_OUT,
                 isOnline = _uiState.value.isOnline,
-                message = if (session.user.portal.equals("parent", true))
-                    "Parent accounts are available on educoreng.online. Please use your browser."
-                else "Use the appropriate account portal or sign in on educoreng.online.",
+                message = "Use the appropriate account portal or sign in on educoreng.online.",
             )
             return
         }
@@ -233,18 +249,10 @@ class MainViewModel @Inject constructor(
                 },
             )
         }
+        SchoolPush.bind(context, session)
         if (session.access.allowed) {
-            registerPushToken()
             loadDashboard()
             loadStaffPhoto(session)
-        }
-    }
-
-    private fun registerPushToken() {
-        FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            task.takeIf { it.isSuccessful }?.result?.takeIf(String::isNotBlank)?.let { token ->
-                viewModelScope.launch { communicationRepository.registerPushToken(token) }
-            }
         }
     }
 

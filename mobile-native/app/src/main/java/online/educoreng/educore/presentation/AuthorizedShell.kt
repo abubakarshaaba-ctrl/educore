@@ -76,6 +76,7 @@ import online.educoreng.educore.core.model.ModuleDescriptor
 import online.educoreng.educore.core.model.SessionSnapshot
 import online.educoreng.educore.core.model.SCORE_WORKSPACE_CONVENTIONAL
 import online.educoreng.educore.notification.NotificationDeepLinkStore
+import online.educoreng.educore.notification.SchoolPush
 
 @Composable
 internal fun AuthorizedShell(
@@ -91,22 +92,23 @@ internal fun AuthorizedShell(
     onOpenWebModule: (String) -> Unit,
     onLogout: () -> Unit,
 ) {
+    val accountKey = SchoolPush.key(session)
     val navController = rememberNavController()
-    val classesViewModel: ClassesViewModel = hiltViewModel()
+    val classesViewModel: ClassesViewModel = hiltViewModel(key = "$accountKey:classesViewModel")
     val classesState by classesViewModel.uiState.collectAsStateWithLifecycle()
-    val scoresViewModel: ScoresViewModel = hiltViewModel()
+    val scoresViewModel: ScoresViewModel = hiltViewModel(key = "$accountKey:scoresViewModel")
     val scoresState by scoresViewModel.uiState.collectAsStateWithLifecycle()
-    val parallelLifecycleViewModel: ParallelCurriculumLifecycleViewModel = hiltViewModel()
+    val parallelLifecycleViewModel: ParallelCurriculumLifecycleViewModel = hiltViewModel(key = "$accountKey:parallelLifecycleViewModel")
     val parallelLifecycleState by parallelLifecycleViewModel.uiState.collectAsStateWithLifecycle()
-    val scheduleViewModel: ScheduleViewModel = hiltViewModel()
+    val scheduleViewModel: ScheduleViewModel = hiltViewModel(key = "$accountKey:scheduleViewModel")
     val scheduleState by scheduleViewModel.uiState.collectAsStateWithLifecycle()
-    val portalAttendanceViewModel: PortalAttendanceViewModel = hiltViewModel()
+    val portalAttendanceViewModel: PortalAttendanceViewModel = hiltViewModel(key = "$accountKey:portalAttendanceViewModel")
     val portalAttendanceState by portalAttendanceViewModel.uiState.collectAsStateWithLifecycle()
-    val academicContentViewModel: AcademicContentViewModel = hiltViewModel()
+    val academicContentViewModel: AcademicContentViewModel = hiltViewModel(key = "$accountKey:academicContentViewModel")
     val academicContentState by academicContentViewModel.uiState.collectAsStateWithLifecycle()
-    val operationsViewModel: OperationsViewModel = hiltViewModel()
+    val operationsViewModel: OperationsViewModel = hiltViewModel(key = "$accountKey:operationsViewModel")
     val operationsState by operationsViewModel.uiState.collectAsStateWithLifecycle()
-    val communicationViewModel: CommunicationViewModel = hiltViewModel()
+    val communicationViewModel: CommunicationViewModel = hiltViewModel(key = "$accountKey:communicationViewModel")
     val communicationState by communicationViewModel.uiState.collectAsStateWithLifecycle()
     val pendingDeepLink by NotificationDeepLinkStore.pending.collectAsStateWithLifecycle()
     val communicationTabs = remember(session) { ShellNavigationPolicy.communicationTabs(session) }
@@ -118,7 +120,7 @@ internal fun AuthorizedShell(
     val currentTitle = when {
         currentRoute == NativeRoute.CHILD_OVERVIEW -> "Child overview"
         currentRoute == NativeRoute.SCHOOL_CALENDAR -> "School calendar"
-        currentRoute == NativeRoute.PARENT_FEES -> "Fees & receipts"
+        currentRoute.startsWith(NativeRoute.PARENT_FEES) -> "Fees & receipts"
         currentRoute == NativeRoute.PAYSLIPS -> "My payslips"
         currentRoute == NativeRoute.CLASSES -> "Classes"
         currentRoute == NativeRoute.CLASS_WORKSPACE -> "Class Workspace"
@@ -173,10 +175,42 @@ internal fun AuthorizedShell(
             communicationViewModel.consumeMessage()
         }
     }
+    LaunchedEffect(accountKey, visibleKeys) {
+        SchoolPush.updates.collect { type ->
+            when (type) {
+                "announcement" -> if (visibleKeys.any(NativeRoute.NOTIFICATION_MODULES::contains)) communicationViewModel.loadNotifications()
+                "message_thread" -> if (visibleKeys.any(NativeRoute.MESSAGE_MODULES::contains)) communicationViewModel.loadMessages()
+                "calendar_event" -> if (visibleKeys.any(NativeRoute.CALENDAR_MODULES::contains)) communicationViewModel.loadEvents()
+                "attendance", "parent_fees", "parent_results" -> if (ShellNavigationPolicy.isParent(session)) onRefreshDashboard()
+            }
+        }
+    }
     LaunchedEffect(pendingDeepLink, currentRoute, session.modules) {
         val target = pendingDeepLink ?: return@LaunchedEffect
         val moduleKeys = ShellNavigationPolicy.visibleModules(session).map(ModuleDescriptor::key).toSet()
         val handled = when (target.type) {
+            "parent_fees", "parent_results" -> {
+                val childId = target.id?.toLongOrNull()
+                val fees = target.type == "parent_fees"
+                val required = if (fees) "parent.fees" else "parent.results"
+                if (childId == null || required !in moduleKeys) false else {
+                    if (fees) navController.navigate("native/parent-fees?child=$childId")
+                    else {
+                        scoresViewModel.loadResults(childId)
+                        navController.navigate(NativeRoute.RESULTS) { launchSingleTop = true }
+                    }
+                    true
+                }
+            }
+            "attendance" -> {
+                val childId = target.id?.toLongOrNull()
+                val allowed = childId != null && "parent.attendance" in moduleKeys
+                if (allowed) {
+                    portalAttendanceViewModel.load(childId = childId, termId = null)
+                    navController.navigate(NativeRoute.PORTAL_ATTENDANCE) { launchSingleTop = true }
+                }
+                allowed
+            }
             "announcement" -> moduleKeys.any { it in NativeRoute.NOTIFICATION_MODULES }.also { allowed ->
                 if (allowed) {
                     communicationViewModel.selectTab(CommunicationTab.NOTICES.ordinal)
@@ -298,10 +332,10 @@ internal fun AuthorizedShell(
         onClockIn = classesViewModel::clockIn,
         onError = { drawerScope.launch { snackbarHostState.showSnackbar(it) } },
     )
-    val homeScheduleViewModel: ScheduleViewModel = hiltViewModel(key = "home-schedule")
+    val homeScheduleViewModel: ScheduleViewModel = hiltViewModel(key = "$accountKey:home-schedule")
     val homeSchedule by homeScheduleViewModel.uiState.collectAsStateWithLifecycle()
     val canReadHomeSchedule = ShellNavigationPolicy.isStaffPortal(session) && "timetable" in visibleKeys
-    val canReadHomeAnnouncements = ShellNavigationPolicy.isStaffPortal(session) &&
+    val canReadHomeAnnouncements = ShellNavigationPolicy.allowsNativeSchoolSession(session) &&
         visibleKeys.any(NativeRoute.NOTIFICATION_MODULES::contains)
     LaunchedEffect(session, currentRoute == ShellTabId.HOME.route, dashboard.snapshot) {
         if (currentRoute == ShellTabId.HOME.route) {
@@ -560,16 +594,27 @@ internal fun AuthorizedShell(
                                 onCalendar = if (visibleKeys.any(NativeRoute.CALENDAR_MODULES::contains)) {
                                     { navController.navigate(NativeRoute.SCHOOL_CALENDAR) }
                                 } else null,
+                                onPortal = { onOpenWebModule("/parent/dashboard") },
+                                onReports = if ("parent.results" in visibleKeys) {
+                                    { id -> onOpenWebModule("/parent/results?student_id=$id") }
+                                } else null,
                                 onFees = if ("parent.fees" in visibleKeys) {
-                                    { navController.navigate(NativeRoute.PARENT_FEES) }
+                                    { id -> navController.navigate("native/parent-fees?child=$id") }
                                 } else null,
                             )
                         }
                         composable(NativeRoute.SCHOOL_CALENDAR) {
                             if (visibleKeys.any(NativeRoute.CALENDAR_MODULES::contains)) SchoolCalendarScreen(navController::popBackStack)
                         }
-                        composable(NativeRoute.PARENT_FEES) {
-                            if ("parent.fees" in visibleKeys) FeesReceiptsScreen(navController::popBackStack)
+                        composable(
+                            "native/parent-fees?child={child}",
+                            arguments = listOf(navArgument("child") { type = NavType.LongType; defaultValue = 0L }),
+                        ) { entry ->
+                            if ("parent.fees" in visibleKeys) FeesReceiptsScreen(
+                                onBack = navController::popBackStack,
+                                initialChild = entry.arguments?.getLong("child")?.takeIf { it > 0 },
+                                onCheckout = { id -> onOpenWebModule("/parent/fees?student_id=$id") },
+                            )
                         }
                         composable(NativeRoute.PAYSLIPS) {
                             if (visibleKeys.none(ShellNavigationPolicy.payslipKeys::contains)) return@composable
