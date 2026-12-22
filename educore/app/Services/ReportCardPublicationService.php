@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendParentAppUpdate;
 use App\Models\ReportCardPublication;
 use App\Models\Term;
 use App\Models\TermlySummary;
@@ -295,6 +296,7 @@ class ReportCardPublicationService
                 continue;
             }
 
+            SendParentAppUpdate::schedule($student, SendParentAppUpdate::RESULTS, $summary->id);
             $this->guardianNotifier->send(
                 $guardian,
                 'Results published — '.$student->full_name,

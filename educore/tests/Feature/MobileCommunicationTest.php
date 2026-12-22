@@ -155,12 +155,13 @@ class MobileCommunicationTest extends TestCase
         Schema::create('message_threads', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('tenant_id');
-            $table->unsignedBigInteger('student_id');
+            $table->unsignedBigInteger('student_id')->nullable();
             $table->string('subject');
             $table->unsignedBigInteger('initiated_by');
             $table->string('status')->default('open');
             $table->timestamps();
         });
+        (require database_path('migrations/2026_09_10_000003_extend_message_threads_for_school_communication.php'))->up();
         Schema::create('message_thread_replies', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('tenant_id');
@@ -215,29 +216,33 @@ class MobileCommunicationTest extends TestCase
     public function test_messages_support_scoped_compose_reply_attachment_and_participant_access(): void
     {
         Storage::fake('local');
-        [$tenant, $admin, $studentUser, $student] = $this->school('Message School');
-        [, , $otherStudentUser] = $this->school('Other Message School');
+        [$tenant, $admin] = $this->school('Message School');
+        $parent = User::create(['tenant_id' => $tenant->id, 'name' => 'Parent', 'role' => 'parent', 'is_active' => true]);
+        [$otherTenant] = $this->school('Other Message School');
+        $otherUser = User::create(['tenant_id' => $otherTenant->id, 'name' => 'Other Parent', 'role' => 'parent', 'is_active' => true]);
         $adminToken = ApiToken::issue($admin, 'admin-messages');
 
-        $this->withToken($adminToken)->getJson('/api/v1/messages/recipients')
-            ->assertOk()->assertJsonCount(1, 'recipients')->assertJsonPath('recipients.0.student_id', $student->id);
+        $recipients = $this->withToken($adminToken)->getJson('/api/v1/messages/recipients')
+            ->assertOk()->assertJsonCount(3, 'recipients')->json('recipients');
+        $recipient = collect($recipients)->firstWhere('target', 'parent:'.$parent->id);
+        $this->assertNotNull($recipient);
 
         $response = $this->withToken($adminToken)->post('/api/v1/messages', [
-            'student_id' => $student->id,
+            'student_id' => $recipient['student_id'],
             'subject' => 'Biology materials',
             'body' => 'Please review the attached revision guide.',
             'attachment' => UploadedFile::fake()->create('revision.pdf', 32, 'application/pdf'),
-        ])->assertCreated()->assertJsonPath('thread.subject', 'Biology materials')->assertJsonPath('reply.attachment.name', 'revision.pdf');
+        ])->assertCreated()->assertJsonPath('thread.subject', 'Biology materials')->assertJsonPath('thread.replies.0.attachment.name', 'revision.pdf');
         $threadId = $response->json('thread.id');
-        $replyId = $response->json('reply.id');
+        $replyId = $response->json('thread.replies.0.id');
 
-        $studentToken = ApiToken::issue($studentUser, 'student-messages');
-        $this->withToken($studentToken)->getJson("/api/v1/messages/{$threadId}")
+        $parentToken = ApiToken::issue($parent, 'parent-messages');
+        $this->withToken($parentToken)->getJson("/api/v1/messages/{$threadId}")
             ->assertOk()->assertJsonPath('thread.unread_count', 0)->assertJsonPath('thread.replies.0.attachment.name', 'revision.pdf');
-        $this->withToken($studentToken)->postJson("/api/v1/messages/{$threadId}/reply", ['body' => 'I have received it.'])
+        $this->withToken($parentToken)->postJson("/api/v1/messages/{$threadId}/reply", ['body' => 'I have received it.'])
             ->assertCreated()->assertJsonPath('reply.is_me', true);
-        $this->withToken($studentToken)->get("/api/v1/messages/replies/{$replyId}/attachment")->assertOk();
-        $this->withToken(ApiToken::issue($otherStudentUser, 'cross-tenant'))->getJson("/api/v1/messages/{$threadId}")->assertNotFound();
+        $this->withToken($parentToken)->get("/api/v1/messages/replies/{$replyId}/attachment")->assertOk();
+        $this->withToken(ApiToken::issue($otherUser, 'cross-tenant'))->getJson("/api/v1/messages/{$threadId}")->assertNotFound();
         $this->assertSame(2, MessageThread::withoutTenantScope()->findOrFail($threadId)->replies()->withoutGlobalScopes()->count());
     }
 

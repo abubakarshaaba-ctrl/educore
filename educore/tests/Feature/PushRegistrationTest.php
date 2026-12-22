@@ -109,5 +109,30 @@ class PushRegistrationTest extends TestCase
         $this->assertSame(204, $controller->device($request)->status());
         $this->assertDatabaseMissing('device_tokens', ['token' => 'web-token']);
     }
-}
 
+    public function test_android_alerts_are_scoped_to_each_active_device_owner(): void
+    {
+        $push = new class extends \App\Services\Notifications\PushNotificationService {
+            public array $sent = [];
+
+            public function send(string $deviceToken, string $title, string $body, array $data = []): bool
+            {
+                $this->sent[$deviceToken] = $data;
+
+                return true;
+            }
+        };
+        $first = User::create(['tenant_id' => 1, 'name' => 'Parent', 'is_active' => true]);
+        $next = User::create(['tenant_id' => 2, 'name' => 'Teacher', 'is_active' => true]);
+        foreach ([[$first, 'phone'], [$first, 'tablet'], [$next, 'other']] as [$user, $token]) {
+            $request = Request::create('/api/v1/push/register', 'POST', ['token' => $token, 'platform' => 'android']);
+            $request->setUserResolver(fn () => $user);
+            app(PushController::class)->registerToken($request);
+        }
+        $data = ['destination_type' => 'attendance', 'destination_id' => '25'];
+        $this->assertSame(2, $push->sendToUser($first, 'Attendance', 'Update', $data)['sent']);
+        $this->assertSame($data + ['school_recipient' => '1:'.$first->id], $push->sent['phone']);
+        $this->assertSame($push->sent['phone'], $push->sent['tablet']);
+        $this->assertArrayNotHasKey('other', $push->sent);
+    }
+}

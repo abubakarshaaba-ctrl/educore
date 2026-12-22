@@ -37,6 +37,12 @@ class MobileScheduleTest extends TestCase
             Schema::dropIfExists($table);
         }
 
+        Schema::create('school_settings', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->string('key');
+            $table->text('value')->nullable();
+        });
         Schema::create('tenants', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
@@ -225,7 +231,7 @@ class MobileScheduleTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Greenfield Academy', 'slug' => 'greenfield-'.uniqid(), 'status' => 'active']);
         $session = AcademicSession::create(['tenant_id' => $tenant->id, 'name' => '2026/2027', 'is_current' => true]);
-        $term = Term::create(['tenant_id' => $tenant->id, 'session_id' => $session->id, 'name' => 'First Term', 'is_current' => true]);
+        $term = Term::createQuietly(['tenant_id' => $tenant->id, 'session_id' => $session->id, 'name' => 'First Term', 'is_current' => true]);
         $level = ClassLevel::create(['tenant_id' => $tenant->id, 'name' => 'SS 2', 'section' => 'senior']);
         $class = ClassArm::create(['tenant_id' => $tenant->id, 'class_level_id' => $level->id, 'name' => 'A']);
         $subject = Subject::create(['tenant_id' => $tenant->id, 'name' => 'Biology', 'code' => 'BIO']);

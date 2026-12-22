@@ -166,7 +166,11 @@ class PushNotificationService
                 $stats[$this->enqueueSchoolBrowserAlert($user, $device, $data) ? 'queued' : 'failed']++;
                 continue;
             }
-            if ($this->send($device->token, $title, $body, $data)) {
+            $payload = $data;
+            if ($device->platform === 'android' && $user->tenant_id) {
+                $payload['school_recipient'] = $user->tenant_id.':'.$user->id;
+            }
+            if ($this->send($device->token, $title, $body, $payload)) {
                 $stats['sent']++;
             } else {
                 $stats['failed']++;

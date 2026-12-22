@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\SendParentAppUpdate;
 use App\Models\Invoice;
 use App\Models\OnlinePaymentLog;
 use App\Models\PaymentTransaction;
@@ -81,6 +82,9 @@ class SchoolFeePaymentService
         if ($notification) {
             ['invoice' => $invoice, 'student' => $student, 'guardian' => $guardian, 'amount' => $amount] = $notification;
             $tenant = $invoice->tenant;
+            if ($student && (int) $student->tenant_id === (int) $invoice->tenant_id) {
+                SendParentAppUpdate::schedule($student, SendParentAppUpdate::FEES, $transaction->id);
+            }
 
             try {
                 app(GuardianNotifier::class)->send(

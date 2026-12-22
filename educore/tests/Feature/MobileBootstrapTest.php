@@ -34,6 +34,13 @@ class MobileBootstrapTest extends TestCase
         Schema::dropIfExists('users');
         Schema::dropIfExists('tenants');
 
+        Schema::dropIfExists('school_settings');
+        Schema::create('school_settings', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->string('key');
+            $table->text('value')->nullable();
+        });
         Schema::create('tenants', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
@@ -410,7 +417,7 @@ class MobileBootstrapTest extends TestCase
         $this->assertFalse($keys->contains('fees'));
     }
 
-    public function test_subject_teacher_can_open_authorized_cbt_workspace_but_not_finance(): void
+    public function test_subject_teacher_can_open_scores_but_not_removed_cbt_or_finance(): void
     {
         $tenant = Tenant::create(['name' => 'CBT School', 'slug' => 'cbt-school', 'status' => Tenant::STATUS_ACTIVE]);
         $teacher = User::create([
@@ -422,7 +429,8 @@ class MobileBootstrapTest extends TestCase
         ]);
         $token = ApiToken::issue($teacher, 'portal-test');
 
-        $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => '/cbt'])
+        $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => '/cbt'])->assertForbidden();
+        $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => '/scores'])
             ->assertOk()
             ->assertJsonStructure(['url']);
 

@@ -49,12 +49,14 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $firstTerm = Term::create([
+            'start_date' => '2026-09-01', 'end_date' => '2026-12-20',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
             'is_current' => true,
         ]);
         $secondTerm = Term::create([
+            'start_date' => '2026-09-01', 'end_date' => '2026-12-20',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'Second Term',
@@ -72,6 +74,7 @@ class MobilePortalAttendanceTest extends TestCase
             'is_current' => true,
         ]);
         $otherTerm = Term::create([
+            'start_date' => '2026-09-01', 'end_date' => '2026-12-20',
             'tenant_id' => $otherTenant->id,
             'session_id' => $otherSession->id,
             'name' => 'First Term',
@@ -96,6 +99,7 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $parentUser = User::create([
+            'email' => uniqid().'@example.test', 'password' => 'test-only',
             'tenant_id' => $tenant->id,
             'name' => 'Parent User',
             'role' => 'parent',
@@ -264,7 +268,33 @@ class MobilePortalAttendanceTest extends TestCase
             'remark' => null,
         ]);
 
-        $token = ApiToken::issue($parentUser, 'parent-portal-attendance');
+        $parentUser->update(['password' => bcrypt('parent-test-only')]);
+        $token = $this->postJson('/api/v1/auth/login', [
+            'login_id' => $parentUser->email, 'password' => 'parent-test-only', 'device' => 'Android',
+        ])->assertOk()->assertJsonPath('user.portal', 'parent')->json('token');
+        $modules = $this->withToken($token)->getJson('/api/v1/bootstrap')->assertOk()
+            ->assertJsonPath('user.portal', 'parent')->assertJsonPath('user.role_key', 'parent')
+            ->assertJsonPath('access.allowed', true)->json('modules');
+        $this->assertEqualsCanonicalizing([
+            'parent.dashboard', 'parent.fees', 'parent.results', 'parent.timetable',
+            'parent.attendance', 'parent.messages', 'parent.notifications', 'parent.calendar',
+        ], array_column($modules, 'key'));
+        foreach (['parent/dashboard', 'parent/fees', 'parent/results', 'schedule'] as $endpoint) {
+            $this->withToken($token)->getJson("/api/v1/$endpoint?child_id=".$childB->id)->assertOk();
+            $this->withToken($token)->getJson("/api/v1/$endpoint?child_id=999999")->assertForbidden();
+        }
+        foreach (['messages', 'notifications', 'calendar/events'] as $endpoint) {
+            $this->withToken($token)->getJson("/api/v1/$endpoint")->assertOk();
+        }
+
+        foreach (['fees', 'results'] as $page) {
+            $path = "/parent/$page?student_id=".$childB->id;
+            $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => $path])
+                ->assertOk()->assertJsonStructure(['url']);
+            foreach (["/parent/$page?student_id=999999", $path.'&redirect=other', "/parent/$page/../admin"] as $invalid) {
+                $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => $invalid])->assertForbidden();
+            }
+        }
 
         $this->withToken($token)
             ->getJson('/api/v1/portal-attendance?child_id='.$childB->id.'&term_id='.$firstTerm->id)
@@ -312,6 +342,7 @@ class MobilePortalAttendanceTest extends TestCase
             'is_current' => true,
         ]);
         $term = Term::create([
+            'start_date' => '2026-09-01', 'end_date' => '2026-12-20',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
@@ -330,6 +361,7 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $studentUser = User::create([
+            'email' => uniqid().'@example.test', 'password' => 'test-only',
             'tenant_id' => $tenant->id,
             'name' => 'Student User',
             'role' => 'student',
@@ -396,6 +428,7 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $staff = User::create([
+            'email' => uniqid().'@example.test', 'password' => 'test-only',
             'tenant_id' => $tenant->id,
             'name' => 'Teacher User',
             'role' => 'teacher',

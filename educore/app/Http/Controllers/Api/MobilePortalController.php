@@ -26,8 +26,22 @@ class MobilePortalController extends Controller
         $data = $request->validate(['path' => ['required', 'string', 'max:500', 'regex:/^\/(?!\/)/']]);
         $allowed = collect($modules->forUser($request->user()))->pluck('path');
         $path = $data['path'];
-        abort_unless($allowed->contains(fn ($base) => $path === $base || str_starts_with($path, rtrim($base, '/').'/')), 403,
-            'This route is not available to your role.');
+        if ($request->user()->isParent()) {
+            // Only hand off a linked child to a known, read-only landing page.
+            if (preg_match('~^(/parent/(?:fees|results))\?student_id=([1-9][0-9]*)$~D', $path, $matches)) {
+                $user = $request->user();
+                $guardian = \App\Models\Guardian::where('tenant_id', $user->tenant_id)
+                    ->where('user_id', $user->id)->first();
+                abort_unless($allowed->containsStrict($matches[1]) && $guardian &&
+                    $guardian->students()->where('students.tenant_id', $user->tenant_id)
+                        ->where('students.id', $matches[2])->exists(), 403);
+            } else {
+                abort_unless($allowed->containsStrict($path), 403);
+            }
+        } else {
+            abort_unless($allowed->contains(fn ($base) => $path === $base || str_starts_with($path, rtrim($base, '/').'/')), 403,
+                'This route is not available to your role.');
+        }
 
         $token = Str::random(64);
         Cache::put('mobile-web-session:'.$token, ['user_id' => $request->user()->id, 'path' => $path], now()->addMinutes(2));

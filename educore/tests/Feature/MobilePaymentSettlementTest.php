@@ -255,6 +255,7 @@ class MobilePaymentSettlementTest extends TestCase
             $table->timestamps();
         });
         Schema::create('invoices', function (Blueprint $table) {
+            $table->softDeletes();
             $table->id();
             $table->unsignedBigInteger('tenant_id');
             $table->unsignedBigInteger('student_id');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SendParentAppUpdate;
 use App\Services\StudentAttendance;
 
 use App\Models\AssessmentType;
@@ -803,6 +804,7 @@ class ReportCardController extends Controller
             foreach ($summaries as $summary) {
                 $student = $summary->student;
                 if (!$student) continue;
+                SendParentAppUpdate::schedule($student, SendParentAppUpdate::RESULTS, $summary->id);
 
                 $guardian = $student->guardians->firstWhere('pivot.is_primary_contact', true)
                     ?? $student->guardians->first();
