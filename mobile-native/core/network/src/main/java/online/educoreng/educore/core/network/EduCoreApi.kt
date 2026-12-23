@@ -704,12 +704,12 @@ interface EduCoreApi {
     suspend fun mobileTransfers(): ResponseBody
 
     @GET("admin/staff-attendance")
-    suspend fun adminStaffAttendance(): ResponseBody
+    suspend fun adminStaffAttendance(@Query("date") date: String? = null): ResponseBody
 
     @GET("admin/staff-attendance/report")
     suspend fun adminStaffAttendanceReport(
-        @Query("from") from: String? = null,
-        @Query("to") to: String? = null,
+        @Query("month") month: Int,
+        @Query("year") year: Int,
     ): ResponseBody
 
     @POST("admin/staff-attendance/manual")

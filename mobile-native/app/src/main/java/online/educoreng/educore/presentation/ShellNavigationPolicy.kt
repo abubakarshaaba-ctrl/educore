@@ -26,6 +26,7 @@ enum class ModuleGroup(val label: String) {
 
 object ShellNavigationPolicy {
     internal val payslipKeys = setOf("payslip", "payslips")
+    internal const val adminAttendanceKey = "staff-attendance.admin"
     internal val staffAttendanceKeys = setOf("staff-attendance.self", "staff-attendance")
     fun tabs(session: SessionSnapshot): List<ShellTab> {
         return buildList {
@@ -85,6 +86,7 @@ object ShellNavigationPolicy {
             val portal = session.user.portal.lowercase()
             val role = session.user.roleKey.lowercase()
             !isRemovedFromMobile(key) && when {
+                key == adminAttendanceKey -> canManageStaffAttendance(session)
                 isParent(session) -> key in parentKeys
                 portal == "admin" || role in FINANCE_ROLES -> key in PERSONAL_KEYS
                 isStaffPortal(session) -> key in PERSONAL_KEYS || key in TEACHING_KEYS
@@ -99,6 +101,12 @@ object ShellNavigationPolicy {
             modules + ModuleDescriptor("payslips", "My Payslips", "/payslips", "payslips")
         } else modules
     }
+
+    fun canManageStaffAttendance(session: SessionSnapshot): Boolean =
+        session.access.allowed && session.school.id != null &&
+            session.user.portal.equals("admin", true) &&
+            session.user.roleKey.lowercase() !in (FINANCE_ROLES + setOf("parent", "student", "agent", "super_admin")) &&
+            session.hasModule(adminAttendanceKey)
 
     private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
 
@@ -138,6 +146,7 @@ object ShellNavigationPolicy {
     fun groupFor(module: ModuleDescriptor): ModuleGroup {
         val key = module.key.lowercase()
         return when {
+            key == adminAttendanceKey -> ModuleGroup.OPERATIONS
             COMMUNICATION_KEYS.any(key::contains) -> ModuleGroup.COMMUNICATION
             SCHEDULE_KEYS.any(key::contains) -> ModuleGroup.SCHEDULE
             ACCOUNT_KEYS.any(key::contains) -> ModuleGroup.ACCOUNT

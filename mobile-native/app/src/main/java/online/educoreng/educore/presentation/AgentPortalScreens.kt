@@ -51,7 +51,7 @@ private fun money(value: String): String {
 @Composable
 internal fun AgentDashboard(data: JSONObject, navigate: (String, String) -> Unit) {
     val name = data.optString("name").trim()
-    PortalSectionTitle(if (name.isBlank()) "Welcome back" else "Welcome, " + name.substringBefore(" "),
+    PortalSectionTitle(firstNameGreeting("Welcome", name, "Welcome back"),
         "Your agent workspace")
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = EduCoreColors.Navy900,
         contentColor = Color.White) {

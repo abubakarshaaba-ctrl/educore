@@ -136,6 +136,7 @@ android {
 dependencies {
     implementation("androidx.browser:browser:1.8.0")
     implementation(libs.moshi.core)
+    implementation(libs.retrofit.core)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.work.runtime)
     implementation(project(":core:common"))

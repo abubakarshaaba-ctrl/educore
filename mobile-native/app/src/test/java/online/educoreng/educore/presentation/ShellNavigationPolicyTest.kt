@@ -101,7 +101,7 @@ class ShellNavigationPolicyTest {
     fun personal_attendance_stays_available_when_privileged_modules_are_filtered() {
         val modules = listOf("staff-attendance.self", "staff-attendance.admin", "payroll", "lesson-planner")
             .map { key -> ModuleDescriptor(key, key, "/$key", "attendance") }
-        listOf("staff" to "teacher", "admin" to "principal", "staff" to "accountant")
+        listOf("staff" to "teacher", "admin" to "accountant", "staff" to "accountant")
             .forEach { (portal, role) ->
                 val account = session(portal, role).copy(modules = modules)
                 assertEquals(
@@ -110,6 +110,24 @@ class ShellNavigationPolicyTest {
                 )
                 assertTrue(ShellNavigationPolicy.isStaffPortal(account))
             }
+    }
+
+    @Test
+    fun admin_attendance_requires_explicit_tenant_admin_entitlement() {
+        val granted = ModuleDescriptor("staff-attendance.admin", "Staff attendance", "/staff-attendance", "attendance")
+        val admin = session("admin", "principal")
+        assertTrue(!ShellNavigationPolicy.canManageStaffAttendance(admin))
+        val permitted = admin.copy(modules = admin.modules + granted)
+        assertTrue(ShellNavigationPolicy.canManageStaffAttendance(permitted))
+        assertTrue(ShellNavigationPolicy.visibleModules(permitted).contains(granted))
+        assertEquals(ModuleGroup.OPERATIONS, ShellNavigationPolicy.groupFor(granted))
+        assertTrue(!ShellNavigationPolicy.canManageStaffAttendance(permitted.copy(access = permitted.access.copy(allowed = false))))
+        assertTrue(!ShellNavigationPolicy.canManageStaffAttendance(permitted.copy(school = permitted.school.copy(id = null))))
+        listOf("staff" to "teacher", "parent" to "parent", "platform" to "super_admin", "admin" to "accountant").forEach { (portal, role) ->
+            val account = session(portal, role).copy(modules = listOf(granted))
+            assertTrue(!ShellNavigationPolicy.canManageStaffAttendance(account))
+            assertTrue(granted !in ShellNavigationPolicy.visibleModules(account))
+        }
     }
 
     @Test

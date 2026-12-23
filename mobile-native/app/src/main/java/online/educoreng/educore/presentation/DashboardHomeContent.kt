@@ -97,7 +97,7 @@ internal fun LazyGridScope.dashboardHomeContent(
         if (staffHome) {
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "${timeGreeting(session.serverTime)}, ${session.user.name}",
+                    firstNameGreeting(timeGreeting(session.serverTime), session.user.name),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -116,7 +116,7 @@ internal fun LazyGridScope.dashboardHomeContent(
             }
         }
         EduCoreProfileHeader(
-            name = "${timeGreeting(session.serverTime)}, ${session.user.name}",
+            name = firstNameGreeting(timeGreeting(session.serverTime), session.user.name),
             role = session.user.roleLabel,
             identifier = session.user.staffId ?: session.user.email,
             modifier = Modifier.fillMaxWidth(),
@@ -133,6 +133,12 @@ internal fun LazyGridScope.dashboardHomeContent(
                 }
             },
         )
+        }
+    }
+
+    visibleModules.firstOrNull { it.key == ShellNavigationPolicy.adminAttendanceKey }?.let { module ->
+        item(key = "admin-staff-attendance", span = { GridItemSpan(maxLineSpan) }) {
+            ParentActionCard("Manage staff attendance", EduCoreIcons.Attendance) { onModuleClick(module) }
         }
     }
 
@@ -364,7 +370,7 @@ private fun LazyGridScope.parentDashboardContent(
         ) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Parent portal", style = MaterialTheme.typography.labelLarge, color = EduCoreColors.Gold400)
-                Text("${timeGreeting(session.serverTime)}, ${session.user.name}", style = MaterialTheme.typography.headlineSmall)
+                Text(firstNameGreeting(timeGreeting(session.serverTime), session.user.name), style = MaterialTheme.typography.headlineSmall)
                 session.academicPeriod.termName?.takeIf(String::isNotBlank)?.let { term ->
                     Text(term, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFD8E4F4))
                 }

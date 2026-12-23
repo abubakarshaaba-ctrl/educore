@@ -123,6 +123,7 @@ internal fun AuthorizedShell(
         currentRoute == NativeRoute.CHILD_OVERVIEW -> "Child overview"
         currentRoute == NativeRoute.SCHOOL_CALENDAR -> "School calendar"
         currentRoute.startsWith(NativeRoute.PARENT_FEES) -> "Fees & receipts"
+        currentRoute == NativeRoute.ADMIN_STAFF_ATTENDANCE -> "Staff attendance"
         currentRoute == NativeRoute.PAYSLIPS -> "My payslips"
         currentRoute == NativeRoute.CLASSES -> "Classes"
         currentRoute == NativeRoute.CLASS_WORKSPACE -> "Class Workspace"
@@ -269,6 +270,7 @@ internal fun AuthorizedShell(
                                                     portalAttendanceViewModel.load()
                                                     navController.navigate(NativeRoute.PORTAL_ATTENDANCE) { launchSingleTop = true }
                                                 }
+                                                ShellNavigationPolicy.adminAttendanceKey -> navController.navigate(NativeRoute.ADMIN_STAFF_ATTENDANCE) { launchSingleTop = true }
                                                 "staff-attendance", "staff-attendance.self" -> {
                                                     classesViewModel.loadStaffAttendance()
                                                     navigate(tabs.first())
@@ -539,6 +541,15 @@ internal fun AuthorizedShell(
                             }
                         }
 
+                        composable(NativeRoute.ADMIN_STAFF_ATTENDANCE) {
+                            if (ShellNavigationPolicy.canManageStaffAttendance(session)) {
+                                AdminStaffAttendanceScreen(
+                                    accountKey = accountKey,
+                                    online = online,
+                                    onProxyEvidence = { onOpenWebModule("/staff-attendance/proxy-review") },
+                                )
+                            }
+                        }
                         composable(NativeRoute.CLASSES) {
                             ClassesListScreen(
                                 state = classesState,
@@ -966,6 +977,7 @@ internal object NativeRoute {
     const val CHILD_OVERVIEW = "native/child-overview"
     const val SCHOOL_CALENDAR = "native/school-calendar"
     const val PARENT_FEES = "native/parent-fees"
+    const val ADMIN_STAFF_ATTENDANCE = "native/admin-staff-attendance"
     const val PAYSLIPS = "native/payslips"
     const val CLASSES = "native/classes"
     const val CLASS_WORKSPACE = "native/classes/{classId}"
