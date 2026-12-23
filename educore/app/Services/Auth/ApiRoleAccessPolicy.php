@@ -72,6 +72,12 @@ class ApiRoleAccessPolicy
             return true;
         }
 
+        if (($path === 'staff/leave' && in_array($method, ['GET', 'POST'], true))
+            || ($method === 'POST' && preg_match('#^staff/leave/[0-9]+/cancel$#', $path))
+            || ($method === 'GET' && $path === 'staff/tasks')) {
+            return true; // Controller is strictly scoped to the signed-in staff member.
+        }
+
         if (str_starts_with($path, 'exam-duties')) {
             return $this->allowsAny($user, ['timetable', 'timetable.view', 'dashboard']);
         }

@@ -94,7 +94,19 @@ class MobilePaymentController extends Controller
         $invoice = $this->parentInvoice($request, $students, $invoiceId);
 
         return response()->json([
-            'invoice' => $this->schoolInvoicePayload($invoice),
+            'invoice' => $this->schoolInvoicePayload($invoice) + [
+                'items' => $invoice->items()->where('tenant_id', $invoice->tenant_id)->get()->map(fn ($item) => [
+                    'description' => $item->description, 'amount' => (float) $item->amount,
+                ])->values(),
+                'installments' => \Illuminate\Support\Facades\Schema::hasTable('fee_installments')
+                    ? \App\Models\FeeInstallment::where('tenant_id', $invoice->tenant_id)->where('invoice_id', $invoice->id)
+                        ->orderBy('installment_number')->get()->map(fn ($item) => [
+                            'number' => $item->installment_number, 'amount_due' => (float) $item->amount_due,
+                            'amount_paid' => (float) $item->amount_paid, 'balance' => (float) $item->balance,
+                            'due_date' => $item->due_date?->toDateString(), 'status' => $item->status,
+                        ])->values()
+                    : [],
+            ],
             'payments' => PaymentTransaction::where('tenant_id', $request->user()->tenant_id)
                 ->where('invoice_id', $invoice->id)->latest('paid_at')->get()
                 ->map(fn (PaymentTransaction $payment) => $this->schoolPaymentPayload($payment))->values(),

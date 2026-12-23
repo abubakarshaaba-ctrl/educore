@@ -110,6 +110,30 @@ class ParentController extends Controller
         ]);
     }
 
+    public function reportPdf(Request $request, int $result, \App\Services\ReportCardDocumentService $documents)
+    {
+        $request->validate(['child_id' => ['required', 'integer'], 'parallel' => ['nullable', 'in:true,false,1,0']]);
+        [, , $student] = $this->context($request);
+        abort_unless($student, 404, 'No linked child selected.');
+        $tenant = (int) $request->user()->tenant_id;
+
+        if ($request->boolean('parallel')) {
+            // The official parallel renderer independently verifies the publication and linked learner.
+            $request->merge(['student_id' => $student->id]);
+            $response = app(\App\Http\Controllers\Portal\ParentPortalController::class)->parallelResultPdf($request, $result);
+        } else {
+            $summary = TermlySummary::where('tenant_id', $tenant)
+                ->where('student_id', $student->id)->whereKey($result)->firstOrFail();
+            abort_unless(ReportCardPublication::where('tenant_id', $tenant)
+                ->where('class_arm_id', $summary->class_arm_id)->where('term_id', $summary->term_id)
+                ->where('status', 'published')->exists(), 404, 'Published report unavailable.');
+            $response = $documents->download($tenant, (int) $summary->id);
+        }
+
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response;
+    }
+
     public function attendance(Request $request)
     {
         [, $students, $student] = $this->context($request);

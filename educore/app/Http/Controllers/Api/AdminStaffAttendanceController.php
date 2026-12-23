@@ -172,14 +172,24 @@ class AdminStaffAttendanceController extends Controller
         $user = $this->guard($request);
         $data = $request->validate([
             'user_id' => ['required', 'integer'],
-            'attendance_date' => ['required', 'date'],
+            'attendance_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'status' => ['required', Rule::in(['early', 'present', 'late', 'absent'])],
             'clock_in_time' => ['nullable', 'date_format:H:i'],
             'clock_out_time' => ['nullable', 'date_format:H:i'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $start = $data['clock_in_time'] ?? null;
+        $end = $data['clock_out_time'] ?? null;
+        abort_if(
+            ($data['status'] === 'absent' && ($start || $end))
+            || ($data['status'] !== 'absent' && (!$start || ($end && $end < $start))),
+            422, 'Clock times do not match the attendance status.'
+        );
         $target = User::tenantStaff($user->tenant_id)->findOrFail((int) $data['user_id']);
+        abort_if(StaffAttendanceRecord::where('tenant_id', $user->tenant_id)->where('user_id', $target->id)
+            ->whereDate('attendance_date', $data['attendance_date'])->where('proxy_review_status', 'pending')->exists(),
+            422, 'Review pending proxy evidence before correcting this record.');
         $settings = StaffAttendanceSetting::forTenant($user->tenant_id);
         $schedule = app(StaffAttendanceScheduleService::class)->forDate(
             (int) $user->tenant_id,
@@ -223,6 +233,7 @@ class AdminStaffAttendanceController extends Controller
     public function offlineQueue(Request $request): JsonResponse
     {
         $user = $this->guard($request);
+        $settings = StaffAttendanceSetting::forTenant($user->tenant_id);
         $records = StaffOfflineClockIn::where('tenant_id', $user->tenant_id)
             ->where('status', 'pending')
             ->with(['staff:id,name,staff_id', 'clockedBy:id,name'])
@@ -239,6 +250,8 @@ class AdminStaffAttendanceController extends Controller
                 'lat' => $record->lat === null ? null : (float) $record->lat,
                 'lng' => $record->lng === null ? null : (float) $record->lng,
                 'status' => $record->status,
+                'verifiable' => $this->offlineVerificationIssue($settings, $record) === null,
+                'verification_issue' => $this->offlineVerificationIssue($settings, $record),
             ]);
 
         return response()->json(['records' => $records]);
@@ -259,18 +272,9 @@ class AdminStaffAttendanceController extends Controller
         }
 
         $settings = StaffAttendanceSetting::forTenant($user->tenant_id);
-        $qrValid = $settings->verifyStaticQrToken((string) $offline->qr_token)
-            || $settings->verifyQrToken((string) $offline->qr_token)
-            || (bool) $settings->verifyPersonalQrToken((string) $offline->qr_token);
-        abort_unless($qrValid, 422, 'The queued attendance QR cannot be verified. Reject this record instead.');
-
-        $geoVerified = false;
-        if ($settings->geo_enabled) {
-            abort_if($offline->lat === null || $offline->lng === null, 422, 'Location evidence is missing; this offline record cannot be approved.');
-            $distance = $settings->distanceTo((float) $offline->lat, (float) $offline->lng);
-            abort_if($distance > $settings->geo_radius_meters, 422, 'Location evidence is outside the configured school geofence.');
-            $geoVerified = true;
-        }
+        $issue = $this->offlineVerificationIssue($settings, $offline);
+        abort_if($issue !== null, 422, $issue ?? 'Attendance evidence unavailable.');
+        $geoVerified = (bool) $settings->geo_enabled;
 
         $attendanceDate = $offline->attendance_date->toDateString();
         $scheduleService = app(StaffAttendanceScheduleService::class);
@@ -318,6 +322,21 @@ class AdminStaffAttendanceController extends Controller
         return response()->json(['message' => 'Offline attendance verified and approved.', 'record_id' => $attendance->id]);
     }
 
+    private function offlineVerificationIssue(StaffAttendanceSetting $settings, StaffOfflineClockIn $record): ?string
+    {
+        $token = (string) $record->qr_token;
+        $valid = $settings->verifyStaticQrToken($token) || $settings->verifyQrToken($token)
+            || (int) ($settings->verifyPersonalQrToken($token)?->id ?? 0) === (int) $record->user_id;
+        if (!$valid) return 'The queued attendance QR cannot be verified. Reject this record instead.';
+        if ($settings->geo_enabled) {
+            if ($settings->geo_lat === null || $settings->geo_lng === null || $record->lat === null || $record->lng === null)
+                return 'School or submitted location evidence is missing.';
+            if ($settings->distanceTo((float) $record->lat, (float) $record->lng) > $settings->geo_radius_meters)
+                return 'Location evidence is outside the configured school geofence.';
+        }
+        return null;
+    }
+
     public function proxyReviews(Request $request): JsonResponse
     {
         $user = $this->guard($request);
@@ -339,6 +358,47 @@ class AdminStaffAttendanceController extends Controller
                 'has_profile_photo' => filled($record->staff?->passport_photo),
             ]);
         return response()->json(['records' => $records]);
+    }
+
+    public function qr(Request $request): JsonResponse
+    {
+        $user = $this->guard($request);
+        $settings = StaffAttendanceSetting::forTenant($user->tenant_id);
+        $payload = $settings->staticQrPayload();
+        return response()->json(['ok' => true, 'payload' => $payload])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function resetQr(Request $request): JsonResponse
+    {
+        $user = $this->guard($request);
+        StaffAttendanceSetting::forTenant($user->tenant_id)->resetStaticQr();
+        return response()->json(['message' => 'School QR reset. Previously printed codes are invalid.']);
+    }
+
+    public function proxyPhoto(Request $request, int $record, string $kind)
+    {
+        $user = $this->guard($request);
+        $attendance = StaffAttendanceRecord::where('tenant_id', $user->tenant_id)
+            ->where('proxy_review_status', 'pending')->findOrFail($record);
+        $member = User::where('tenant_id', $user->tenant_id)->findOrFail($attendance->user_id);
+        $path = match ($kind) {
+            'proxy' => $attendance->proxy_photo,
+            'profile' => $member->passport_photo,
+            default => null,
+        };
+        abort_unless(is_string($path) && $path !== '' && !str_contains($path, '..')
+            && !str_starts_with($path, '/') && !str_contains($path, ':') && !str_contains($path, chr(92)), 404);
+        if ($kind === 'proxy') {
+            abort_unless(str_starts_with($path, 'attendance-photos/'.$user->tenant_id.'/'), 404);
+        }
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        abort_unless($disk->exists($path) && $disk->size($path) <= 5 * 1024 * 1024, 404);
+        $mime = $disk->mimeType($path);
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true), 404);
+        return response($disk->get($path), 200, [
+            'Content-Type' => $mime, 'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function decideProxy(Request $request, int $record): JsonResponse
@@ -391,9 +451,9 @@ class AdminStaffAttendanceController extends Controller
             'working_days.*.closing_time' => ['nullable', 'date_format:H:i'],
             'working_days.*.grace_minutes' => ['nullable', 'integer', 'min:0', 'max:180'],
             'geo_enabled' => ['required', 'boolean'],
-            'geo_lat' => ['nullable', 'numeric', 'between:-90,90'],
-            'geo_lng' => ['nullable', 'numeric', 'between:-180,180'],
-            'geo_radius_meters' => ['nullable', 'integer', 'min:10', 'max:2000'],
+            'geo_lat' => ['required_if:geo_enabled,true,1', 'nullable', 'numeric', 'between:-90,90'],
+            'geo_lng' => ['required_if:geo_enabled,true,1', 'nullable', 'numeric', 'between:-180,180'],
+            'geo_radius_meters' => ['required_if:geo_enabled,true,1', 'nullable', 'integer', 'min:10', 'max:2000'],
         ]);
 
         $settings = StaffAttendanceSetting::forTenant($user->tenant_id);

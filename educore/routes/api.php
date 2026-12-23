@@ -238,6 +238,10 @@ Route::prefix('v1')->group(function () {
         Route::get('payslips/{item}/pdf', [StaffCardController::class, 'payslipPdf']);
 
         Route::get('exam-duties', [ExamDutyController::class, 'index']);
+        Route::get('staff/leave', [\App\Http\Controllers\Api\MobileStaffSelfServiceController::class, 'leave']);
+        Route::post('staff/leave', [\App\Http\Controllers\Api\MobileStaffSelfServiceController::class, 'requestLeave'])->middleware('throttle:15,1');
+        Route::post('staff/leave/{leave}/cancel', [\App\Http\Controllers\Api\MobileStaffSelfServiceController::class, 'cancelLeave'])->whereNumber('leave');
+        Route::get('staff/tasks', [\App\Http\Controllers\Api\MobileStaffSelfServiceController::class, 'tasks'])->middleware('throttle:30,1');
 
         Route::post('push/register', [PushController::class, 'registerToken']);
         Route::post('push/unregister', [PushController::class, 'unregisterToken']);
@@ -277,6 +281,7 @@ Route::prefix('v1')->group(function () {
             Route::get('dashboard', [ParentController::class, 'dashboard']);
             Route::get('invoices', [ParentController::class, 'invoices']);
             Route::get('results', [ParentController::class, 'results']);
+            Route::get('results/{result}/pdf', [ParentController::class, 'reportPdf'])->whereNumber('result')->middleware('throttle:10,1');
             Route::get('attendance', [ParentController::class, 'attendance']);
             Route::get('fees', [MobilePaymentController::class, 'parentFees']);
             Route::get('fees/children/{student}', [MobilePaymentController::class, 'parentFeeChild']);
@@ -315,6 +320,14 @@ Route::prefix('v1')->group(function () {
             Route::patch('subjects/{subject}', [AdminController::class, 'updateSubject']);
             Route::get('staff-attendance', [AdminStaffAttendanceController::class, 'index']);
             Route::get('staff-attendance/report', [AdminStaffAttendanceController::class, 'report']);
+            Route::post('staff-attendance/manual', [AdminStaffAttendanceController::class, 'manualOverride']);
+            Route::get('staff-attendance/offline', [AdminStaffAttendanceController::class, 'offlineQueue']);
+            Route::post('staff-attendance/offline/{record}', [AdminStaffAttendanceController::class, 'processOffline'])->whereNumber('record');
+            Route::get('staff-attendance/proxy-reviews', [AdminStaffAttendanceController::class, 'proxyReviews']);
+            Route::get('staff-attendance/proxy-reviews/{record}/photo/{kind}', [AdminStaffAttendanceController::class, 'proxyPhoto'])->whereNumber('record')->whereIn('kind', ['proxy', 'profile']);
+            Route::post('staff-attendance/proxy-reviews/{record}', [AdminStaffAttendanceController::class, 'decideProxy'])->whereNumber('record');
+            Route::get('staff-attendance/qr', [AdminStaffAttendanceController::class, 'qr']);
+            Route::post('staff-attendance/reset-qr', [AdminStaffAttendanceController::class, 'resetQr'])->middleware('throttle:5,1');
             Route::put('staff-attendance/settings', [AdminStaffAttendanceController::class, 'updateSettings']);
             Route::get('subscription', [MobilePaymentController::class, 'subscription']);
             Route::get('subscription/invoices', [MobilePaymentController::class, 'subscriptionInvoices']);

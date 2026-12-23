@@ -27,6 +27,8 @@ class MobileModuleService
         'attendance' => ['Student Attendance', '/attendance', 'attendance'],
         'staff-attendance.admin' => ['Staff Attendance', '/staff-attendance', 'staff-attendance'],
         'staff-attendance.self' => ['My Attendance', '/staff-attendance/my', 'staff-attendance'],
+        'staff-leave.self' => ['My Leave Requests', '/staff-leave', 'calendar'],
+        'exam-duties' => ['Exam Supervision', '/exam-duties', 'timetable'],
         'skills' => ['Skill Ratings', '/skills', 'skills'],
         'scores' => ['Score Entry', '/scores', 'scores'],
         'reports' => ['Report Cards', '/reports', 'reports'],
@@ -55,7 +57,7 @@ class MobileModuleService
     ];
 
     private const ACCOUNTANT_MODULES = [
-        'dashboard', 'staff-attendance.self', 'fees', 'expenses', 'payroll',
+        'dashboard', 'staff-attendance.self', 'staff-leave.self', 'fees', 'expenses', 'payroll',
         'analytics', 'exports', 'messages', 'notifications.view', 'calendar.view', 'profile',
     ];
 
@@ -179,6 +181,15 @@ class MobileModuleService
                 if ($key === 'staff-attendance.self') {
                     return $user->isTenantStaff()
                         && $user->canAccessExactModule('staff-attendance.self');
+                }
+
+                if ($key === 'staff-leave.self') {
+                    return $user->isTenantStaff() && $user->isEmploymentActive();
+                }
+
+                if ($key === 'exam-duties') {
+                    return $user->isTenantStaff() && $user->isEmploymentActive()
+                        && ($user->canAccessModule('timetable') || $user->canAccessExactModule('timetable.view'));
                 }
 
                 if ($key === 'skills') {
