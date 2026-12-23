@@ -2,6 +2,7 @@ package ng.educore.app.ui
 
 import android.app.Application
 import android.content.Context
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseApp
@@ -21,33 +22,43 @@ import ng.educore.app.core.model.*
 import ng.educore.app.core.network.EduCoreApiClient
 import ng.educore.app.core.network.SessionStore
 import ng.educore.app.core.notifications.NotificationHelper
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
+import org.json.JSONArray
 import org.json.JSONObject
-import retrofit2.HttpException
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import retrofit2.Response
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 data class AppUiState(
     val showSplash: Boolean = true,
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val authError: String? = null,
+    val authNotice: String? = null,
     val toastMessage: String? = null,
     val user: UserProfile? = null,
     val tenant: TenantInfo? = null,
     val tenants: List<TenantInfo> = emptyList(),
     val classLevels: List<ClassLevelItem> = emptyList(),
     val classArms: List<String> = emptyList(),
+    val classArmOptions: List<ClassArmOption> = emptyList(),
+    val activeClassArmId: Long? = null,
+    val attendanceVersion: String? = null,
     val classSummary: List<ClassSummaryItem> = emptyList(),
     val subjects: List<SubjectItem> = emptyList(),
     val waecScale: List<WaecGradeScaleItem> = emptyList(),
+    val scoreAssignments: List<ScoreAssignmentOption> = emptyList(),
+    val scoreAssessments: List<ScoreAssessmentMeta> = emptyList(),
+    val activeScoreClassId: Long? = null,
+    val activeScoreSubjectId: Long? = null,
+    val activeScoreTermId: Long? = null,
+    val activeScoreVersion: String? = null,
     val stats: DashboardStats = DashboardStats(),
     val students: List<StudentRecord> = emptyList(),
     val attendanceDate: String = "",
@@ -81,27 +92,41 @@ fun formatNaira(amount: Double): String {
     return "₦${nf.format(amount)}"
 }
 
-fun UserProfile.roleGroup(): String = when (role) {
-    "parent" -> "parent"
-    "agent" -> "agent"
-    "super_admin" -> "super_admin"
-    "student" -> "student"
+fun UserProfile.roleGroup(): String = when {
+    role == "parent" || portal == "parent" || role_key == "parent" -> "parent"
+    role == "agent" || portal == "agent" || role_key == "agent" -> "agent"
+    role == "super_admin" || portal == "platform" || role_key == "super_admin" || roles.contains("super_admin") -> "super_admin"
+    role == "student" || portal == "student" || role_key == "student" -> "student"
     else -> "staff"
+}
+
+private val defaultWaecTable = listOf(
+    WaecGradeScaleItem("A1", 75, 100, "Excellent", true, 1),
+    WaecGradeScaleItem("B2", 70, 74, "Very Good", true, 2),
+    WaecGradeScaleItem("B3", 65, 69, "Good", true, 3),
+    WaecGradeScaleItem("C4", 60, 64, "Credit", true, 4),
+    WaecGradeScaleItem("C5", 55, 59, "Credit", true, 5),
+    WaecGradeScaleItem("C6", 50, 54, "Credit", true, 6),
+    WaecGradeScaleItem("D7", 45, 49, "Pass", true, 7),
+    WaecGradeScaleItem("E8", 40, 44, "Pass", true, 8),
+    WaecGradeScaleItem("F9", 0, 39, "Fail", false, 9),
+)
+
+private fun waecGradeFor(total: Int): WaecGrade {
+    val item = defaultWaecTable.find { total in it.min_score..it.max_score } ?: defaultWaecTable.last()
+    return WaecGrade(item.grade_letter, item.remark, item.is_pass_grade)
 }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val sessionStore = SessionStore(application)
     private val api = EduCoreApiClient.create(sessionStore)
-    private var chatStreamJob: Job? = null
-    private val sseClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.SECONDS)
-        .build()
+    private var chatPollJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         AppUiState(
             clockedInAt = sessionStore.clockedInAt,
             darkTheme = sessionStore.darkTheme,
+            waecScale = defaultWaecTable,
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -110,16 +135,69 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         bootstrap()
     }
 
+    private fun jsonBody(block: JSONObject.() -> Unit): RequestBody {
+        val obj = JSONObject()
+        obj.block()
+        return obj.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+    }
+
+    private fun parseJson(resp: Response<ResponseBody>): JSONObject? {
+        val text = runCatching {
+            if (resp.isSuccessful) resp.body()?.string() else resp.errorBody()?.string()
+        }.getOrNull()?.trim().orEmpty()
+        if (!text.startsWith("{")) return null
+        return runCatching { JSONObject(text) }.getOrNull()
+    }
+
+    private fun extractServerMessage(resp: Response<ResponseBody>, fallback: String): String {
+        val obj = parseJson(resp)
+        val errorsObj = obj?.optJSONObject("errors")
+        if (errorsObj != null) {
+            val keys = errorsObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val arr = errorsObj.optJSONArray(k)
+                val first = arr?.optString(0)?.takeIf { it.isNotBlank() }
+                if (first != null) return first
+            }
+        }
+        val msg = obj?.optString("message")?.takeIf { it.isNotBlank() && it != "Server Error" }
+        return msg ?: fallback
+    }
+
+    private fun parseDoubleFlex(raw: Any?): Double {
+        if (raw == null) return 0.0
+        if (raw is Number) return raw.toDouble()
+        val s = raw.toString().replace(",", "").replace("₦", "").replace("%", "").trim()
+        return s.toDoubleOrNull() ?: 0.0
+    }
+
+    private fun String.splitFullName(): Pair<String, String> {
+        val parts = trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        return when {
+            parts.isEmpty() -> "Student" to ""
+            parts.size == 1 -> parts[0] to ""
+            else -> parts.first() to parts.drop(1).joinToString(" ")
+        }
+    }
+
+    private fun nativeDeviceKey(): String {
+        val raw = runCatching {
+            Settings.Secure.getString(getApplication<Application>().contentResolver, Settings.Secure.ANDROID_ID)
+        }.getOrNull().orEmpty()
+        return raw.ifBlank { "android-${UUID.nameUUIDFromBytes(BuildConfig.APPLICATION_ID.toByteArray())}" }
+    }
+
     private fun bootstrap() {
         viewModelScope.launch {
             val splashDelay = async { delay(950) }
             val savedToken = sessionStore.token
             if (!savedToken.isNullOrBlank()) {
                 try {
-                    api.me()
                     loadWorkspaceData()
                 } catch (_: Exception) {
                     sessionStore.clearAuth()
+                    _uiState.update { it.copy(user = null) }
                 }
             }
             splashDelay.await()
@@ -127,32 +205,145 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun signIn(email: String, password: String) {
-        val cleanEmail = email.trim()
-        if (cleanEmail.isEmpty() || password.isEmpty()) {
-            _uiState.update { it.copy(authError = "Please enter your email and password.") }
+    fun signIn(emailOrId: String, password: String) {
+        val cleanInput = emailOrId.trim()
+        if (cleanInput.isEmpty() || password.isEmpty()) {
+            _uiState.update { it.copy(authError = "Please enter your email or login ID and password.") }
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, authError = null) }
             try {
-                val res = api.login(LoginRequest(cleanEmail, password))
-                sessionStore.token = res.token
-                _uiState.update { it.copy(user = res.user) }
-                loadWorkspaceData()
-                _uiState.update { it.copy(isLoading = false, toastMessage = "Welcome, ${res.user.name}") }
-            } catch (e: HttpException) {
-                val msg = if (e.code() == 401) {
-                    "Invalid email or password. Please try again."
-                } else {
-                    "Unable to sign in (${e.code()}). Please try again."
+                // 1. Primary unified login for Superadmin, School Admin, Staff, Parents, Students (/api/v1/auth/login)
+                val v1Resp = api.loginV1(jsonBody {
+                    put("login_id", cleanInput)
+                    put("password", password)
+                    put("device", "Android")
+                })
+
+                if (v1Resp.isSuccessful) {
+                    val body = parseJson(v1Resp)
+                    val token = body?.optString("token").orEmpty()
+                    val userObj = body?.optJSONObject("user")
+                    if (token.isBlank() || userObj == null) {
+                        _uiState.update {
+                            it.copy(isLoading = false, authError = "Unexpected response from server. Please try again.")
+                        }
+                        return@launch
+                    }
+
+                    sessionStore.authMode = SessionStore.MODE_API_V1
+                    sessionStore.token = token
+                    sessionStore.agentCsrf = null
+                    sessionStore.agentEmail = null
+
+                    val user = parseApiUser(userObj)
+                    val tenant = parseSchoolInfo(body.optJSONObject("school"))
+                    _uiState.update { it.copy(user = user, tenant = tenant) }
+
+                    loadWorkspaceData()
+                    registerFcmTokenIfAvailable(getApplication())
+                    _uiState.update { it.copy(isLoading = false, toastMessage = "Welcome, ${user.name}") }
+                    return@launch
                 }
-                _uiState.update { it.copy(isLoading = false, authError = msg) }
+
+                val v1Code = v1Resp.code()
+                val v1Message = extractServerMessage(v1Resp, "Invalid login credentials.")
+
+                // 403 means account exists but is deactivated / school suspended / employment ended
+                if (v1Code == 403) {
+                    _uiState.update { it.copy(isLoading = false, authError = v1Message) }
+                    return@launch
+                }
+
+                // 2. Fallback to Agent Portal login (/agent/portal/login) when logging in with an email
+                if (cleanInput.contains("@") && (v1Code == 422 || v1Code == 401 || v1Code == 404)) {
+                    val csrfPage = api.agentLoginPage()
+                    val csrfJson = parseJson(csrfPage)
+                    val csrf = csrfJson?.optString("csrf").orEmpty()
+                    if (csrfPage.isSuccessful && csrf.isNotBlank()) {
+                        sessionStore.agentCsrf = csrf
+                        val agentResp = api.agentLogin(cleanInput, password)
+                        if (agentResp.isSuccessful) {
+                            val agentJson = parseJson(agentResp)
+                            val newCsrf = agentJson?.optString("csrf")?.takeIf { it.isNotBlank() } ?: csrf
+                            val agentId = agentJson?.optInt("agent_id", 1) ?: 1
+
+                            sessionStore.authMode = SessionStore.MODE_AGENT
+                            sessionStore.agentCsrf = newCsrf
+                            sessionStore.agentEmail = cleanInput
+                            sessionStore.token = SessionStore.MODE_AGENT
+
+                            val provisionalUser = UserProfile(
+                                id = agentId,
+                                name = cleanInput.substringBefore("@"),
+                                email = cleanInput,
+                                role = "agent",
+                                role_key = "agent",
+                                portal = "agent",
+                                title = "Partner Referral Agent",
+                            )
+                            _uiState.update { it.copy(user = provisionalUser) }
+                            loadWorkspaceData()
+                            registerFcmTokenIfAvailable(getApplication())
+                            val resolvedName = _uiState.value.user?.name ?: provisionalUser.name
+                            _uiState.update { it.copy(isLoading = false, toastMessage = "Welcome, $resolvedName") }
+                            return@launch
+                        } else {
+                            val agentErr = extractServerMessage(agentResp, v1Message)
+                            _uiState.update { it.copy(isLoading = false, authError = agentErr) }
+                            return@launch
+                        }
+                    }
+                }
+
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        authError = if (v1Code == 404) {
+                            "Sign-in endpoint unavailable. Please update the app or verify server address."
+                        } else {
+                            v1Message
+                        },
+                    )
+                }
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        authError = "Unable to reach the server. Check your connection and try again.",
+                        authError = "Unable to reach the server. Check your internet connection and try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun forgotPassword(email: String) {
+        val clean = email.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, authError = null, authNotice = null) }
+            try {
+                val resp = api.forgotPasswordV1(jsonBody { put("email", clean) })
+                // Also notify agent reset flow if needed (both return generic success to avoid enumeration)
+                runCatching {
+                    val page = api.agentForgotPage()
+                    val csrf = parseJson(page)?.optString("csrf").orEmpty()
+                    if (csrf.isNotBlank()) {
+                        sessionStore.agentCsrf = csrf
+                        api.agentForgot(clean)
+                    }
+                }
+                val msg = extractServerMessage(
+                    resp,
+                    "If that email is registered, a password reset link has been sent."
+                )
+                _uiState.update { it.copy(isLoading = false, authNotice = msg) }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        authError = "Unable to send reset request right now. Check your connection.",
                     )
                 }
             }
@@ -161,17 +352,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut() {
         viewModelScope.launch {
-            stopChatStream()
+            stopChatPolling()
             val savedFcm = sessionStore.fcmToken
+            val mode = sessionStore.authMode
             if (!savedFcm.isNullOrBlank()) {
                 runCatching {
-                    api.unregisterPushToken(DeviceTokenRequest(token = savedFcm, platform = "android"))
+                    if (mode == SessionStore.MODE_AGENT) {
+                        api.unregisterAgentChatPush(token = savedFcm, nativeKey = nativeDeviceKey())
+                    } else {
+                        api.unregisterPushToken(jsonBody {
+                            put("token", savedFcm)
+                            put("platform", "android")
+                        })
+                    }
                 }
             }
-            try {
-                api.logout()
-            } catch (_: Exception) {
-                // Clear local session even if offline
+            runCatching {
+                if (mode == SessionStore.MODE_AGENT) api.agentLogout() else api.logoutV1()
             }
             sessionStore.clearAuth()
             _uiState.update {
@@ -179,6 +376,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     showSplash = false,
                     darkTheme = it.darkTheme,
                     clockedInAt = null,
+                    waecScale = defaultWaecTable,
                 )
             }
         }
@@ -189,7 +387,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(isRefreshing = true) }
             try {
                 loadWorkspaceData()
-                _uiState.update { it.copy(toastMessage = "Data refreshed") }
+                _uiState.update { it.copy(toastMessage = "Data synced") }
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Could not refresh right now") }
             } finally {
@@ -199,78 +397,1066 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun loadWorkspaceData() {
-        val dash = api.dashboard()
-        val meta = runCatching { api.meta() }.getOrNull()
-        val students = runCatching { api.students().data }.getOrDefault(emptyList())
-        val attendance = runCatching { api.attendance() }.getOrNull()
-        val scoresRes = runCatching { api.scores() }.getOrNull()
-        val feesRes = runCatching { api.fees() }.getOrNull()
-        val admissions = runCatching { api.admissions().data }.getOrDefault(emptyList())
-        val timetable = runCatching { api.timetable().data }.getOrDefault(dash.timetable)
-        val announcements = runCatching { api.announcements().data }.getOrDefault(dash.announcements)
-        val agent = runCatching { api.agentSummary() }.getOrNull()
-        val notifRes = runCatching { api.notifications() }.getOrNull()
-        val chatRes = runCatching { api.chatThreads() }.getOrNull()
+        if (sessionStore.authMode == SessionStore.MODE_AGENT) {
+            loadAgentWorkspace()
+            return
+        }
+        loadV1Workspace()
+    }
 
-        _uiState.update {
-            it.copy(
-                user = dash.user,
-                tenant = dash.tenant,
-                tenants = dash.tenants.ifEmpty { meta?.tenants.orEmpty() },
-                classLevels = meta?.classLevels.orEmpty(),
-                classArms = meta?.classArms.orEmpty(),
-                classSummary = dash.classSummary,
-                subjects = meta?.subjects.orEmpty().ifEmpty { scoresRes?.subjects.orEmpty() },
-                waecScale = scoresRes?.waecScale.orEmpty().ifEmpty { meta?.waecScale.orEmpty() },
-                stats = dash.stats,
+    private suspend fun loadAgentWorkspace() {
+        val dashResp = api.agentDashboard()
+        if (!dashResp.isSuccessful) {
+            throw IllegalStateException("Agent session expired (${dashResp.code()})")
+        }
+        val dash = parseJson(dashResp) ?: throw IllegalStateException("Invalid agent session")
+        val schoolsJson = runCatching { parseJson(api.agentSchools()) }.getOrNull()
+        val earningsJson = runCatching { parseJson(api.agentEarnings()) }.getOrNull()
+        val noticesJson = runCatching { parseJson(api.agentMessages()) }.getOrNull()
+        val profileJson = runCatching { parseJson(api.agentProfile()) }.getOrNull()
+        val privateChat = runCatching { parseJson(api.agentChatPrivate()) }.getOrNull()
+        val groupChat = runCatching { parseJson(api.agentChatGroup()) }.getOrNull()
+
+        val name = dash.optString("name").ifBlank {
+            profileJson?.optString("name").orEmpty().ifBlank {
+                sessionStore.agentEmail?.substringBefore("@") ?: "Agent"
+            }
+        }
+        val email = profileJson?.optString("email").orEmpty().ifBlank { sessionStore.agentEmail.orEmpty() }
+        val referralUrl = dash.optString("referral")
+        val referralCode = referralUrl.substringAfterLast("/").substringAfterLast("=").ifBlank { "PARTNER" }
+        val totalEarned = parseDoubleFlex(dash.opt("total_earned"))
+        val unpaid = parseDoubleFlex(dash.opt("unpaid"))
+        val totalSchools = dash.optInt("total_schools", 0)
+        val approved = dash.optInt("approved", 0)
+        val conversionRate = if (totalSchools > 0) ((approved * 100) / totalSchools) else 0
+
+        val transactions = mutableListOf<AgentTransaction>()
+        val earningsArr = earningsJson?.optJSONArray("items") ?: JSONArray()
+        for (i in 0 until earningsArr.length()) {
+            val row = earningsArr.optJSONObject(i) ?: continue
+            val detail = row.optString("detail")
+            transactions.add(
+                AgentTransaction(
+                    id = row.optString("id", "PAY-${i + 1}"),
+                    school = row.optString("title", "Commission payout"),
+                    amount = parseDoubleFlex(row.opt("amount").takeIf { it != null } ?: detail),
+                    status = if (detail.contains("paid", ignoreCase = true)) "paid" else "pending",
+                    date = detail,
+                )
+            )
+        }
+        if (transactions.isEmpty()) {
+            val schoolsArr = schoolsJson?.optJSONArray("items") ?: JSONArray()
+            for (i in 0 until schoolsArr.length()) {
+                val row = schoolsArr.optJSONObject(i) ?: continue
+                val detail = row.optString("detail")
+                transactions.add(
+                    AgentTransaction(
+                        id = "REF-${i + 1}",
+                        school = row.optString("title", "Referred school"),
+                        amount = 0.0,
+                        status = if (detail.contains("approved", ignoreCase = true) || detail.contains("paid", ignoreCase = true)) "paid" else "pending",
+                        date = detail,
+                    )
+                )
+            }
+        }
+
+        val tenantsList = mutableListOf<TenantInfo>()
+        val schoolsArr = schoolsJson?.optJSONArray("items") ?: JSONArray()
+        for (i in 0 until schoolsArr.length()) {
+            val row = schoolsArr.optJSONObject(i) ?: continue
+            tenantsList.add(
+                TenantInfo(
+                    id = i + 1,
+                    name = row.optString("title", "School"),
+                    subdomain = row.optString("slug", "school"),
+                    status = row.optString("detail", "pending"),
+                )
+            )
+        }
+
+        val announcements = mutableListOf<AnnouncementItem>()
+        val notifications = mutableListOf<NotificationItem>()
+        val noticesArr = noticesJson?.optJSONArray("items") ?: JSONArray()
+        for (i in 0 until noticesArr.length()) {
+            val row = noticesArr.optJSONObject(i) ?: continue
+            val title = row.optString("title", "EduCoreNG Update")
+            val detail = row.optString("detail", "")
+            val id = row.optInt("id", i + 1)
+            announcements.add(
+                AnnouncementItem(
+                    id = id,
+                    title = title,
+                    body = detail,
+                    audience = "Agents",
+                    author = "EduCoreNG",
+                    date = row.optString("time", ""),
+                )
+            )
+            notifications.add(
+                NotificationItem(
+                    id = id,
+                    title = title,
+                    body = detail,
+                    channel = NotificationHelper.CHANNEL_NOTICES,
+                    target_tab = "inbox",
+                    read = i >= dash.optInt("unread", 0),
+                    created_at = row.optString("time", ""),
+                )
+            )
+        }
+
+        val privateUnread = dash.optInt("chat_private_unread", 0)
+        val groupUnread = dash.optInt("chat_group_unread", 0)
+        val threads = listOf(
+            buildAgentThread(-1, "Super Admin", "Direct partner support", "agent/portal/chat/private", privateChat, privateUnread),
+            buildAgentThread(-2, "Agent Community", "Partner network channel", "agent/portal/chat/group", groupChat, groupUnread),
+        )
+
+        val currentUser = _uiState.value.user ?: UserProfile(
+            id = 1,
+            name = name,
+            email = email,
+            role = "agent",
+            role_key = "agent",
+            portal = "agent",
+            title = "Partner Referral Agent",
+        )
+
+        _uiState.update { state ->
+            val activeMsgs = when (state.activeChatThreadId) {
+                -1 -> parsePortalChatMessages(-1, privateChat)
+                -2 -> parsePortalChatMessages(-2, groupChat)
+                else -> state.chatMessages
+            }
+            state.copy(
+                user = currentUser.copy(
+                    name = name,
+                    email = email,
+                    role = "agent",
+                    role_key = "agent",
+                    portal = "agent",
+                    title = "Partner Referral Agent",
+                    referral_code = referralCode,
+                ),
+                tenant = TenantInfo(id = 0, name = "EduCoreNG Partner Portal", subdomain = "agent", status = "active"),
+                tenants = tenantsList,
+                announcements = announcements,
+                notifications = notifications,
+                unreadCount = dash.optInt("unread", 0),
+                agentSummary = AgentSummaryResponse(
+                    referralCode = referralCode,
+                    referralUrl = referralUrl,
+                    availableCommission = totalEarned,
+                    pendingCommission = unpaid,
+                    activeSchools = approved,
+                    conversionRate = conversionRate,
+                    transactions = transactions,
+                ),
+                chatThreads = threads,
+                chatMessages = activeMsgs,
+                chatUnreadCount = privateUnread + groupUnread,
+            )
+        }
+        startChatPolling()
+    }
+
+    private suspend fun loadV1Workspace() {
+        val bootResp = api.bootstrap()
+        if (bootResp.code() == 401 || bootResp.code() == 403) {
+            throw IllegalStateException("Session expired (${bootResp.code()})")
+        }
+        val bootJson = parseJson(bootResp)
+
+        val dashResp = api.dashboard()
+        if (dashResp.code() == 401 || dashResp.code() == 403) {
+            throw IllegalStateException("Session expired (${dashResp.code()})")
+        }
+        val dashJson = parseJson(dashResp)
+
+        val userObj = bootJson?.optJSONObject("user")
+        val resolvedUser = if (userObj != null) {
+            parseApiUser(userObj)
+        } else {
+            _uiState.value.user ?: throw IllegalStateException("User profile unavailable")
+        }
+
+        val schoolObj = bootJson?.optJSONObject("school")
+        val academicObj = bootJson?.optJSONObject("academic")
+        val accessObj = bootJson?.optJSONObject("access")
+        val baseTenant = parseSchoolInfo(schoolObj, academicObj, accessObj)
+
+        val roleGroup = resolvedUser.roleGroup()
+        var stats = DashboardStats()
+        var tenants = _uiState.value.tenants
+        var students = emptyList<StudentRecord>()
+        var classSummary = emptyList<ClassSummaryItem>()
+        var classLevels = emptyList<ClassLevelItem>()
+        var classArms = emptyList<String>()
+        var classArmOptions = emptyList<ClassArmOption>()
+        var subjects = emptyList<SubjectItem>()
+        var fees = emptyList<InvoiceRecord>()
+        var admissions = emptyList<AdmissionRecord>()
+        var timetable = emptyList<TimetableEntry>()
+        var announcements = emptyList<AnnouncementItem>()
+        var notifications = emptyList<NotificationItem>()
+        var unreadCount = 0
+        var attendanceRows = emptyList<AttendanceStudentRow>()
+        var attendanceDate = ""
+        var attendanceVersion: String? = null
+        var activeClassArmId: Long? = null
+        var scores = emptyList<ScoreRecord>()
+        var scoreAssignments = emptyList<ScoreAssignmentOption>()
+        var scoreAssessments = emptyList<ScoreAssessmentMeta>()
+        var activeScoreClassId: Long? = null
+        var activeScoreSubjectId: Long? = null
+        var activeScoreTermId: Long? = null
+        var activeScoreVersion: String? = null
+        var chatThreads = emptyList<ChatThread>()
+        var chatUnread = 0
+
+        // Parse base v1 dashboard metrics first
+        if (dashJson != null) {
+            val metricsArr = dashJson.optJSONArray("metrics") ?: JSONArray()
+            var studentsCnt = 0
+            var staffCnt = 0
+            var attRate = 0.0
+            var pendingAdm = 0
+            var collected = 0.0
+            var invoiced = 0.0
+            var outstanding = 0.0
+            for (i in 0 until metricsArr.length()) {
+                val m = metricsArr.optJSONObject(i) ?: continue
+                val key = m.optString("key")
+                val v = parseDoubleFlex(m.optString("display_value"))
+                when (key) {
+                    "students", "children" -> studentsCnt = v.toInt()
+                    "staff" -> staffCnt = v.toInt()
+                    "schools" -> {}
+                    "attendance_rate" -> attRate = v
+                    "pending_admissions" -> pendingAdm = v.toInt()
+                    "collected", "monthly_revenue" -> collected = v
+                    "billed" -> invoiced = v
+                    "outstanding" -> outstanding = v
+                }
+            }
+            stats = stats.copy(
+                activeStudents = studentsCnt,
+                totalStaff = staffCnt,
+                attendanceRate = attRate,
+                pendingAdmissions = pendingAdm,
+                totalCollected = collected,
+                totalInvoiced = invoiced,
+                totalOutstanding = outstanding,
+                collectionRate = if (invoiced > 0) ((collected / invoiced) * 100.0) else 0.0,
+            )
+            // Fallback notices/sections from mobile dashboard payload
+            val sectionsArr = dashJson.optJSONArray("sections") ?: JSONArray()
+            for (s in 0 until sectionsArr.length()) {
+                val sec = sectionsArr.optJSONObject(s) ?: continue
+                if (sec.optString("key") == "announcements") {
+                    val items = sec.optJSONArray("items") ?: JSONArray()
+                    val parsed = mutableListOf<AnnouncementItem>()
+                    for (j in 0 until items.length()) {
+                        val it = items.optJSONObject(j) ?: continue
+                        parsed.add(
+                            AnnouncementItem(
+                                id = it.optString("id").toIntOrNull() ?: (j + 1),
+                                title = it.optString("title"),
+                                body = it.optString("subtitle").ifBlank { it.optString("supporting_text") },
+                                audience = "School",
+                                author = "Admin",
+                                date = it.optString("timestamp"),
+                            )
+                        )
+                    }
+                    if (parsed.isNotEmpty()) announcements = parsed
+                }
+            }
+        }
+
+        // Load Notifications & Announcements (shared across roles)
+        val notifJson = runCatching { parseJson(api.notifications()) }.getOrNull()
+        if (notifJson != null) {
+            unreadCount = notifJson.optInt("unread_count", 0)
+            val arr = notifJson.optJSONArray("notifications") ?: JSONArray()
+            notifications = (0 until arr.length()).mapNotNull { idx ->
+                val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+                val deep = o.optJSONObject("deep_link")
+                NotificationItem(
+                    id = o.optInt("id"),
+                    title = o.optString("title"),
+                    body = o.optString("body"),
+                    channel = NotificationHelper.CHANNEL_NOTICES,
+                    target_tab = mapDeepLinkToTab(deep?.optString("type"), roleGroup),
+                    read = o.optBoolean("is_read", false),
+                    created_at = o.optString("published_at"),
+                )
+            }
+        }
+
+        val annJson = runCatching { parseJson(api.announcements()) }.getOrNull()
+        if (annJson != null) {
+            val arr = annJson.optJSONArray("announcements") ?: annJson.optJSONArray("data") ?: JSONArray()
+            if (arr.length() > 0) {
+                announcements = (0 until arr.length()).mapNotNull { idx ->
+                    val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+                    AnnouncementItem(
+                        id = o.optInt("id", idx + 1),
+                        title = o.optString("title"),
+                        body = o.optString("body"),
+                        audience = o.optString("audience", "all"),
+                        author = o.optString("author", "Administration"),
+                        date = o.optString("publish_date").ifBlank { o.optString("created_at") },
+                    )
+                }
+            }
+        }
+
+        when (roleGroup) {
+            "super_admin" -> {
+                val pDash = runCatching { parseJson(api.platformDashboard()) }.getOrNull()
+                if (pDash != null) {
+                    val m = pDash.optJSONObject("metrics")
+                    val att = pDash.optJSONObject("attention")
+                    val rev = parseDoubleFlex(m?.opt("total_revenue"))
+                    val mRev = parseDoubleFlex(m?.opt("monthly_revenue"))
+                    stats = stats.copy(
+                        activeStudents = m?.optInt("students", stats.activeStudents) ?: stats.activeStudents,
+                        totalStaff = m?.optInt("platform_users", stats.totalStaff) ?: stats.totalStaff,
+                        totalCollected = rev,
+                        totalInvoiced = rev,
+                        collectionRate = if (rev > 0) 100.0 else 0.0,
+                        pendingAdmissions = att?.optInt("pending", stats.pendingAdmissions) ?: stats.pendingAdmissions,
+                    )
+                    if (mRev > 0 && rev == 0.0) {
+                        stats = stats.copy(totalCollected = mRev, totalInvoiced = mRev)
+                    }
+                }
+
+                val pTenants = runCatching { parseJson(api.platformTenants()) }.getOrNull()
+                val tenantArr = pTenants?.optJSONArray("tenants") ?: pDash?.optJSONArray("recent_schools") ?: JSONArray()
+                tenants = (0 until tenantArr.length()).mapNotNull { idx ->
+                    val t = tenantArr.optJSONObject(idx) ?: return@mapNotNull null
+                    TenantInfo(
+                        id = t.optInt("id", idx + 1),
+                        name = t.optString("name", "School"),
+                        subdomain = t.optString("slug", "school"),
+                        address = t.optString("address"),
+                        current_session = t.optString("session"),
+                        current_term = t.optString("term"),
+                        students_capacity = t.optInt("students_count", t.optInt("students_capacity", 0)),
+                        status = t.optString("status", "active"),
+                    )
+                }
+
+                val bJson = runCatching { parseJson(api.platformBroadcasts()) }.getOrNull()
+                val bArr = bJson?.optJSONArray("broadcasts") ?: JSONArray()
+                if (bArr.length() > 0) {
+                    announcements = (0 until bArr.length()).mapNotNull { idx ->
+                        val b = bArr.optJSONObject(idx) ?: return@mapNotNull null
+                        AnnouncementItem(
+                            id = b.optInt("id", idx + 1),
+                            title = b.optString("title"),
+                            body = b.optString("body"),
+                            audience = b.optString("audience", "all"),
+                            author = "Super Admin",
+                            date = b.optString("created_at"),
+                        )
+                    }
+                }
+
+                val agentsJson = runCatching { parseJson(api.platformAgents()) }.getOrNull()
+                if (agentsJson != null) {
+                    val chatCounts = agentsJson.optJSONObject("chat")
+                    val groupUnread = chatCounts?.optInt("group_unread", 0) ?: 0
+                    val privateUnread = chatCounts?.optInt("private_unread", 0) ?: 0
+                    chatUnread = groupUnread + privateUnread
+
+                    val groupChat = runCatching { parseJson(api.platformAgentGroupChat()) }.getOrNull()
+                    val threadList = mutableListOf<ChatThread>()
+                    threadList.add(
+                        buildAgentThread(
+                            id = -2,
+                            title = "Agent Community",
+                            subtitle = "All active agents group",
+                            remotePath = "platform/agents/chat/group",
+                            chatJson = groupChat,
+                            unread = groupUnread,
+                        )
+                    )
+                    val agArr = agentsJson.optJSONArray("agents") ?: JSONArray()
+                    for (i in 0 until agArr.length()) {
+                        val ag = agArr.optJSONObject(i) ?: continue
+                        if (!ag.optBoolean("active", true)) continue
+                        val agId = ag.optInt("id")
+                        threadList.add(
+                            ChatThread(
+                                id = agId,
+                                title = ag.optString("name", "Agent #$agId"),
+                                subtitle = ag.optString("email"),
+                                last_message = "${ag.optInt("referrals", 0)} referrals",
+                                unread_count = ag.optInt("unread", 0),
+                                remotePath = "platform/agents/chat/private/$agId",
+                            )
+                        )
+                    }
+                    chatThreads = threadList
+                }
+            }
+
+            "parent" -> {
+                val pDash = runCatching { parseJson(api.parentDashboard()) }.getOrNull()
+                if (pDash != null) {
+                    val childrenArr = pDash.optJSONArray("children") ?: JSONArray()
+                    students = (0 until childrenArr.length()).mapNotNull { idx ->
+                        val c = childrenArr.optJSONObject(idx) ?: return@mapNotNull null
+                        val (fn, ln) = c.optString("name", "Student").splitFullName()
+                        StudentRecord(
+                            id = c.optInt("id"),
+                            admission_no = c.optString("admission_number"),
+                            first_name = fn,
+                            last_name = ln,
+                            class_name = c.optString("class").ifBlank { c.optString("class_name") },
+                            status = "active",
+                        )
+                    }
+                    val attObj = pDash.optJSONObject("attendance")
+                    if (attObj != null) {
+                        stats = stats.copy(attendanceRate = parseDoubleFlex(attObj.opt("rate")))
+                    }
+                    val annArr = pDash.optJSONArray("announcements") ?: JSONArray()
+                    if (annArr.length() > 0 && announcements.isEmpty()) {
+                        announcements = (0 until annArr.length()).mapNotNull { idx ->
+                            val a = annArr.optJSONObject(idx) ?: return@mapNotNull null
+                            AnnouncementItem(
+                                id = a.optInt("id", idx + 1),
+                                title = a.optString("title"),
+                                body = a.optString("body"),
+                                audience = "Parents",
+                                author = "School",
+                                date = a.optString("publish_date"),
+                            )
+                        }
+                    }
+                }
+
+                val pFees = runCatching { parseJson(api.parentFees()) }.getOrNull()
+                if (pFees != null) {
+                    val invArr = pFees.optJSONArray("invoices") ?: JSONArray()
+                    fees = parseInvoiceList(invArr)
+                    val totalBilled = fees.sumOf { it.total_amount }
+                    val totalPaid = fees.sumOf { it.amount_paid }
+                    val totalOut = fees.sumOf { it.outstanding }
+                    stats = stats.copy(
+                        totalInvoiced = totalBilled,
+                        totalCollected = totalPaid,
+                        totalOutstanding = totalOut,
+                        collectionRate = if (totalBilled > 0) ((totalPaid / totalBilled) * 100.0) else 0.0,
+                    )
+                }
+
+                val pResults = runCatching { parseJson(api.parentResults()) }.getOrNull()
+                scores = parsePublishedResults(pResults)
+
+                val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
+                timetable = parseSchedule(sched)
+            }
+
+            "student" -> {
+                val sDash = runCatching { parseJson(api.studentDashboard()) }.getOrNull()
+                if (sDash != null) {
+                    val stObj = sDash.optJSONObject("student")
+                    if (stObj != null) {
+                        val (fn, ln) = stObj.optString("name", resolvedUser.name).splitFullName()
+                        students = listOf(
+                            StudentRecord(
+                                id = stObj.optInt("id"),
+                                admission_no = stObj.optString("admission_number"),
+                                first_name = fn,
+                                last_name = ln,
+                                class_name = stObj.optString("class"),
+                                status = "active",
+                            )
+                        )
+                    }
+                    val attObj = sDash.optJSONObject("attendance")
+                    if (attObj != null) {
+                        stats = stats.copy(attendanceRate = parseDoubleFlex(attObj.opt("rate")))
+                    }
+                }
+                val sResults = runCatching { parseJson(api.studentResults()) }.getOrNull()
+                scores = parsePublishedResults(sResults)
+
+                val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
+                timetable = parseSchedule(sched)
+            }
+
+            else -> {
+                // School Admin & Staff (teacher, accountant, admission_officer, etc.)
+                val isAdminPortal = resolvedUser.portal == "admin" ||
+                    resolvedUser.role_key in listOf("admin", "principal", "head", "head_teacher", "vice_principal", "academic_administrator")
+
+                if (isAdminPortal) {
+                    val aDash = runCatching { parseJson(api.adminDashboard()) }.getOrNull()
+                    if (aDash != null) {
+                        val m = aDash.optJSONObject("metrics")
+                        val ops = aDash.optJSONObject("operations")
+                        val fin = aDash.optJSONObject("finance")
+                        val billed = parseDoubleFlex(fin?.opt("billed"))
+                        val collected = parseDoubleFlex(fin?.opt("collected"))
+                        val outstanding = parseDoubleFlex(fin?.opt("outstanding"))
+                        stats = stats.copy(
+                            activeStudents = m?.optInt("students", stats.activeStudents) ?: stats.activeStudents,
+                            totalStaff = m?.optInt("staff", stats.totalStaff) ?: stats.totalStaff,
+                            totalClasses = ops?.optInt("classes", stats.totalClasses) ?: stats.totalClasses,
+                            attendanceRate = parseDoubleFlex(m?.opt("attendance_rate")),
+                            pendingAdmissions = m?.optInt("pending_admissions", stats.pendingAdmissions) ?: stats.pendingAdmissions,
+                            totalInvoiced = billed,
+                            totalCollected = collected,
+                            totalOutstanding = outstanding,
+                            collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
+                        )
+                    }
+
+                    val aStu = runCatching { parseJson(api.adminStudents()) }.getOrNull()
+                    val stArr = aStu?.optJSONArray("students") ?: JSONArray()
+                    students = (0 until stArr.length()).mapNotNull { idx ->
+                        val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
+                        val (fn, ln) = s.optString("name", "Student").splitFullName()
+                        StudentRecord(
+                            id = s.optInt("id"),
+                            admission_no = s.optString("admission_number"),
+                            first_name = fn,
+                            last_name = ln,
+                            gender = s.optString("gender"),
+                            class_name = s.optString("class"),
+                            status = s.optString("status", "active"),
+                        )
+                    }
+
+                    val aFin = runCatching { parseJson(api.adminFinance()) }.getOrNull()
+                    if (aFin != null) {
+                        fees = parseInvoiceList(aFin.optJSONArray("invoices") ?: JSONArray())
+                        val sumObj = aFin.optJSONObject("summary")
+                        if (sumObj != null) {
+                            val billed = parseDoubleFlex(sumObj.opt("billed"))
+                            val collected = parseDoubleFlex(sumObj.opt("collected"))
+                            val outstanding = parseDoubleFlex(sumObj.opt("outstanding"))
+                            stats = stats.copy(
+                                totalInvoiced = billed,
+                                totalCollected = collected,
+                                totalOutstanding = outstanding,
+                                collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
+                            )
+                        }
+                    }
+
+                    val aMgmt = runCatching { parseJson(api.adminManagement()) }.getOrNull()
+                    if (aMgmt != null) {
+                        val lvArr = aMgmt.optJSONArray("class_levels") ?: JSONArray()
+                        classLevels = (0 until lvArr.length()).mapNotNull { idx ->
+                            val lv = lvArr.optJSONObject(idx) ?: return@mapNotNull null
+                            ClassLevelItem(name = lv.optString("name"))
+                        }
+                        val subArr = aMgmt.optJSONArray("subjects") ?: JSONArray()
+                        subjects = (0 until subArr.length()).mapNotNull { idx ->
+                            val sb = subArr.optJSONObject(idx) ?: return@mapNotNull null
+                            SubjectItem(id = sb.optInt("id"), name = sb.optString("name"), code = sb.optString("code"))
+                        }
+                    }
+                } else if (resolvedUser.role_key == "accountant") {
+                    val accDash = runCatching { parseJson(api.accountantDashboard()) }.getOrNull()
+                    val sumObj = accDash?.optJSONObject("summary")
+                    if (sumObj != null) {
+                        val billed = parseDoubleFlex(sumObj.opt("billed"))
+                        val collected = parseDoubleFlex(sumObj.opt("collected"))
+                        val outstanding = parseDoubleFlex(sumObj.opt("outstanding"))
+                        stats = stats.copy(
+                            totalInvoiced = billed,
+                            totalCollected = collected,
+                            totalOutstanding = outstanding,
+                            collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
+                        )
+                    }
+                }
+
+                // Class arms (shared across staff & admin)
+                val clsJson = runCatching { parseJson(api.classes()) }.getOrNull()
+                if (clsJson != null) {
+                    val clsArr = clsJson.optJSONArray("classes") ?: JSONArray()
+                    val armOpts = mutableListOf<ClassArmOption>()
+                    val summaries = mutableListOf<ClassSummaryItem>()
+                    val subMap = linkedMapOf<Int, SubjectItem>()
+                    for (i in 0 until clsArr.length()) {
+                        val c = clsArr.optJSONObject(i) ?: continue
+                        val cId = c.optLong("id")
+                        val cName = c.optString("name")
+                        val cnt = c.optInt("students_count", 0)
+                        armOpts.add(ClassArmOption(id = cId, name = cName, studentsCount = cnt))
+                        summaries.add(
+                            ClassSummaryItem(
+                                name = cName,
+                                arms = c.optJSONObject("form_tutor")?.optString("name").orEmpty().ifBlank { cName },
+                                count = cnt,
+                            )
+                        )
+                        val sArr = c.optJSONArray("subjects") ?: JSONArray()
+                        for (j in 0 until sArr.length()) {
+                            val sb = sArr.optJSONObject(j) ?: continue
+                            val sId = sb.optInt("id")
+                            subMap[sId] = SubjectItem(id = sId, name = sb.optString("name"), code = sb.optString("code"))
+                        }
+                    }
+                    classArmOptions = armOpts
+                    classArms = armOpts.map { it.name }
+                    if (summaries.isNotEmpty()) classSummary = summaries
+                    if (subjects.isEmpty() && subMap.isNotEmpty()) subjects = subMap.values.toList()
+                    if (stats.totalClasses == 0) stats = stats.copy(totalClasses = armOpts.size)
+                }
+
+                activeClassArmId = classArmOptions.firstOrNull()?.id
+                if (students.isEmpty() && activeClassArmId != null) {
+                    val csJson = runCatching { parseJson(api.classStudents(activeClassArmId)) }.getOrNull()
+                    val stArr = csJson?.optJSONArray("students") ?: JSONArray()
+                    val armName = csJson?.optJSONObject("class")?.optString("name").orEmpty()
+                    students = (0 until stArr.length()).mapNotNull { idx ->
+                        val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
+                        val (fn, ln) = s.optString("name", "Student").splitFullName()
+                        StudentRecord(
+                            id = s.optInt("id"),
+                            admission_no = s.optString("admission_number"),
+                            first_name = fn,
+                            last_name = ln,
+                            gender = s.optString("gender"),
+                            class_name = armName,
+                            status = "active",
+                        )
+                    }
+                }
+
+                if (activeClassArmId != null) {
+                    val attJson = runCatching { parseJson(api.classAttendance(activeClassArmId)) }.getOrNull()
+                    if (attJson != null) {
+                        attendanceDate = attJson.optString("date")
+                        attendanceVersion = attJson.optString("version")
+                        val armName = attJson.optJSONObject("class")?.optString("name").orEmpty()
+                        val stArr = attJson.optJSONArray("students") ?: JSONArray()
+                        attendanceRows = (0 until stArr.length()).mapNotNull { idx ->
+                            val r = stArr.optJSONObject(idx) ?: return@mapNotNull null
+                            val (fn, ln) = r.optString("name", "Student").splitFullName()
+                            AttendanceStudentRow(
+                                id = r.optInt("id"),
+                                admission_no = r.optString("admission_number"),
+                                first_name = fn,
+                                last_name = ln,
+                                class_name = armName,
+                                status = r.optString("status").ifBlank { "present" },
+                            )
+                        }
+                    }
+                }
+
+                // Hydrate staff self-attendance
+                val staffAtt = runCatching { parseJson(api.staffAttendance()) }.getOrNull()
+                val todayObj = staffAtt?.optJSONObject("today")
+                if (todayObj != null && !todayObj.isNull("clock_in") && todayObj.isNull("clock_out")) {
+                    val stamp = todayObj.optString("clock_in").takeIf { it.isNotBlank() }
+                    if (stamp != null) {
+                        sessionStore.clockedInAt = stamp
+                    }
+                }
+
+                // Score assignments & initial sheet
+                val assignJson = runCatching { parseJson(api.scoreAssignments()) }.getOrNull()
+                if (assignJson != null) {
+                    val aArr = assignJson.optJSONArray("assignments") ?: JSONArray()
+                    scoreAssignments = (0 until aArr.length()).mapNotNull { idx ->
+                        val a = aArr.optJSONObject(idx) ?: return@mapNotNull null
+                        ScoreAssignmentOption(
+                            classId = a.optLong("class_arm_id"),
+                            className = a.optString("class_name"),
+                            subjectId = a.optLong("subject_id"),
+                            subjectName = a.optString("subject_name"),
+                        )
+                    }
+                    if (subjects.isEmpty() && scoreAssignments.isNotEmpty()) {
+                        subjects = scoreAssignments.distinctBy { it.subjectId }.map {
+                            SubjectItem(id = it.subjectId.toInt(), name = it.subjectName)
+                        }
+                    }
+                    val firstAssign = scoreAssignments.firstOrNull()
+                    if (firstAssign != null) {
+                        val sheetJson = runCatching { parseJson(api.scoreSheet(firstAssign.classId, firstAssign.subjectId)) }.getOrNull()
+                        if (sheetJson != null) {
+                            activeScoreClassId = firstAssign.classId
+                            activeScoreSubjectId = firstAssign.subjectId
+                            activeScoreTermId = sheetJson.optJSONObject("term")?.optLong("id")
+                            activeScoreVersion = sheetJson.optString("version")
+                            val atArr = sheetJson.optJSONArray("assessment_types") ?: JSONArray()
+                            scoreAssessments = (0 until atArr.length()).mapNotNull { idx ->
+                                val at = atArr.optJSONObject(idx) ?: return@mapNotNull null
+                                ScoreAssessmentMeta(
+                                    id = at.optLong("id"),
+                                    name = at.optString("name"),
+                                    max = parseDoubleFlex(at.opt("max")),
+                                    isExam = at.optBoolean("is_exam", false),
+                                )
+                            }
+                            scores = parseScoreSheetRecords(sheetJson, scoreAssessments)
+                        }
+                    }
+                }
+
+                // Admissions
+                val admJson = runCatching { parseJson(api.admissions()) }.getOrNull()
+                if (admJson != null) {
+                    val arr = admJson.optJSONArray("admissions") ?: admJson.optJSONArray("data") ?: JSONArray()
+                    admissions = (0 until arr.length()).mapNotNull { idx ->
+                        val a = arr.optJSONObject(idx) ?: return@mapNotNull null
+                        val fullName = a.optString("applicant_name").ifBlank {
+                            listOf(a.optString("first_name"), a.optString("other_names"), a.optString("last_name"))
+                                .filter { it.isNotBlank() }
+                                .joinToString(" ")
+                        }
+                        val classObj = a.optJSONObject("applying_for_class_level")
+                        AdmissionRecord(
+                            id = a.optInt("id"),
+                            ref = a.optString("application_number").ifBlank { a.optString("ref") },
+                            applicant_name = fullName.ifBlank { "Applicant" },
+                            target_class = classObj?.optString("name") ?: a.optString("target_class"),
+                            guardian_name = a.optString("guardian_name"),
+                            phone = a.optString("guardian_phone").ifBlank { a.optString("phone") },
+                            email = a.optString("guardian_email").ifBlank { a.optString("email") },
+                            application_date = a.optString("created_at").take(10),
+                            status = a.optString("status", "pending"),
+                            fee_status = a.optString("fee_status"),
+                        )
+                    }
+                }
+
+                val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
+                timetable = parseSchedule(sched)
+            }
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                user = resolvedUser,
+                tenant = baseTenant,
+                tenants = tenants,
+                classLevels = classLevels,
+                classArms = classArms,
+                classArmOptions = classArmOptions,
+                activeClassArmId = activeClassArmId,
+                attendanceVersion = attendanceVersion,
+                classSummary = classSummary,
+                subjects = subjects,
+                waecScale = defaultWaecTable,
+                scoreAssignments = scoreAssignments,
+                scoreAssessments = scoreAssessments,
+                activeScoreClassId = activeScoreClassId,
+                activeScoreSubjectId = activeScoreSubjectId,
+                activeScoreTermId = activeScoreTermId,
+                activeScoreVersion = activeScoreVersion,
+                stats = stats,
                 students = students,
-                attendanceDate = attendance?.date ?: "",
-                attendanceRows = attendance?.data.orEmpty(),
-                scores = scoresRes?.data.orEmpty(),
-                fees = feesRes?.data.orEmpty(),
+                attendanceDate = attendanceDate,
+                attendanceRows = attendanceRows,
+                scores = scores,
+                fees = fees,
                 admissions = admissions,
                 timetable = timetable,
                 announcements = announcements,
-                agentSummary = agent,
-                notifications = notifRes?.data.orEmpty(),
-                unreadCount = notifRes?.unreadCount ?: 0,
-                chatThreads = chatRes?.data.orEmpty(),
-                chatUnreadCount = chatRes?.totalUnread ?: 0,
+                notifications = notifications,
+                unreadCount = unreadCount,
+                chatThreads = chatThreads,
+                chatUnreadCount = chatUnread,
+                clockedInAt = sessionStore.clockedInAt,
             )
         }
-        startChatStream()
-    }
 
-    private suspend fun reloadNotifications() {
-        val notifRes = runCatching { api.notifications() }.getOrNull() ?: return
-        _uiState.update {
-            it.copy(
-                notifications = notifRes.data,
-                unreadCount = notifRes.unreadCount,
-            )
+        if (roleGroup == "super_admin") {
+            startChatPolling()
         }
     }
 
-    private suspend fun reloadChatThreads() {
-        val chatRes = runCatching { api.chatThreads() }.getOrNull() ?: return
-        _uiState.update {
-            it.copy(
-                chatThreads = chatRes.data,
-                chatUnreadCount = chatRes.totalUnread,
+    private fun parseApiUser(u: JSONObject): UserProfile {
+        val rolesArr = u.optJSONArray("roles") ?: JSONArray()
+        val rolesList = (0 until rolesArr.length()).mapNotNull { rolesArr.optString(it).takeIf { s -> s.isNotBlank() } }
+        val portal = u.optString("portal")
+        val roleKey = u.optString("role_key").lowercase()
+        val displayRole = u.optString("role")
+        val canonicalRole = when {
+            portal == "platform" || roleKey == "super_admin" || rolesList.contains("super_admin") -> "super_admin"
+            portal == "parent" || roleKey == "parent" -> "parent"
+            portal == "student" || roleKey == "student" -> "student"
+            roleKey.isNotBlank() -> roleKey
+            else -> displayRole.lowercase().ifBlank { "staff" }
+        }
+        return UserProfile(
+            id = u.optInt("id"),
+            name = u.optString("name", "EduCore User"),
+            email = u.optString("email"),
+            role = canonicalRole,
+            role_key = roleKey.ifBlank { canonicalRole },
+            portal = portal,
+            staff_id = u.optString("staff_id").takeIf { it.isNotBlank() },
+            title = displayRole.takeIf { it.isNotBlank() },
+            roles = rolesList,
+        )
+    }
+
+    private fun parseSchoolInfo(
+        school: JSONObject?,
+        academic: JSONObject? = null,
+        access: JSONObject? = null,
+    ): TenantInfo {
+        val sessionName = academic?.optJSONObject("session")?.optString("name").orEmpty()
+        val termName = academic?.optJSONObject("term")?.optString("name").orEmpty()
+        return TenantInfo(
+            id = school?.optInt("id", 0) ?: 0,
+            name = school?.optString("name")?.ifBlank { "EduCoreNG" } ?: "EduCoreNG",
+            subdomain = school?.optString("slug")?.ifBlank { "educore" } ?: "educore",
+            current_session = sessionName,
+            current_term = termName,
+            status = access?.optString("state")?.ifBlank { "active" } ?: "active",
+        )
+    }
+
+    private fun parseInvoiceList(arr: JSONArray): List<InvoiceRecord> {
+        return (0 until arr.length()).mapNotNull { idx ->
+            val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+            val total = parseDoubleFlex(o.opt("total_amount").takeIf { it != null } ?: o.opt("total"))
+            val paid = parseDoubleFlex(o.opt("amount_paid").takeIf { it != null } ?: o.opt("paid"))
+            val bal = parseDoubleFlex(o.opt("balance").takeIf { it != null } ?: (total - paid))
+            InvoiceRecord(
+                id = o.optInt("id"),
+                ref = o.optString("invoice_number").ifBlank { o.optString("number").ifBlank { o.optString("ref") } },
+                student_id = o.optInt("student_id", 0),
+                student_name = o.optString("student_name").ifBlank { o.optString("student") },
+                class_name = o.optString("class"),
+                term = o.optString("term"),
+                total_amount = total,
+                amount_paid = paid,
+                outstanding = bal.coerceAtLeast(0.0),
+                status = o.optString("status", if (bal <= 0.0) "paid" else "pending"),
+                due_date = o.optString("due_date"),
             )
+        }
+    }
+
+    private fun parsePublishedResults(resJson: JSONObject?): List<ScoreRecord> {
+        if (resJson == null) return emptyList()
+        val stObj = resJson.optJSONObject("student")
+        val stId = stObj?.optInt("id", 0) ?: 0
+        val stName = stObj?.optString("name").orEmpty()
+        val clsName = stObj?.optJSONObject("class")?.optString("name").orEmpty()
+        val out = mutableListOf<ScoreRecord>()
+        var rowId = 1
+        val resultsArr = resJson.optJSONArray("results") ?: JSONArray()
+        for (i in 0 until resultsArr.length()) {
+            val r = resultsArr.optJSONObject(i) ?: continue
+            val subs = r.optJSONArray("subjects") ?: JSONArray()
+            for (j in 0 until subs.length()) {
+                val s = subs.optJSONObject(j) ?: continue
+                val assArr = s.optJSONArray("assessments") ?: JSONArray()
+                var ca1 = 0
+                var ca2 = 0
+                var exam = 0
+                for (k in 0 until assArr.length()) {
+                    val a = assArr.optJSONObject(k) ?: continue
+                    val n = a.optString("name").lowercase()
+                    val v = parseDoubleFlex(a.opt("score")).toInt()
+                    when {
+                        n.contains("exam") -> exam = v
+                        ca1 == 0 -> ca1 = v
+                        else -> ca2 += v
+                    }
+                }
+                val tot = parseDoubleFlex(s.opt("total")).toInt()
+                val gradeLetter = s.optString("grade").ifBlank { waecGradeFor(tot).grade_letter }
+                val remark = s.optString("remark").ifBlank { waecGradeFor(tot).remark }
+                out.add(
+                    ScoreRecord(
+                        id = rowId++,
+                        student_id = stId,
+                        student_name = stName,
+                        class_name = clsName,
+                        subject = s.optString("subject"),
+                        ca1 = ca1,
+                        ca2 = ca2,
+                        exam = exam,
+                        total = tot,
+                        grade = WaecGrade(gradeLetter, remark, !gradeLetter.startsWith("F", true)),
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    private fun parseScoreSheetRecords(sheetJson: JSONObject, assessments: List<ScoreAssessmentMeta>): List<ScoreRecord> {
+        val className = sheetJson.optJSONObject("class")?.optString("name").orEmpty()
+        val subjectName = sheetJson.optJSONObject("subject")?.optString("name").orEmpty()
+        val stArr = sheetJson.optJSONArray("students") ?: JSONArray()
+        val out = mutableListOf<ScoreRecord>()
+        for (i in 0 until stArr.length()) {
+            val st = stArr.optJSONObject(i) ?: continue
+            val stId = st.optInt("id")
+            val stName = st.optString("name")
+            val scoresObj = st.optJSONObject("scores") ?: JSONObject()
+            var ca1 = 0
+            var ca2 = 0
+            var exam = 0
+            assessments.forEachIndexed { idx, meta ->
+                val cell = scoresObj.optJSONObject(meta.id.toString())
+                val v = parseDoubleFlex(cell?.opt("value") ?: cell?.opt("total")).toInt()
+                when {
+                    meta.isExam -> exam = v
+                    idx == 0 -> ca1 = v
+                    else -> ca2 += v
+                }
+            }
+            val tot = ca1 + ca2 + exam
+            out.add(
+                ScoreRecord(
+                    id = stId,
+                    student_id = stId,
+                    student_name = stName,
+                    class_name = className,
+                    subject = subjectName,
+                    ca1 = ca1,
+                    ca2 = ca2,
+                    exam = exam,
+                    total = tot,
+                    grade = waecGradeFor(tot),
+                )
+            )
+        }
+        return out
+    }
+
+    private fun parseSchedule(schedJson: JSONObject?): List<TimetableEntry> {
+        if (schedJson == null) return emptyList()
+        val out = mutableListOf<TimetableEntry>()
+        val week = schedJson.optJSONArray("week") ?: JSONArray()
+        for (i in 0 until week.length()) {
+            val dayObj = week.optJSONObject(i) ?: continue
+            val dayName = dayObj.optString("day")
+            val periods = dayObj.optJSONArray("periods") ?: JSONArray()
+            for (j in 0 until periods.length()) {
+                val p = periods.optJSONObject(j) ?: continue
+                val start = p.optString("start_time")
+                val end = p.optString("end_time")
+                val range = listOf(start, end).filter { it.isNotBlank() }.joinToString("–").ifBlank { "Period ${j + 1}" }
+                out.add(
+                    TimetableEntry(
+                        day = dayName,
+                        period = range,
+                        class_name = p.optString("class"),
+                        subject = p.optString("subject"),
+                        teacher = p.optString("teacher"),
+                        room = p.optString("venue").ifBlank { "Class" },
+                    )
+                )
+            }
+        }
+        return out
+    }
+
+    private fun mapDeepLinkToTab(type: String?, roleGroup: String): String {
+        return when (type?.lowercase()) {
+            "attendance" -> if (roleGroup == "staff") "attend" else "home"
+            "results", "scores", "report_card" -> if (roleGroup in listOf("parent", "student", "staff")) "scores" else "home"
+            "fees", "invoice", "payment" -> "payments"
+            "admissions" -> "schools"
+            "chat", "agent_chat" -> "chat"
+            else -> "inbox"
+        }
+    }
+
+    private fun buildAgentThread(
+        id: Int,
+        title: String,
+        subtitle: String,
+        remotePath: String,
+        chatJson: JSONObject?,
+        unread: Int,
+    ): ChatThread {
+        val items = chatJson?.optJSONArray("items")
+        val last = items?.takeIf { it.length() > 0 }?.optJSONObject(items.length() - 1)
+        val preview = last?.optString("detail")?.takeIf { it.isNotBlank() }
+            ?: if (last != null && !last.isNull("attachment")) "Attachment" else subtitle
+        return ChatThread(
+            id = id,
+            title = title,
+            subtitle = subtitle,
+            last_message = preview,
+            last_sender_name = last?.optString("sender_name").orEmpty(),
+            last_message_at = last?.optString("time").orEmpty(),
+            unread_count = unread,
+            remotePath = remotePath,
+        )
+    }
+
+    private fun parsePortalChatMessages(threadId: Int, chatJson: JSONObject?): List<ChatMessage> {
+        if (chatJson == null) return emptyList()
+        val items = chatJson.optJSONArray("items") ?: JSONArray()
+        val out = mutableListOf<ChatMessage>()
+        val seenIds = mutableSetOf<Int>()
+        for (i in 0 until items.length()) {
+            val m = items.optJSONObject(i) ?: continue
+            val mine = m.optBoolean("mine", m.optBoolean("is_me", false))
+            val rawId = m.optInt("id", 0)
+            val uniqueId = if (rawId > 0 && seenIds.add(rawId)) rawId else (1_000_000 + i)
+            out.add(
+                ChatMessage(
+                    id = uniqueId,
+                    thread_id = threadId,
+                    sender_id = m.optInt("sender_id", if (mine) (_uiState.value.user?.id ?: 0) else 0),
+                    sender_name = m.optString("sender_name", m.optString("sender", if (mine) "You" else "EduCore Support")),
+                    sender_role = if (mine) "self" else "partner",
+                    body = m.optString("detail").ifBlank { m.optString("body") },
+                    created_at = m.optString("time").ifBlank { m.optString("created_at") },
+                    is_mine = mine,
+                )
+            )
+        }
+        return out
+    }
+
+    private suspend fun fetchPortalChatJson(remotePath: String): JSONObject? {
+        return when {
+            remotePath == "agent/portal/chat/private" -> parseJson(api.agentChatPrivate())
+            remotePath == "agent/portal/chat/group" -> parseJson(api.agentChatGroup())
+            remotePath == "platform/agents/chat/group" -> parseJson(api.platformAgentGroupChat())
+            remotePath.startsWith("platform/agents/chat/private/") -> {
+                val id = remotePath.removePrefix("platform/agents/chat/private/").toIntOrNull() ?: return null
+                parseJson(api.platformAgentPrivateChat(id))
+            }
+            else -> null
         }
     }
 
     fun openChatThread(threadId: Int) {
+        val thread = _uiState.value.chatThreads.find { it.id == threadId }
         _uiState.update { it.copy(activeChatThreadId = threadId, chatMessages = emptyList()) }
         viewModelScope.launch {
-            runCatching { api.chatMessages(threadId) }.onSuccess { res ->
-                _uiState.update { state ->
-                    if (state.activeChatThreadId == threadId) {
-                        state.copy(chatMessages = res.data)
-                    } else state
-                }
-                reloadChatThreads()
+            val path = thread?.remotePath.orEmpty()
+            val chatJson = runCatching { fetchPortalChatJson(path) }.getOrNull()
+            val msgs = parsePortalChatMessages(threadId, chatJson)
+            _uiState.update { state ->
+                if (state.activeChatThreadId == threadId) {
+                    state.copy(
+                        chatMessages = msgs,
+                        chatThreads = state.chatThreads.map {
+                            if (it.id == threadId) it.copy(unread_count = 0) else it
+                        },
+                    )
+                } else state
             }
         }
     }
@@ -280,133 +1466,101 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createChatThread(title: String, message: String) {
-        viewModelScope.launch {
-            try {
-                val res = api.createChatThread(CreateChatThreadRequest(title = title, message = message))
-                reloadChatThreads()
-                openChatThread(res.data.id)
-                reloadNotifications()
-                _uiState.update { it.copy(toastMessage = "Conversation started") }
-            } catch (_: Exception) {
-                _uiState.update { it.copy(toastMessage = "Could not start chat") }
+        // Opens direct private support thread and posts message if provided
+        val privateThread = _uiState.value.chatThreads.firstOrNull()
+        if (privateThread != null) {
+            openChatThread(privateThread.id)
+            if (message.isNotBlank()) {
+                sendChatMessage(privateThread.id, if (title.isNotBlank()) "$title: $message" else message)
             }
+        } else {
+            _uiState.update { it.copy(toastMessage = "Select a chat channel from your list") }
         }
     }
 
     fun sendChatMessage(threadId: Int, body: String) {
+        val thread = _uiState.value.chatThreads.find { it.id == threadId } ?: return
         val clientId = UUID.randomUUID().toString()
+        val path = thread.remotePath
         viewModelScope.launch {
             try {
-                val res = api.sendChatMessage(threadId, SendChatMessageRequest(body = body, client_id = clientId))
-                _uiState.update { state ->
-                    val exists = state.chatMessages.any { it.id == res.data.id }
-                    val updatedMsgs = if (state.activeChatThreadId == threadId && !exists) {
-                        state.chatMessages + res.data
-                    } else state.chatMessages
-                    state.copy(chatMessages = updatedMsgs)
+                val resp = when {
+                    path == "agent/portal/chat/private" -> api.sendAgentChatPrivate(body, clientId)
+                    path == "agent/portal/chat/group" -> api.sendAgentChatGroup(body, clientId)
+                    path == "platform/agents/chat/group" -> api.sendPlatformAgentGroupChat(
+                        jsonBody {
+                            put("body", body)
+                            put("client_message_id", clientId)
+                        }
+                    )
+                    path.startsWith("platform/agents/chat/private/") -> {
+                        val agId = path.removePrefix("platform/agents/chat/private/").toIntOrNull() ?: return@launch
+                        api.sendPlatformAgentPrivateChat(
+                            agId,
+                            jsonBody {
+                                put("body", body)
+                                put("client_message_id", clientId)
+                            }
+                        )
+                    }
+                    else -> return@launch
                 }
-                reloadChatThreads()
-                reloadNotifications()
+
+                if (resp.isSuccessful) {
+                    val fresh = runCatching { fetchPortalChatJson(path) }.getOrNull()
+                    val msgs = parsePortalChatMessages(threadId, fresh)
+                    _uiState.update { state ->
+                        if (state.activeChatThreadId == threadId && msgs.isNotEmpty()) {
+                            state.copy(chatMessages = msgs)
+                        } else state
+                    }
+                } else {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Failed to send message")) }
+                }
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Failed to send message") }
             }
         }
     }
 
-    private fun startChatStream() {
-        if (chatStreamJob?.isActive == true) return
-        val token = sessionStore.token ?: return
-        val url = "${BuildConfig.API_BASE_URL}api/chat/stream"
-        chatStreamJob = viewModelScope.launch(Dispatchers.IO) {
+    private fun startChatPolling() {
+        if (chatPollJob?.isActive == true) return
+        chatPollJob = viewModelScope.launch(Dispatchers.IO) {
             while (isActive && !sessionStore.token.isNullOrBlank()) {
-                try {
-                    val req = Request.Builder()
-                        .url(url)
-                        .header("Authorization", "Bearer $token")
-                        .header("Accept", "text/event-stream")
-                        .build()
-                    sseClient.newCall(req).execute().use { resp ->
-                        if (!resp.isSuccessful) {
-                            delay(5000)
-                            return@use
-                        }
-                        val reader = BufferedReader(InputStreamReader(resp.body?.byteStream() ?: return@use))
-                        var eventName = ""
-                        while (isActive) {
-                            val current = reader.readLine() ?: break
-                            when {
-                                current.startsWith("event:") -> eventName = current.removePrefix("event:").trim()
-                                current.startsWith("data:") -> {
-                                    val jsonText = current.removePrefix("data:").trim()
-                                    if (eventName == "chat:message" || eventName == "chat:thread") {
-                                        handleIncomingChatEvent(eventName, jsonText)
-                                    }
-                                }
-                            }
+                delay(15_000)
+                val activeId = _uiState.value.activeChatThreadId
+                val activeThread = _uiState.value.chatThreads.find { it.id == activeId }
+                if (activeThread != null && activeThread.remotePath.isNotBlank()) {
+                    val chatJson = runCatching { fetchPortalChatJson(activeThread.remotePath) }.getOrNull()
+                    val msgs = parsePortalChatMessages(activeThread.id, chatJson)
+                    val previousLastId = _uiState.value.chatMessages.lastOrNull()?.id
+                    val newest = msgs.lastOrNull()
+                    if (newest != null && newest.id != previousLastId && !newest.is_mine) {
+                        notifyLocal(
+                            channelId = NotificationHelper.CHANNEL_AGENT_CHAT,
+                            title = "${newest.sender_name} · ${activeThread.title}",
+                            body = newest.body,
+                            targetTab = "chat",
+                        )
+                    }
+                    if (msgs.isNotEmpty()) {
+                        _uiState.update { st ->
+                            if (st.activeChatThreadId == activeThread.id) st.copy(chatMessages = msgs) else st
                         }
                     }
-                } catch (_: Exception) {
-                    delay(5000)
                 }
             }
         }
     }
 
-    private suspend fun handleIncomingChatEvent(eventName: String, jsonText: String) {
-        val obj = runCatching { JSONObject(jsonText) }.getOrNull() ?: return
-        val msgObj = obj.optJSONObject("message")
-        val myId = _uiState.value.user?.id
-        if (eventName == "chat:message" && msgObj != null) {
-            val incoming = ChatMessage(
-                id = msgObj.optInt("id"),
-                thread_id = msgObj.optInt("thread_id"),
-                sender_id = msgObj.optInt("sender_id"),
-                sender_name = msgObj.optString("sender_name"),
-                sender_role = msgObj.optString("sender_role"),
-                body = msgObj.optString("body"),
-                client_id = msgObj.optString("client_id").takeIf { it.isNotBlank() },
-                created_at = msgObj.optString("created_at"),
-            )
-            _uiState.update { state ->
-                val matchesActive = state.activeChatThreadId == incoming.thread_id
-                val exists = state.chatMessages.any { it.id == incoming.id }
-                state.copy(
-                    chatMessages = if (matchesActive && !exists) state.chatMessages + incoming else state.chatMessages
-                )
-            }
-            if (incoming.sender_id != myId) {
-                notifyLocal(
-                    channelId = NotificationHelper.CHANNEL_AGENT_CHAT,
-                    title = "${incoming.sender_name} · ${obj.optString("threadTitle", "Partner chat")}",
-                    body = incoming.body,
-                    targetTab = "chat",
-                )
-            }
-        } else if (eventName == "chat:thread") {
-            val notifObj = obj.optJSONObject("notification")
-            if (msgObj == null || msgObj.optInt("sender_id") != myId) {
-                if (notifObj != null) {
-                    notifyLocal(
-                        channelId = NotificationHelper.CHANNEL_AGENT_CHAT,
-                        title = notifObj.optString("title", "New partner chat"),
-                        body = notifObj.optString("body", "New conversation started."),
-                        targetTab = "chat",
-                    )
-                }
-            }
-        }
-        reloadChatThreads()
-        reloadNotifications()
-    }
-
-    private fun stopChatStream() {
-        chatStreamJob?.cancel()
-        chatStreamJob = null
+    private fun stopChatPolling() {
+        chatPollJob?.cancel()
+        chatPollJob = null
     }
 
     override fun onCleared() {
         super.onCleared()
-        stopChatStream()
+        stopChatPolling()
     }
 
     fun markNotificationRead(item: NotificationItem) {
@@ -420,8 +1574,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 unreadCount = updated.count { !it.read },
             )
         }
-        viewModelScope.launch {
-            runCatching { api.markNotificationRead(item.id) }
+        if (sessionStore.authMode == SessionStore.MODE_API_V1) {
+            viewModelScope.launch {
+                runCatching { api.markNotificationRead(item.id) }
+            }
         }
     }
 
@@ -433,8 +1589,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 toastMessage = "All notifications marked as read",
             )
         }
-        viewModelScope.launch {
-            runCatching { api.markAllNotificationsRead() }
+        if (sessionStore.authMode == SessionStore.MODE_API_V1) {
+            viewModelScope.launch {
+                runCatching { api.markAllNotificationsRead() }
+            }
         }
     }
 
@@ -452,23 +1610,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (sessionStore.token.isNullOrBlank()) return
         val existing = sessionStore.fcmToken
         if (!existing.isNullOrBlank()) {
-            viewModelScope.launch {
-                runCatching {
-                    api.registerPushToken(DeviceTokenRequest(token = existing, platform = "android"))
-                }
-            }
+            viewModelScope.launch { pushRegisterTokenToServer(existing) }
         }
         runCatching {
             if (FirebaseApp.getApps(context).isNotEmpty()) {
                 FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                     if (!token.isNullOrBlank()) {
                         sessionStore.fcmToken = token
-                        viewModelScope.launch {
-                            runCatching {
-                                api.registerPushToken(DeviceTokenRequest(token = token, platform = "android"))
-                            }
-                        }
+                        viewModelScope.launch { pushRegisterTokenToServer(token) }
                     }
+                }
+            }
+        }
+    }
+
+    private suspend fun pushRegisterTokenToServer(token: String) {
+        runCatching {
+            when {
+                sessionStore.authMode == SessionStore.MODE_AGENT -> {
+                    api.registerAgentChatPush(token = token, nativeKey = nativeDeviceKey())
+                }
+                _uiState.value.user?.roleGroup() == "super_admin" -> {
+                    api.registerPushToken(jsonBody {
+                        put("token", token)
+                        put("platform", "android")
+                    })
+                    api.registerPlatformAgentChatDevice(jsonBody {
+                        put("token", token)
+                        put("native_key", nativeDeviceKey())
+                    })
+                }
+                else -> {
+                    api.registerPushToken(jsonBody {
+                        put("token", token)
+                        put("platform", "android")
+                    })
                 }
             }
         }
@@ -492,13 +1668,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleClockIn() {
         val current = _uiState.value.clockedInAt
-        if (current != null) {
-            sessionStore.clockedInAt = null
-            _uiState.update { it.copy(clockedInAt = null, toastMessage = "Clocked out") }
-        } else {
-            val stamp = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-            sessionStore.clockedInAt = stamp
-            _uiState.update { it.copy(clockedInAt = stamp, toastMessage = "Clocked in at $stamp") }
+        val stamp = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        viewModelScope.launch {
+            if (sessionStore.authMode == SessionStore.MODE_API_V1) {
+                val resp = runCatching {
+                    if (current != null) api.clockOut()
+                    else api.clockIn(jsonBody { put("token", "mobile-app") })
+                }.getOrNull()
+                if (resp != null && !resp.isSuccessful) {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Staff clock update requires school location verification.")) }
+                    return@launch
+                }
+            }
+            if (current != null) {
+                sessionStore.clockedInAt = null
+                _uiState.update { it.copy(clockedInAt = null, toastMessage = "Clocked out") }
+            } else {
+                sessionStore.clockedInAt = stamp
+                _uiState.update { it.copy(clockedInAt = stamp, toastMessage = "Clocked in at $stamp") }
+            }
         }
     }
 
@@ -518,15 +1706,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(toastMessage = "Use date format YYYY-MM-DD") }
             return
         }
+        val armId = _uiState.value.activeClassArmId
+        if (armId == null) {
+            _uiState.update { it.copy(toastMessage = "No class assigned yet") }
+            return
+        }
         viewModelScope.launch {
             try {
-                val res = api.attendance(date = clean)
+                val resp = api.classAttendance(armId, date = clean)
+                val json = parseJson(resp)
+                if (!resp.isSuccessful || json == null) {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Could not load attendance for $clean")) }
+                    return@launch
+                }
+                val armName = json.optJSONObject("class")?.optString("name").orEmpty()
+                val arr = json.optJSONArray("students") ?: JSONArray()
+                val rows = (0 until arr.length()).mapNotNull { idx ->
+                    val r = arr.optJSONObject(idx) ?: return@mapNotNull null
+                    val (fn, ln) = r.optString("name", "Student").splitFullName()
+                    AttendanceStudentRow(
+                        id = r.optInt("id"),
+                        admission_no = r.optString("admission_number"),
+                        first_name = fn,
+                        last_name = ln,
+                        class_name = armName,
+                        status = r.optString("status").ifBlank { "present" },
+                    )
+                }
                 _uiState.update {
                     it.copy(
-                        attendanceDate = res.date,
-                        attendanceRows = res.data,
-                        stats = res.stats,
-                        toastMessage = "Loaded register for ${res.date}",
+                        attendanceDate = json.optString("date", clean),
+                        attendanceVersion = json.optString("version"),
+                        attendanceRows = rows,
+                        toastMessage = "Loaded register for ${json.optString("date", clean)}",
                     )
                 }
             } catch (_: Exception) {
@@ -536,30 +1748,51 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveAttendance() {
+        val snapshot = _uiState.value
+        val armId = snapshot.activeClassArmId
+        if (armId == null) {
+            _uiState.update { it.copy(toastMessage = "No active class arm to save") }
+            return
+        }
         viewModelScope.launch {
-            val snapshot = _uiState.value
             try {
-                val res = api.saveAttendance(
-                    AttendanceSaveRequest(
-                        date = snapshot.attendanceDate.ifBlank {
-                            SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                        },
-                        records = snapshot.attendanceRows.map { AttendanceMarkEntry(it.id, it.status) },
-                    )
+                val recordsArr = JSONArray()
+                snapshot.attendanceRows.forEach { row ->
+                    recordsArr.put(JSONObject().apply {
+                        put("student_id", row.id)
+                        put("status", row.status)
+                    })
+                }
+                val dateToSave = snapshot.attendanceDate.ifBlank {
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                }
+                val resp = api.saveClassAttendance(
+                    armId,
+                    jsonBody {
+                        put("date", dateToSave)
+                        put("version", snapshot.attendanceVersion.orEmpty())
+                        put("request_id", UUID.randomUUID().toString())
+                        put("records", recordsArr)
+                    }
                 )
+                val resJson = parseJson(resp)
+                if (!resp.isSuccessful) {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Failed to save attendance")) }
+                    return@launch
+                }
+                val savedCount = resJson?.optInt("saved", snapshot.attendanceRows.size) ?: snapshot.attendanceRows.size
                 _uiState.update {
                     it.copy(
-                        stats = res.stats,
-                        toastMessage = "Saved ${res.updated} attendance marks",
+                        attendanceVersion = resJson?.optString("version") ?: it.attendanceVersion,
+                        toastMessage = "Saved $savedCount attendance marks",
                     )
                 }
                 notifyLocal(
                     channelId = NotificationHelper.CHANNEL_ATTENDANCE,
                     title = "Attendance roll call saved",
-                    body = "${res.updated} attendance mark(s) recorded for ${res.date}.",
+                    body = "$savedCount attendance mark(s) recorded for $dateToSave.",
                     targetTab = "attend",
                 )
-                reloadNotifications()
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Failed to save attendance") }
             }
@@ -576,20 +1809,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             try {
-                val res = api.createStudent(
-                    CreateStudentRequest(firstName.trim(), lastName.trim(), gender, className, guardian.trim(), phone.trim())
-                )
-                val invoiceNote = res.invoice?.let { " · Invoice ${it.ref}" }.orEmpty()
-                _uiState.update {
-                    it.copy(
-                        students = listOf(res.data) + it.students,
-                        toastMessage = "Enrolled ${res.data.first_name} ${res.data.last_name}$invoiceNote",
-                    )
+                val matchedArm = _uiState.value.classArmOptions.find { it.name.equals(className, ignoreCase = true) }
+                    ?: _uiState.value.classArmOptions.firstOrNull()
+                if (matchedArm == null) {
+                    _uiState.update { it.copy(toastMessage = "No class arms configured on server.") }
+                    return@launch
                 }
+                val resp = api.createAdminStudent(jsonBody {
+                    put("first_name", firstName.trim())
+                    put("last_name", lastName.trim())
+                    put("gender", gender.lowercase())
+                    put("current_class_arm_id", matchedArm.id)
+                    if (guardian.isNotBlank()) put("guardian_name", guardian.trim())
+                    if (phone.isNotBlank()) put("guardian_phone", phone.trim())
+                })
+                if (!resp.isSuccessful) {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Could not enroll student")) }
+                    return@launch
+                }
+                _uiState.update { it.copy(toastMessage = "Enrolled ${firstName.trim()} ${lastName.trim()}") }
                 notifyLocal(
                     channelId = NotificationHelper.CHANNEL_ADMISSIONS,
                     title = "New student enrolled",
-                    body = "${res.data.first_name} ${res.data.last_name} added to ${res.data.class_name}$invoiceNote.",
+                    body = "${firstName.trim()} ${lastName.trim()} added to ${matchedArm.name}.",
                     targetTab = "classes",
                 )
                 refresh()
@@ -600,22 +1842,48 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun recordScore(studentId: Int, subject: String, ca1: Int, ca2: Int, exam: Int) {
+        val st = _uiState.value
+        val classId = st.activeScoreClassId ?: st.scoreAssignments.firstOrNull()?.classId
+        val assign = st.scoreAssignments.find { it.subjectName.equals(subject, ignoreCase = true) }
+            ?: st.scoreAssignments.firstOrNull()
+        val targetClassId = assign?.classId ?: classId
+        val targetSubjectId = assign?.subjectId ?: st.activeScoreSubjectId
+        val termId = st.activeScoreTermId
+        if (targetClassId == null || targetSubjectId == null || termId == null) {
+            _uiState.update { it.copy(toastMessage = "Open an assigned class subject sheet on your teaching account first.") }
+            return
+        }
         viewModelScope.launch {
             try {
-                val res = api.createScore(CreateScoreRequest(studentId, subject, ca1, ca2, exam))
-                _uiState.update {
-                    it.copy(
-                        scores = listOf(res.data) + it.scores,
-                        toastMessage = "Saved ${res.data.subject} (${res.data.total}/100 · ${res.data.grade.grade_letter})",
-                    )
+                val perStudent = JSONObject()
+                val assessments = st.scoreAssessments
+                assessments.forEachIndexed { idx, meta ->
+                    val valNum = when {
+                        meta.isExam -> exam.toDouble()
+                        idx == 0 -> ca1.toDouble()
+                        else -> ca2.toDouble()
+                    }.coerceIn(0.0, meta.max)
+                    perStudent.put(meta.id.toString(), valNum)
                 }
-                notifyLocal(
-                    channelId = NotificationHelper.CHANNEL_SCORES,
-                    title = "New ${res.data.subject} score",
-                    body = "${res.data.student_name} scored ${res.data.total}/100 (${res.data.grade.grade_letter}).",
-                    targetTab = "scores",
-                )
-                reloadNotifications()
+                val scoresMap = JSONObject().apply {
+                    put(studentId.toString(), perStudent)
+                }
+                val resp = api.saveScores(jsonBody {
+                    put("class_arm_id", targetClassId)
+                    put("subject_id", targetSubjectId)
+                    put("term_id", termId)
+                    put("version", st.activeScoreVersion.orEmpty())
+                    put("request_id", UUID.randomUUID().toString())
+                    put("scores", scoresMap)
+                })
+                if (!resp.isSuccessful) {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Could not save score")) }
+                    return@launch
+                }
+                val total = ca1 + ca2 + exam
+                val grade = waecGradeFor(total)
+                _uiState.update { it.copy(toastMessage = "Saved $subject ($total/100 · ${grade.grade_letter})") }
+                refresh()
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Could not save score") }
             }
@@ -625,23 +1893,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun payInvoice(invoiceId: Int, amount: Double) {
         viewModelScope.launch {
             try {
-                val res = api.payInvoice(invoiceId, PayInvoiceRequest(amount))
-                _uiState.update { state ->
-                    state.copy(
-                        fees = state.fees.map { if (it.id == invoiceId) res.data else it },
-                        stats = res.summary,
-                        toastMessage = "Payment recorded on ${res.data.ref}",
-                    )
+                if (_uiState.value.user?.roleGroup() == "parent") {
+                    val resp = api.parentFeeCheckout(invoiceId, jsonBody { put("amount", amount) })
+                    val msg = extractServerMessage(resp, "Fee checkout initialized.")
+                    _uiState.update { it.copy(toastMessage = msg) }
+                } else {
+                    _uiState.update { it.copy(toastMessage = "Online fee checkout is initiated from Parent accounts.") }
                 }
-                notifyLocal(
-                    channelId = NotificationHelper.CHANNEL_FEES,
-                    title = "Tuition payment recorded",
-                    body = "${formatNaira(amount)} received for ${res.data.student_name} (${res.data.ref}).",
-                    targetTab = "payments",
-                )
-                reloadNotifications()
             } catch (_: Exception) {
-                _uiState.update { it.copy(toastMessage = "Could not record payment") }
+                _uiState.update { it.copy(toastMessage = "Could not start fee payment") }
             }
         }
     }
@@ -649,20 +1909,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateAdmissionStatus(admissionId: Int, status: String) {
         viewModelScope.launch {
             try {
-                val res = api.updateAdmissionStatus(admissionId, AdmissionStatusRequest(status))
+                val resp = api.updateAdmissionStatus(admissionId, jsonBody { put("status", status) })
+                if (!resp.isSuccessful) {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Could not update admission status")) }
+                    return@launch
+                }
                 _uiState.update { state ->
                     state.copy(
-                        admissions = state.admissions.map { if (it.id == admissionId) res.data else it },
-                        toastMessage = "Updated ${res.data.applicant_name} to $status",
+                        admissions = state.admissions.map { if (it.id == admissionId) it.copy(status = status) else it },
+                        toastMessage = "Updated admission to $status",
                     )
                 }
                 notifyLocal(
                     channelId = NotificationHelper.CHANNEL_ADMISSIONS,
                     title = "Admission status updated",
-                    body = "${res.data.applicant_name} is now $status.",
+                    body = "Application status set to $status.",
                     targetTab = "schools",
                 )
-                reloadNotifications()
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Could not update admission status") }
             }
@@ -672,20 +1935,50 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun publishAnnouncement(title: String, body: String, audience: String) {
         viewModelScope.launch {
             try {
-                val res = api.postAnnouncement(AnnouncementRequest(title.trim(), body.trim(), audience))
+                val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                val normalizedAudience = when {
+                    audience.contains("Parent", ignoreCase = true) && !audience.contains("Staff", ignoreCase = true) -> "parents"
+                    audience.contains("Staff", ignoreCase = true) && !audience.contains("Parent", ignoreCase = true) -> "staff"
+                    else -> "all"
+                }
+                val resp = if (_uiState.value.user?.roleGroup() == "super_admin") {
+                    api.createPlatformBroadcast(jsonBody {
+                        put("title", title.trim())
+                        put("body", body.trim())
+                        put("audience", normalizedAudience)
+                    })
+                } else {
+                    api.createCalendarEvent(jsonBody {
+                        put("title", title.trim())
+                        put("description", body.trim())
+                        put("start_date", todayIso)
+                        put("audience", normalizedAudience)
+                    })
+                }
+                if (!resp.isSuccessful) {
+                    _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Could not publish announcement")) }
+                    return@launch
+                }
+                val created = AnnouncementItem(
+                    id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+                    title = title.trim(),
+                    body = body.trim(),
+                    audience = audience,
+                    author = _uiState.value.user?.name ?: "Admin",
+                    date = todayIso,
+                )
                 _uiState.update {
                     it.copy(
-                        announcements = listOf(res.data) + it.announcements,
+                        announcements = listOf(created) + it.announcements,
                         toastMessage = "Announcement published",
                     )
                 }
                 notifyLocal(
                     channelId = NotificationHelper.CHANNEL_NOTICES,
-                    title = res.data.title,
-                    body = res.data.body,
+                    title = created.title,
+                    body = created.body,
                     targetTab = "inbox",
                 )
-                reloadNotifications()
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Could not publish announcement") }
             }
@@ -693,25 +1986,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun estimatePricing(studentCount: Int) {
-        viewModelScope.launch {
-            try {
-                val res = api.pricing(studentCount.coerceAtLeast(1))
-                _uiState.update { it.copy(pricingQuote = res.quote) }
-            } catch (_: Exception) {
-                _uiState.update { it.copy(toastMessage = "Could not calculate estimate") }
-            }
+        val count = studentCount.coerceAtLeast(1)
+        val isFree = count <= 50
+        val termly = if (isFree) 0.0 else count * 300.0
+        _uiState.update {
+            it.copy(
+                pricingQuote = PricingQuote(
+                    students = count,
+                    termlyNgn = termly,
+                    annualNgn = termly * 3.0,
+                    isFree = isFree,
+                )
+            )
         }
     }
 
     fun loadPublicClasses() {
-        viewModelScope.launch {
-            runCatching { api.publicClasses() }.onSuccess { res ->
-                _uiState.update { state ->
-                    state.copy(
-                        classLevels = res.data.ifEmpty { state.classLevels },
-                        tenant = res.tenant ?: state.tenant,
-                    )
-                }
+        // Pre-populated standard Nigerian levels for public admissions form
+        if (_uiState.value.classLevels.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    classLevels = listOf("JSS 1", "JSS 2", "JSS 3", "SSS 1", "SSS 2", "SSS 3").map { name ->
+                        ClassLevelItem(name = name)
+                    }
+                )
             }
         }
     }
@@ -730,22 +2028,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(publicSubmitting = true, publicFormError = null, publicApplyResult = null) }
             try {
-                val res = api.publicApply(
-                    PublicApplyRequest(
+                val resp = api.publicApply(jsonBody {
+                    put("applicant_name", applicantName.trim())
+                    put("target_class", targetClass.trim())
+                    put("guardian_name", guardianName.trim())
+                    put("phone", phone.trim())
+                    put("email", email.trim())
+                })
+                if (resp.isSuccessful) {
+                    val data = parseJson(resp)?.optJSONObject("data")
+                    val record = AdmissionRecord(
+                        id = data?.optInt("id") ?: 1,
+                        ref = data?.optString("ref").orEmpty().ifBlank { "ADM-${System.currentTimeMillis() % 10000}" },
                         applicant_name = applicantName.trim(),
                         target_class = targetClass.trim(),
                         guardian_name = guardianName.trim(),
                         phone = phone.trim(),
                         email = email.trim(),
+                        status = "pending",
                     )
-                )
-                _uiState.update { state ->
-                    state.copy(
-                        publicSubmitting = false,
-                        publicApplyResult = res.data,
-                        admissions = if (state.user != null) listOf(res.data) + state.admissions else state.admissions,
-                        toastMessage = "Application submitted (${res.data.ref})",
-                    )
+                    _uiState.update {
+                        it.copy(
+                            publicSubmitting = false,
+                            publicApplyResult = record,
+                            toastMessage = "Application submitted (${record.ref})",
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            publicSubmitting = false,
+                            publicFormError = "Please submit public applications directly through your school's admission portal link.",
+                        )
+                    }
                 }
             } catch (_: Exception) {
                 _uiState.update {
@@ -766,13 +2081,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(publicSubmitting = true, publicFormError = null, publicContactSent = false) }
             try {
-                api.publicContact(ContactRequest(name.trim(), email.trim(), message.trim()))
-                _uiState.update {
-                    it.copy(
-                        publicSubmitting = false,
-                        publicContactSent = true,
-                        toastMessage = "Inquiry sent to EduCoreNG support",
-                    )
+                val resp = api.publicContact(jsonBody {
+                    put("name", name.trim())
+                    put("email", email.trim())
+                    put("message", message.trim())
+                })
+                if (resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            publicSubmitting = false,
+                            publicContactSent = true,
+                            toastMessage = "Inquiry sent to EduCoreNG support",
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            publicSubmitting = false,
+                            publicFormError = "Unable to send inquiry right now. Contact support@educoreng.online.",
+                        )
+                    }
                 }
             } catch (_: Exception) {
                 _uiState.update {
@@ -800,11 +2128,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(healthStatus = "Checking...") }
             try {
-                val res = api.health()
-                val label = "Online · ${res.service} (${res.tenant.ifBlank { res.runtime }})"
-                _uiState.update { it.copy(healthStatus = label, toastMessage = "Server is online") }
+                val resp = api.mobileReleaseLatest()
+                if (resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            healthStatus = "Online · ${BuildConfig.API_BASE_URL}",
+                            toastMessage = "Server is online",
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            healthStatus = "Online (${resp.code()}) · ${BuildConfig.API_BASE_URL}",
+                            toastMessage = "Server responded (${resp.code()})",
+                        )
+                    }
+                }
             } catch (_: Exception) {
-                _uiState.update { it.copy(healthStatus = "Offline or unreachable", toastMessage = "Could not reach server") }
+                _uiState.update {
+                    it.copy(
+                        healthStatus = "Offline or unreachable",
+                        toastMessage = "Could not reach server",
+                    )
+                }
             }
         }
     }
@@ -814,6 +2160,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearAuthError() {
-        _uiState.update { it.copy(authError = null) }
+        _uiState.update { it.copy(authError = null, authNotice = null) }
     }
 }

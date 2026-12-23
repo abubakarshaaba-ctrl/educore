@@ -97,7 +97,7 @@ fun AgentChatScreen(
                     }
                 } else {
                     items(state.chatMessages, key = { it.id }) { msg ->
-                        val isMine = msg.sender_id == state.user?.id
+                        val isMine = msg.is_mine || (state.user?.id != null && msg.sender_id == state.user.id)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,

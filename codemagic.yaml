@@ -11,8 +11,8 @@ workflows:
       java: 17
       vars:
         GRADLE_VERSION: "8.10.2"
-        # Optional: override in Codemagic UI to point the APK at your deployed backend
-        EDUCORE_API_BASE_URL: "https://ais-pre-wjzpfwshhty4qgh5wvqk2d-98831280762.europe-west2.run.app/"
+        # Live production EduCoreNG backend
+        EDUCORE_API_BASE_URL: "https://educoreng.online/"
     triggering:
       events:
         - push
@@ -89,7 +89,7 @@ workflows:
         - educore-fresh
       vars:
         GRADLE_VERSION: "8.10.2"
-        EDUCORE_API_BASE_URL: "https://ais-pre-wjzpfwshhty4qgh5wvqk2d-98831280762.europe-west2.run.app/"
+        EDUCORE_API_BASE_URL: "https://educoreng.online/"
     scripts:
       - name: Configure Android SDK location
         script: |

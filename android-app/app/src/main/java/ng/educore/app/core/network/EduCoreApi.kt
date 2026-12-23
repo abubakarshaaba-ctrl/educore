@@ -1,134 +1,382 @@
 package ng.educore.app.core.network
 
 import ng.educore.app.BuildConfig
-import ng.educore.app.core.model.*
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
 import okhttp3.logging.HttpLoggingInterceptor
+import org.json.JSONArray
+import org.json.JSONObject
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 import java.util.concurrent.TimeUnit
 
 interface EduCoreApi {
-    @POST("api/auth/login")
-    suspend fun login(@Body request: LoginRequest): LoginResponse
+    // ── Mobile API v1 Auth & Core ────────────────────────────────────────
+    @POST("api/v1/auth/login")
+    suspend fun loginV1(@Body body: RequestBody): Response<ResponseBody>
 
-    @POST("api/auth/logout")
-    suspend fun logout()
+    @POST("api/v1/auth/logout")
+    suspend fun logoutV1(): Response<ResponseBody>
 
-    @GET("api/health")
-    suspend fun health(): HealthResponse
+    @POST("api/v1/auth/forgot-password")
+    suspend fun forgotPasswordV1(@Body body: RequestBody): Response<ResponseBody>
 
-    @GET("api/public/classes")
-    suspend fun publicClasses(): PublicClassesResponse
+    @GET("api/v1/bootstrap")
+    suspend fun bootstrap(): Response<ResponseBody>
 
-    @POST("api/public/apply")
-    suspend fun publicApply(@Body body: PublicApplyRequest): PublicApplyResponse
+    @GET("api/v1/dashboard")
+    suspend fun dashboard(): Response<ResponseBody>
 
-    @POST("api/public/contact")
-    suspend fun publicContact(@Body body: ContactRequest): ContactResponse
+    @GET("api/v1/profile")
+    suspend fun profile(): Response<ResponseBody>
 
-    @GET("api/auth/me")
-    suspend fun me(): AuthMeResponse
+    @GET("api/v1/mobile-release/latest")
+    suspend fun mobileReleaseLatest(): Response<ResponseBody>
 
-    @GET("api/meta")
-    suspend fun meta(): MetaResponse
+    // ── Staff / Academic / Attendance / Scores ───────────────────────────
+    @GET("api/v1/classes")
+    suspend fun classes(@Query("per_page") perPage: Int = 100): Response<ResponseBody>
 
-    @GET("api/pricing")
-    suspend fun pricing(@Query("students") students: Int): PricingResponse
+    @GET("api/v1/classes/{classArm}/students")
+    suspend fun classStudents(
+        @Path("classArm") classArmId: Long,
+        @Query("per_page") perPage: Int = 100,
+    ): Response<ResponseBody>
 
-    @GET("api/dashboard")
-    suspend fun dashboard(): DashboardResponse
+    @GET("api/v1/classes/{classArm}/attendance")
+    suspend fun classAttendance(
+        @Path("classArm") classArmId: Long,
+        @Query("date") date: String? = null,
+    ): Response<ResponseBody>
 
-    @GET("api/students")
-    suspend fun students(): ListResponse<StudentRecord>
+    @POST("api/v1/classes/{classArm}/attendance")
+    suspend fun saveClassAttendance(
+        @Path("classArm") classArmId: Long,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
 
-    @POST("api/students")
-    suspend fun createStudent(@Body request: CreateStudentRequest): CreateStudentResponse
+    @GET("api/v1/staff-attendance")
+    suspend fun staffAttendance(): Response<ResponseBody>
 
-    @GET("api/attendance")
-    suspend fun attendance(@Query("date") date: String? = null): AttendanceResponse
+    @POST("api/v1/staff-attendance/clock-in")
+    suspend fun clockIn(@Body body: RequestBody): Response<ResponseBody>
 
-    @POST("api/attendance")
-    suspend fun saveAttendance(@Body request: AttendanceSaveRequest): AttendanceSaveResponse
+    @POST("api/v1/staff-attendance/clock-out")
+    suspend fun clockOut(): Response<ResponseBody>
 
-    @GET("api/scores")
-    suspend fun scores(): ScoresResponse
+    @GET("api/v1/scores/teaching")
+    suspend fun scoreAssignments(): Response<ResponseBody>
 
-    @POST("api/scores")
-    suspend fun createScore(@Body request: CreateScoreRequest): ItemResponse<ScoreRecord>
+    @GET("api/v1/scores/sheet")
+    suspend fun scoreSheet(
+        @Query("class_arm_id") classId: Long,
+        @Query("subject_id") subjectId: Long,
+    ): Response<ResponseBody>
 
-    @GET("api/fees")
-    suspend fun fees(): FeesResponse
+    @POST("api/v1/scores/save")
+    suspend fun saveScores(@Body body: RequestBody): Response<ResponseBody>
 
-    @POST("api/fees/{id}/pay")
-    suspend fun payInvoice(@Path("id") id: Int, @Body body: PayInvoiceRequest): PayInvoiceResponse
+    @GET("api/v1/schedule")
+    suspend fun schedule(): Response<ResponseBody>
 
-    @GET("api/admissions")
-    suspend fun admissions(): ListResponse<AdmissionRecord>
+    // ── School Admin & Admissions & Accountant ───────────────────────────
+    @GET("api/v1/admin/dashboard")
+    suspend fun adminDashboard(): Response<ResponseBody>
 
-    @POST("api/admissions/{id}/status")
+    @GET("api/v1/admin/students")
+    suspend fun adminStudents(): Response<ResponseBody>
+
+    @POST("api/v1/admin/students")
+    suspend fun createAdminStudent(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/admin/academics")
+    suspend fun adminAcademics(): Response<ResponseBody>
+
+    @GET("api/v1/admin/finance")
+    suspend fun adminFinance(): Response<ResponseBody>
+
+    @GET("api/v1/admin/management")
+    suspend fun adminManagement(): Response<ResponseBody>
+
+    @GET("api/v1/admissions")
+    suspend fun admissions(@Query("per_page") perPage: Int = 50): Response<ResponseBody>
+
+    @PATCH("api/v1/admissions/{id}/status")
     suspend fun updateAdmissionStatus(
         @Path("id") id: Int,
-        @Body body: AdmissionStatusRequest,
-    ): AdmissionStatusResponse
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
 
-    @GET("api/timetable")
-    suspend fun timetable(): ListResponse<TimetableEntry>
+    @GET("api/v1/accountant/dashboard")
+    suspend fun accountantDashboard(): Response<ResponseBody>
 
-    @GET("api/announcements")
-    suspend fun announcements(): ListResponse<AnnouncementItem>
+    // ── Parent & Student Portals ─────────────────────────────────────────
+    @GET("api/v1/parent/dashboard")
+    suspend fun parentDashboard(@Query("child_id") childId: Long? = null): Response<ResponseBody>
 
-    @POST("api/announcements")
-    suspend fun postAnnouncement(@Body body: AnnouncementRequest): ItemResponse<AnnouncementItem>
+    @GET("api/v1/parent/results")
+    suspend fun parentResults(@Query("child_id") childId: Long? = null): Response<ResponseBody>
 
-    @GET("api/agent/summary")
-    suspend fun agentSummary(): AgentSummaryResponse
+    @GET("api/v1/parent/fees")
+    suspend fun parentFees(): Response<ResponseBody>
 
-    @GET("api/notifications")
-    suspend fun notifications(): NotificationsResponse
+    @POST("api/v1/parent/fees/{invoice}/checkout")
+    suspend fun parentFeeCheckout(
+        @Path("invoice") invoiceId: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
 
-    @POST("api/notifications/{id}/read")
-    suspend fun markNotificationRead(@Path("id") id: Int): NotificationReadResponse
+    @GET("api/v1/student/dashboard")
+    suspend fun studentDashboard(): Response<ResponseBody>
 
-    @POST("api/notifications/read-all")
-    suspend fun markAllNotificationsRead(): OkResponse
+    @GET("api/v1/student/results")
+    suspend fun studentResults(): Response<ResponseBody>
 
-    @POST("api/notifications/token")
-    suspend fun registerPushToken(@Body body: DeviceTokenRequest): OkResponse
+    // ── Platform Superadmin & Agent Management ───────────────────────────
+    @GET("api/v1/platform/dashboard")
+    suspend fun platformDashboard(): Response<ResponseBody>
 
-    @HTTP(method = "DELETE", path = "api/notifications/token", hasBody = true)
-    suspend fun unregisterPushToken(@Body body: DeviceTokenRequest): OkResponse
+    @GET("api/v1/platform/tenants")
+    suspend fun platformTenants(): Response<ResponseBody>
 
-    @GET("api/chat/threads")
-    suspend fun chatThreads(): ChatThreadsResponse
+    @GET("api/v1/platform/billing")
+    suspend fun platformBilling(): Response<ResponseBody>
 
-    @POST("api/chat/threads")
-    suspend fun createChatThread(@Body body: CreateChatThreadRequest): CreateChatThreadResponse
+    @GET("api/v1/platform/agents")
+    suspend fun platformAgents(@Query("page") page: Int = 1): Response<ResponseBody>
 
-    @GET("api/chat/threads/{id}/messages")
-    suspend fun chatMessages(@Path("id") threadId: Int): ChatMessagesResponse
+    @GET("api/v1/platform/broadcasts")
+    suspend fun platformBroadcasts(): Response<ResponseBody>
 
-    @POST("api/chat/threads/{id}/messages")
-    suspend fun sendChatMessage(
-        @Path("id") threadId: Int,
-        @Body body: SendChatMessageRequest,
-    ): SendChatMessageResponse
+    @POST("api/v1/platform/broadcasts")
+    suspend fun createPlatformBroadcast(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/platform/agents/chat/group")
+    suspend fun platformAgentGroupChat(): Response<ResponseBody>
+
+    @POST("api/v1/platform/agents/chat/group")
+    suspend fun sendPlatformAgentGroupChat(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/platform/agents/chat/private/{agent}")
+    suspend fun platformAgentPrivateChat(@Path("agent") agentId: Int): Response<ResponseBody>
+
+    @POST("api/v1/platform/agents/chat/private/{agent}")
+    suspend fun sendPlatformAgentPrivateChat(
+        @Path("agent") agentId: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @POST("api/v1/platform/agents/chat-push/device")
+    suspend fun registerPlatformAgentChatDevice(@Body body: RequestBody): Response<ResponseBody>
+
+    // ── Announcements, Notifications, Messages & Push ────────────────────
+    @GET("api/v1/announcements")
+    suspend fun announcements(): Response<ResponseBody>
+
+    @POST("api/v1/calendar/events")
+    suspend fun createCalendarEvent(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/notifications")
+    suspend fun notifications(
+        @Query("status") status: String = "all",
+        @Query("per_page") perPage: Int = 50,
+    ): Response<ResponseBody>
+
+    @POST("api/v1/notifications/{id}/read")
+    suspend fun markNotificationRead(@Path("id") id: Int): Response<ResponseBody>
+
+    @POST("api/v1/notifications/read-all")
+    suspend fun markAllNotificationsRead(): Response<ResponseBody>
+
+    @GET("api/v1/messages")
+    suspend fun messages(@Query("per_page") perPage: Int = 50): Response<ResponseBody>
+
+    @POST("api/v1/push/register")
+    suspend fun registerPushToken(@Body body: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/push/unregister")
+    suspend fun unregisterPushToken(@Body body: RequestBody): Response<ResponseBody>
+
+    // ── Partner Agent Portal (Session Cookie + CSRF) ─────────────────────
+    @GET("agent/portal/login")
+    suspend fun agentLoginPage(): Response<ResponseBody>
+
+    @FormUrlEncoded
+    @POST("agent/portal/login")
+    suspend fun agentLogin(
+        @Field("email") email: String,
+        @Field("password") password: String,
+    ): Response<ResponseBody>
+
+    @GET("agent/portal/forgot-password")
+    suspend fun agentForgotPage(): Response<ResponseBody>
+
+    @FormUrlEncoded
+    @POST("agent/portal/forgot-password")
+    suspend fun agentForgot(@Field("email") email: String): Response<ResponseBody>
+
+    @POST("agent/portal/logout")
+    suspend fun agentLogout(): Response<ResponseBody>
+
+    @GET("agent/portal/dashboard")
+    suspend fun agentDashboard(): Response<ResponseBody>
+
+    @GET("agent/portal/schools")
+    suspend fun agentSchools(): Response<ResponseBody>
+
+    @GET("agent/portal/earnings")
+    suspend fun agentEarnings(): Response<ResponseBody>
+
+    @GET("agent/portal/messages")
+    suspend fun agentMessages(): Response<ResponseBody>
+
+    @GET("agent/portal/profile")
+    suspend fun agentProfile(): Response<ResponseBody>
+
+    @GET("agent/portal/chat/group")
+    suspend fun agentChatGroup(): Response<ResponseBody>
+
+    @FormUrlEncoded
+    @POST("agent/portal/chat/group")
+    suspend fun sendAgentChatGroup(
+        @Field("body") body: String,
+        @Field("client_message_id") clientMessageId: String? = null,
+    ): Response<ResponseBody>
+
+    @GET("agent/portal/chat/private")
+    suspend fun agentChatPrivate(): Response<ResponseBody>
+
+    @FormUrlEncoded
+    @POST("agent/portal/chat/private")
+    suspend fun sendAgentChatPrivate(
+        @Field("body") body: String,
+        @Field("client_message_id") clientMessageId: String? = null,
+    ): Response<ResponseBody>
+
+    @FormUrlEncoded
+    @POST("agent/portal/chat-push/device")
+    suspend fun registerAgentChatPush(
+        @Field("token") token: String,
+        @Field("native_key") nativeKey: String,
+    ): Response<ResponseBody>
+
+    @FormUrlEncoded
+    @POST("agent/portal/chat-push/device")
+    suspend fun unregisterAgentChatPush(
+        @Field("_method") method: String = "DELETE",
+        @Field("token") token: String? = null,
+        @Field("native_key") nativeKey: String? = null,
+    ): Response<ResponseBody>
+
+    // ── Legacy / Fallback Public Routes ──────────────────────────────────
+    @POST("api/public/apply")
+    suspend fun publicApply(@Body body: RequestBody): Response<ResponseBody>
+
+    @POST("api/public/contact")
+    suspend fun publicContact(@Body body: RequestBody): Response<ResponseBody>
+}
+
+private class PersistentCookieJar(private val sessionStore: SessionStore) : CookieJar {
+    private val lock = Any()
+
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        if (cookies.isEmpty()) return
+        synchronized(lock) {
+            val host = url.host
+            val map = linkedMapOf<String, Cookie>()
+            readStored(host).forEach { existing ->
+                if (existing.expiresAt > System.currentTimeMillis()) {
+                    map["${existing.name}|${existing.domain}|${existing.path}"] = existing
+                }
+            }
+            cookies.forEach { cookie ->
+                val key = "${cookie.name}|${cookie.domain}|${cookie.path}"
+                if (cookie.expiresAt <= System.currentTimeMillis()) {
+                    map.remove(key)
+                } else {
+                    map[key] = cookie
+                }
+            }
+            val arr = JSONArray()
+            map.values.forEach { c ->
+                arr.put(
+                    JSONObject().apply {
+                        put("name", c.name)
+                        put("value", c.value)
+                        put("expiresAt", c.expiresAt)
+                        put("domain", c.domain)
+                        put("path", c.path)
+                        put("secure", c.secure)
+                        put("httpOnly", c.httpOnly)
+                        put("hostOnly", c.hostOnly)
+                    }
+                )
+            }
+            sessionStore.saveCookies(host, arr.toString())
+        }
+    }
+
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        synchronized(lock) {
+            val now = System.currentTimeMillis()
+            return readStored(url.host).filter { it.expiresAt > now && it.matches(url) }
+        }
+    }
+
+    private fun readStored(host: String): List<Cookie> {
+        val arr = sessionStore.loadCookies(host)
+        val out = mutableListOf<Cookie>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val name = o.optString("name")
+            val value = o.optString("value")
+            val domain = o.optString("domain", host)
+            if (name.isBlank()) continue
+            val builder = Cookie.Builder()
+                .name(name)
+                .value(value)
+                .expiresAt(o.optLong("expiresAt", System.currentTimeMillis() + 7200_000L))
+                .path(o.optString("path", "/"))
+            if (o.optBoolean("hostOnly", false)) builder.hostOnlyDomain(domain) else builder.domain(domain)
+            if (o.optBoolean("secure", false)) builder.secure()
+            if (o.optBoolean("httpOnly", false)) builder.httpOnly()
+            out.add(builder.build())
+        }
+        return out
+    }
 }
 
 object EduCoreApiClient {
     fun create(sessionStore: SessionStore): EduCoreApi {
         val authInterceptor = Interceptor { chain ->
+            val original = chain.request()
+            val path = original.url.encodedPath
+            val builder = original.newBuilder()
+                .header("Accept", "application/json")
+
             val token = sessionStore.token
-            val req = if (!token.isNullOrBlank()) {
-                chain.request().newBuilder()
-                    .header("Authorization", "Bearer $token")
-                    .build()
-            } else {
-                chain.request()
+            if (sessionStore.authMode == SessionStore.MODE_API_V1 &&
+                !token.isNullOrBlank() &&
+                token != SessionStore.MODE_AGENT &&
+                path.contains("/api/")
+            ) {
+                builder.header("Authorization", "Bearer $token")
             }
-            chain.proceed(req)
+
+            if (path.contains("/agent/portal") && original.method != "GET") {
+                sessionStore.agentCsrf?.takeIf { it.isNotBlank() }?.let { csrf ->
+                    builder.header("X-CSRF-TOKEN", csrf)
+                }
+            }
+
+            chain.proceed(builder.build())
         }
 
         val logging = HttpLoggingInterceptor().apply {
@@ -136,6 +384,7 @@ object EduCoreApiClient {
         }
 
         val client = OkHttpClient.Builder()
+            .cookieJar(PersistentCookieJar(sessionStore))
             .addInterceptor(authInterceptor)
             .addInterceptor(logging)
             .connectTimeout(20, TimeUnit.SECONDS)

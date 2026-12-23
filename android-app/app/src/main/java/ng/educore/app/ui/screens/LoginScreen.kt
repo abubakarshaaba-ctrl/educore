@@ -36,10 +36,12 @@ import ng.educore.app.core.designsystem.theme.PureWhite
 fun LoginScreen(
     isLoading: Boolean,
     errorMessage: String?,
+    noticeMessage: String? = null,
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onClearError: () -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
+    onForgotPassword: (email: String) -> Unit = {},
     onOpenPublicScreen: (String) -> Unit = {},
 ) {
     var email by remember { mutableStateOf("") }
@@ -165,6 +167,20 @@ fun LoginScreen(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             )
                         }
+                    } else if (!noticeMessage.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = noticeMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                        }
                     }
 
                     OutlinedTextField(
@@ -173,8 +189,8 @@ fun LoginScreen(
                             email = it
                             if (errorMessage != null) onClearError()
                         },
-                        label = { Text("Email address") },
-                        placeholder = { Text("you@school.edu.ng") },
+                        label = { Text("Email address or ID") },
+                        placeholder = { Text("you@educoreng.online") },
                         leadingIcon = {
                             Icon(Icons.Outlined.MailOutline, contentDescription = null)
                         },
@@ -303,18 +319,42 @@ fun LoginScreen(
     }
 
     if (showForgotDialog) {
+        var resetEmail by remember(email) { mutableStateOf(email) }
         AlertDialog(
             onDismissRequest = { showForgotDialog = false },
             title = { Text("Reset Password", style = MaterialTheme.typography.titleMedium) },
             text = {
-                Text(
-                    "For school security, password resets are issued by your school administrator or ICT coordinator. Please contact your school office to regain access.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Enter the email address registered on your EduCoreNG account to receive a reset link.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = resetEmail,
+                        onValueChange = { resetEmail = it },
+                        label = { Text("Email address") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
+                TextButton(
+                    onClick = {
+                        if (resetEmail.isNotBlank()) {
+                            onForgotPassword(resetEmail.trim())
+                            showForgotDialog = false
+                        }
+                    },
+                    enabled = resetEmail.isNotBlank(),
+                ) {
+                    Text("Send reset link")
+                }
+            },
+            dismissButton = {
                 TextButton(onClick = { showForgotDialog = false }) {
-                    Text("Got it")
+                    Text("Cancel")
                 }
             },
         )

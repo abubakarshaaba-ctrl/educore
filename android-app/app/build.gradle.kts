@@ -18,7 +18,7 @@ android {
         // Override with EDUCORE_API_BASE_URL in Codemagic UI or CI env
         val apiBaseUrl = System.getenv("EDUCORE_API_BASE_URL")
             ?.takeIf { it.isNotBlank() }
-            ?: "http://10.0.2.2:3000/"
+            ?: "https://educoreng.online/"
         val normalizedApiBaseUrl = if (apiBaseUrl.endsWith("/")) apiBaseUrl else "$apiBaseUrl/"
         buildConfigField("String", "API_BASE_URL", "\"$normalizedApiBaseUrl\"")
     }

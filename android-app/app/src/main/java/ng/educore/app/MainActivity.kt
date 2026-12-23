@@ -98,10 +98,12 @@ class MainActivity : ComponentActivity() {
                         else -> LoginScreen(
                             isLoading = state.isLoading,
                             errorMessage = state.authError,
+                            noticeMessage = state.authNotice,
                             darkTheme = resolvedDark,
                             onToggleTheme = { vm.toggleDarkTheme(resolvedDark) },
                             onClearError = vm::clearAuthError,
                             onSignIn = vm::signIn,
+                            onForgotPassword = vm::forgotPassword,
                             onOpenPublicScreen = { publicScreen = it },
                         )
                     }

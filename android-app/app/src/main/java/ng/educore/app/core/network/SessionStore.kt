@@ -1,6 +1,8 @@
 package ng.educore.app.core.network
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
 class SessionStore(context: Context) {
     private val prefs = context.getSharedPreferences("educore_session_prefs", Context.MODE_PRIVATE)
@@ -10,6 +12,28 @@ class SessionStore(context: Context) {
         set(value) {
             prefs.edit().apply {
                 if (value.isNullOrBlank()) remove(KEY_TOKEN) else putString(KEY_TOKEN, value)
+            }.apply()
+        }
+
+    var authMode: String
+        get() = prefs.getString(KEY_AUTH_MODE, MODE_API_V1) ?: MODE_API_V1
+        set(value) {
+            prefs.edit().putString(KEY_AUTH_MODE, value).apply()
+        }
+
+    var agentCsrf: String?
+        get() = prefs.getString(KEY_AGENT_CSRF, null)
+        set(value) {
+            prefs.edit().apply {
+                if (value.isNullOrBlank()) remove(KEY_AGENT_CSRF) else putString(KEY_AGENT_CSRF, value)
+            }.apply()
+        }
+
+    var agentEmail: String?
+        get() = prefs.getString(KEY_AGENT_EMAIL, null)
+        set(value) {
+            prefs.edit().apply {
+                if (value.isNullOrBlank()) remove(KEY_AGENT_EMAIL) else putString(KEY_AGENT_EMAIL, value)
             }.apply()
         }
 
@@ -37,14 +61,36 @@ class SessionStore(context: Context) {
             }.apply()
         }
 
+    fun saveCookies(host: String, serializedJson: String) {
+        prefs.edit().putString("$KEY_COOKIES_PREFIX$host", serializedJson).apply()
+    }
+
+    fun loadCookies(host: String): JSONArray {
+        val raw = prefs.getString("$KEY_COOKIES_PREFIX$host", null) ?: return JSONArray()
+        return runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+    }
+
     fun clearAuth() {
-        prefs.edit().remove(KEY_TOKEN).apply()
+        val editor = prefs.edit()
+            .remove(KEY_TOKEN)
+            .remove(KEY_AUTH_MODE)
+            .remove(KEY_AGENT_CSRF)
+            .remove(KEY_AGENT_EMAIL)
+        prefs.all.keys.filter { it.startsWith(KEY_COOKIES_PREFIX) }.forEach { editor.remove(it) }
+        editor.apply()
     }
 
     companion object {
+        const val MODE_API_V1 = "api_v1"
+        const val MODE_AGENT = "agent"
+
         private const val KEY_TOKEN = "auth_token"
+        private const val KEY_AUTH_MODE = "auth_mode"
+        private const val KEY_AGENT_CSRF = "agent_csrf"
+        private const val KEY_AGENT_EMAIL = "agent_email"
         private const val KEY_DARK = "dark_theme"
         private const val KEY_CLOCK_IN = "clocked_in_at"
         private const val KEY_FCM_TOKEN = "fcm_token"
+        private const val KEY_COOKIES_PREFIX = "cookies_"
     }
 }
