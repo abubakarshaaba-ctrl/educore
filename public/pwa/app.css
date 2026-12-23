@@ -11,8 +11,8 @@
   --surface-alt: #F1F5FA;
   --border: #E2E8F0;
   --border-subtle: #EDF1F6;
-  --text: #1E293B;
-  --text-muted: #64748B;
+  --text: #0F172A;
+  --text-muted: #475569;
   --soft-blue: #EAF1FF;
   --emerald: #16A37A;
   --emerald-soft: rgba(22, 163, 122, 0.11);
@@ -35,8 +35,8 @@
   --surface-alt: #18253E;
   --border: #20314F;
   --border-subtle: #1B2A44;
-  --text: #E6EDF7;
-  --text-muted: #94A3B8;
+  --text: #F1F5F9;
+  --text-muted: #CBD5E1;
   --soft-blue: #1B2C4A;
   --emerald: #22C091;
   --emerald-soft: rgba(34, 192, 145, 0.16);
@@ -738,7 +738,7 @@ button {
   bottom: 0;
   z-index: 20;
   background: var(--surface);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
   padding: 8px 6px calc(8px + var(--safe-bottom));
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -764,10 +764,12 @@ button {
 
 .nav-tab.active {
   color: var(--navy);
+  font-weight: 600;
 }
 
 [data-theme="dark"] .nav-tab.active {
   color: var(--gold);
+  font-weight: 600;
 }
 
 .nav-indicator {
@@ -1028,7 +1030,7 @@ button {
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(300px, 84vw);
+  width: min(272px, 78vw);
   background: var(--surface);
   z-index: 50;
   display: flex;

@@ -1,17 +1,23 @@
 package ng.educore.app.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import ng.educore.app.core.designsystem.theme.ChampagneGold
+import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.NotificationItem
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.portalRole
 import ng.educore.app.ui.roleGroup
 import ng.educore.app.ui.screens.*
 
@@ -26,10 +32,13 @@ fun EduCoreAppShell(
     onRefresh: () -> Unit,
     onToggleClockIn: () -> Unit,
     onMarkAttendance: (Int, String) -> Unit,
+    onMarkAllAttendance: (String) -> Unit,
+    onLoadAttendanceClassDate: (Long, String) -> Unit,
     onLoadAttendanceDate: (String) -> Unit,
     onSaveAttendance: () -> Unit,
     onEnrollStudent: (String, String, String, String, String, String) -> Unit,
-    onRecordScore: (Int, String, Int, Int, Int) -> Unit,
+    onSelectScoreAssignment: (Long, Long) -> Unit,
+    onRecordScore: (Int, Map<Long, Double>) -> Unit,
     onPayInvoice: (Int, Double, String, String, String) -> Unit,
     onVerifyPendingFeePayment: () -> Unit,
     onClearPendingFeeCheckout: () -> Unit,
@@ -57,30 +66,52 @@ fun EduCoreAppShell(
     onSignOut: () -> Unit,
 ) {
     val user = state.user ?: return
+    val portalRole = user.portalRole()
     val group = user.roleGroup()
 
-    val tabs = remember(group) {
-        when (group) {
-            "parent" -> listOf(
-                NavTab("home", "Home", Icons.Outlined.Home),
-                NavTab("scores", "Results", Icons.Outlined.Grading),
-                NavTab("payments", "Payments", Icons.Outlined.AccountBalanceWallet),
-                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
-                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
-            )
-            "agent" -> listOf(
-                NavTab("home", "Home", Icons.Outlined.Home),
-                NavTab("referrals", "Referrals", Icons.Outlined.PeopleOutline),
-                NavTab("earnings", "Earnings", Icons.Outlined.AccountBalanceWallet),
-                NavTab("inbox", "Messages", Icons.Outlined.MailOutline),
-                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
-            )
+    val tabs = remember(portalRole) {
+        when (portalRole) {
             "super_admin" -> listOf(
                 NavTab("home", "Overview", Icons.Outlined.Home),
                 NavTab("schools", "Schools", Icons.Outlined.School),
-                NavTab("payments", "Finance", Icons.Outlined.BarChart),
+                NavTab("billing", "Billing", Icons.Outlined.ReceiptLong),
                 NavTab("inbox", "Messages", Icons.Outlined.MailOutline),
-                NavTab("profile", "More", Icons.Outlined.GridView),
+                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
+            )
+            "admin" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("classes", "Classes", Icons.Outlined.GridView),
+                NavTab("attend", "Attend", Icons.Outlined.CheckBox),
+                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
+                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
+            )
+            "accountant" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("payments", "Fees", Icons.Outlined.AccountBalanceWallet),
+                NavTab("billing", "Billing", Icons.Outlined.ReceiptLong),
+                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
+                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
+            )
+            "admission_officer" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("schools", "Admit", Icons.Outlined.School),
+                NavTab("classes", "Students", Icons.Outlined.PeopleOutline),
+                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
+                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
+            )
+            "teacher" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("classes", "Classes", Icons.Outlined.GridView),
+                NavTab("attend", "Attend", Icons.Outlined.CheckBox),
+                NavTab("scores", "Scores", Icons.Outlined.Grading),
+                NavTab("profile", "Me", Icons.Outlined.PersonOutline),
+            )
+            "parent" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("scores", "Results", Icons.Outlined.Grading),
+                NavTab("payments", "Fees", Icons.Outlined.AccountBalanceWallet),
+                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
+                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
             )
             "student" -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
@@ -89,17 +120,59 @@ fun EduCoreAppShell(
                 NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
                 NavTab("profile", "Me", Icons.Outlined.PersonOutline),
             )
+            "agent" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("referrals", "Referrals", Icons.Outlined.PeopleOutline),
+                NavTab("earnings", "Earnings", Icons.Outlined.AccountBalanceWallet),
+                NavTab("chat", "Chat", Icons.Outlined.Chat),
+                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
+            )
             else -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
-                NavTab("classes", "Classes", Icons.Outlined.GridView),
-                NavTab("attend", "Attend", Icons.Outlined.CheckBox),
                 NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
-                NavTab("profile", "Me", Icons.Outlined.PersonOutline),
+                NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
             )
         }
     }
 
-    var activeTab by remember { mutableStateOf("home") }
+    val drawerExtras = remember(portalRole, state.chatUnreadCount) {
+        when (portalRole) {
+            "super_admin" -> listOf(
+                NavTab("chat", if (state.chatUnreadCount > 0) "Partner chat (${state.chatUnreadCount})" else "Partner chat", Icons.Outlined.Chat),
+                NavTab("payments", "Fee Ledger", Icons.Outlined.AccountBalanceWallet),
+                NavTab("classes", "Classes & roster", Icons.Outlined.PeopleOutline),
+                NavTab("attend", "Attendance register", Icons.Outlined.CheckBox),
+                NavTab("scores", "Scorebook & WAEC", Icons.Outlined.Grading),
+            )
+            "admin" -> listOf(
+                NavTab("scores", "Scorebook & WAEC", Icons.Outlined.Grading),
+                NavTab("payments", "Fees & Invoices", Icons.Outlined.AccountBalanceWallet),
+                NavTab("schools", "Admissions", Icons.Outlined.School),
+                NavTab("billing", "Subscription & Billing", Icons.Outlined.ReceiptLong),
+            )
+            "accountant" -> listOf(
+                NavTab("classes", "Student Ledger", Icons.Outlined.PeopleOutline),
+            )
+            "admission_officer" -> listOf(
+                NavTab("apply", "Online Apply Form", Icons.Outlined.Assignment),
+            )
+            "teacher" -> listOf(
+                NavTab("inbox", "Inbox & notices", Icons.Outlined.MailOutline),
+            )
+            "parent" -> listOf(
+                NavTab("classes", "Class & Timetable", Icons.Outlined.Schedule),
+            )
+            "student" -> listOf(
+                NavTab("payments", "School Fees", Icons.Outlined.AccountBalanceWallet),
+            )
+            "agent" -> listOf(
+                NavTab("inbox", "Partner notices", Icons.Outlined.MailOutline),
+            )
+            else -> emptyList()
+        }
+    }
+
+    var activeTab by remember(portalRole) { mutableStateOf("home") }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -118,150 +191,143 @@ fun EduCoreAppShell(
         }
     }
 
+    val drawerItemColors = NavigationDrawerItemDefaults.colors(
+        selectedContainerColor = if (darkTheme) NightSurfaceAlt else SoftBlue,
+        unselectedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+        selectedIconColor = if (darkTheme) ChampagneGold else MidnightNavy,
+        selectedTextColor = if (darkTheme) ChampagneGold else MidnightNavy,
+        unselectedIconColor = if (darkTheme) NightTextSecondary else SlateDark,
+        unselectedTextColor = if (darkTheme) NightText else Charcoal,
+    )
+
+    val navBarItemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = if (darkTheme) ChampagneGold else MidnightNavy,
+        selectedTextColor = if (darkTheme) ChampagneGold else MidnightNavy,
+        indicatorColor = if (darkTheme) ChampagneGold.copy(alpha = 0.18f) else SoftBlue,
+        unselectedIconColor = if (darkTheme) NightTextSecondary else SlateDark,
+        unselectedTextColor = if (darkTheme) NightTextSecondary else SlateDark,
+    )
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(user.name, style = MaterialTheme.typography.titleMedium)
+            ModalDrawerSheet(
+                modifier = Modifier.width(276.dp),
+                drawerContainerColor = if (darkTheme) NightSurface else PureWhite,
+                drawerContentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MidnightNavy)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
                     Text(
-                        user.title ?: user.role.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                        user.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PureWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        user.title ?: portalRole.replace('_', ' ').replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = ChampagneGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                HorizontalDivider()
-                Spacer(Modifier.height(8.dp))
-                tabs.forEach { tab ->
-                    NavigationDrawerItem(
-                        label = { Text(tab.label) },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        selected = activeTab == tab.id,
-                        onClick = {
-                            activeTab = tab.id
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                }
-                if (group == "staff" || group == "super_admin") {
-                    if (group == "super_admin") {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    tabs.forEach { tab ->
                         NavigationDrawerItem(
-                            label = { Text("Classes & roster") },
-                            icon = { Icon(Icons.Outlined.PeopleOutline, contentDescription = null) },
-                            selected = activeTab == "classes",
+                            label = {
+                                Text(
+                                    tab.label,
+                                    fontWeight = if (activeTab == tab.id) FontWeight.SemiBold else FontWeight.Medium,
+                                )
+                            },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            selected = activeTab == tab.id,
+                            colors = drawerItemColors,
                             onClick = {
-                                activeTab = "classes"
+                                activeTab = tab.id
                                 scope.launch { drawerState.close() }
                             },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        NavigationDrawerItem(
-                            label = { Text("Attendance register") },
-                            icon = { Icon(Icons.Outlined.CheckBox, contentDescription = null) },
-                            selected = activeTab == "attend",
-                            onClick = {
-                                activeTab = "attend"
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp),
                         )
                     }
-                    NavigationDrawerItem(
-                        label = { Text("Scorebook & WAEC") },
-                        icon = { Icon(Icons.Outlined.Grading, contentDescription = null) },
-                        selected = activeTab == "scores",
-                        onClick = {
-                            activeTab = "scores"
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    if (group == "staff") {
-                        NavigationDrawerItem(
-                            label = { Text("Fees & Invoices") },
-                            icon = { Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null) },
-                            selected = activeTab == "payments",
-                            onClick = {
-                                activeTab = "payments"
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                    if (drawerExtras.isNotEmpty()) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp),
                         )
-                        NavigationDrawerItem(
-                            label = { Text("Admissions & Schools") },
-                            icon = { Icon(Icons.Outlined.School, contentDescription = null) },
-                            selected = activeTab == "schools",
-                            onClick = {
-                                activeTab = "schools"
-                                scope.launch { drawerState.close() }
-                            },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
+                        drawerExtras.forEach { item ->
+                            NavigationDrawerItem(
+                                label = {
+                                    Text(
+                                        item.label,
+                                        fontWeight = if (activeTab == item.id) FontWeight.SemiBold else FontWeight.Medium,
+                                    )
+                                },
+                                icon = { Icon(item.icon, contentDescription = null) },
+                                selected = activeTab == item.id,
+                                colors = drawerItemColors,
+                                onClick = {
+                                    activeTab = item.id
+                                    scope.launch { drawerState.close() }
+                                },
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                            )
+                        }
                     }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 14.dp),
+                    )
                     NavigationDrawerItem(
-                        label = { Text("Subscription & Billing") },
-                        icon = { Icon(Icons.Outlined.ReceiptLong, contentDescription = null) },
-                        selected = activeTab == "billing",
+                        label = { Text(if (state.unreadCount > 0) "Notifications (${state.unreadCount})" else "Notifications") },
+                        icon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
+                        selected = activeTab == "notifications",
+                        colors = drawerItemColors,
                         onClick = {
-                            activeTab = "billing"
+                            activeTab = "notifications"
                             scope.launch { drawerState.close() }
                         },
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp),
                     )
-                }
-                if (group == "agent" || group == "super_admin") {
                     NavigationDrawerItem(
-                        label = { Text(if (state.chatUnreadCount > 0) "Partner chat (${state.chatUnreadCount})" else "Partner chat") },
-                        icon = { Icon(Icons.Outlined.Chat, contentDescription = null) },
-                        selected = activeTab == "chat",
+                        label = { Text("Contact & support") },
+                        icon = { Icon(Icons.Outlined.SupportAgent, contentDescription = null) },
+                        selected = activeTab == "contact",
+                        colors = drawerItemColors,
                         onClick = {
-                            activeTab = "chat"
+                            activeTab = "contact"
                             scope.launch { drawerState.close() }
                         },
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                    )
+                    NavigationDrawerItem(
+                        label = { Text(if (darkTheme) "Light theme" else "Dark theme") },
+                        icon = { Icon(if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, contentDescription = null) },
+                        selected = false,
+                        colors = drawerItemColors,
+                        onClick = {
+                            onToggleTheme()
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp),
                     )
                 }
-                NavigationDrawerItem(
-                    label = { Text("School calculators") },
-                    icon = { Icon(Icons.Outlined.Calculate, contentDescription = null) },
-                    selected = activeTab == "tools",
-                    onClick = {
-                        activeTab = "tools"
-                        scope.launch { drawerState.close() }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                NavigationDrawerItem(
-                    label = { Text("Contact & support") },
-                    icon = { Icon(Icons.Outlined.SupportAgent, contentDescription = null) },
-                    selected = activeTab == "contact",
-                    onClick = {
-                        activeTab = "contact"
-                        scope.launch { drawerState.close() }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                NavigationDrawerItem(
-                    label = { Text(if (state.unreadCount > 0) "Notifications (${state.unreadCount})" else "Notifications") },
-                    icon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
-                    selected = activeTab == "notifications",
-                    onClick = {
-                        activeTab = "notifications"
-                        scope.launch { drawerState.close() }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
-                NavigationDrawerItem(
-                    label = { Text(if (darkTheme) "Light theme" else "Dark theme") },
-                    icon = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
-                    selected = false,
-                    onClick = {
-                        onToggleTheme()
-                        scope.launch { drawerState.close() }
-                    },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                )
             }
         },
     ) {
@@ -269,6 +335,12 @@ fun EduCoreAppShell(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (darkTheme) NightSurface else PureWhite,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                        actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                     title = {
                         Row {
                             Text("Edu", style = MaterialTheme.typography.titleLarge)
@@ -301,14 +373,31 @@ fun EduCoreAppShell(
                 )
             },
             bottomBar = {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = activeTab == tab.id,
-                            onClick = { activeTab = tab.id },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
-                        )
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    NavigationBar(
+                        containerColor = if (darkTheme) NightSurface else PureWhite,
+                        tonalElevation = 0.dp,
+                    ) {
+                        tabs.forEach { tab ->
+                            val isSelected = activeTab == tab.id
+                            NavigationBarItem(
+                                selected = isSelected,
+                                onClick = { activeTab = tab.id },
+                                alwaysShowLabel = true,
+                                colors = navBarItemColors,
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                label = {
+                                    Text(
+                                        tab.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             },
@@ -322,6 +411,8 @@ fun EduCoreAppShell(
                     "attend" -> AttendanceScreen(
                         state = state,
                         onMarkStatus = onMarkAttendance,
+                        onMarkAll = onMarkAllAttendance,
+                        onLoadClassDate = onLoadAttendanceClassDate,
                         onLoadDate = onLoadAttendanceDate,
                         onSave = onSaveAttendance,
                     )
@@ -331,18 +422,16 @@ fun EduCoreAppShell(
                     )
                     "scores" -> ScoresScreen(
                         state = state,
+                        onSelectAssignment = onSelectScoreAssignment,
                         onRecordScore = onRecordScore,
                     )
-                    "payments", "earnings" -> if (group == "agent") {
-                        AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
-                    } else {
-                        FeesScreen(
-                            state = state,
-                            onPayInvoice = onPayInvoice,
-                            onVerifyPendingFee = onVerifyPendingFeePayment,
-                            onClearPendingFee = onClearPendingFeeCheckout,
-                        )
-                    }
+                    "payments" -> FeesScreen(
+                        state = state,
+                        onPayInvoice = onPayInvoice,
+                        onVerifyPendingFee = onVerifyPendingFeePayment,
+                        onClearPendingFee = onClearPendingFeeCheckout,
+                    )
+                    "earnings" -> AgentEarningsScreen(state = state)
                     "billing" -> SubscriptionBillingScreen(
                         state = state,
                         onCreateInvoice = onCreateSubscriptionInvoice,
@@ -355,7 +444,10 @@ fun EduCoreAppShell(
                         state = state,
                         onUpdateAdmissionStatus = onUpdateAdmissionStatus,
                     )
-                    "referrals" -> AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
+                    "referrals" -> AgentReferralsScreen(
+                        state = state,
+                        onOpenChat = { activeTab = "chat" },
+                    )
                     "chat" -> AgentChatScreen(
                         state = state,
                         onOpenThread = onOpenChatThread,
@@ -380,7 +472,6 @@ fun EduCoreAppShell(
                         },
                         onMarkAllRead = onMarkAllNotificationsRead,
                     )
-                    "tools" -> SchoolCalculatorsScreen(onBack = { activeTab = "home" })
                     "apply" -> PublicApplyScreen(
                         state = state,
                         onLoadClasses = onLoadPublicClasses,
@@ -414,7 +505,11 @@ fun EduCoreAppShell(
                             onVerifyPendingFee = onVerifyPendingFeePayment,
                             onClearPendingFee = onClearPendingFeeCheckout,
                         )
-                        "agent" -> AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
+                        "agent" -> AgentDashboardScreen(
+                            state = state,
+                            onOpenChat = { activeTab = "chat" },
+                            onNavigateTab = { activeTab = it },
+                        )
                         "super_admin" -> SuperAdminDashboardScreen(
                             state = state,
                             onNavigateTab = { activeTab = it },

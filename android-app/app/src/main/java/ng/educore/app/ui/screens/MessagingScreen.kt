@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.portalRole
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -22,6 +23,7 @@ fun MessagingScreen(
     onOpenChat: (() -> Unit)? = null,
 ) {
     var showCompose by remember { mutableStateOf(false) }
+    val canPublish = state.user?.portalRole() in listOf("super_admin", "admin", "teacher", "accountant", "admission_officer")
 
     Column(
         modifier = Modifier
@@ -49,15 +51,17 @@ fun MessagingScreen(
                         )
                     }
                 }
-                Button(
-                    onClick = { showCompose = true },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.height(36.dp),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("New", style = MaterialTheme.typography.labelMedium)
+                if (canPublish) {
+                    Button(
+                        onClick = { showCompose = true },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("New", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -66,7 +70,11 @@ fun MessagingScreen(
             item {
                 EduCoreCard {
                     if (state.announcements.isEmpty()) {
-                        HairlineListRow("No notices yet", "Tap New to publish an announcement.", showDivider = false)
+                        HairlineListRow(
+                            "No notices yet",
+                            if (canPublish) "Tap New to publish an announcement." else "School notices and updates will appear here.",
+                            showDivider = false,
+                        )
                     } else {
                         state.announcements.forEachIndexed { idx, msg ->
                             HairlineListRow(

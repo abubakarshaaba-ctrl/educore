@@ -26,7 +26,6 @@ import ng.educore.app.ui.screens.ContactInquiryScreen
 import ng.educore.app.ui.screens.LegalInfoScreen
 import ng.educore.app.ui.screens.LoginScreen
 import ng.educore.app.ui.screens.PublicApplyScreen
-import ng.educore.app.ui.screens.SchoolCalculatorsScreen
 import ng.educore.app.ui.screens.SplashScreen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -89,9 +88,6 @@ class MainActivity : ComponentActivity() {
                                 onBack = { publicScreen = null },
                             )
                         }
-                        "tools" -> Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                            SchoolCalculatorsScreen(onBack = { publicScreen = null })
-                        }
                         "contact" -> Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                             ContactInquiryScreen(
                                 state = state,
@@ -125,9 +121,12 @@ class MainActivity : ComponentActivity() {
                         onRefresh = vm::refresh,
                         onToggleClockIn = vm::toggleClockIn,
                         onMarkAttendance = vm::setAttendanceMark,
+                        onMarkAllAttendance = vm::markAllAttendance,
+                        onLoadAttendanceClassDate = vm::loadAttendanceForClassAndDate,
                         onLoadAttendanceDate = vm::loadAttendanceForDate,
                         onSaveAttendance = vm::saveAttendance,
                         onEnrollStudent = vm::enrollStudent,
+                        onSelectScoreAssignment = vm::selectScoreAssignment,
                         onRecordScore = vm::recordScore,
                         onPayInvoice = vm::payInvoice,
                         onVerifyPendingFeePayment = { vm.verifyPendingFeePayment() },

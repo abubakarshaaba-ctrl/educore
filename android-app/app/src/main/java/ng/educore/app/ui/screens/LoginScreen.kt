@@ -40,12 +40,13 @@ fun LoginScreen(
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onClearError: () -> Unit,
-    onSignIn: (email: String, password: String) -> Unit,
+    onSignIn: (email: String, password: String, portalMode: String) -> Unit,
     onForgotPassword: (email: String) -> Unit = {},
     onOpenPublicScreen: (String) -> Unit = {},
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var portalMode by remember { mutableStateOf("auto") }
     var showPassword by remember { mutableStateOf(false) }
     var showForgotDialog by remember { mutableStateOf(false) }
 
@@ -119,14 +120,18 @@ fun LoginScreen(
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Welcome back",
+                        text = if (portalMode == "agent") "Partner Agent Portal" else "Welcome back",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Medium,
                         color = PureWhite,
                         letterSpacing = (-0.4).sp,
                     )
                     Text(
-                        text = "Sign in with your school account to access attendance, results, fees, and messages.",
+                        text = if (portalMode == "agent") {
+                            "Sign in with your partner agent email to manage school referrals, commissions, and partner support."
+                        } else {
+                            "Sign in with your school or partner agent account to access attendance, results, fees, and messages."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = PureWhite.copy(alpha = 0.78f),
                     )
@@ -153,6 +158,44 @@ fun LoginScreen(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    // Portal selector: School Portal vs Partner Agent Portal
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            listOf(
+                                "auto" to "School Portal",
+                                "agent" to "Agent Portal",
+                            ).forEach { (mode, label) ->
+                                val selected = portalMode == mode
+                                Surface(
+                                    onClick = {
+                                        portalMode = mode
+                                        if (errorMessage != null) onClearError()
+                                    },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = if (selected) MidnightNavy else MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) PureWhite else MaterialTheme.colorScheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     if (!errorMessage.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
@@ -189,8 +232,8 @@ fun LoginScreen(
                             email = it
                             if (errorMessage != null) onClearError()
                         },
-                        label = { Text("Email address or ID") },
-                        placeholder = { Text("you@educoreng.online") },
+                        label = { Text(if (portalMode == "agent") "Agent email address" else "Email address or ID") },
+                        placeholder = { Text(if (portalMode == "agent") "partner@educoreng.online" else "you@educoreng.online") },
                         leadingIcon = {
                             Icon(Icons.Outlined.MailOutline, contentDescription = null)
                         },
@@ -230,7 +273,7 @@ fun LoginScreen(
                         ),
                         keyboardActions = KeyboardActions(
                             onDone = {
-                                if (!isLoading) onSignIn(email, password)
+                                if (!isLoading) onSignIn(email, password, portalMode)
                             }
                         ),
                         shape = RoundedCornerShape(12.dp),
@@ -254,7 +297,7 @@ fun LoginScreen(
                     }
 
                     Button(
-                        onClick = { onSignIn(email, password) },
+                        onClick = { onSignIn(email, password, portalMode) },
                         enabled = !isLoading,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -274,14 +317,21 @@ fun LoginScreen(
                             Spacer(Modifier.width(10.dp))
                             Text("Signing in…", style = MaterialTheme.typography.labelLarge)
                         } else {
-                            Text("Sign in", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                if (portalMode == "agent") "Sign in as Agent" else "Sign in",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
                         }
                     }
                 }
             }
 
             Text(
-                text = "Need an account? Contact your school administrator for portal access.",
+                text = if (portalMode == "agent") {
+                    "New partner agent? Reach out to EduCoreNG onboarding support for account activation."
+                } else {
+                    "Need an account? Contact your school administrator for portal access."
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -295,9 +345,6 @@ fun LoginScreen(
             ) {
                 TextButton(onClick = { onOpenPublicScreen("apply") }) {
                     Text("Admissions", style = MaterialTheme.typography.labelMedium)
-                }
-                TextButton(onClick = { onOpenPublicScreen("tools") }) {
-                    Text("Calculators", style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(onClick = { onOpenPublicScreen("contact") }) {
                     Text("Contact", style = MaterialTheme.typography.labelMedium)

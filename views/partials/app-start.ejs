@@ -31,22 +31,36 @@
     </div>
     <nav class="nav-group">
       <div class="nav-label">Workspace</div>
+      <% const r = user ? user.role : ''; %>
       <a class="nav-item <%= currentPath === '/dashboard' ? 'active' : '' %>" href="/dashboard">Dashboard</a>
-      <a class="nav-item <%= currentPath === '/students' ? 'active' : '' %>" href="/students">Students</a>
-      <a class="nav-item <%= currentPath === '/attendance' ? 'active' : '' %>" href="/attendance">Attendance</a>
-      <a class="nav-item <%= currentPath === '/scores' ? 'active' : '' %>" href="/scores">Scorebook &amp; WAEC</a>
-      <a class="nav-item <%= currentPath === '/fees' ? 'active' : '' %>" href="/fees">Fees &amp; Invoices</a>
-      <% if (user && (user.role === 'admin' || user.role === 'super_admin' || user.role === 'accountant')) { %>
+      <% if (['admin', 'super_admin', 'teacher', 'accountant', 'admission_officer', 'student'].includes(r)) { %>
+        <a class="nav-item <%= currentPath === '/students' ? 'active' : '' %>" href="/students"><%= r === 'student' ? 'Class Roster' : 'Students' %></a>
+      <% } %>
+      <% if (['admin', 'super_admin', 'teacher'].includes(r)) { %>
+        <a class="nav-item <%= currentPath === '/attendance' ? 'active' : '' %>" href="/attendance">Attendance</a>
+      <% } %>
+      <% if (['admin', 'super_admin', 'teacher', 'parent', 'student'].includes(r)) { %>
+        <a class="nav-item <%= currentPath === '/scores' ? 'active' : '' %>" href="/scores"><%= ['parent', 'student'].includes(r) ? 'Results & WAEC' : 'Scorebook & WAEC' %></a>
+      <% } %>
+      <% if (['admin', 'super_admin', 'accountant', 'parent', 'student'].includes(r)) { %>
+        <a class="nav-item <%= currentPath === '/fees' ? 'active' : '' %>" href="/fees">Fees &amp; Invoices</a>
+      <% } %>
+      <% if (['admin', 'super_admin', 'accountant'].includes(r)) { %>
         <a class="nav-item <%= currentPath === '/billing' ? 'active' : '' %>" href="/billing">Subscription &amp; Billing</a>
       <% } %>
-      <a class="nav-item <%= currentPath === '/admissions' ? 'active' : '' %>" href="/admissions">Admissions</a>
-      <a class="nav-item <%= currentPath === '/timetable' ? 'active' : '' %>" href="/timetable">Timetable</a>
+      <% if (['admin', 'super_admin', 'admission_officer'].includes(r)) { %>
+        <a class="nav-item <%= currentPath === '/admissions' ? 'active' : '' %>" href="/admissions">Admissions</a>
+      <% } %>
+      <% if (['admin', 'super_admin', 'teacher', 'parent', 'student'].includes(r)) { %>
+        <a class="nav-item <%= currentPath === '/timetable' ? 'active' : '' %>" href="/timetable">Timetable</a>
+      <% } %>
       <a class="nav-item <%= currentPath === '/announcements' ? 'active' : '' %>" href="/announcements">Inbox &amp; Notices</a>
-      <div class="nav-label">Design &amp; tools</div>
+      <div class="nav-label">Portal &amp; App</div>
       <a class="nav-item" href="/app">Mobile App (PWA)</a>
       <a class="nav-item" href="/alpha37">Alpha37 Mockups</a>
-      <a class="nav-item" href="/tools">School Calculators</a>
-      <a class="nav-item" href="/apply">Public Apply Page</a>
+      <% if (['admin', 'super_admin', 'admission_officer'].includes(r)) { %>
+        <a class="nav-item" href="/apply">Online Apply Form</a>
+      <% } %>
     </nav>
     <div class="sidebar-footer">
       <% if (user) { %>

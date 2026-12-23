@@ -53,9 +53,9 @@ export const ROLE_EXPERIENCE = {
     homeEmphasis: 'Platform pulse',
     quickActions: [
       { key: 'schools', title: 'Manage Schools', href: '/dashboard#schools', desc: 'Monitor active tenants and subscriptions' },
+      { key: 'billing', title: 'Platform Billing', href: '/billing', desc: 'Review school subscriptions and transfers' },
       { key: 'announcements', title: 'Send Broadcast', href: '/announcements', desc: 'Publish announcements across schools' },
       { key: 'admissions', title: 'Admissions Queue', href: '/admissions', desc: 'Review incoming onboarding requests' },
-      { key: 'tools', title: 'School Tools', href: '/tools', desc: 'Open planning and reconciliation calculators' },
     ],
   },
   admin: {
@@ -85,8 +85,8 @@ export const ROLE_EXPERIENCE = {
     homeEmphasis: 'Finance workspace',
     quickActions: [
       { key: 'fees', title: 'Fees & Invoices', href: '/fees', desc: 'Reconcile tuition invoices and payments' },
+      { key: 'billing', title: 'Subscription Billing', href: '/billing', desc: 'Manage school plan, capacity & invoices' },
       { key: 'students', title: 'Student Ledger', href: '/students', desc: 'Check enrollment and fee standing' },
-      { key: 'tools', title: 'Fee Calculators', href: '/tools', desc: 'Run fee reconciliation and collection checks' },
       { key: 'announcements', title: 'Notices', href: '/announcements', desc: 'Send fee reminders and announcements' },
     ],
   },
@@ -96,7 +96,7 @@ export const ROLE_EXPERIENCE = {
     quickActions: [
       { key: 'admissions', title: 'Review Applications', href: '/admissions', desc: 'Shortlist, admit, or defer applicants' },
       { key: 'students', title: 'Enrolled Students', href: '/students', desc: 'Confirm class arm placements' },
-      { key: 'tools', title: 'Capacity Planner', href: '/tools#admission-capacity', desc: 'Estimate available seats per class' },
+      { key: 'apply', title: 'Online Apply Form', href: '/apply', desc: 'Open the parent admissions intake form' },
       { key: 'announcements', title: 'Messages', href: '/announcements', desc: 'View institutional updates' },
     ],
   },
@@ -116,8 +116,8 @@ export const ROLE_EXPERIENCE = {
     quickActions: [
       { key: 'timetable', title: 'My Timetable', href: '/timetable', desc: 'View today’s classes and rooms' },
       { key: 'scores', title: 'My Results', href: '/scores', desc: 'Check subject scores and grades' },
+      { key: 'fees', title: 'School Fees', href: '/fees', desc: 'View termly invoices and receipts' },
       { key: 'announcements', title: 'Notices', href: '/announcements', desc: 'Latest school announcements' },
-      { key: 'tools', title: 'Score Calculator', href: '/tools#weighted-score', desc: 'Estimate weighted exam totals' },
     ],
   },
   agent: {
@@ -126,8 +126,8 @@ export const ROLE_EXPERIENCE = {
     quickActions: [
       { key: 'referrals', title: 'My Referrals', href: '/app#referrals', desc: 'Track referred schools and onboarding status' },
       { key: 'earnings', title: 'Commissions', href: '/app#earnings', desc: 'Review available and pending payouts' },
+      { key: 'chat', title: 'Partner Chat', href: '/app#chat', desc: 'Message EduCoreNG onboarding desk' },
       { key: 'announcements', title: 'Messages', href: '/app#inbox', desc: 'Updates from school onboarding teams' },
-      { key: 'tools', title: 'Pricing Estimator', href: '/tools', desc: 'Calculate school termly subscription value' },
     ],
   },
 };

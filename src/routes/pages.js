@@ -58,9 +58,7 @@ router.get('/erp', (req, res) => {
 });
 
 router.get('/tools', (req, res) => {
-  res.render('tools', {
-    title: 'School Operations Calculators — EduCoreNG',
-  });
+  res.redirect(req.user ? '/dashboard' : '/erp');
 });
 
 router.get('/privacy', (req, res) => {

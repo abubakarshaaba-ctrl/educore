@@ -57,25 +57,31 @@ fun StaffDashboardScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Quick actions")
-            val role = state.user?.role.orEmpty()
+            val portalRole = state.user?.portalRole().orEmpty()
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                when (role) {
+                when (portalRole) {
                     "accountant" -> {
                         QuickActionTile("Fees", Icons.Outlined.AccountBalanceWallet, onClick = { onNavigateTab("payments") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Billing", Icons.Outlined.ReceiptLong, onClick = { onNavigateTab("billing") }, modifier = Modifier.weight(1f))
                         QuickActionTile("Students", Icons.Outlined.PeopleOutline, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
-                        QuickActionTile("Tools", Icons.Outlined.Calculate, onClick = { onNavigateTab("tools") }, modifier = Modifier.weight(1f))
                         QuickActionTile("Notices", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
                     }
                     "admission_officer" -> {
                         QuickActionTile("Admit", Icons.Outlined.School, onClick = { onNavigateTab("schools") }, modifier = Modifier.weight(1f))
                         QuickActionTile("Roster", Icons.Outlined.PeopleOutline, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
-                        QuickActionTile("Tools", Icons.Outlined.Calculate, onClick = { onNavigateTab("tools") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Apply Form", Icons.Outlined.Assignment, onClick = { onNavigateTab("apply") }, modifier = Modifier.weight(1f))
                         QuickActionTile("Notices", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
+                    }
+                    "admin" -> {
+                        QuickActionTile("Attend", Icons.Outlined.CheckBox, onClick = { onNavigateTab("attend") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Scores", Icons.Outlined.Grading, onClick = { onNavigateTab("scores") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Fees", Icons.Outlined.AccountBalanceWallet, onClick = { onNavigateTab("payments") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Admit", Icons.Outlined.School, onClick = { onNavigateTab("schools") }, modifier = Modifier.weight(1f))
                     }
                     else -> {
                         QuickActionTile("Attend", Icons.Outlined.CheckBox, onClick = { onNavigateTab("attend") }, modifier = Modifier.weight(1f))
                         QuickActionTile("Scores", Icons.Outlined.Grading, onClick = { onNavigateTab("scores") }, modifier = Modifier.weight(1f))
-                        QuickActionTile("Schedule", Icons.Outlined.Schedule, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Classes", Icons.Outlined.Schedule, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
                         QuickActionTile("Notices", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
                     }
                 }

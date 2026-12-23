@@ -20,6 +20,7 @@ import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
+import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 
@@ -27,6 +28,7 @@ import ng.educore.app.ui.formatNaira
 fun AgentDashboardScreen(
     state: AppUiState,
     onOpenChat: (() -> Unit)? = null,
+    onNavigateTab: ((String) -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -57,7 +59,7 @@ fun AgentDashboardScreen(
             leftValue = formatNaira(summary?.availableCommission ?: 0.0),
             rightLabel = "Pending",
             rightValue = formatNaira(summary?.pendingCommission ?: 0.0),
-            footerText = "Conversion rate: ${summary?.conversionRate ?: 0}%",
+            footerText = "Conversion rate: ${summary?.conversionRate ?: 0}% · Rate: ${summary?.commissionRate ?: "15%"}",
             actionLabel = if (copied) "Copied" else "Copy link",
             onActionClick = {
                 summary?.referralUrl?.let {
@@ -148,9 +150,43 @@ fun AgentDashboardScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Recent transactions")
+            SectionHeader(
+                title = "Referred schools",
+                actionLabel = if (onNavigateTab != null) "View all" else null,
+                onActionClick = onNavigateTab?.let { nav -> { nav("referrals") } },
+            )
             EduCoreCard {
-                val txns = summary?.transactions.orEmpty()
+                val preview = state.tenants.take(3)
+                if (preview.isEmpty()) {
+                    HairlineListRow("No referred schools yet", "Share your partner referral link to onboard schools.", showDivider = false)
+                } else {
+                    preview.forEachIndexed { idx, t ->
+                        HairlineListRow(
+                            title = t.name,
+                            subtitle = buildString {
+                                if (t.subdomain.isNotBlank()) append(t.subdomain)
+                                if (t.address.isNotBlank()) {
+                                    if (isNotEmpty()) append(" · ")
+                                    append(t.address)
+                                }
+                            }.ifBlank { "EduCoreNG School" },
+                            trailingText = t.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = if (t.status.equals("active", true) || t.status.equals("approved", true)) Emerald else ChampagneGold,
+                            showDivider = idx != preview.lastIndex,
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionHeader(
+                title = "Recent transactions",
+                actionLabel = if (onNavigateTab != null) "All earnings" else null,
+                onActionClick = onNavigateTab?.let { nav -> { nav("earnings") } },
+            )
+            EduCoreCard {
+                val txns = summary?.transactions.orEmpty().take(4)
                 if (txns.isEmpty()) {
                     HairlineListRow("No transactions yet", "Commission payouts will appear here.", showDivider = false)
                 } else {
@@ -163,6 +199,179 @@ fun AgentDashboardScreen(
                             showDivider = idx != txns.lastIndex,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AgentReferralsScreen(
+    state: AppUiState,
+    onOpenChat: (() -> Unit)? = null,
+) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    val summary = state.agentSummary
+    val schools = state.tenants
+    val activeCount = schools.count { it.status.equals("active", true) || it.status.equals("approved", true) }
+    val pendingCount = (schools.size - activeCount).coerceAtLeast(0)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("School referrals", style = MaterialTheme.typography.titleLarge)
+
+        HeroSummaryCard(
+            periodLabel = "Partner pipeline",
+            badgeLabel = summary?.referralCode?.ifBlank { "Partner" } ?: "Partner",
+            leftLabel = "Referred schools",
+            leftValue = (summary?.activeSchools ?: schools.size).toString(),
+            rightLabel = "Conversion",
+            rightValue = "${summary?.conversionRate ?: 0}%",
+            footerText = "$activeCount active · $pendingCount pending review",
+            actionLabel = if (copied) "Copied" else "Copy link",
+            onActionClick = {
+                summary?.referralUrl?.let {
+                    clipboard.setText(AnnotatedString(it))
+                    copied = true
+                }
+            },
+        )
+
+        if (!summary?.referralUrl.isNullOrBlank()) {
+            EduCoreCard {
+                HairlineListRow(
+                    title = "Invite a school",
+                    subtitle = summary?.referralUrl.orEmpty(),
+                    trailingText = "Share",
+                    trailingColor = ChampagneGold,
+                    showDivider = onOpenChat != null,
+                    onClick = {
+                        val url = summary?.referralUrl.orEmpty()
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Onboard your school on EduCoreNG using my partner link: $url",
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Share EduCoreNG referral link"))
+                    },
+                )
+                if (onOpenChat != null) {
+                    HairlineListRow(
+                        title = "Need onboarding help?",
+                        subtitle = "Chat directly with the EduCoreNG Partner Desk",
+                        trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} new" else "Chat",
+                        trailingColor = Emerald,
+                        showDivider = false,
+                        onClick = onOpenChat,
+                    )
+                }
+            }
+        }
+
+        SectionHeader("Referred schools (${schools.size})")
+        EduCoreCard {
+            if (schools.isEmpty()) {
+                HairlineListRow("No referred schools yet", "Schools registered through your link will appear here.", showDivider = false)
+            } else {
+                schools.forEachIndexed { idx, t ->
+                    val statusLower = t.status.lowercase()
+                    val statusColor = when {
+                        statusLower in listOf("active", "approved", "paid") -> Emerald
+                        statusLower in listOf("rejected", "suspended") -> SoftRed
+                        else -> ChampagneGold
+                    }
+                    HairlineListRow(
+                        title = t.name,
+                        subtitle = buildString {
+                            if (t.subdomain.isNotBlank()) append(t.subdomain)
+                            if (t.address.isNotBlank()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(t.address)
+                            }
+                            if (t.students_capacity > 0) {
+                                if (isNotEmpty()) append("\n")
+                                append("Capacity: ${t.students_capacity} students")
+                            }
+                        }.ifBlank { "Pending school details" },
+                        trailingText = t.status.replaceFirstChar { it.uppercase() },
+                        trailingColor = statusColor,
+                        showDivider = idx != schools.lastIndex,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AgentEarningsScreen(state: AppUiState) {
+    val summary = state.agentSummary
+    val txns = summary?.transactions.orEmpty()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Earnings & payouts", style = MaterialTheme.typography.titleLarge)
+
+        HeroSummaryCard(
+            periodLabel = "Commission summary",
+            badgeLabel = "${summary?.commissionRate ?: "15%"} rate",
+            leftLabel = "Available",
+            leftValue = formatNaira(summary?.availableCommission ?: 0.0),
+            rightLabel = "Pending",
+            rightValue = formatNaira(summary?.pendingCommission ?: 0.0),
+            footerText = "${txns.size} commission record(s) · ${summary?.activeSchools ?: 0} active schools",
+        )
+
+        SectionHeader("Payout bank account")
+        EduCoreCard {
+            val hasBank = !summary?.bankName.isNullOrBlank() || !summary?.accountNumber.isNullOrBlank()
+            if (!hasBank) {
+                HairlineListRow(
+                    title = "Bank account not configured",
+                    subtitle = "Contact Partner Support via chat to update your payout account details.",
+                    showDivider = false,
+                )
+            } else {
+                HairlineListRow(
+                    title = summary?.bankName?.ifBlank { "Settlement Bank" } ?: "Settlement Bank",
+                    subtitle = listOfNotNull(
+                        summary?.accountNumber?.takeIf { it.isNotBlank() },
+                        summary?.accountName?.takeIf { it.isNotBlank() },
+                    ).joinToString(" · "),
+                    trailingText = summary?.commissionRate ?: "15%",
+                    trailingColor = Emerald,
+                    showDivider = false,
+                )
+            }
+        }
+
+        SectionHeader("Commission ledger")
+        EduCoreCard {
+            if (txns.isEmpty()) {
+                HairlineListRow("No payouts or commissions yet", "Earned referral commissions appear here once settled.", showDivider = false)
+            } else {
+                txns.forEachIndexed { idx, tx ->
+                    HairlineListRow(
+                        title = tx.school,
+                        subtitle = "${tx.id} · ${tx.status.replaceFirstChar { it.uppercase() }} · ${tx.date}",
+                        trailingText = formatNaira(tx.amount),
+                        trailingColor = if (tx.status.equals("paid", true) || tx.status.equals("approved", true)) Emerald else ChampagneGold,
+                        showDivider = idx != txns.lastIndex,
+                    )
                 }
             }
         }

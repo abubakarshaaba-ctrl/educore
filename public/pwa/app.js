@@ -119,8 +119,8 @@
     return 'Good evening';
   }
 
-  function getNavTabs(group) {
-    if (group === 'parent') {
+  function getNavTabs(roleOrGroup) {
+    if (roleOrGroup === 'parent') {
       return [
         { id: 'home', label: 'Home', icon: ICONS.home },
         { id: 'children', label: 'Children', icon: ICONS.users },
@@ -129,30 +129,57 @@
         { id: 'profile', label: 'Profile', icon: ICONS.user },
       ];
     }
-    if (group === 'agent') {
+    if (roleOrGroup === 'agent') {
       return [
         { id: 'home', label: 'Home', icon: ICONS.home },
         { id: 'referrals', label: 'Referrals', icon: ICONS.users },
         { id: 'earnings', label: 'Earnings', icon: ICONS.wallet },
-        { id: 'inbox', label: 'Messages', icon: ICONS.mail },
+        { id: 'chat', label: 'Chat', icon: ICONS.mail },
         { id: 'profile', label: 'Profile', icon: ICONS.user },
       ];
     }
-    if (group === 'super_admin') {
+    if (roleOrGroup === 'super_admin') {
       return [
         { id: 'home', label: 'Overview', icon: ICONS.home },
         { id: 'schools', label: 'Schools', icon: ICONS.school },
         { id: 'analytics', label: 'Analytics', icon: ICONS.chart },
         { id: 'inbox', label: 'Messages', icon: ICONS.mail },
-        { id: 'profile', label: 'More', icon: ICONS.grid },
+        { id: 'profile', label: 'Profile', icon: ICONS.user },
       ];
     }
-    if (group === 'student') {
+    if (roleOrGroup === 'student') {
       return [
         { id: 'home', label: 'Home', icon: ICONS.home },
         { id: 'classes', label: 'Classes', icon: ICONS.grid },
         { id: 'scores', label: 'Results', icon: ICONS.score },
         { id: 'inbox', label: 'Inbox', icon: ICONS.mail },
+        { id: 'profile', label: 'Me', icon: ICONS.user },
+      ];
+    }
+    if (roleOrGroup === 'accountant') {
+      return [
+        { id: 'home', label: 'Home', icon: ICONS.home },
+        { id: 'payments', label: 'Fees', icon: ICONS.wallet },
+        { id: 'classes', label: 'Students', icon: ICONS.users },
+        { id: 'inbox', label: 'Inbox', icon: ICONS.mail },
+        { id: 'profile', label: 'Me', icon: ICONS.user },
+      ];
+    }
+    if (roleOrGroup === 'admission_officer') {
+      return [
+        { id: 'home', label: 'Home', icon: ICONS.home },
+        { id: 'schools', label: 'Admit', icon: ICONS.school },
+        { id: 'classes', label: 'Students', icon: ICONS.users },
+        { id: 'inbox', label: 'Inbox', icon: ICONS.mail },
+        { id: 'profile', label: 'Me', icon: ICONS.user },
+      ];
+    }
+    if (roleOrGroup === 'teacher') {
+      return [
+        { id: 'home', label: 'Home', icon: ICONS.home },
+        { id: 'classes', label: 'Classes', icon: ICONS.grid },
+        { id: 'attend', label: 'Attend', icon: ICONS.check },
+        { id: 'scores', label: 'Scores', icon: ICONS.score },
         { id: 'profile', label: 'Me', icon: ICONS.user },
       ];
     }
@@ -467,7 +494,8 @@
   function openDrawer() {
     const avatar = getAvatarForUser(state.user);
     const group = getRoleGroup(state.user.role);
-    const navItems = getNavTabs(group);
+    const role = state.user.role;
+    const navItems = getNavTabs(role);
     drawerEl.innerHTML = `
       <div class="drawer-header">
         <div class="drawer-avatar">
@@ -487,15 +515,19 @@
             </button>`
           )
           .join('')}
-        ${group === 'staff' ? `<button type="button" class="drawer-item" data-drawer-tab="scores">${ICONS.score}<span>Scorebook &amp; WAEC</span></button>` : ''}
-        ${group === 'staff' ? `<button type="button" class="drawer-item" data-drawer-tab="payments">${ICONS.wallet}<span>Fees &amp; Invoices</span></button>` : ''}
-        ${(group === 'staff' || group === 'super_admin') ? `<button type="button" class="drawer-item" data-drawer-tab="schools">${ICONS.school}<span>Admissions &amp; Schools</span></button>` : ''}
-        <div class="drawer-section">Tools &amp; App</div>
-        ${(group === 'agent' || group === 'super_admin')
+        ${role === 'teacher' ? `<button type="button" class="drawer-item" data-drawer-tab="inbox">${ICONS.mail}<span>Inbox &amp; Notices</span></button>` : ''}
+        ${role === 'admin' ? `<button type="button" class="drawer-item" data-drawer-tab="scores">${ICONS.score}<span>Scorebook &amp; WAEC</span></button>` : ''}
+        ${role === 'admin' ? `<button type="button" class="drawer-item" data-drawer-tab="payments">${ICONS.wallet}<span>Fees &amp; Invoices</span></button>` : ''}
+        ${role === 'admin' ? `<button type="button" class="drawer-item" data-drawer-tab="schools">${ICONS.school}<span>Admissions</span></button>` : ''}
+        ${role === 'agent' ? `<button type="button" class="drawer-item" data-drawer-tab="inbox">${ICONS.mail}<span>Partner Notices</span></button>` : ''}
+        <div class="drawer-section">App &amp; Settings</div>
+        ${role === 'super_admin'
           ? `<button type="button" class="drawer-item ${state.activeTab === 'chat' ? 'active' : ''}" data-drawer-tab="chat">${ICONS.mail}<span>${state.chatUnreadCount > 0 ? `Partner chat (${state.chatUnreadCount})` : 'Partner chat'}</span></button>`
           : ''}
         <button type="button" class="drawer-item ${state.activeTab === 'notifications' ? 'active' : ''}" data-drawer-tab="notifications">${ICONS.bell}<span>${state.unreadCount > 0 ? `Notifications (${state.unreadCount})` : 'Notifications'}</span></button>
-        <button type="button" class="drawer-item" id="drawerPricingBtn">${ICONS.chart}<span>Fee Estimator</span></button>
+        ${['super_admin', 'admin', 'accountant'].includes(role)
+          ? `<button type="button" class="drawer-item" id="drawerPricingBtn">${ICONS.chart}<span>Fee Estimator</span></button>`
+          : ''}
         ${!state.isStandalone ? `<button type="button" class="drawer-item" id="drawerInstallBtn">${ICONS.download}<span>Install App</span></button>` : ''}
         <button type="button" class="drawer-item" id="drawerIdBtn">${ICONS.id}<span>Digital ID Card</span></button>
         <button type="button" class="drawer-item" id="drawerThemeBtn">${ICONS.moon}<span>${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Light theme' : 'Dark theme'}</span></button>
@@ -951,8 +983,8 @@
 
           <div class="login-footer-links">
             <a href="/apply">Admissions</a>
-            <a href="/tools">Calculators</a>
             <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
           </div>
         </div>
       </div>
@@ -1253,6 +1285,90 @@
             .join('')}
         </div>
       </section>
+    `;
+  }
+
+  function renderAgentReferrals() {
+    const a = state.agentSummary || { referralCode: 'EDU-TB42', referralUrl: 'https://educore.ng/apply', activeSchools: 0, conversionRate: 0 };
+    const schools = state.tenants || [];
+    return `
+      <div class="section-head">
+        <h2>Referred schools</h2>
+        <span class="status-text ok tnum">${schools.length} total</span>
+      </div>
+      <section class="hero-card">
+        <div class="hero-top">
+          <span>Partner pipeline</span>
+          <span class="hero-gold">${esc(a.referralCode || '')}</span>
+        </div>
+        <div class="hero-metrics">
+          <div>
+            <div class="hero-metric-label">Active schools</div>
+            <div class="hero-metric-value">${a.activeSchools ?? schools.length}</div>
+          </div>
+          <div>
+            <div class="hero-metric-label">Conversion rate</div>
+            <div class="hero-metric-value">${a.conversionRate ?? 0}%</div>
+          </div>
+        </div>
+        <div class="hero-bottom">
+          <span>Share link to onboard schools</span>
+          <button type="button" class="hero-btn gold" id="copyRefHeroBtn">${ICONS.link}<span>Copy link</span></button>
+        </div>
+      </section>
+      <div class="card">
+        ${schools.length === 0
+          ? '<div class="empty-state">No referred schools yet. Share your link to begin onboarding schools.</div>'
+          : schools.map((t) => `<div class="list-row">
+              <div class="row-body">
+                <div class="row-title">${esc(t.name)}</div>
+                <div class="row-sub">${esc(t.address || t.subdomain || '')}</div>
+              </div>
+              <span class="status-text ${t.status === 'active' ? 'ok' : 'warn'}">${esc(t.status || 'active')}</span>
+            </div>`).join('')}
+      </div>
+    `;
+  }
+
+  function renderAgentEarnings() {
+    const a = state.agentSummary || { availableCommission: 0, pendingCommission: 0, activeSchools: 0, transactions: [] };
+    const txns = a.transactions || [];
+    return `
+      <div class="section-head">
+        <h2>Earnings &amp; payouts</h2>
+        <span class="status-text ok tnum">${txns.length} records</span>
+      </div>
+      <section class="hero-card">
+        <div class="hero-top">
+          <span>Commission wallet</span>
+          <span class="hero-gold">${a.activeSchools ?? 0} active schools</span>
+        </div>
+        <div class="hero-metrics">
+          <div>
+            <div class="hero-metric-label">Available</div>
+            <div class="hero-metric-value">${naira(a.availableCommission)}</div>
+          </div>
+          <div>
+            <div class="hero-metric-label">Pending</div>
+            <div class="hero-metric-value">${naira(a.pendingCommission)}</div>
+          </div>
+        </div>
+      </section>
+      <div class="section-head"><h2>Commission ledger</h2></div>
+      <div class="card">
+        ${txns.length === 0
+          ? '<div class="empty-state">Commission payouts will appear here once settled.</div>'
+          : txns.map((tx) => `<div class="list-row">
+              <div class="row-body">
+                <div class="row-title">${esc(tx.school)}</div>
+                <div class="row-sub">${esc(tx.id)} · ${esc(tx.date)}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="row-val ${tx.status === 'paid' ? 'emerald' : 'amber'}">${naira(tx.amount)}</div>
+                <div class="status-text ${tx.status === 'paid' ? 'ok' : 'warn'}">${esc(tx.status)}</div>
+              </div>
+            </div>`).join('')}
+      </div>
     `;
   }
 
@@ -1674,10 +1790,6 @@
           <div class="row-body"><div class="row-title">Open Web ERP</div><div class="row-sub">Desktop multi-column workspace</div></div>
           <span class="status-text muted">Open</span>
         </a>
-        <a class="list-row" href="/tools" style="text-decoration:none;color:inherit;">
-          <div class="row-body"><div class="row-title">School Calculators</div><div class="row-sub">Fee, payroll &amp; capacity estimators</div></div>
-          <span class="status-text muted">Open</span>
-        </a>
       </div>
 
       <button type="button" class="btn-secondary btn-danger" id="profileLogoutBtn">Sign out</button>
@@ -1695,11 +1807,10 @@
     if (tab === 'attend') return renderAttendanceTab();
     if (tab === 'classes') return renderClassesTab();
     if (tab === 'scores') return renderScoresTab();
-    if (tab === 'payments' || tab === 'earnings') {
-      return group === 'agent' ? renderAgentHome() : renderPaymentsTab();
-    }
+    if (tab === 'payments') return renderPaymentsTab();
+    if (tab === 'earnings') return renderAgentEarnings();
     if (tab === 'children') return renderScoresTab();
-    if (tab === 'referrals') return renderAgentHome();
+    if (tab === 'referrals') return renderAgentReferrals();
     if (tab === 'schools' || tab === 'analytics') return renderSchoolsTab();
 
     // Home / Overview tab
@@ -1929,7 +2040,7 @@
       return;
     }
     const group = getRoleGroup(state.user.role);
-    const tabs = getNavTabs(group);
+    const tabs = getNavTabs(state.user.role);
     const avatar = getAvatarForUser(state.user);
 
     root.innerHTML = `

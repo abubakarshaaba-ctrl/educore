@@ -6,27 +6,34 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.InvoiceRecord
+import ng.educore.app.core.model.ScoreRecord
 import ng.educore.app.core.model.WaecGradeScaleItem
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
+import ng.educore.app.ui.portalRole
 import ng.educore.app.ui.roleGroup
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private fun shiftIsoDate(isoDate: String, daysDelta: Int): String {
     return runCatching {
@@ -38,10 +45,16 @@ private fun shiftIsoDate(isoDate: String, daysDelta: Int): String {
     }.getOrDefault(isoDate)
 }
 
+private fun formatCompNum(v: Double): String {
+    return if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
+}
+
 @Composable
 fun AttendanceScreen(
     state: AppUiState,
     onMarkStatus: (studentId: Int, status: String) -> Unit,
+    onMarkAll: (status: String) -> Unit,
+    onLoadClassDate: (classArmId: Long, date: String) -> Unit,
     onLoadDate: (date: String) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -58,7 +71,50 @@ fun AttendanceScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Attendance register", style = MaterialTheme.typography.titleLarge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Attendance register", style = MaterialTheme.typography.titleLarge)
+            if (state.attendanceRows.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { onMarkAll("present") },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.height(34.dp),
+                ) {
+                    Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Mark all P", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        if (state.classArmOptions.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.classArmOptions.forEach { arm ->
+                    val selected = state.activeClassArmId == arm.id
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            onLoadClassDate(arm.id, dateInput.ifBlank { state.attendanceDate })
+                        },
+                        label = {
+                            Text(
+                                if (arm.studentsCount > 0) "${arm.name} (${arm.studentsCount})" else arm.name,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        },
+                    )
+                }
+            }
+        }
 
         EduCoreCard {
             Row(
@@ -130,7 +186,7 @@ fun AttendanceScreen(
 
         EduCoreCard {
             if (state.attendanceRows.isEmpty()) {
-                HairlineListRow("No students found", "Add students to begin marking attendance.", showDivider = false)
+                HairlineListRow("No students found", "Select a class arm or add students to begin marking attendance.", showDivider = false)
             } else {
                 state.attendanceRows.forEachIndexed { idx, row ->
                     Column {
@@ -162,22 +218,28 @@ fun AttendanceScreen(
                                         active && status == "late" -> ChampagneGold
                                         active && status == "absent" -> SoftRed
                                         active && status == "excused" -> MidnightNavy
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                        else -> MaterialTheme.colorScheme.surface
                                     }
                                     val fg = when {
                                         active && status == "late" -> MidnightNavy
                                         active -> PureWhite
-                                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        else -> MaterialTheme.colorScheme.onSurface
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = bg,
+                                        border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                         modifier = Modifier
-                                            .size(width = 32.dp, height = 34.dp)
+                                            .size(width = 33.dp, height = 34.dp)
                                             .clickable { onMarkStatus(row.id, status) },
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Text(short, style = MaterialTheme.typography.labelMedium, color = fg)
+                                            Text(
+                                                short,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = fg,
+                                            )
                                         }
                                     }
                                 }
@@ -217,8 +279,8 @@ fun ClassesRosterScreen(
     var query by remember { mutableStateOf("") }
     var selectedArm by remember { mutableStateOf("All") }
     var showEnrollDialog by remember { mutableStateOf(false) }
-    val roleGroup = state.user?.roleGroup()
-    val canEnroll = roleGroup == "staff" || roleGroup == "super_admin"
+    val portalRole = state.user?.portalRole()
+    val canEnroll = portalRole in listOf("super_admin", "admin", "admission_officer")
 
     val availableArms = remember(state.classArms, state.students) {
         if (state.classArms.isNotEmpty()) state.classArms
@@ -451,12 +513,26 @@ private val defaultWaecScale = listOf(
 @Composable
 fun ScoresScreen(
     state: AppUiState,
-    onRecordScore: (studentId: Int, subject: String, ca1: Int, ca2: Int, exam: Int) -> Unit,
+    onSelectAssignment: (classId: Long, subjectId: Long) -> Unit,
+    onRecordScore: (studentId: Int, componentScores: Map<Long, Double>) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    val roleGroup = state.user?.roleGroup()
-    val canAdd = roleGroup == "staff" || roleGroup == "super_admin"
+    var editingStudentId by remember { mutableStateOf<Int?>(null) }
+    val portalRole = state.user?.portalRole()
+    val canEdit = portalRole in listOf("super_admin", "admin", "teacher")
     val scale = state.waecScale.ifEmpty { defaultWaecScale }
+    val activeAssignment = state.scoreAssignments.find {
+        it.classId == state.activeScoreClassId && it.subjectId == state.activeScoreSubjectId
+    } ?: state.scoreAssignments.firstOrNull()
+
+    // Student list for entry modal: prefer students from the active score sheet, supplemented by class roster
+    val entryStudents = remember(state.scores, state.students, activeAssignment) {
+        val fromScores = state.scores.map { it.student_id to it.student_name }.distinctBy { it.first }
+        val classRoster = state.students
+            .filter { activeAssignment == null || it.class_name.equals(activeAssignment.className, ignoreCase = true) }
+            .map { it.id to "${it.first_name} ${it.last_name}" }
+        (fromScores + classRoster).distinctBy { it.first }
+    }
 
     Column(
         modifier = Modifier
@@ -466,32 +542,106 @@ fun ScoresScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("WAEC Scorebook", style = MaterialTheme.typography.titleLarge)
-            if (canAdd && state.students.isNotEmpty()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (canEdit) "Scorebook & Assessment" else "Published Results",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                activeAssignment?.let {
+                    Text(
+                        "${it.className} · ${it.subjectName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (canEdit && state.scoreAssessments.isNotEmpty() && entryStudents.isNotEmpty()) {
                 Button(
-                    onClick = { showAddDialog = true },
+                    onClick = {
+                        editingStudentId = entryStudents.first().first
+                        showAddDialog = true
+                    },
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.height(36.dp),
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add", style = MaterialTheme.typography.labelMedium)
+                    Text("Record", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        if (canEdit && state.scoreAssignments.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.scoreAssignments.forEach { assign ->
+                    val selected = assign.classId == state.activeScoreClassId && assign.subjectId == state.activeScoreSubjectId
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectAssignment(assign.classId, assign.subjectId) },
+                        label = { Text("${assign.className} · ${assign.subjectName}", style = MaterialTheme.typography.labelMedium) },
+                    )
+                }
+            }
+        }
+
+        if (canEdit && state.scoreAssessments.isNotEmpty()) {
+            val totalMax = state.scoreAssessments.sumOf { it.max }
+            EduCoreCard {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Active Assessment Template", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        state.scoreAssessments.joinToString(" · ") {
+                            "${it.name} (${formatCompNum(it.max)})"
+                        } + " · Total ${formatCompNum(totalMax)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
 
         EduCoreCard {
             if (state.scores.isEmpty()) {
-                HairlineListRow("No scores recorded", "Add CA and exam scores to compute WAEC grades.", showDivider = false)
+                HairlineListRow(
+                    title = if (canEdit) "No scores recorded yet" else "No published results yet",
+                    subtitle = if (canEdit && state.scoreAssessments.isEmpty()) {
+                        "Select an assigned class & subject with an assessment template."
+                    } else if (canEdit) {
+                        "Tap Record to enter scores against the school's assessment template."
+                    } else {
+                        "Published term results will appear here."
+                    },
+                    showDivider = false,
+                )
             } else {
                 state.scores.forEachIndexed { idx, sc ->
+                    val breakdownText = if (sc.breakdown.isNotEmpty()) {
+                        sc.breakdown.joinToString(" · ") { "${it.name} ${formatCompNum(it.score)}/${formatCompNum(it.max)}" }
+                    } else {
+                        "CA1 ${sc.ca1} · CA2 ${sc.ca2} · Exam ${sc.exam}"
+                    }
                     HairlineListRow(
-                        title = sc.subject,
-                        subtitle = "${sc.student_name} · ${sc.class_name}\nCA1 ${sc.ca1} · CA2 ${sc.ca2} · Exam ${sc.exam} · ${sc.grade.remark}",
+                        title = if (canEdit) sc.student_name else sc.subject,
+                        subtitle = if (canEdit) {
+                            "${sc.subject} · ${sc.class_name}\n$breakdownText · ${sc.grade.remark}"
+                        } else {
+                            "${sc.student_name} · ${sc.class_name}\n$breakdownText · ${sc.grade.remark}"
+                        },
                         trailingText = "${sc.total} · ${sc.grade.grade_letter}",
                         trailingColor = if (sc.grade.is_pass_grade) Emerald else SoftRed,
                         showDivider = idx != state.scores.lastIndex,
+                        onClick = if (canEdit && state.scoreAssessments.isNotEmpty()) {
+                            {
+                                editingStudentId = sc.student_id
+                                showAddDialog = true
+                            }
+                        } else null,
                     )
                 }
             }
@@ -512,22 +662,37 @@ fun ScoresScreen(
         }
     }
 
-    if (showAddDialog) {
-        val subjectOptions = remember(state.subjects) {
-            if (state.subjects.isNotEmpty()) state.subjects.map { it.name }
-            else listOf("Mathematics", "English Language", "Physics", "Chemistry", "Biology", "Civic Education", "Computer Studies", "Economics")
+    if (showAddDialog && state.scoreAssessments.isNotEmpty() && entryStudents.isNotEmpty()) {
+        var selectedStudentId by remember(editingStudentId) {
+            mutableStateOf(editingStudentId ?: entryStudents.first().first)
         }
-        var selectedStudent by remember { mutableStateOf(state.students.first()) }
         var studentExpanded by remember { mutableStateOf(false) }
-        var subject by remember { mutableStateOf(subjectOptions.first()) }
-        var subjectExpanded by remember { mutableStateOf(false) }
-        var ca1 by remember { mutableStateOf("15") }
-        var ca2 by remember { mutableStateOf("16") }
-        var exam by remember { mutableStateOf("48") }
+        val existingRecord: ScoreRecord? = state.scores.find { it.student_id == selectedStudentId }
+        val inputValues = remember(selectedStudentId, state.activeScoreClassId, state.activeScoreSubjectId) {
+            mutableStateMapOf<Long, String>().apply {
+                state.scoreAssessments.forEach { meta ->
+                    val existingComp = existingRecord?.breakdown?.find { it.assessmentId == meta.id }?.score
+                    put(meta.id, existingComp?.let { formatCompNum(it) } ?: "")
+                }
+            }
+        }
+
+        val selectedStudentName = entryStudents.find { it.first == selectedStudentId }?.second ?: "Student"
+        val rawSum = state.scoreAssessments.sumOf { meta ->
+            (inputValues[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
+        }
+        val maxSum = state.scoreAssessments.sumOf { it.max }.coerceAtLeast(1.0)
+        val previewPercent = ((rawSum / maxSum) * 100.0).roundToInt().coerceIn(0, 100)
+        val previewGrade = scale.find { previewPercent in it.min_score..it.max_score }
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Record WAEC score", style = MaterialTheme.typography.titleMedium) },
+            title = {
+                Text(
+                    activeAssignment?.let { "${it.subjectName} · ${it.className}" } ?: "Record Assessment Score",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -538,7 +703,7 @@ fun ScoresScreen(
                         onExpandedChange = { studentExpanded = !studentExpanded },
                     ) {
                         OutlinedTextField(
-                            value = "${selectedStudent.first_name} ${selectedStudent.last_name} (${selectedStudent.class_name})",
+                            value = selectedStudentName,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Student") },
@@ -551,11 +716,11 @@ fun ScoresScreen(
                             expanded = studentExpanded,
                             onDismissRequest = { studentExpanded = false },
                         ) {
-                            state.students.forEach { st ->
+                            entryStudents.forEach { (id, fullName) ->
                                 DropdownMenuItem(
-                                    text = { Text("${st.first_name} ${st.last_name} · ${st.class_name}") },
+                                    text = { Text(fullName) },
                                     onClick = {
-                                        selectedStudent = st
+                                        selectedStudentId = id
                                         studentExpanded = false
                                     },
                                 )
@@ -563,47 +728,23 @@ fun ScoresScreen(
                         }
                     }
 
-                    ExposedDropdownMenuBox(
-                        expanded = subjectExpanded,
-                        onExpandedChange = { subjectExpanded = !subjectExpanded },
-                    ) {
+                    state.scoreAssessments.forEach { meta ->
+                        val currentText = inputValues[meta.id].orEmpty()
                         OutlinedTextField(
-                            value = subject,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Subject") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subjectExpanded) },
-                            modifier = Modifier
-                                .menuAnchor()
-                                .fillMaxWidth(),
+                            value = currentText,
+                            onValueChange = { raw ->
+                                val filtered = raw.filter { it.isDigit() || it == '.' }
+                                inputValues[meta.id] = filtered
+                            },
+                            label = { Text("${meta.name} (Max ${formatCompNum(meta.max)})") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        ExposedDropdownMenu(
-                            expanded = subjectExpanded,
-                            onDismissRequest = { subjectExpanded = false },
-                        ) {
-                            subjectOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option) },
-                                    onClick = {
-                                        subject = option
-                                        subjectExpanded = false
-                                    },
-                                )
-                            }
-                        }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(value = ca1, onValueChange = { ca1 = it.filter(Char::isDigit) }, label = { Text("CA1 (20)") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = ca2, onValueChange = { ca2 = it.filter(Char::isDigit) }, label = { Text("CA2 (20)") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = exam, onValueChange = { exam = it.filter(Char::isDigit) }, label = { Text("Exam (60)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    }
-                    val previewTotal = (ca1.toIntOrNull() ?: 0).coerceIn(0, 20) +
-                        (ca2.toIntOrNull() ?: 0).coerceIn(0, 20) +
-                        (exam.toIntOrNull() ?: 0).coerceIn(0, 60)
-                    val previewGrade = scale.find { previewTotal in it.min_score..it.max_score }
                     Text(
-                        "Preview: $previewTotal / 100${previewGrade?.let { " · ${it.grade_letter} (${it.remark})" }.orEmpty()}",
+                        "Preview: ${formatCompNum(rawSum)} / ${formatCompNum(maxSum)} ($previewPercent%)${previewGrade?.let { " · ${it.grade_letter} (${it.remark})" }.orEmpty()}",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (previewGrade?.is_pass_grade != false) Emerald else SoftRed,
                     )
@@ -611,13 +752,11 @@ fun ScoresScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onRecordScore(
-                        selectedStudent.id,
-                        subject.trim(),
-                        (ca1.toIntOrNull() ?: 0).coerceIn(0, 20),
-                        (ca2.toIntOrNull() ?: 0).coerceIn(0, 20),
-                        (exam.toIntOrNull() ?: 0).coerceIn(0, 60),
-                    )
+                    val payload = state.scoreAssessments.associate { meta ->
+                        val v = (inputValues[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
+                        meta.id to v
+                    }
+                    onRecordScore(selectedStudentId, payload)
                     showAddDialog = false
                 }) { Text("Save") }
             },
@@ -892,6 +1031,7 @@ fun SchoolsAdmissionsScreen(
     state: AppUiState,
     onUpdateAdmissionStatus: (id: Int, status: String) -> Unit,
 ) {
+    val isSuperAdmin = state.user?.portalRole() == "super_admin"
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -899,19 +1039,21 @@ fun SchoolsAdmissionsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SectionHeader("Registered schools")
-        EduCoreCard {
-            if (state.tenants.isEmpty()) {
-                HairlineListRow("No schools loaded", "Refresh to load tenant records.", showDivider = false)
-            } else {
-                state.tenants.forEachIndexed { idx, t ->
-                    HairlineListRow(
-                        title = t.name,
-                        subtitle = "${t.address}\n${t.current_term} ${t.current_session} · Cap ${t.students_capacity}",
-                        trailingText = t.status.replaceFirstChar { it.uppercase() },
-                        trailingColor = Emerald,
-                        showDivider = idx != state.tenants.lastIndex,
-                    )
+        if (isSuperAdmin) {
+            SectionHeader("Registered schools")
+            EduCoreCard {
+                if (state.tenants.isEmpty()) {
+                    HairlineListRow("No schools loaded", "Refresh to load tenant records.", showDivider = false)
+                } else {
+                    state.tenants.forEachIndexed { idx, t ->
+                        HairlineListRow(
+                            title = t.name,
+                            subtitle = "${t.address}\n${t.current_term} ${t.current_session} · Cap ${t.students_capacity}",
+                            trailingText = t.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = Emerald,
+                            showDivider = idx != state.tenants.lastIndex,
+                        )
+                    }
                 }
             }
         }

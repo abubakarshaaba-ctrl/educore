@@ -152,6 +152,14 @@ data class WaecGrade(
     val is_pass_grade: Boolean,
 )
 
+data class ScoreComponentValue(
+    val assessmentId: Long,
+    val name: String,
+    val max: Double,
+    val score: Double,
+    val isExam: Boolean,
+)
+
 data class ScoreRecord(
     val id: Int,
     val student_id: Int,
@@ -163,6 +171,7 @@ data class ScoreRecord(
     val exam: Int = 0,
     val total: Int,
     val grade: WaecGrade,
+    val breakdown: List<ScoreComponentValue> = emptyList(),
 )
 
 data class InvoiceRecord(
@@ -212,6 +221,11 @@ data class AgentSummaryResponse(
     val pendingCommission: Double,
     val activeSchools: Int,
     val conversionRate: Int,
+    val phone: String = "",
+    val bankName: String = "",
+    val accountNumber: String = "",
+    val accountName: String = "",
+    val commissionRate: String = "15%",
     val monthlyTrend: List<AgentTrendPoint> = emptyList(),
     val transactions: List<AgentTransaction> = emptyList(),
 )

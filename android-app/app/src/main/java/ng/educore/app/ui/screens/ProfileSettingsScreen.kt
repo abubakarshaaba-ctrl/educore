@@ -20,7 +20,7 @@ import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.core.notifications.NotificationHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
-import ng.educore.app.ui.roleGroup
+import ng.educore.app.ui.portalRole
 
 @Composable
 fun ProfileSettingsScreen(
@@ -36,6 +36,7 @@ fun ProfileSettingsScreen(
     var showIdCard by remember { mutableStateOf(false) }
     var showEstimator by remember { mutableStateOf(false) }
     val user = state.user
+    val portalRole = user?.portalRole().orEmpty()
     val context = LocalContext.current
     val permissionGranted = remember { NotificationHelper.hasNotificationPermission(context) }
     val channelStates = remember {
@@ -68,6 +69,31 @@ fun ProfileSettingsScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        if (portalRole == "agent") {
+            val agent = state.agentSummary
+            EduCoreCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Partner Agent Profile", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Referral Code: ${agent?.referralCode ?: user?.referral_code.orEmpty()}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        "Commission Rate: ${agent?.commissionRate ?: "15%"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!agent?.bankName.isNullOrBlank() || !agent?.accountNumber.isNullOrBlank()) {
+                        Text(
+                            "Payout Account: ${listOfNotNull(agent?.bankName?.takeIf { it.isNotBlank() }, agent?.accountNumber?.takeIf { it.isNotBlank() }, agent?.accountName?.takeIf { it.isNotBlank() }).joinToString(" · ")}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
 
@@ -108,27 +134,26 @@ fun ProfileSettingsScreen(
                 }
                 Text("View", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showEstimator = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text("Subscription Fee Estimator", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Live quote from server pricing API",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            if (portalRole in listOf("super_admin", "admin", "accountant")) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showEstimator = true }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text("Subscription Fee Estimator", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Live quote from server pricing API",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
-                Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            val roleGrp = user?.roleGroup()
-            if (roleGrp == "staff" || roleGrp == "super_admin") {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                 Row(
                     modifier = Modifier
@@ -191,16 +216,21 @@ fun ProfileSettingsScreen(
             }
         }
 
-        Text("Tools & resources", style = MaterialTheme.typography.titleMedium)
+        Text("Resources & support", style = MaterialTheme.typography.titleMedium)
 
         EduCoreCard {
-            listOf(
-                Triple("School Operations Calculators", "Score, fee, CBT, capacity & timetable", "tools"),
-                Triple("Online Admissions Form", "Submit a new applicant request", "apply"),
-                Triple("Contact & Support", "Send an inquiry to EduCoreNG", "contact"),
-                Triple("Privacy Policy", "Data stewardship & runtime notes", "privacy"),
-                Triple("Terms of Service", "Pricing & acceptable use", "terms"),
-            ).forEachIndexed { idx, (label, desc, route) ->
+            val links = buildList {
+                if (portalRole in listOf("super_admin", "admin", "admission_officer")) {
+                    add(Triple("Online Admissions Form", "Submit a new applicant request", "apply"))
+                }
+                if (portalRole in listOf("agent", "super_admin")) {
+                    add(Triple("Partner Support Chat", "Live onboarding & partner desk", "chat"))
+                }
+                add(Triple("Contact & Support", "Send an inquiry to EduCoreNG", "contact"))
+                add(Triple("Privacy Policy", "Data stewardship & security notes", "privacy"))
+                add(Triple("Terms of Service", "Pricing & acceptable use", "terms"))
+            }
+            links.forEachIndexed { idx, (label, desc, route) ->
                 if (idx > 0) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                 }
