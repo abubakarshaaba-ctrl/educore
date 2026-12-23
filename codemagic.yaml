@@ -59,8 +59,16 @@ workflows:
             export PATH="/tmp/gradle-${GRADLE_VERSION}/bin:$PATH"
             gradle --no-daemon assembleDebug
           fi
+          echo "=== Generated APK files ==="
+          mkdir -p "${CM_BUILD_DIR:-..}/educore-out"
+          find app/build/outputs -type f -name "*.apk" -print -exec cp {} "${CM_BUILD_DIR:-..}/educore-out/" \;
+          ls -la "${CM_BUILD_DIR:-..}/educore-out/"
+          test -n "$(find "${CM_BUILD_DIR:-..}/educore-out" -maxdepth 1 -name '*.apk')"
     artifacts:
-      - android-app/app/build/outputs/apk/debug/*.apk
+      - educore-out/*.apk
+      - android-app/app/build/outputs/**/*.apk
+      - app/build/outputs/**/*.apk
+      - "**/*.apk"
     publishing:
       email:
         recipients:
@@ -110,9 +118,20 @@ workflows:
             export PATH="/tmp/gradle-${GRADLE_VERSION}/bin:$PATH"
             gradle --no-daemon assembleRelease bundleRelease
           fi
+          echo "=== Generated APK & AAB files ==="
+          mkdir -p "${CM_BUILD_DIR:-..}/educore-out"
+          find app/build/outputs -type f \( -name "*.apk" -o -name "*.aab" \) -print -exec cp {} "${CM_BUILD_DIR:-..}/educore-out/" \;
+          ls -la "${CM_BUILD_DIR:-..}/educore-out/"
+          test -n "$(find "${CM_BUILD_DIR:-..}/educore-out" -maxdepth 1 \( -name '*.apk' -o -name '*.aab' \))"
     artifacts:
-      - android-app/app/build/outputs/apk/release/*.apk
-      - android-app/app/build/outputs/bundle/release/*.aab
+      - educore-out/*.apk
+      - educore-out/*.aab
+      - android-app/app/build/outputs/**/*.apk
+      - android-app/app/build/outputs/**/*.aab
+      - app/build/outputs/**/*.apk
+      - app/build/outputs/**/*.aab
+      - "**/*.apk"
+      - "**/*.aab"
     publishing:
       email:
         recipients:
