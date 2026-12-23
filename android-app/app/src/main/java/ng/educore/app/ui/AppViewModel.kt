@@ -833,104 +833,165 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val baseTenant = parseSchoolInfo(schoolObj ?: profileSchool, academicObj, accessObj)
 
         val roleGroup = resolvedUser.roleGroup()
-        var stats = DashboardStats()
-        var tenants = _uiState.value.tenants
-        var students = emptyList<StudentRecord>()
-        var classSummary = emptyList<ClassSummaryItem>()
-        var classLevels = emptyList<ClassLevelItem>()
-        var classArms = emptyList<String>()
-        var classArmOptions = emptyList<ClassArmOption>()
-        var subjects = emptyList<SubjectItem>()
-        var fees = emptyList<InvoiceRecord>()
-        var admissions = emptyList<AdmissionRecord>()
         val userReadKey = "${activePortalRole}_${resolvedUser.id}"
         val readNoticeIds = sessionStore.getReadNoticeIds(userReadKey)
         val readMessageIds = sessionStore.getReadMessageIds(userReadKey)
-        var gradingScale = parseGradingScale(bootJson)
-        var timetable = emptyList<TimetableEntry>()
-        var examTimetable = emptyList<ExamTimetableEntry>()
-        var dutyTimetable = emptyList<DutyTimetableEntry>()
-        var calendarEvents = emptyList<CalendarEventItem>()
-        var announcements = emptyList<AnnouncementItem>()
-        var messages = emptyList<MessageItem>()
-        var staffAttendanceRecords = emptyList<StaffAttendanceRecord>()
-        var staffAttendanceToday: StaffAttendanceRecord? = null
-        var staffAttendanceOverview = emptyList<StaffAttendanceRecord>()
-        var notifications = emptyList<NotificationItem>()
-        var unreadCount = 0
-        var attendanceRows = emptyList<AttendanceStudentRow>()
-        var attendanceDate = _uiState.value.attendanceDate.ifBlank {
+        val defaultAttDate = _uiState.value.attendanceDate.ifBlank {
             SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
         }
-        val attendanceSession = _uiState.value.attendanceSession.ifBlank { defaultAttendanceSession() }
-        var attendanceVersion: String? = null
-        var activeClassArmId: Long? = null
-        var scores = emptyList<ScoreRecord>()
-        var scoreAssignments = emptyList<ScoreAssignmentOption>()
-        var scoreAssessments = emptyList<ScoreAssessmentMeta>()
-        var scoreTemplateName = ""
-        var activeScoreClassId: Long? = null
-        var activeScoreSubjectId: Long? = null
-        var activeScoreTermId: Long? = null
-        var activeScoreVersion: String? = null
-        var chatThreads = emptyList<ChatThread>()
-        var platformAgents = emptyList<PlatformAgentItem>()
-        var activeChildId: Int? = _uiState.value.activeChildId
-        var chatUnread = 0
-        var staffLastNetPay: Double? = null
-        var staffPayslipsAvailable: Int? = null
-        var staffWeeklyPeriods: Int? = null
-        var staffNoticesCount: Int? = null
-        var adminNewStaffThisTerm: Int? = null
-        var adminOpenRiskFlags = 0
-        var adminAttendanceRecordedToday: Boolean? = null
-        var adminEnrolmentTrend = emptyList<AgentTrendPoint>()
-        var staffDirectory = emptyList<StaffDirectoryItem>()
-        var feeTransactions = emptyList<PaymentTransactionRecord>()
-        var subscriptionSummary: SubscriptionSummary? = null
-        var subscriptionGateways = emptyList<SubscriptionGatewayOption>()
-        var subscriptionInvoices = emptyList<SubscriptionInvoiceRecord>()
-        var subscriptionAttempts = emptyList<SubscriptionAttemptRecord>()
-        var platformBillingOverview: PlatformBillingOverview? = null
-        var platformMetrics: PlatformMetrics? = null
+        val defaultAttSession = _uiState.value.attendanceSession.ifBlank { defaultAttendanceSession() }
 
-        // Parse base v1 dashboard metrics first
-        if (dashJson != null) {
-            val metricsArr = dashJson.optJSONArray("metrics") ?: JSONArray()
-            var studentsCnt = 0
-            var staffCnt = 0
-            var attRate = 0.0
-            var pendingAdm = 0
-            var collected = 0.0
-            var invoiced = 0.0
-            var outstanding = 0.0
-            for (i in 0 until metricsArr.length()) {
-                val m = metricsArr.optJSONObject(i) ?: continue
-                val key = m.optString("key").lowercase()
-                val label = m.optString("label").lowercase()
-                val v = parseDoubleFlex(m.optString("display_value").ifBlank { m.optString("value") })
-                when (key) {
-                    "students", "children" -> studentsCnt = v.toInt()
-                    "staff" -> staffCnt = v.toInt()
-                    "schools" -> {}
-                    "attendance_rate" -> attRate = v
-                    "pending_admissions" -> pendingAdm = v.toInt()
-                    "collected", "monthly_revenue" -> collected = v
-                    "billed" -> invoiced = v
-                    "outstanding" -> outstanding = v
-                    "last_net_pay", "net_pay", "salary", "latest_net_pay" -> staffLastNetPay = v
-                    "payslips", "payslips_available", "payslips_count" -> staffPayslipsAvailable = v.toInt()
-                    "weekly_periods", "periods", "timetable_periods" -> staffWeeklyPeriods = v.toInt()
-                    "notices", "announcements", "notices_count" -> staffNoticesCount = v.toInt()
-                    else -> when {
-                        label.contains("net pay") -> staffLastNetPay = v
-                        label.contains("payslip") -> staffPayslipsAvailable = v.toInt()
-                        label.contains("weekly period") -> staffWeeklyPeriods = v.toInt()
-                        label.contains("notice") -> staffNoticesCount = v.toInt()
-                    }
+        var nextState = _uiState.value.copy(
+            user = resolvedUser,
+            tenant = baseTenant,
+            students = emptyList(),
+            classSummary = emptyList(),
+            classLevels = emptyList(),
+            classArms = emptyList(),
+            classArmOptions = emptyList(),
+            subjects = emptyList(),
+            waecScale = parseGradingScale(bootJson),
+            fees = emptyList(),
+            admissions = emptyList(),
+            timetable = emptyList(),
+            examTimetable = emptyList(),
+            dutyTimetable = emptyList(),
+            calendarEvents = emptyList(),
+            announcements = emptyList(),
+            messages = emptyList(),
+            staffAttendanceRecords = emptyList(),
+            staffAttendanceToday = null,
+            staffAttendanceOverview = emptyList(),
+            notifications = emptyList(),
+            unreadCount = 0,
+            attendanceRows = emptyList(),
+            attendanceDate = defaultAttDate,
+            attendanceSession = defaultAttSession,
+            attendanceVersion = null,
+            activeClassArmId = null,
+            scores = emptyList(),
+            scoreAssignments = emptyList(),
+            scoreAssessments = emptyList(),
+            scoreTemplateName = "",
+            activeScoreClassId = null,
+            activeScoreSubjectId = null,
+            activeScoreTermId = null,
+            activeScoreVersion = null,
+            chatThreads = emptyList(),
+            platformAgents = emptyList(),
+            chatUnreadCount = 0,
+            stats = DashboardStats(),
+            staffLastNetPay = null,
+            staffPayslipsAvailable = null,
+            staffWeeklyPeriods = null,
+            staffNoticesCount = null,
+            adminNewStaffThisTerm = null,
+            adminOpenRiskFlags = 0,
+            adminAttendanceRecordedToday = null,
+            adminEnrolmentTrend = emptyList(),
+            staffDirectory = emptyList(),
+            feeTransactions = emptyList(),
+            subscriptionSummary = null,
+            subscriptionGateways = emptyList(),
+            subscriptionInvoices = emptyList(),
+            subscriptionAttempts = emptyList(),
+            platformBillingOverview = null,
+            platformMetrics = null,
+            clockedInAt = sessionStore.clockedInAt,
+        )
+
+        nextState = parseDashboardMetricsIntoState(nextState, dashJson, readNoticeIds)
+        nextState = loadSharedCommunications(nextState, activePortalRole, roleGroup, readNoticeIds, readMessageIds)
+
+        nextState = when (roleGroup) {
+            "super_admin" -> loadSuperAdminWorkspace(nextState, readNoticeIds)
+            "parent" -> loadParentWorkspace(nextState, readNoticeIds)
+            "student" -> loadStudentWorkspace(nextState, resolvedUser)
+            else -> loadSchoolAdminAndStaffWorkspace(nextState, resolvedUser)
+        }
+
+        _uiState.value = nextState.copy(clockedInAt = sessionStore.clockedInAt)
+
+        if (roleGroup == "super_admin") {
+            startChatPolling()
+        }
+    }
+
+    private fun parseDashboardMetricsIntoState(
+        base: AppUiState,
+        dashJson: JSONObject?,
+        readNoticeIds: Set<Int>,
+    ): AppUiState {
+        if (dashJson == null) return base
+        val metricsArr = dashJson.optJSONArray("metrics") ?: JSONArray()
+        var studentsCnt = 0
+        var staffCnt = 0
+        var attRate = 0.0
+        var pendingAdm = 0
+        var collected = 0.0
+        var invoiced = 0.0
+        var outstanding = 0.0
+        var staffLastNetPay = base.staffLastNetPay
+        var staffPayslipsAvailable = base.staffPayslipsAvailable
+        var staffWeeklyPeriods = base.staffWeeklyPeriods
+        var staffNoticesCount = base.staffNoticesCount
+
+        for (i in 0 until metricsArr.length()) {
+            val m = metricsArr.optJSONObject(i) ?: continue
+            val key = m.optString("key").lowercase()
+            val label = m.optString("label").lowercase()
+            val v = parseDoubleFlex(m.optString("display_value").ifBlank { m.optString("value") })
+            when (key) {
+                "students", "children" -> studentsCnt = v.toInt()
+                "staff" -> staffCnt = v.toInt()
+                "schools" -> {}
+                "attendance_rate" -> attRate = v
+                "pending_admissions" -> pendingAdm = v.toInt()
+                "collected", "monthly_revenue" -> collected = v
+                "billed" -> invoiced = v
+                "outstanding" -> outstanding = v
+                "last_net_pay", "net_pay", "salary", "latest_net_pay" -> staffLastNetPay = v
+                "payslips", "payslips_available", "payslips_count" -> staffPayslipsAvailable = v.toInt()
+                "weekly_periods", "periods", "timetable_periods" -> staffWeeklyPeriods = v.toInt()
+                "notices", "announcements", "notices_count" -> staffNoticesCount = v.toInt()
+                else -> when {
+                    label.contains("net pay") -> staffLastNetPay = v
+                    label.contains("payslip") -> staffPayslipsAvailable = v.toInt()
+                    label.contains("weekly period") -> staffWeeklyPeriods = v.toInt()
+                    label.contains("notice") -> staffNoticesCount = v.toInt()
                 }
             }
-            stats = stats.copy(
+        }
+
+        var announcements = base.announcements
+        val sectionsArr = dashJson.optJSONArray("sections") ?: JSONArray()
+        for (s in 0 until sectionsArr.length()) {
+            val sec = sectionsArr.optJSONObject(s) ?: continue
+            if (sec.optString("key") == "announcements") {
+                val items = sec.optJSONArray("items") ?: JSONArray()
+                val parsed = mutableListOf<AnnouncementItem>()
+                for (j in 0 until items.length()) {
+                    val it = items.optJSONObject(j) ?: continue
+                    val nId = it.optString("id").toIntOrNull() ?: (j + 1)
+                    val serverRead = it.optBoolean("is_read", it.optBoolean("read", false))
+                    parsed.add(
+                        AnnouncementItem(
+                            id = nId,
+                            title = it.optString("title"),
+                            body = it.optString("subtitle").ifBlank { it.optString("supporting_text") },
+                            audience = "School",
+                            author = "Admin",
+                            date = it.optString("timestamp"),
+                            isRead = serverRead || nId in readNoticeIds,
+                        )
+                    )
+                }
+                if (parsed.isNotEmpty()) announcements = parsed
+            }
+        }
+
+        return base.copy(
+            stats = base.stats.copy(
                 activeStudents = studentsCnt,
                 totalStaff = staffCnt,
                 attendanceRate = attRate,
@@ -939,36 +1000,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 totalInvoiced = invoiced,
                 totalOutstanding = outstanding,
                 collectionRate = if (invoiced > 0) ((collected / invoiced) * 100.0) else 0.0,
-            )
-            // Fallback notices/sections from mobile dashboard payload
-            val sectionsArr = dashJson.optJSONArray("sections") ?: JSONArray()
-            for (s in 0 until sectionsArr.length()) {
-                val sec = sectionsArr.optJSONObject(s) ?: continue
-                if (sec.optString("key") == "announcements") {
-                    val items = sec.optJSONArray("items") ?: JSONArray()
-                    val parsed = mutableListOf<AnnouncementItem>()
-                    for (j in 0 until items.length()) {
-                        val it = items.optJSONObject(j) ?: continue
-                        val nId = it.optString("id").toIntOrNull() ?: (j + 1)
-                        val serverRead = it.optBoolean("is_read", it.optBoolean("read", false))
-                        parsed.add(
-                            AnnouncementItem(
-                                id = nId,
-                                title = it.optString("title"),
-                                body = it.optString("subtitle").ifBlank { it.optString("supporting_text") },
-                                audience = "School",
-                                author = "Admin",
-                                date = it.optString("timestamp"),
-                                isRead = serverRead || nId in readNoticeIds,
-                            )
-                        )
-                    }
-                    if (parsed.isNotEmpty()) announcements = parsed
-                }
-            }
-        }
+            ),
+            staffLastNetPay = staffLastNetPay,
+            staffPayslipsAvailable = staffPayslipsAvailable,
+            staffWeeklyPeriods = staffWeeklyPeriods,
+            staffNoticesCount = staffNoticesCount,
+            announcements = announcements,
+        )
+    }
 
-        // Load Notifications, Messages & Announcements (shared across roles, role-filtered)
+    private suspend fun loadSharedCommunications(
+        base: AppUiState,
+        activePortalRole: String,
+        roleGroup: String,
+        readNoticeIds: Set<Int>,
+        readMessageIds: Set<Int>,
+    ): AppUiState {
+        var next = base
         val notifJson = runCatching { parseJson(api.notifications()) }.getOrNull()
         if (notifJson != null) {
             val arr = notifJson.optJSONArray("notifications") ?: notifJson.optJSONArray("data") ?: JSONArray()
@@ -991,788 +1039,894 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     created_at = o.optCleanString("published_at").ifBlank { o.optCleanString("created_at") },
                 )
             }
-            notifications = parsedNotifs.filter {
+            val filteredNotifs = parsedNotifs.filter {
                 NotificationHelper.isChannelAllowedForRole(activePortalRole, it.channel)
             }
-            unreadCount = notifications.count { !it.read }
+            next = next.copy(
+                notifications = filteredNotifs,
+                unreadCount = filteredNotifs.count { !it.read },
+            )
         }
 
         val msgJson = runCatching { parseJson(api.messages()) }.getOrNull()
         if (msgJson != null) {
-            messages = parseMessagesList(msgJson).map { msg ->
-                if (msg.id in readMessageIds) msg.copy(isRead = true) else msg
-            }
+            next = next.copy(
+                messages = parseMessagesList(msgJson).map { msg ->
+                    if (msg.id in readMessageIds) msg.copy(isRead = true) else msg
+                }
+            )
         }
 
         val annJson = runCatching { parseJson(api.announcements()) }.getOrNull()
         if (annJson != null) {
             val arr = annJson.optJSONArray("announcements") ?: annJson.optJSONArray("data") ?: JSONArray()
             if (arr.length() > 0) {
-                announcements = (0 until arr.length()).mapNotNull { idx ->
-                    val o = arr.optJSONObject(idx) ?: return@mapNotNull null
-                    val id = o.optInt("id", idx + 1)
-                    val serverRead = o.optBoolean("is_read", o.optBoolean("read", false))
-                    AnnouncementItem(
-                        id = id,
-                        title = o.optCleanString("title"),
-                        body = o.optCleanString("body"),
-                        audience = o.optCleanString("audience", "all"),
-                        author = o.optCleanString("author", "Administration"),
-                        date = o.optCleanString("publish_date").ifBlank { o.optCleanString("created_at") },
-                        isRead = serverRead || id in readNoticeIds,
-                    )
-                }
+                next = next.copy(
+                    announcements = (0 until arr.length()).mapNotNull { idx ->
+                        val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+                        val id = o.optInt("id", idx + 1)
+                        val serverRead = o.optBoolean("is_read", o.optBoolean("read", false))
+                        AnnouncementItem(
+                            id = id,
+                            title = o.optCleanString("title"),
+                            body = o.optCleanString("body"),
+                            audience = o.optCleanString("audience", "all"),
+                            author = o.optCleanString("author", "Administration"),
+                            date = o.optCleanString("publish_date").ifBlank { o.optCleanString("created_at") },
+                            isRead = serverRead || id in readNoticeIds,
+                        )
+                    }
+                )
             }
         }
 
         val calJson = runCatching { parseJson(api.calendarEvents()) }.getOrNull()
         if (calJson != null) {
-            calendarEvents = parseCalendarEvents(calJson)
+            next = next.copy(calendarEvents = parseCalendarEvents(calJson))
         }
+        return next
+    }
 
-        when (roleGroup) {
-            "super_admin" -> {
-                val pDash = runCatching { parseJson(api.platformDashboard()) }.getOrNull()
-                if (pDash != null) {
-                    val m = pDash.optJSONObject("metrics")
-                    val att = pDash.optJSONObject("attention")
-                    val rev = parseDoubleFlex(m?.opt("total_revenue"))
-                    val mRev = parseDoubleFlex(m?.opt("monthly_revenue"))
-                    stats = stats.copy(
-                        activeStudents = m?.optInt("students", stats.activeStudents) ?: stats.activeStudents,
-                        totalStaff = m?.optInt("platform_users", stats.totalStaff) ?: stats.totalStaff,
-                        totalCollected = rev,
-                        totalInvoiced = rev,
-                        collectionRate = if (rev > 0) 100.0 else 0.0,
-                        pendingAdmissions = att?.optInt("pending", stats.pendingAdmissions) ?: stats.pendingAdmissions,
-                    )
-                    if (mRev > 0 && rev == 0.0) {
-                        stats = stats.copy(totalCollected = mRev, totalInvoiced = mRev)
-                    }
-                }
+    private suspend fun loadSuperAdminWorkspace(
+        base: AppUiState,
+        readNoticeIds: Set<Int>,
+    ): AppUiState {
+        var stats = base.stats
+        var tenants = base.tenants
+        var platformBillingOverview = base.platformBillingOverview
+        var subscriptionInvoices = base.subscriptionInvoices
+        var subscriptionAttempts = base.subscriptionAttempts
+        var announcements = base.announcements
+        var chatUnread = base.chatUnreadCount
+        var platformAgents = base.platformAgents
+        var chatThreads = base.chatThreads
 
-                val pTenants = runCatching { parseJson(api.platformTenants()) }.getOrNull()
-                val tenantArr = pTenants?.optJSONArray("tenants") ?: pDash?.optJSONArray("recent_schools") ?: JSONArray()
-                    tenants = (0 until tenantArr.length()).mapNotNull { idx ->
-                    val t = tenantArr.optJSONObject(idx) ?: return@mapNotNull null
-                    TenantInfo(
-                        id = t.optInt("id", idx + 1),
-                        name = t.optString("name", "School"),
-                        subdomain = t.optString("slug", "school"),
-                        address = t.optString("address"),
-                        current_session = t.optString("session"),
-                        current_term = t.optString("term"),
-                        students_capacity = t.optInt("students_count", t.optInt("students_capacity", 0)),
-                        status = t.optString("status", "active"),
-                    )
-                }
-
-                val pBill = runCatching { parseJson(api.platformBilling()) }.getOrNull()
-                if (pBill != null) {
-                    val m = pBill.optJSONObject("metrics")
-                    platformBillingOverview = PlatformBillingOverview(
-                        totalRevenue = parseDoubleFlex(m?.opt("total_revenue")),
-                        confirmedPayments = m?.optInt("confirmed_payments", 0) ?: 0,
-                        pendingTransfers = m?.optInt("pending_transfers", 0) ?: 0,
-                        pendingInvoices = m?.optInt("pending_invoices", 0) ?: 0,
-                    )
-                    subscriptionInvoices = parseSubscriptionInvoices(pBill.optJSONArray("invoices"))
-                    subscriptionAttempts = parseSubscriptionAttempts(pBill.optJSONArray("attempts"))
-                }
-
-                // Populate faithful PlatformMetrics for the live Super Admin Platform Dashboard
-                run {
-                    val pm = pDash?.optJSONObject("metrics")
-                    val att = pDash?.optJSONObject("attention")
-                    val totalSchoolsFromList = tenants.size
-                    val activeFromList = tenants.count { it.status.equals("active", ignoreCase = true) }
-                    val pendingFromList = tenants.count {
-                        it.status.equals("pending", ignoreCase = true) ||
-                            it.status.equals("pending_setup", ignoreCase = true)
-                    }
-                    val suspendedFromList = tenants.count { it.status.equals("suspended", ignoreCase = true) }
-                    val expiredFromList = tenants.count { it.status.equals("expired", ignoreCase = true) }
-                    val revDash = parseDoubleFlex(pm?.opt("total_revenue"))
-                    val revBill = platformBillingOverview?.totalRevenue ?: 0.0
-                    val totalRev = if (revDash > 0.0) revDash else revBill
-                    val monthlyRev = parseDoubleFlex(pm?.opt("monthly_revenue"))
-                    val totalStudentsVal = pm?.optInt("students", 0) ?: 0
-                    val staffVal = pm?.optInt("staff_accounts",
-                        pm.optInt("staff", pm.optInt("platform_users", 0))) ?: 0
-                    platformMetrics = PlatformMetrics(
-                        totalRevenue = totalRev,
-                        monthlyRevenue = monthlyRev,
-                        activeSchools = pm?.optInt("active_schools",
-                            pm.optInt("schools_active", activeFromList)) ?: activeFromList,
-                        totalSchools = pm?.optInt("total_schools",
-                            pm.optInt("schools", totalSchoolsFromList)) ?: totalSchoolsFromList,
-                        pendingSetup = pm?.optInt("pending_setup",
-                            att?.optInt("pending", pendingFromList) ?: pendingFromList) ?: pendingFromList,
-                        totalStudents = if (totalStudentsVal > 0) totalStudentsVal else tenants.sumOf { it.students_capacity },
-                        staffAccounts = staffVal,
-                        expiredSubscriptions = pm?.optInt("expired_subscriptions",
-                            att?.optInt("expired", expiredFromList) ?: expiredFromList) ?: expiredFromList,
-                        suspendedSchools = pm?.optInt("suspended_schools",
-                            att?.optInt("suspended", suspendedFromList) ?: suspendedFromList) ?: suspendedFromList,
-                        expiringSoon = pm?.optInt("expiring_soon",
-                            att?.optInt("expiring_soon", 0) ?: 0) ?: 0,
-                    )
-                }
-
-                val bJson = runCatching { parseJson(api.platformBroadcasts()) }.getOrNull()
-                val bArr = bJson?.optJSONArray("broadcasts") ?: JSONArray()
-                if (bArr.length() > 0) {
-                    announcements = (0 until bArr.length()).mapNotNull { idx ->
-                        val b = bArr.optJSONObject(idx) ?: return@mapNotNull null
-                        val bId = b.optInt("id", idx + 1)
-                        AnnouncementItem(
-                            id = bId,
-                            title = b.optString("title"),
-                            body = b.optString("body"),
-                            audience = b.optString("audience", "all"),
-                            author = "Super Admin",
-                            date = b.optString("created_at"),
-                            isRead = b.optBoolean("is_read", b.optBoolean("read", false)) || bId in readNoticeIds,
-                        )
-                    }
-                }
-
-                val agentsJson = runCatching { parseJson(api.platformAgents()) }.getOrNull()
-                if (agentsJson != null) {
-                    val chatCounts = agentsJson.optJSONObject("chat")
-                    val groupUnread = chatCounts?.optInt("group_unread", 0) ?: 0
-                    val privateUnread = chatCounts?.optInt("private_unread", 0) ?: 0
-                    chatUnread = groupUnread + privateUnread
-
-                    val groupChat = runCatching { parseJson(api.platformAgentGroupChat()) }.getOrNull()
-                    val threadList = mutableListOf<ChatThread>()
-                    threadList.add(
-                        buildAgentThread(
-                            id = -2,
-                            title = "Agent Community",
-                            subtitle = "All active agents group",
-                            remotePath = "platform/agents/chat/group",
-                            chatJson = groupChat,
-                            unread = groupUnread,
-                        )
-                    )
-                    val agArr = agentsJson.optJSONArray("agents") ?: JSONArray()
-                    val agentItems = mutableListOf<PlatformAgentItem>()
-                    for (i in 0 until agArr.length()) {
-                        val ag = agArr.optJSONObject(i) ?: continue
-                        val agId = ag.optInt("id")
-                        val agName = ag.optString("name", "Agent #$agId")
-                        val agEmail = ag.optString("email")
-                        val agPhone = ag.optString("phone")
-                        val agRefs = ag.optInt("referrals", 0)
-                        val agActive = ag.optBoolean("active", true)
-                        val agUnread = ag.optInt("unread", 0)
-                        agentItems.add(
-                            PlatformAgentItem(
-                                id = agId,
-                                name = agName,
-                                email = agEmail,
-                                phone = agPhone,
-                                referrals = agRefs,
-                                active = agActive,
-                                unread = agUnread,
-                            )
-                        )
-                        if (!agActive) continue
-                        threadList.add(
-                            ChatThread(
-                                id = agId,
-                                title = agName,
-                                subtitle = agEmail,
-                                last_message = "$agRefs referrals",
-                                unread_count = agUnread,
-                                remotePath = "platform/agents/chat/private/$agId",
-                            )
-                        )
-                    }
-                    platformAgents = agentItems
-                    chatThreads = threadList
-                }
-            }
-
-            "parent" -> {
-                val requestedChildId = activeChildId?.toLong()
-                val pDash = runCatching { parseJson(api.parentDashboard(requestedChildId)) }.getOrNull()
-                if (pDash != null) {
-                    val childrenArr = pDash.optJSONArray("children") ?: JSONArray()
-                    students = (0 until childrenArr.length()).mapNotNull { idx ->
-                        val c = childrenArr.optJSONObject(idx) ?: return@mapNotNull null
-                        val (fn, ln) = c.optString("name", "Student").splitFullName()
-                        StudentRecord(
-                            id = c.optInt("id"),
-                            admission_no = c.optString("admission_number"),
-                            first_name = fn,
-                            last_name = ln,
-                            class_name = c.optString("class").ifBlank { c.optString("class_name") },
-                            status = "active",
-                        )
-                    }
-                    if (activeChildId == null || students.none { it.id == activeChildId }) {
-                        activeChildId = students.firstOrNull()?.id
-                    }
-                    val attObj = pDash.optJSONObject("attendance")
-                    if (attObj != null) {
-                        stats = stats.copy(attendanceRate = parseDoubleFlex(attObj.opt("rate")))
-                    }
-                    val annArr = pDash.optJSONArray("announcements") ?: JSONArray()
-                    if (annArr.length() > 0 && announcements.isEmpty()) {
-                        announcements = (0 until annArr.length()).mapNotNull { idx ->
-                            val a = annArr.optJSONObject(idx) ?: return@mapNotNull null
-                            val aId = a.optInt("id", idx + 1)
-                            val serverRead = a.optBoolean("is_read", a.optBoolean("read", false))
-                            AnnouncementItem(
-                                id = aId,
-                                title = a.optString("title"),
-                                body = a.optString("body"),
-                                audience = "Parents",
-                                author = "School",
-                                date = a.optString("publish_date"),
-                                isRead = serverRead || aId in readNoticeIds,
-                            )
-                        }
-                    }
-                }
-
-                val pFees = runCatching { parseJson(api.parentFees()) }.getOrNull()
-                if (pFees != null) {
-                    val invArr = pFees.optJSONArray("invoices") ?: JSONArray()
-                    fees = parseInvoiceList(invArr)
-                    val totalBilled = fees.sumOf { it.total_amount }
-                    val totalPaid = fees.sumOf { it.amount_paid }
-                    val totalOut = fees.sumOf { it.outstanding }
-                    stats = stats.copy(
-                        totalInvoiced = totalBilled,
-                        totalCollected = totalPaid,
-                        totalOutstanding = totalOut,
-                        collectionRate = if (totalBilled > 0) ((totalPaid / totalBilled) * 100.0) else 0.0,
-                    )
-                }
-
-                val pPayJson = runCatching { parseJson(api.parentFeePayments()) }.getOrNull()
-                if (pPayJson != null) {
-                    val arr = pPayJson.optJSONArray("payments") ?: pPayJson.optJSONArray("data") ?: JSONArray()
-                    feeTransactions = parsePaymentTransactionList(arr)
-                }
-
-                val pResults = runCatching { parseJson(api.parentResults(activeChildId?.toLong())) }.getOrNull()
-                if (gradingScale.isEmpty()) gradingScale = parseGradingScale(pResults)
-                scores = parsePublishedResults(pResults, gradingScale)
-
-                val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
-                timetable = parseSchedule(sched)
-                examTimetable = parseExamTimetable(sched).ifEmpty {
-                    parseExamTimetable(runCatching { parseJson(api.examTimetable()) }.getOrNull())
-                }
-            }
-
-            "student" -> {
-                val sDash = runCatching { parseJson(api.studentDashboard()) }.getOrNull()
-                if (sDash != null) {
-                    val stObj = sDash.optJSONObject("student")
-                    if (stObj != null) {
-                        val (fn, ln) = stObj.optString("name", resolvedUser.name).splitFullName()
-                        students = listOf(
-                            StudentRecord(
-                                id = stObj.optInt("id"),
-                                admission_no = stObj.optString("admission_number"),
-                                first_name = fn,
-                                last_name = ln,
-                                class_name = stObj.optString("class"),
-                                status = "active",
-                            )
-                        )
-                    }
-                    val attObj = sDash.optJSONObject("attendance")
-                    if (attObj != null) {
-                        stats = stats.copy(attendanceRate = parseDoubleFlex(attObj.opt("rate")))
-                    }
-                }
-                val sResults = runCatching { parseJson(api.studentResults()) }.getOrNull()
-                if (gradingScale.isEmpty()) gradingScale = parseGradingScale(sResults)
-                scores = parsePublishedResults(sResults, gradingScale)
-
-                val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
-                timetable = parseSchedule(sched)
-                examTimetable = parseExamTimetable(sched).ifEmpty {
-                    parseExamTimetable(runCatching { parseJson(api.examTimetable()) }.getOrNull())
-                }
-            }
-
-            else -> {
-                // School Admin & Staff (teacher, accountant, admission_officer, etc.)
-                val isAdminPortal = resolvedUser.portal == "admin" ||
-                    resolvedUser.role_key in listOf("admin", "principal", "head", "head_teacher", "vice_principal", "academic_administrator")
-
-                if (isAdminPortal) {
-                    val aDash = runCatching { parseJson(api.adminDashboard()) }.getOrNull()
-                    if (aDash != null) {
-                        val m = aDash.optJSONObject("metrics")
-                        val ops = aDash.optJSONObject("operations")
-                        val fin = aDash.optJSONObject("finance")
-                        val att = aDash.optJSONObject("attention")
-                        val billed = parseDoubleFlex(fin?.opt("billed"))
-                        val collected = parseDoubleFlex(fin?.opt("collected"))
-                        val outstanding = parseDoubleFlex(fin?.opt("outstanding"))
-                        val attRateRaw = m?.opt("attendance_rate")
-                        val attRecorded = attRateRaw != null && attRateRaw != JSONObject.NULL &&
-                            attRateRaw.toString().isNotBlank() && attRateRaw.toString() != "null"
-                        adminAttendanceRecordedToday = m?.optBoolean("attendance_recorded_today", attRecorded) ?: attRecorded
-                        if (m != null) {
-                            when {
-                                m.has("new_staff_this_term") && !m.isNull("new_staff_this_term") ->
-                                    adminNewStaffThisTerm = m.optInt("new_staff_this_term")
-                                m.has("new_staff") && !m.isNull("new_staff") ->
-                                    adminNewStaffThisTerm = m.optInt("new_staff")
-                            }
-                            adminOpenRiskFlags = m.optInt("open_risk_flags",
-                                m.optInt("risk_flags",
-                                    att?.optInt("risk_flags", att.optInt("open_risk_flags", 0)) ?: 0))
-                        }
-                        val trendArr = aDash.optJSONArray("enrolment_trend")
-                            ?: aDash.optJSONArray("enrollment_trend")
-                            ?: aDash.optJSONObject("charts")?.optJSONArray("enrolment_trend")
-                            ?: aDash.optJSONObject("charts")?.optJSONArray("enrollment_trend")
-                        if (trendArr != null && trendArr.length() > 0) {
-                            adminEnrolmentTrend = (0 until trendArr.length()).mapNotNull { idx ->
-                                val pt = trendArr.optJSONObject(idx) ?: return@mapNotNull null
-                                val lbl = pt.optCleanString("label").ifBlank { pt.optCleanString("month") }
-                                if (lbl.isBlank()) return@mapNotNull null
-                                AgentTrendPoint(lbl, pt.optInt("value", pt.optInt("count", 0)))
-                            }
-                        }
-                        stats = stats.copy(
-                            activeStudents = m?.optInt("students", stats.activeStudents) ?: stats.activeStudents,
-                            totalStaff = m?.optInt("staff", stats.totalStaff) ?: stats.totalStaff,
-                            totalClasses = ops?.optInt("classes", stats.totalClasses) ?: stats.totalClasses,
-                            attendanceRate = parseDoubleFlex(attRateRaw),
-                            pendingAdmissions = m?.optInt("pending_admissions", stats.pendingAdmissions) ?: stats.pendingAdmissions,
-                            totalInvoiced = billed,
-                            totalCollected = collected,
-                            totalOutstanding = outstanding,
-                            collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
-                        )
-                    }
-
-                    val aStu = runCatching { parseJson(api.adminStudents()) }.getOrNull()
-                    val stArr = aStu?.optJSONArray("students") ?: JSONArray()
-                    students = (0 until stArr.length()).mapNotNull { idx ->
-                        val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
-                        val (fn, ln) = s.optString("name", "Student").splitFullName()
-                        StudentRecord(
-                            id = s.optInt("id"),
-                            admission_no = s.optString("admission_number"),
-                            first_name = fn,
-                            last_name = ln,
-                            gender = s.optString("gender"),
-                            class_name = s.optString("class"),
-                            status = s.optString("status", "active"),
-                        )
-                    }
-
-                    val aFin = runCatching { parseJson(api.adminFinance()) }.getOrNull()
-                    if (aFin != null) {
-                        fees = parseInvoiceList(aFin.optJSONArray("invoices") ?: JSONArray())
-                        val sumObj = aFin.optJSONObject("summary")
-                        if (sumObj != null) {
-                            val billed = parseDoubleFlex(sumObj.opt("billed"))
-                            val collected = parseDoubleFlex(sumObj.opt("collected"))
-                            val outstanding = parseDoubleFlex(sumObj.opt("outstanding"))
-                            stats = stats.copy(
-                                totalInvoiced = billed,
-                                totalCollected = collected,
-                                totalOutstanding = outstanding,
-                                collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
-                            )
-                        }
-                    }
-
-                    val aMgmt = runCatching { parseJson(api.adminManagement()) }.getOrNull()
-                    if (aMgmt != null) {
-                        val lvArr = aMgmt.optJSONArray("class_levels") ?: JSONArray()
-                        classLevels = (0 until lvArr.length()).mapNotNull { idx ->
-                            val lv = lvArr.optJSONObject(idx) ?: return@mapNotNull null
-                            ClassLevelItem(name = lv.optString("name"))
-                        }
-                        val subArr = aMgmt.optJSONArray("subjects") ?: JSONArray()
-                        subjects = (0 until subArr.length()).mapNotNull { idx ->
-                            val sb = subArr.optJSONObject(idx) ?: return@mapNotNull null
-                            SubjectItem(id = sb.optInt("id"), name = sb.optString("name"), code = sb.optString("code"))
-                        }
-                        val stfArr = aMgmt.optJSONArray("staff") ?: aMgmt.optJSONArray("teachers") ?: JSONArray()
-                        if (stfArr.length() > 0) {
-                            staffDirectory = (0 until stfArr.length()).mapNotNull { idx ->
-                                val stf = stfArr.optJSONObject(idx) ?: return@mapNotNull null
-                                StaffDirectoryItem(
-                                    id = stf.optInt("id", idx + 1),
-                                    name = stf.optCleanString("name", "Staff Member"),
-                                    staffId = stf.optCleanString("staff_id").ifBlank { stf.optCleanString("employee_id") },
-                                    role = stf.optCleanString("role").ifBlank { stf.optCleanString("designation") },
-                                    department = stf.optCleanString("department"),
-                                    email = stf.optCleanString("email"),
-                                    phone = stf.optCleanString("phone"),
-                                    status = stf.optCleanString("status", "active"),
-                                )
-                            }
-                        }
-                    }
-
-                    val aAcad = runCatching { parseJson(api.adminAcademics()) }.getOrNull()
-                    if (aAcad != null) {
-                        if (gradingScale.isEmpty()) gradingScale = parseGradingScale(aAcad)
-                        if (examTimetable.isEmpty()) examTimetable = parseExamTimetable(aAcad)
-                        if (dutyTimetable.isEmpty()) dutyTimetable = parseDutyTimetable(aAcad)
-                    }
-                } else if (resolvedUser.role_key == "accountant") {
-                    val accDash = runCatching { parseJson(api.accountantDashboard()) }.getOrNull()
-                    val sumObj = accDash?.optJSONObject("summary")
-                    if (sumObj != null) {
-                        val billed = parseDoubleFlex(sumObj.opt("billed"))
-                        val collected = parseDoubleFlex(sumObj.opt("collected"))
-                        val outstanding = parseDoubleFlex(sumObj.opt("outstanding"))
-                        stats = stats.copy(
-                            totalInvoiced = billed,
-                            totalCollected = collected,
-                            totalOutstanding = outstanding,
-                            collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
-                        )
-                    }
-                }
-
-                if (isAdminPortal || resolvedUser.role_key == "accountant") {
-                    val feesIdxJson = runCatching { parseJson(api.feesIndex()) }.getOrNull()
-                    if (feesIdxJson != null) {
-                        val invArr = feesIdxJson.optJSONArray("invoices") ?: feesIdxJson.optJSONArray("data")
-                        if (invArr != null && invArr.length() > 0) {
-                            fees = parseInvoiceList(invArr)
-                        }
-                        val txArr = feesIdxJson.optJSONArray("transactions") ?: feesIdxJson.optJSONArray("payments")
-                        if (txArr != null) {
-                            feeTransactions = parsePaymentTransactionList(txArr)
-                        }
-                    }
-                }
-
-                if (isAdminPortal) {
-                    val subJson = runCatching { parseJson(api.adminSubscription()) }.getOrNull()
-                    if (subJson != null) {
-                        val parsedSub = parseSubscriptionPayload(subJson)
-                        subscriptionSummary = parsedSub.first
-                        subscriptionGateways = parsedSub.second
-                        subscriptionInvoices = parsedSub.third
-                        subscriptionAttempts = parseSubscriptionAttempts(subJson.optJSONArray("attempts"))
-                    }
-                    if (subscriptionInvoices.isEmpty()) {
-                        val invJson = runCatching { parseJson(api.adminSubscriptionInvoices()) }.getOrNull()
-                        val invArr = invJson?.optJSONArray("invoices") ?: invJson?.optJSONArray("data")
-                        if (invArr != null && invArr.length() > 0) {
-                            subscriptionInvoices = parseSubscriptionInvoices(invArr)
-                        }
-                    }
-                }
-
-                // Class arms (shared across staff & admin)
-                val clsJson = runCatching { parseJson(api.classes()) }.getOrNull()
-                if (clsJson != null) {
-                    val clsArr = clsJson.optJSONArray("classes") ?: JSONArray()
-                    val armOpts = mutableListOf<ClassArmOption>()
-                    val summaries = mutableListOf<ClassSummaryItem>()
-                    val subMap = linkedMapOf<Int, SubjectItem>()
-                    for (i in 0 until clsArr.length()) {
-                        val c = clsArr.optJSONObject(i) ?: continue
-                        val cId = c.optLong("id")
-                        val cName = c.optString("name")
-                        val cnt = c.optInt("students_count", 0)
-                        val tutorObj = c.optJSONObject("form_tutor")
-                        val isTutor = c.optBoolean("is_form_tutor", false) ||
-                            (tutorObj != null && (tutorObj.optInt("id", -1) == resolvedUser.id ||
-                                tutorObj.optString("email").equals(resolvedUser.email, ignoreCase = true) ||
-                                tutorObj.optString("name").equals(resolvedUser.name, ignoreCase = true)))
-                        armOpts.add(ClassArmOption(id = cId, name = cName, studentsCount = cnt, isFormTutor = isTutor))
-                        summaries.add(
-                            ClassSummaryItem(
-                                name = cName,
-                                arms = tutorObj?.optString("name").orEmpty().ifBlank { cName },
-                                count = cnt,
-                            )
-                        )
-                        val sArr = c.optJSONArray("subjects") ?: JSONArray()
-                        for (j in 0 until sArr.length()) {
-                            val sb = sArr.optJSONObject(j) ?: continue
-                            val sId = sb.optInt("id")
-                            subMap[sId] = SubjectItem(id = sId, name = sb.optString("name"), code = sb.optString("code"))
-                        }
-                    }
-                    classArmOptions = armOpts
-                    classArms = armOpts.map { it.name }
-                    if (summaries.isNotEmpty()) classSummary = summaries
-                    if (subjects.isEmpty() && subMap.isNotEmpty()) subjects = subMap.values.toList()
-                    if (stats.totalClasses == 0) stats = stats.copy(totalClasses = armOpts.size)
-                }
-
-                activeClassArmId = classArmOptions.firstOrNull()?.id
-                if (students.isEmpty() && classArmOptions.isNotEmpty()) {
-                    val fetchedByArm = classArmOptions.take(12).flatMap { arm ->
-                        val csJson = runCatching { parseJson(api.classStudents(arm.id)) }.getOrNull()
-                        val stArr = csJson?.optJSONArray("students") ?: JSONArray()
-                        val armName = csJson?.optJSONObject("class")?.optCleanString("name").orEmpty().ifBlank { arm.name }
-                        (0 until stArr.length()).mapNotNull { idx ->
-                            val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
-                            val (fn, ln) = s.optCleanString("name", "Student").splitFullName()
-                            StudentRecord(
-                                id = s.optInt("id"),
-                                admission_no = s.optCleanString("admission_number"),
-                                first_name = fn,
-                                last_name = ln,
-                                gender = s.optCleanString("gender"),
-                                class_name = armName,
-                                status = "active",
-                            )
-                        }
-                    }
-                    students = fetchedByArm.distinctBy { "${it.id}-${it.class_name}" }
-                }
-
-                if (activeClassArmId != null) {
-                    val morningJson = runCatching {
-                        parseJson(api.classAttendance(activeClassArmId, date = attendanceDate, session = "morning"))
-                    }.getOrNull()
-                    val afternoonJson = runCatching {
-                        parseJson(api.classAttendance(activeClassArmId, date = attendanceDate, session = "afternoon"))
-                    }.getOrNull()
-                    val selectedArmName = classArmOptions.find { it.id == activeClassArmId }?.name.orEmpty()
-                    val baseJson = morningJson ?: afternoonJson
-                    if (baseJson != null) {
-                        val serverDate = baseJson.optCleanString("date")
-                        if (serverDate.isNotBlank()) attendanceDate = serverDate
-                        attendanceVersion = baseJson.optCleanString("version")
-                        val armName = baseJson.optJSONObject("class")?.optCleanString("name").orEmpty().ifBlank { selectedArmName }
-                        val mMap = mutableMapOf<Int, String>()
-                        val aMap = mutableMapOf<Int, String>()
-                        val mArr = morningJson?.optJSONArray("students") ?: JSONArray()
-                        for (i in 0 until mArr.length()) {
-                            val r = mArr.optJSONObject(i) ?: continue
-                            mMap[r.optInt("id")] = normalizeAttendanceStatus(r.optCleanString("status", "present"))
-                        }
-                        val aArr = afternoonJson?.optJSONArray("students") ?: JSONArray()
-                        for (i in 0 until aArr.length()) {
-                            val r = aArr.optJSONObject(i) ?: continue
-                            aMap[r.optInt("id")] = normalizeAttendanceStatus(r.optCleanString("status", "present"))
-                        }
-                        val stArr = baseJson.optJSONArray("students") ?: JSONArray()
-                        attendanceRows = (0 until stArr.length()).mapNotNull { idx ->
-                            val r = stArr.optJSONObject(idx) ?: return@mapNotNull null
-                            val id = r.optInt("id")
-                            val (fn, ln) = r.optCleanString("name", "Student").splitFullName()
-                            val mStatus = mMap[id] ?: normalizeAttendanceStatus(r.optCleanString("status", "present"))
-                            val aStatus = aMap[id] ?: mStatus
-                            AttendanceStudentRow(
-                                id = id,
-                                admission_no = r.optCleanString("admission_number"),
-                                first_name = fn,
-                                last_name = ln,
-                                class_name = armName,
-                                status = if (attendanceSession.equals("afternoon", true)) aStatus else mStatus,
-                                morningStatus = mStatus,
-                                afternoonStatus = aStatus,
-                            )
-                        }
-                    }
-                    // Fallback to class roster if attendance sheet returned no students for this arm
-                    if (attendanceRows.isEmpty()) {
-                        val csFallback = runCatching { parseJson(api.classStudents(activeClassArmId)) }.getOrNull()
-                        val stArr = csFallback?.optJSONArray("students") ?: JSONArray()
-                        val armName = csFallback?.optJSONObject("class")?.optCleanString("name").orEmpty().ifBlank { selectedArmName }
-                        if (stArr.length() > 0) {
-                            attendanceRows = (0 until stArr.length()).mapNotNull { idx ->
-                                val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
-                                val (fn, ln) = s.optCleanString("name", "Student").splitFullName()
-                                AttendanceStudentRow(
-                                    id = s.optInt("id"),
-                                    admission_no = s.optCleanString("admission_number"),
-                                    first_name = fn,
-                                    last_name = ln,
-                                    class_name = armName,
-                                    status = "present",
-                                )
-                            }
-                        } else {
-                            attendanceRows = students
-                                .filter { selectedArmName.isBlank() || it.class_name.equals(selectedArmName, ignoreCase = true) }
-                                .map {
-                                    AttendanceStudentRow(
-                                        id = it.id,
-                                        admission_no = it.admission_no,
-                                        first_name = it.first_name,
-                                        last_name = it.last_name,
-                                        class_name = it.class_name,
-                                        status = "present",
-                                    )
-                                }
-                        }
-                    }
-                }
-
-                // Hydrate staff self-attendance & history
-                val staffAtt = runCatching { parseJson(api.staffAttendance()) }.getOrNull()
-                if (staffAtt != null) {
-                    val parsedStaff = parseStaffAttendancePayload(staffAtt)
-                    staffAttendanceToday = parsedStaff.first
-                    staffAttendanceRecords = parsedStaff.second
-                    staffAttendanceOverview = parsedStaff.third
-                    val activeClockIn = parsedStaff.first?.takeIf {
-                        it.clockInTime.isNotBlank() && it.clockOutTime.isBlank()
-                    }?.clockInTime
-                    if (activeClockIn != null) {
-                        sessionStore.clockedInAt = activeClockIn
-                    } else if (parsedStaff.first?.clockOutTime?.isNotBlank() == true) {
-                        sessionStore.clockedInAt = null
-                    }
-                }
-
-                // Score assignments & initial sheet
-                val assignJson = runCatching { parseJson(api.scoreAssignments()) }.getOrNull()
-                if (assignJson != null) {
-                    val aArr = assignJson.optJSONArray("assignments") ?: JSONArray()
-                    scoreAssignments = (0 until aArr.length()).mapNotNull { idx ->
-                        val a = aArr.optJSONObject(idx) ?: return@mapNotNull null
-                        ScoreAssignmentOption(
-                            classId = a.optLong("class_arm_id"),
-                            className = a.optString("class_name"),
-                            subjectId = a.optLong("subject_id"),
-                            subjectName = a.optString("subject_name"),
-                        )
-                    }
-                    if (subjects.isEmpty() && scoreAssignments.isNotEmpty()) {
-                        subjects = scoreAssignments.distinctBy { it.subjectId }.map {
-                            SubjectItem(id = it.subjectId.toInt(), name = it.subjectName)
-                        }
-                    }
-                    val firstAssign = scoreAssignments.firstOrNull()
-                    if (firstAssign != null) {
-                        val sheetJson = runCatching { parseJson(api.scoreSheet(firstAssign.classId, firstAssign.subjectId)) }.getOrNull()
-                        if (sheetJson != null) {
-                            activeScoreClassId = firstAssign.classId
-                            activeScoreSubjectId = firstAssign.subjectId
-                            activeScoreTermId = sheetJson.optJSONObject("term")?.optLong("id")
-                            activeScoreVersion = sheetJson.optCleanString("version")
-                            scoreTemplateName = extractTemplateName(sheetJson)
-                            val sheetScale = parseGradingScale(sheetJson)
-                            if (sheetScale.isNotEmpty()) gradingScale = sheetScale
-                            scoreAssessments = parseScoreAssessments(sheetJson)
-                            scores = parseScoreSheetRecords(sheetJson, scoreAssessments, gradingScale)
-                        }
-                    }
-                }
-
-                // Admissions
-                val admJson = runCatching { parseJson(api.admissions()) }.getOrNull()
-                if (admJson != null) {
-                    val arr = admJson.optJSONArray("admissions") ?: admJson.optJSONArray("data") ?: JSONArray()
-                    admissions = (0 until arr.length()).mapNotNull { idx ->
-                        val a = arr.optJSONObject(idx) ?: return@mapNotNull null
-                        val fullName = a.optString("applicant_name").ifBlank {
-                            listOf(a.optString("first_name"), a.optString("other_names"), a.optString("last_name"))
-                                .filter { it.isNotBlank() }
-                                .joinToString(" ")
-                        }
-                        val classObj = a.optJSONObject("applying_for_class_level")
-                        AdmissionRecord(
-                            id = a.optInt("id"),
-                            ref = a.optString("application_number").ifBlank { a.optString("ref") },
-                            applicant_name = fullName.ifBlank { "Applicant" },
-                            target_class = classObj?.optString("name") ?: a.optString("target_class"),
-                            guardian_name = a.optString("guardian_name"),
-                            phone = a.optString("guardian_phone").ifBlank { a.optString("phone") },
-                            email = a.optString("guardian_email").ifBlank { a.optString("email") },
-                            application_date = a.optString("created_at").take(10),
-                            status = a.optString("status", "pending"),
-                            fee_status = a.optString("fee_status"),
-                        )
-                    }
-                }
-
-                val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
-                timetable = parseSchedule(sched)
-                examTimetable = parseExamTimetable(sched).ifEmpty {
-                    parseExamTimetable(runCatching { parseJson(api.examTimetable()) }.getOrNull())
-                }
-                dutyTimetable = parseDutyTimetable(sched).ifEmpty {
-                    parseDutyTimetable(runCatching { parseJson(api.dutyTimetable()) }.getOrNull())
-                }
-            }
-        }
-
-        _uiState.update { state ->
-            state.copy(
-                user = resolvedUser,
-                tenant = baseTenant,
-                tenants = tenants,
-                classLevels = classLevels,
-                classArms = classArms,
-                classArmOptions = classArmOptions,
-                activeClassArmId = activeClassArmId,
-                attendanceVersion = attendanceVersion,
-                classSummary = classSummary,
-                subjects = subjects,
-                waecScale = gradingScale,
-                scoreAssignments = scoreAssignments,
-                scoreAssessments = scoreAssessments,
-                scoreTemplateName = scoreTemplateName,
-                activeScoreClassId = activeScoreClassId,
-                activeScoreSubjectId = activeScoreSubjectId,
-                activeScoreTermId = activeScoreTermId,
-                activeScoreVersion = activeScoreVersion,
-                stats = stats,
-                students = students,
-                attendanceDate = attendanceDate,
-                attendanceSession = attendanceSession,
-                attendanceRows = attendanceRows,
-                scores = scores,
-                fees = fees,
-                admissions = admissions,
-                timetable = timetable,
-                examTimetable = examTimetable,
-                dutyTimetable = dutyTimetable,
-                calendarEvents = calendarEvents,
-                announcements = announcements,
-                messages = messages,
-                staffAttendanceRecords = staffAttendanceRecords,
-                staffAttendanceToday = staffAttendanceToday,
-                staffAttendanceOverview = staffAttendanceOverview,
-                notifications = notifications,
-                unreadCount = unreadCount,
-                chatThreads = chatThreads,
-                chatUnreadCount = chatUnread,
-                clockedInAt = sessionStore.clockedInAt,
-                feeTransactions = feeTransactions,
-                subscriptionSummary = subscriptionSummary,
-                subscriptionGateways = subscriptionGateways,
-                subscriptionInvoices = subscriptionInvoices,
-                subscriptionAttempts = subscriptionAttempts,
-                platformBillingOverview = platformBillingOverview,
-                platformMetrics = platformMetrics,
-                platformAgents = platformAgents,
-                activeChildId = activeChildId,
-                staffLastNetPay = staffLastNetPay,
-                staffPayslipsAvailable = staffPayslipsAvailable,
-                staffWeeklyPeriods = staffWeeklyPeriods,
-                staffNoticesCount = staffNoticesCount,
-                adminNewStaffThisTerm = adminNewStaffThisTerm,
-                adminOpenRiskFlags = adminOpenRiskFlags,
-                adminAttendanceRecordedToday = adminAttendanceRecordedToday,
-                adminEnrolmentTrend = adminEnrolmentTrend,
-                staffDirectory = staffDirectory,
+        val pDash = runCatching { parseJson(api.platformDashboard()) }.getOrNull()
+        if (pDash != null) {
+            val m = pDash.optJSONObject("metrics")
+            val att = pDash.optJSONObject("attention")
+            val rev = parseDoubleFlex(m?.opt("total_revenue"))
+            val mRev = parseDoubleFlex(m?.opt("monthly_revenue"))
+            stats = stats.copy(
+                activeStudents = m?.optInt("students", stats.activeStudents) ?: stats.activeStudents,
+                totalStaff = m?.optInt("platform_users", stats.totalStaff) ?: stats.totalStaff,
+                totalCollected = if (rev > 0.0) rev else mRev,
+                totalInvoiced = if (rev > 0.0) rev else mRev,
+                collectionRate = if (rev > 0.0 || mRev > 0.0) 100.0 else 0.0,
+                pendingAdmissions = att?.optInt("pending", stats.pendingAdmissions) ?: stats.pendingAdmissions,
             )
         }
 
-        if (roleGroup == "super_admin") {
-            startChatPolling()
+        val pTenants = runCatching { parseJson(api.platformTenants()) }.getOrNull()
+        val tenantArr = pTenants?.optJSONArray("tenants") ?: pDash?.optJSONArray("recent_schools") ?: JSONArray()
+        tenants = (0 until tenantArr.length()).mapNotNull { idx ->
+            val t = tenantArr.optJSONObject(idx) ?: return@mapNotNull null
+            TenantInfo(
+                id = t.optInt("id", idx + 1),
+                name = t.optString("name", "School"),
+                subdomain = t.optString("slug", "school"),
+                address = t.optString("address"),
+                current_session = t.optString("session"),
+                current_term = t.optString("term"),
+                students_capacity = t.optInt("students_count", t.optInt("students_capacity", 0)),
+                status = t.optString("status", "active"),
+            )
         }
+
+        val pBill = runCatching { parseJson(api.platformBilling()) }.getOrNull()
+        if (pBill != null) {
+            val m = pBill.optJSONObject("metrics")
+            platformBillingOverview = PlatformBillingOverview(
+                totalRevenue = parseDoubleFlex(m?.opt("total_revenue")),
+                confirmedPayments = m?.optInt("confirmed_payments", 0) ?: 0,
+                pendingTransfers = m?.optInt("pending_transfers", 0) ?: 0,
+                pendingInvoices = m?.optInt("pending_invoices", 0) ?: 0,
+            )
+            subscriptionInvoices = parseSubscriptionInvoices(pBill.optJSONArray("invoices"))
+            subscriptionAttempts = parseSubscriptionAttempts(pBill.optJSONArray("attempts"))
+        }
+
+        val platformMetrics = buildPlatformMetrics(pDash, tenants, platformBillingOverview)
+
+        val bJson = runCatching { parseJson(api.platformBroadcasts()) }.getOrNull()
+        val bArr = bJson?.optJSONArray("broadcasts") ?: JSONArray()
+        if (bArr.length() > 0) {
+            announcements = (0 until bArr.length()).mapNotNull { idx ->
+                val b = bArr.optJSONObject(idx) ?: return@mapNotNull null
+                val bId = b.optInt("id", idx + 1)
+                AnnouncementItem(
+                    id = bId,
+                    title = b.optString("title"),
+                    body = b.optString("body"),
+                    audience = b.optString("audience", "all"),
+                    author = "Super Admin",
+                    date = b.optString("created_at"),
+                    isRead = b.optBoolean("is_read", b.optBoolean("read", false)) || bId in readNoticeIds,
+                )
+            }
+        }
+
+        val agentsJson = runCatching { parseJson(api.platformAgents()) }.getOrNull()
+        if (agentsJson != null) {
+            val chatCounts = agentsJson.optJSONObject("chat")
+            val groupUnread = chatCounts?.optInt("group_unread", 0) ?: 0
+            val privateUnread = chatCounts?.optInt("private_unread", 0) ?: 0
+            chatUnread = groupUnread + privateUnread
+            val groupChat = runCatching { parseJson(api.platformAgentGroupChat()) }.getOrNull()
+            val (parsedAgents, threads) = parsePlatformAgentsAndThreads(agentsJson, groupChat, groupUnread)
+            platformAgents = parsedAgents
+            chatThreads = threads
+        }
+
+        return base.copy(
+            stats = stats,
+            tenants = tenants,
+            platformBillingOverview = platformBillingOverview,
+            platformMetrics = platformMetrics,
+            subscriptionInvoices = subscriptionInvoices,
+            subscriptionAttempts = subscriptionAttempts,
+            announcements = announcements,
+            chatUnreadCount = chatUnread,
+            platformAgents = platformAgents,
+            chatThreads = chatThreads,
+        )
+    }
+
+    private fun buildPlatformMetrics(
+        pDash: JSONObject?,
+        tenants: List<TenantInfo>,
+        billing: PlatformBillingOverview?,
+    ): PlatformMetrics {
+        val pm = pDash?.optJSONObject("metrics")
+        val att = pDash?.optJSONObject("attention")
+        val totalSchoolsFromList = tenants.size
+        val activeFromList = tenants.count { it.status.equals("active", ignoreCase = true) }
+        val pendingFromList = tenants.count {
+            it.status.equals("pending", ignoreCase = true) ||
+                it.status.equals("pending_setup", ignoreCase = true)
+        }
+        val suspendedFromList = tenants.count { it.status.equals("suspended", ignoreCase = true) }
+        val expiredFromList = tenants.count { it.status.equals("expired", ignoreCase = true) }
+        val revDash = parseDoubleFlex(pm?.opt("total_revenue"))
+        val revBill = billing?.totalRevenue ?: 0.0
+        val totalRev = if (revDash > 0.0) revDash else revBill
+        val monthlyRev = parseDoubleFlex(pm?.opt("monthly_revenue"))
+        val totalStudentsVal = pm?.optInt("students", 0) ?: 0
+        val staffVal = pm?.optInt("staff_accounts",
+            pm.optInt("staff", pm.optInt("platform_users", 0))) ?: 0
+        return PlatformMetrics(
+            totalRevenue = totalRev,
+            monthlyRevenue = monthlyRev,
+            activeSchools = pm?.optInt("active_schools",
+                pm.optInt("schools_active", activeFromList)) ?: activeFromList,
+            totalSchools = pm?.optInt("total_schools",
+                pm.optInt("schools", totalSchoolsFromList)) ?: totalSchoolsFromList,
+            pendingSetup = pm?.optInt("pending_setup",
+                att?.optInt("pending", pendingFromList) ?: pendingFromList) ?: pendingFromList,
+            totalStudents = if (totalStudentsVal > 0) totalStudentsVal else tenants.sumOf { it.students_capacity },
+            staffAccounts = staffVal,
+            expiredSubscriptions = pm?.optInt("expired_subscriptions",
+                att?.optInt("expired", expiredFromList) ?: expiredFromList) ?: expiredFromList,
+            suspendedSchools = pm?.optInt("suspended_schools",
+                att?.optInt("suspended", suspendedFromList) ?: suspendedFromList) ?: suspendedFromList,
+            expiringSoon = pm?.optInt("expiring_soon",
+                att?.optInt("expiring_soon", 0) ?: 0) ?: 0,
+        )
+    }
+
+    private fun parsePlatformAgentsAndThreads(
+        agentsJson: JSONObject,
+        groupChat: JSONObject?,
+        groupUnread: Int,
+    ): Pair<List<PlatformAgentItem>, List<ChatThread>> {
+        val threadList = mutableListOf<ChatThread>()
+        threadList.add(
+            buildAgentThread(
+                id = -2,
+                title = "Agent Community",
+                subtitle = "All active agents group",
+                remotePath = "platform/agents/chat/group",
+                chatJson = groupChat,
+                unread = groupUnread,
+            )
+        )
+        val agArr = agentsJson.optJSONArray("agents") ?: JSONArray()
+        val agentItems = mutableListOf<PlatformAgentItem>()
+        for (i in 0 until agArr.length()) {
+            val ag = agArr.optJSONObject(i) ?: continue
+            val agId = ag.optInt("id")
+            val agName = ag.optString("name", "Agent #$agId")
+            val agEmail = ag.optString("email")
+            val agPhone = ag.optString("phone")
+            val agRefs = ag.optInt("referrals", 0)
+            val agActive = ag.optBoolean("active", true)
+            val agUnread = ag.optInt("unread", 0)
+            agentItems.add(
+                PlatformAgentItem(
+                    id = agId,
+                    name = agName,
+                    email = agEmail,
+                    phone = agPhone,
+                    referrals = agRefs,
+                    active = agActive,
+                    unread = agUnread,
+                )
+            )
+            if (!agActive) continue
+            threadList.add(
+                ChatThread(
+                    id = agId,
+                    title = agName,
+                    subtitle = agEmail,
+                    last_message = "$agRefs referrals",
+                    unread_count = agUnread,
+                    remotePath = "platform/agents/chat/private/$agId",
+                )
+            )
+        }
+        return agentItems to threadList
+    }
+
+    private suspend fun loadParentWorkspace(
+        base: AppUiState,
+        readNoticeIds: Set<Int>,
+    ): AppUiState {
+        var students = base.students
+        var activeChildId = base.activeChildId
+        var stats = base.stats
+        var announcements = base.announcements
+        var fees = base.fees
+        var feeTransactions = base.feeTransactions
+        var gradingScale = base.waecScale
+
+        val pDash = runCatching { parseJson(api.parentDashboard(activeChildId?.toLong())) }.getOrNull()
+        if (pDash != null) {
+            val childrenArr = pDash.optJSONArray("children") ?: JSONArray()
+            students = (0 until childrenArr.length()).mapNotNull { idx ->
+                val c = childrenArr.optJSONObject(idx) ?: return@mapNotNull null
+                val (fn, ln) = c.optString("name", "Student").splitFullName()
+                StudentRecord(
+                    id = c.optInt("id"),
+                    admission_no = c.optString("admission_number"),
+                    first_name = fn,
+                    last_name = ln,
+                    class_name = c.optString("class").ifBlank { c.optString("class_name") },
+                    status = "active",
+                )
+            }
+            if (activeChildId == null || students.none { it.id == activeChildId }) {
+                activeChildId = students.firstOrNull()?.id
+            }
+            val attObj = pDash.optJSONObject("attendance")
+            if (attObj != null) {
+                stats = stats.copy(attendanceRate = parseDoubleFlex(attObj.opt("rate")))
+            }
+            val annArr = pDash.optJSONArray("announcements") ?: JSONArray()
+            if (annArr.length() > 0 && announcements.isEmpty()) {
+                announcements = (0 until annArr.length()).mapNotNull { idx ->
+                    val a = annArr.optJSONObject(idx) ?: return@mapNotNull null
+                    val aId = a.optInt("id", idx + 1)
+                    val serverRead = a.optBoolean("is_read", a.optBoolean("read", false))
+                    AnnouncementItem(
+                        id = aId,
+                        title = a.optString("title"),
+                        body = a.optString("body"),
+                        audience = "Parents",
+                        author = "School",
+                        date = a.optString("publish_date"),
+                        isRead = serverRead || aId in readNoticeIds,
+                    )
+                }
+            }
+        }
+
+        val pFees = runCatching { parseJson(api.parentFees()) }.getOrNull()
+        if (pFees != null) {
+            fees = parseInvoiceList(pFees.optJSONArray("invoices") ?: JSONArray())
+            val totalBilled = fees.sumOf { it.total_amount }
+            val totalPaid = fees.sumOf { it.amount_paid }
+            val totalOut = fees.sumOf { it.outstanding }
+            stats = stats.copy(
+                totalInvoiced = totalBilled,
+                totalCollected = totalPaid,
+                totalOutstanding = totalOut,
+                collectionRate = if (totalBilled > 0) ((totalPaid / totalBilled) * 100.0) else 0.0,
+            )
+        }
+
+        val pPayJson = runCatching { parseJson(api.parentFeePayments()) }.getOrNull()
+        if (pPayJson != null) {
+            val arr = pPayJson.optJSONArray("payments") ?: pPayJson.optJSONArray("data") ?: JSONArray()
+            feeTransactions = parsePaymentTransactionList(arr)
+        }
+
+        val pResults = runCatching { parseJson(api.parentResults(activeChildId?.toLong())) }.getOrNull()
+        if (gradingScale.isEmpty()) gradingScale = parseGradingScale(pResults)
+        val scores = parsePublishedResults(pResults, gradingScale)
+
+        val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
+        val timetable = parseSchedule(sched)
+        val examTimetable = parseExamTimetable(sched).ifEmpty {
+            parseExamTimetable(runCatching { parseJson(api.examTimetable()) }.getOrNull())
+        }
+
+        return base.copy(
+            students = students,
+            activeChildId = activeChildId,
+            stats = stats,
+            announcements = announcements,
+            fees = fees,
+            feeTransactions = feeTransactions,
+            waecScale = gradingScale,
+            scores = scores,
+            timetable = timetable,
+            examTimetable = examTimetable,
+        )
+    }
+
+    private suspend fun loadStudentWorkspace(
+        base: AppUiState,
+        resolvedUser: UserProfile,
+    ): AppUiState {
+        var students = base.students
+        var stats = base.stats
+        var gradingScale = base.waecScale
+
+        val sDash = runCatching { parseJson(api.studentDashboard()) }.getOrNull()
+        if (sDash != null) {
+            val stObj = sDash.optJSONObject("student")
+            if (stObj != null) {
+                val (fn, ln) = stObj.optString("name", resolvedUser.name).splitFullName()
+                students = listOf(
+                    StudentRecord(
+                        id = stObj.optInt("id"),
+                        admission_no = stObj.optString("admission_number"),
+                        first_name = fn,
+                        last_name = ln,
+                        class_name = stObj.optString("class"),
+                        status = "active",
+                    )
+                )
+            }
+            val attObj = sDash.optJSONObject("attendance")
+            if (attObj != null) {
+                stats = stats.copy(attendanceRate = parseDoubleFlex(attObj.opt("rate")))
+            }
+        }
+        val sResults = runCatching { parseJson(api.studentResults()) }.getOrNull()
+        if (gradingScale.isEmpty()) gradingScale = parseGradingScale(sResults)
+        val scores = parsePublishedResults(sResults, gradingScale)
+
+        val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
+        val timetable = parseSchedule(sched)
+        val examTimetable = parseExamTimetable(sched).ifEmpty {
+            parseExamTimetable(runCatching { parseJson(api.examTimetable()) }.getOrNull())
+        }
+
+        return base.copy(
+            students = students,
+            stats = stats,
+            waecScale = gradingScale,
+            scores = scores,
+            timetable = timetable,
+            examTimetable = examTimetable,
+        )
+    }
+
+    private suspend fun loadSchoolAdminAndStaffWorkspace(
+        base: AppUiState,
+        resolvedUser: UserProfile,
+    ): AppUiState {
+        val isAdminPortal = resolvedUser.portal == "admin" ||
+            resolvedUser.role_key in listOf("admin", "principal", "head", "head_teacher", "vice_principal", "academic_administrator")
+
+        var next = if (isAdminPortal) {
+            loadAdminSection(base)
+        } else if (resolvedUser.role_key == "accountant") {
+            loadAccountantSummarySection(base)
+        } else {
+            base
+        }
+
+        next = loadFeesAndSubscriptionSection(next, isAdminPortal, resolvedUser.role_key == "accountant")
+        next = loadStaffAndClassRosterSection(next, resolvedUser)
+        next = loadAttendanceAndScoresSection(next)
+        next = loadAdmissionsAndSchedulesSection(next)
+        return next
+    }
+
+    private suspend fun loadAdminSection(base: AppUiState): AppUiState {
+        var next = base
+        val aDash = runCatching { parseJson(api.adminDashboard()) }.getOrNull()
+        if (aDash != null) {
+            next = parseAdminDashboardIntoState(next, aDash)
+        }
+
+        val aStu = runCatching { parseJson(api.adminStudents()) }.getOrNull()
+        val stArr = aStu?.optJSONArray("students") ?: JSONArray()
+        if (stArr.length() > 0) {
+            val students = (0 until stArr.length()).mapNotNull { idx ->
+                val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
+                val (fn, ln) = s.optString("name", "Student").splitFullName()
+                StudentRecord(
+                    id = s.optInt("id"),
+                    admission_no = s.optString("admission_number"),
+                    first_name = fn,
+                    last_name = ln,
+                    gender = s.optString("gender"),
+                    class_name = s.optString("class"),
+                    status = s.optString("status", "active"),
+                )
+            }
+            next = next.copy(students = students)
+        }
+
+        val aFin = runCatching { parseJson(api.adminFinance()) }.getOrNull()
+        if (aFin != null) {
+            val fees = parseInvoiceList(aFin.optJSONArray("invoices") ?: JSONArray())
+            val sumObj = aFin.optJSONObject("summary")
+            val updatedStats = if (sumObj != null) {
+                val billed = parseDoubleFlex(sumObj.opt("billed"))
+                val collected = parseDoubleFlex(sumObj.opt("collected"))
+                val outstanding = parseDoubleFlex(sumObj.opt("outstanding"))
+                next.stats.copy(
+                    totalInvoiced = billed,
+                    totalCollected = collected,
+                    totalOutstanding = outstanding,
+                    collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
+                )
+            } else next.stats
+            next = next.copy(fees = fees, stats = updatedStats)
+        }
+
+        val aMgmt = runCatching { parseJson(api.adminManagement()) }.getOrNull()
+        if (aMgmt != null) {
+            next = parseAdminManagementIntoState(next, aMgmt)
+        }
+
+        val aAcad = runCatching { parseJson(api.adminAcademics()) }.getOrNull()
+        if (aAcad != null) {
+            next = next.copy(
+                waecScale = next.waecScale.ifEmpty { parseGradingScale(aAcad) },
+                examTimetable = next.examTimetable.ifEmpty { parseExamTimetable(aAcad) },
+                dutyTimetable = next.dutyTimetable.ifEmpty { parseDutyTimetable(aAcad) },
+            )
+        }
+        return next
+    }
+
+    private fun parseAdminDashboardIntoState(base: AppUiState, aDash: JSONObject): AppUiState {
+        val m = aDash.optJSONObject("metrics")
+        val ops = aDash.optJSONObject("operations")
+        val fin = aDash.optJSONObject("finance")
+        val att = aDash.optJSONObject("attention")
+        val billed = parseDoubleFlex(fin?.opt("billed"))
+        val collected = parseDoubleFlex(fin?.opt("collected"))
+        val outstanding = parseDoubleFlex(fin?.opt("outstanding"))
+        val attRateRaw = m?.opt("attendance_rate")
+        val attRecorded = attRateRaw != null && attRateRaw != JSONObject.NULL &&
+            attRateRaw.toString().isNotBlank() && attRateRaw.toString() != "null"
+        var adminNewStaffThisTerm = base.adminNewStaffThisTerm
+        var adminOpenRiskFlags = base.adminOpenRiskFlags
+        if (m != null) {
+            when {
+                m.has("new_staff_this_term") && !m.isNull("new_staff_this_term") ->
+                    adminNewStaffThisTerm = m.optInt("new_staff_this_term")
+                m.has("new_staff") && !m.isNull("new_staff") ->
+                    adminNewStaffThisTerm = m.optInt("new_staff")
+            }
+            adminOpenRiskFlags = m.optInt("open_risk_flags",
+                m.optInt("risk_flags",
+                    att?.optInt("risk_flags", att.optInt("open_risk_flags", 0)) ?: 0))
+        }
+        val trendArr = aDash.optJSONArray("enrolment_trend")
+            ?: aDash.optJSONArray("enrollment_trend")
+            ?: aDash.optJSONObject("charts")?.optJSONArray("enrolment_trend")
+            ?: aDash.optJSONObject("charts")?.optJSONArray("enrollment_trend")
+        val adminEnrolmentTrend = if (trendArr != null && trendArr.length() > 0) {
+            (0 until trendArr.length()).mapNotNull { idx ->
+                val pt = trendArr.optJSONObject(idx) ?: return@mapNotNull null
+                val lbl = pt.optCleanString("label").ifBlank { pt.optCleanString("month") }
+                if (lbl.isBlank()) return@mapNotNull null
+                AgentTrendPoint(lbl, pt.optInt("value", pt.optInt("count", 0)))
+            }
+        } else base.adminEnrolmentTrend
+
+        return base.copy(
+            adminAttendanceRecordedToday = m?.optBoolean("attendance_recorded_today", attRecorded) ?: attRecorded,
+            adminNewStaffThisTerm = adminNewStaffThisTerm,
+            adminOpenRiskFlags = adminOpenRiskFlags,
+            adminEnrolmentTrend = adminEnrolmentTrend,
+            stats = base.stats.copy(
+                activeStudents = m?.optInt("students", base.stats.activeStudents) ?: base.stats.activeStudents,
+                totalStaff = m?.optInt("staff", base.stats.totalStaff) ?: base.stats.totalStaff,
+                totalClasses = ops?.optInt("classes", base.stats.totalClasses) ?: base.stats.totalClasses,
+                attendanceRate = parseDoubleFlex(attRateRaw),
+                pendingAdmissions = m?.optInt("pending_admissions", base.stats.pendingAdmissions) ?: base.stats.pendingAdmissions,
+                totalInvoiced = billed,
+                totalCollected = collected,
+                totalOutstanding = outstanding,
+                collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
+            ),
+        )
+    }
+
+    private fun parseAdminManagementIntoState(base: AppUiState, aMgmt: JSONObject): AppUiState {
+        val lvArr = aMgmt.optJSONArray("class_levels") ?: JSONArray()
+        val classLevels = (0 until lvArr.length()).mapNotNull { idx ->
+            val lv = lvArr.optJSONObject(idx) ?: return@mapNotNull null
+            ClassLevelItem(name = lv.optString("name"))
+        }
+        val subArr = aMgmt.optJSONArray("subjects") ?: JSONArray()
+        val subjects = (0 until subArr.length()).mapNotNull { idx ->
+            val sb = subArr.optJSONObject(idx) ?: return@mapNotNull null
+            SubjectItem(id = sb.optInt("id"), name = sb.optString("name"), code = sb.optString("code"))
+        }
+        val stfArr = aMgmt.optJSONArray("staff") ?: aMgmt.optJSONArray("teachers") ?: JSONArray()
+        val staffDirectory = if (stfArr.length() > 0) {
+            (0 until stfArr.length()).mapNotNull { idx ->
+                val stf = stfArr.optJSONObject(idx) ?: return@mapNotNull null
+                StaffDirectoryItem(
+                    id = stf.optInt("id", idx + 1),
+                    name = stf.optCleanString("name", "Staff Member"),
+                    staffId = stf.optCleanString("staff_id").ifBlank { stf.optCleanString("employee_id") },
+                    role = stf.optCleanString("role").ifBlank { stf.optCleanString("designation") },
+                    department = stf.optCleanString("department"),
+                    email = stf.optCleanString("email"),
+                    phone = stf.optCleanString("phone"),
+                    status = stf.optCleanString("status", "active"),
+                )
+            }
+        } else base.staffDirectory
+
+        return base.copy(
+            classLevels = classLevels,
+            subjects = subjects,
+            staffDirectory = staffDirectory,
+        )
+    }
+
+    private suspend fun loadAccountantSummarySection(base: AppUiState): AppUiState {
+        val accDash = runCatching { parseJson(api.accountantDashboard()) }.getOrNull()
+        val sumObj = accDash?.optJSONObject("summary") ?: return base
+        val billed = parseDoubleFlex(sumObj.opt("billed"))
+        val collected = parseDoubleFlex(sumObj.opt("collected"))
+        val outstanding = parseDoubleFlex(sumObj.opt("outstanding"))
+        return base.copy(
+            stats = base.stats.copy(
+                totalInvoiced = billed,
+                totalCollected = collected,
+                totalOutstanding = outstanding,
+                collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
+            )
+        )
+    }
+
+    private suspend fun loadFeesAndSubscriptionSection(
+        base: AppUiState,
+        isAdminPortal: Boolean,
+        isAccountant: Boolean,
+    ): AppUiState {
+        var next = base
+        if (isAdminPortal || isAccountant) {
+            val feesIdxJson = runCatching { parseJson(api.feesIndex()) }.getOrNull()
+            if (feesIdxJson != null) {
+                val invArr = feesIdxJson.optJSONArray("invoices") ?: feesIdxJson.optJSONArray("data")
+                val txArr = feesIdxJson.optJSONArray("transactions") ?: feesIdxJson.optJSONArray("payments")
+                next = next.copy(
+                    fees = if (invArr != null && invArr.length() > 0) parseInvoiceList(invArr) else next.fees,
+                    feeTransactions = if (txArr != null) parsePaymentTransactionList(txArr) else next.feeTransactions,
+                )
+            }
+        }
+        if (isAdminPortal) {
+            val subJson = runCatching { parseJson(api.adminSubscription()) }.getOrNull()
+            if (subJson != null) {
+                val parsedSub = parseSubscriptionPayload(subJson)
+                next = next.copy(
+                    subscriptionSummary = parsedSub.first,
+                    subscriptionGateways = parsedSub.second,
+                    subscriptionInvoices = parsedSub.third,
+                    subscriptionAttempts = parseSubscriptionAttempts(subJson.optJSONArray("attempts")),
+                )
+            }
+            if (next.subscriptionInvoices.isEmpty()) {
+                val invJson = runCatching { parseJson(api.adminSubscriptionInvoices()) }.getOrNull()
+                val invArr = invJson?.optJSONArray("invoices") ?: invJson?.optJSONArray("data")
+                if (invArr != null && invArr.length() > 0) {
+                    next = next.copy(subscriptionInvoices = parseSubscriptionInvoices(invArr))
+                }
+            }
+        }
+        return next
+    }
+
+    private suspend fun loadStaffAndClassRosterSection(
+        base: AppUiState,
+        resolvedUser: UserProfile,
+    ): AppUiState {
+        var next = base
+        val clsJson = runCatching { parseJson(api.classes()) }.getOrNull()
+        if (clsJson != null) {
+            val clsArr = clsJson.optJSONArray("classes") ?: JSONArray()
+            val armOpts = mutableListOf<ClassArmOption>()
+            val summaries = mutableListOf<ClassSummaryItem>()
+            val subMap = linkedMapOf<Int, SubjectItem>()
+            for (i in 0 until clsArr.length()) {
+                val c = clsArr.optJSONObject(i) ?: continue
+                val cId = c.optLong("id")
+                val cName = c.optString("name")
+                val cnt = c.optInt("students_count", 0)
+                val tutorObj = c.optJSONObject("form_tutor")
+                val isTutor = c.optBoolean("is_form_tutor", false) ||
+                    (tutorObj != null && (tutorObj.optInt("id", -1) == resolvedUser.id ||
+                        tutorObj.optString("email").equals(resolvedUser.email, ignoreCase = true) ||
+                        tutorObj.optString("name").equals(resolvedUser.name, ignoreCase = true)))
+                armOpts.add(ClassArmOption(id = cId, name = cName, studentsCount = cnt, isFormTutor = isTutor))
+                summaries.add(
+                    ClassSummaryItem(
+                        name = cName,
+                        arms = tutorObj?.optString("name").orEmpty().ifBlank { cName },
+                        count = cnt,
+                    )
+                )
+                val sArr = c.optJSONArray("subjects") ?: JSONArray()
+                for (j in 0 until sArr.length()) {
+                    val sb = sArr.optJSONObject(j) ?: continue
+                    val sId = sb.optInt("id")
+                    subMap[sId] = SubjectItem(id = sId, name = sb.optString("name"), code = sb.optString("code"))
+                }
+            }
+            next = next.copy(
+                classArmOptions = armOpts,
+                classArms = armOpts.map { it.name },
+                classSummary = if (summaries.isNotEmpty()) summaries else next.classSummary,
+                subjects = if (next.subjects.isEmpty() && subMap.isNotEmpty()) subMap.values.toList() else next.subjects,
+                stats = if (next.stats.totalClasses == 0) next.stats.copy(totalClasses = armOpts.size) else next.stats,
+            )
+        }
+
+        val activeArmId = next.classArmOptions.firstOrNull()?.id
+        next = next.copy(activeClassArmId = activeArmId)
+
+        if (next.students.isEmpty() && next.classArmOptions.isNotEmpty()) {
+            val fetchedByArm = next.classArmOptions.take(12).flatMap { arm ->
+                val csJson = runCatching { parseJson(api.classStudents(arm.id)) }.getOrNull()
+                val stArr = csJson?.optJSONArray("students") ?: JSONArray()
+                val armName = csJson?.optJSONObject("class")?.optCleanString("name").orEmpty().ifBlank { arm.name }
+                (0 until stArr.length()).mapNotNull { idx ->
+                    val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
+                    val (fn, ln) = s.optCleanString("name", "Student").splitFullName()
+                    StudentRecord(
+                        id = s.optInt("id"),
+                        admission_no = s.optCleanString("admission_number"),
+                        first_name = fn,
+                        last_name = ln,
+                        gender = s.optCleanString("gender"),
+                        class_name = armName,
+                        status = "active",
+                    )
+                }
+            }
+            next = next.copy(students = fetchedByArm.distinctBy { "${it.id}-${it.class_name}" })
+        }
+
+        val staffAtt = runCatching { parseJson(api.staffAttendance()) }.getOrNull()
+        if (staffAtt != null) {
+            val parsedStaff = parseStaffAttendancePayload(staffAtt)
+            val activeClockIn = parsedStaff.first?.takeIf {
+                it.clockInTime.isNotBlank() && it.clockOutTime.isBlank()
+            }?.clockInTime
+            if (activeClockIn != null) {
+                sessionStore.clockedInAt = activeClockIn
+            } else if (parsedStaff.first?.clockOutTime?.isNotBlank() == true) {
+                sessionStore.clockedInAt = null
+            }
+            next = next.copy(
+                staffAttendanceToday = parsedStaff.first,
+                staffAttendanceRecords = parsedStaff.second,
+                staffAttendanceOverview = parsedStaff.third,
+            )
+        }
+        return next
+    }
+
+    private suspend fun loadAttendanceAndScoresSection(base: AppUiState): AppUiState {
+        var next = base
+        val activeClassArmId = next.activeClassArmId
+        if (activeClassArmId != null) {
+            val morningJson = runCatching {
+                parseJson(api.classAttendance(activeClassArmId, date = next.attendanceDate, session = "morning"))
+            }.getOrNull()
+            val afternoonJson = runCatching {
+                parseJson(api.classAttendance(activeClassArmId, date = next.attendanceDate, session = "afternoon"))
+            }.getOrNull()
+            val selectedArmName = next.classArmOptions.find { it.id == activeClassArmId }?.name.orEmpty()
+            val baseJson = morningJson ?: afternoonJson
+            var attendanceDate = next.attendanceDate
+            var attendanceVersion = next.attendanceVersion
+            var attendanceRows = emptyList<AttendanceStudentRow>()
+
+            if (baseJson != null) {
+                val serverDate = baseJson.optCleanString("date")
+                if (serverDate.isNotBlank()) attendanceDate = serverDate
+                attendanceVersion = baseJson.optCleanString("version")
+                val armName = baseJson.optJSONObject("class")?.optCleanString("name").orEmpty().ifBlank { selectedArmName }
+                val mMap = buildSessionStatusMap(morningJson)
+                val aMap = buildSessionStatusMap(afternoonJson)
+                val stArr = baseJson.optJSONArray("students") ?: JSONArray()
+                attendanceRows = (0 until stArr.length()).mapNotNull { idx ->
+                    val r = stArr.optJSONObject(idx) ?: return@mapNotNull null
+                    val id = r.optInt("id")
+                    val (fn, ln) = r.optCleanString("name", "Student").splitFullName()
+                    val mStatus = mMap[id] ?: normalizeAttendanceStatus(r.optCleanString("status", "present"))
+                    val aStatus = aMap[id] ?: mStatus
+                    AttendanceStudentRow(
+                        id = id,
+                        admission_no = r.optCleanString("admission_number"),
+                        first_name = fn,
+                        last_name = ln,
+                        class_name = armName,
+                        status = if (next.attendanceSession.equals("afternoon", true)) aStatus else mStatus,
+                        morningStatus = mStatus,
+                        afternoonStatus = aStatus,
+                    )
+                }
+            }
+
+            if (attendanceRows.isEmpty()) {
+                val csFallback = runCatching { parseJson(api.classStudents(activeClassArmId)) }.getOrNull()
+                val stArr = csFallback?.optJSONArray("students") ?: JSONArray()
+                val armName = csFallback?.optJSONObject("class")?.optCleanString("name").orEmpty().ifBlank { selectedArmName }
+                attendanceRows = if (stArr.length() > 0) {
+                    (0 until stArr.length()).mapNotNull { idx ->
+                        val s = stArr.optJSONObject(idx) ?: return@mapNotNull null
+                        val (fn, ln) = s.optCleanString("name", "Student").splitFullName()
+                        AttendanceStudentRow(
+                            id = s.optInt("id"),
+                            admission_no = s.optCleanString("admission_number"),
+                            first_name = fn,
+                            last_name = ln,
+                            class_name = armName,
+                            status = "present",
+                        )
+                    }
+                } else {
+                    next.students
+                        .filter { selectedArmName.isBlank() || it.class_name.equals(selectedArmName, ignoreCase = true) }
+                        .map {
+                            AttendanceStudentRow(
+                                id = it.id,
+                                admission_no = it.admission_no,
+                                first_name = it.first_name,
+                                last_name = it.last_name,
+                                class_name = it.class_name,
+                                status = "present",
+                            )
+                        }
+                }
+            }
+            next = next.copy(
+                attendanceDate = attendanceDate,
+                attendanceVersion = attendanceVersion,
+                attendanceRows = attendanceRows,
+            )
+        }
+
+        val assignJson = runCatching { parseJson(api.scoreAssignments()) }.getOrNull()
+        if (assignJson != null) {
+            val aArr = assignJson.optJSONArray("assignments") ?: JSONArray()
+            val scoreAssignments = (0 until aArr.length()).mapNotNull { idx ->
+                val a = aArr.optJSONObject(idx) ?: return@mapNotNull null
+                ScoreAssignmentOption(
+                    classId = a.optLong("class_arm_id"),
+                    className = a.optString("class_name"),
+                    subjectId = a.optLong("subject_id"),
+                    subjectName = a.optString("subject_name"),
+                )
+            }
+            val updatedSubjects = if (next.subjects.isEmpty() && scoreAssignments.isNotEmpty()) {
+                scoreAssignments.distinctBy { it.subjectId }.map {
+                    SubjectItem(id = it.subjectId.toInt(), name = it.subjectName)
+                }
+            } else next.subjects
+            next = next.copy(scoreAssignments = scoreAssignments, subjects = updatedSubjects)
+
+            val firstAssign = scoreAssignments.firstOrNull()
+            if (firstAssign != null) {
+                val sheetJson = runCatching { parseJson(api.scoreSheet(firstAssign.classId, firstAssign.subjectId)) }.getOrNull()
+                if (sheetJson != null) {
+                    val sheetScale = parseGradingScale(sheetJson).ifEmpty { next.waecScale }
+                    val scoreAssessments = parseScoreAssessments(sheetJson)
+                    val scores = parseScoreSheetRecords(sheetJson, scoreAssessments, sheetScale)
+                    next = next.copy(
+                        activeScoreClassId = firstAssign.classId,
+                        activeScoreSubjectId = firstAssign.subjectId,
+                        activeScoreTermId = sheetJson.optJSONObject("term")?.optLong("id"),
+                        activeScoreVersion = sheetJson.optCleanString("version"),
+                        scoreTemplateName = extractTemplateName(sheetJson),
+                        waecScale = sheetScale,
+                        scoreAssessments = scoreAssessments,
+                        scores = scores,
+                    )
+                }
+            }
+        }
+        return next
+    }
+
+    private fun buildSessionStatusMap(json: JSONObject?): Map<Int, String> {
+        val arr = json?.optJSONArray("students") ?: return emptyMap()
+        val map = mutableMapOf<Int, String>()
+        for (i in 0 until arr.length()) {
+            val r = arr.optJSONObject(i) ?: continue
+            map[r.optInt("id")] = normalizeAttendanceStatus(r.optCleanString("status", "present"))
+        }
+        return map
+    }
+
+    private suspend fun loadAdmissionsAndSchedulesSection(base: AppUiState): AppUiState {
+        var next = base
+        val admJson = runCatching { parseJson(api.admissions()) }.getOrNull()
+        if (admJson != null) {
+            val arr = admJson.optJSONArray("admissions") ?: admJson.optJSONArray("data") ?: JSONArray()
+            val admissions = (0 until arr.length()).mapNotNull { idx ->
+                val a = arr.optJSONObject(idx) ?: return@mapNotNull null
+                val fullName = a.optString("applicant_name").ifBlank {
+                    listOf(a.optString("first_name"), a.optString("other_names"), a.optString("last_name"))
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                }
+                val classObj = a.optJSONObject("applying_for_class_level")
+                AdmissionRecord(
+                    id = a.optInt("id"),
+                    ref = a.optString("application_number").ifBlank { a.optString("ref") },
+                    applicant_name = fullName.ifBlank { "Applicant" },
+                    target_class = classObj?.optString("name") ?: a.optString("target_class"),
+                    guardian_name = a.optString("guardian_name"),
+                    phone = a.optString("guardian_phone").ifBlank { a.optString("phone") },
+                    email = a.optString("guardian_email").ifBlank { a.optString("email") },
+                    application_date = a.optString("created_at").take(10),
+                    status = a.optString("status", "pending"),
+                    fee_status = a.optString("fee_status"),
+                )
+            }
+            next = next.copy(admissions = admissions)
+        }
+
+        val sched = runCatching { parseJson(api.schedule()) }.getOrNull()
+        val timetable = parseSchedule(sched)
+        val examTimetable = parseExamTimetable(sched).ifEmpty {
+            parseExamTimetable(runCatching { parseJson(api.examTimetable()) }.getOrNull())
+        }
+        val dutyTimetable = parseDutyTimetable(sched).ifEmpty {
+            parseDutyTimetable(runCatching { parseJson(api.dutyTimetable()) }.getOrNull())
+        }
+        return next.copy(
+            timetable = timetable,
+            examTimetable = examTimetable,
+            dutyTimetable = dutyTimetable,
+        )
     }
 
     private fun parseApiUser(u: JSONObject): UserProfile {
