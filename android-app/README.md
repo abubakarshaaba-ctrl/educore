@@ -22,7 +22,7 @@ A clean, from-scratch native Android project built with **Kotlin**, **Jetpack Co
 A ready-to-use `codemagic.yaml` is included at the repository root:
 1. Push this project to GitHub (`main`, `master`, `mobile-build`, or `release/android-v3-codemagic`).
 2. In Codemagic, select the repository and run **`educore-alpha37-debug`** (no signing setup needed — produces an installable `app-debug.apk`).
-3. For signed Play Store releases, upload your Android keystore in Codemagic under **Team settings → Code signing identities** with reference name **`educore_keystore`**, then run **`educore-alpha37-release`** to build `app-release.apk` and `app-release.aab`.
+3. For signed release builds, **`educore-alpha37-release`** is already wired to your existing Codemagic keystore reference **`educore-fresh`** to build `app-release.apk` and `app-release.aab`.
 4. To point the APK at a different backend URL, override the `EDUCORE_API_BASE_URL` environment variable in Codemagic.
 
 ## Building an APK Locally
