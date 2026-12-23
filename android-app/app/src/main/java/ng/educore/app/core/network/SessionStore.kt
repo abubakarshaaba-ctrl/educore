@@ -61,6 +61,38 @@ class SessionStore(context: Context) {
             }.apply()
         }
 
+    var pendingFeeReference: String?
+        get() = prefs.getString(KEY_PENDING_FEE_REF, null)
+        set(value) {
+            prefs.edit().apply {
+                if (value.isNullOrBlank()) remove(KEY_PENDING_FEE_REF) else putString(KEY_PENDING_FEE_REF, value)
+            }.apply()
+        }
+
+    var pendingFeeInvoiceId: Int
+        get() = prefs.getInt(KEY_PENDING_FEE_INV_ID, 0)
+        set(value) {
+            prefs.edit().apply {
+                if (value <= 0) remove(KEY_PENDING_FEE_INV_ID) else putInt(KEY_PENDING_FEE_INV_ID, value)
+            }.apply()
+        }
+
+    var pendingSubReference: String?
+        get() = prefs.getString(KEY_PENDING_SUB_REF, null)
+        set(value) {
+            prefs.edit().apply {
+                if (value.isNullOrBlank()) remove(KEY_PENDING_SUB_REF) else putString(KEY_PENDING_SUB_REF, value)
+            }.apply()
+        }
+
+    var pendingSubInvoiceId: Int
+        get() = prefs.getInt(KEY_PENDING_SUB_INV_ID, 0)
+        set(value) {
+            prefs.edit().apply {
+                if (value <= 0) remove(KEY_PENDING_SUB_INV_ID) else putInt(KEY_PENDING_SUB_INV_ID, value)
+            }.apply()
+        }
+
     fun saveCookies(host: String, serializedJson: String) {
         prefs.edit().putString("$KEY_COOKIES_PREFIX$host", serializedJson).apply()
     }
@@ -76,6 +108,10 @@ class SessionStore(context: Context) {
             .remove(KEY_AUTH_MODE)
             .remove(KEY_AGENT_CSRF)
             .remove(KEY_AGENT_EMAIL)
+            .remove(KEY_PENDING_FEE_REF)
+            .remove(KEY_PENDING_FEE_INV_ID)
+            .remove(KEY_PENDING_SUB_REF)
+            .remove(KEY_PENDING_SUB_INV_ID)
         prefs.all.keys.filter { it.startsWith(KEY_COOKIES_PREFIX) }.forEach { editor.remove(it) }
         editor.apply()
     }
@@ -91,6 +127,10 @@ class SessionStore(context: Context) {
         private const val KEY_DARK = "dark_theme"
         private const val KEY_CLOCK_IN = "clocked_in_at"
         private const val KEY_FCM_TOKEN = "fcm_token"
+        private const val KEY_PENDING_FEE_REF = "pending_fee_ref"
+        private const val KEY_PENDING_FEE_INV_ID = "pending_fee_inv_id"
+        private const val KEY_PENDING_SUB_REF = "pending_sub_ref"
+        private const val KEY_PENDING_SUB_INV_ID = "pending_sub_inv_id"
         private const val KEY_COOKIES_PREFIX = "cookies_"
     }
 }

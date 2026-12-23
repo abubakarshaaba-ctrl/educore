@@ -699,6 +699,9 @@
   }
 
   function openPaymentSheet(inv) {
+    const group = getRoleGroup(state.user?.role);
+    const isParent = group === 'parent';
+    const idempKey = `pwa-${inv.id}-${Date.now()}`;
     openSheet(
       `Pay ${inv.ref}`,
       `<p style="font-size:13px;color:var(--text-muted);margin:0 0 12px;">
@@ -706,18 +709,46 @@
        </p>
        <form id="payForm" style="display:flex;flex-direction:column;gap:12px;">
          <div class="field">
+           <label for="payMethod">${isParent ? 'Online Gateway' : 'Payment Channel'}</label>
+           <select class="input" id="payMethod">
+             <option value="paystack">Paystack (Online Checkout)</option>
+             <option value="monnify">Monnify (Online Checkout)</option>
+             <option value="flutterwave">Flutterwave (Online Checkout)</option>
+             ${!isParent ? '<option value="cash">Cash (Bursar Desk)</option><option value="bank_transfer">Bank Transfer (Manual)</option><option value="pos">POS Terminal</option>' : ''}
+           </select>
+         </div>
+         <div class="field">
            <label for="payAmount">Amount (₦)</label>
            <input class="input tnum" id="payAmount" type="number" min="100" max="${inv.outstanding}" value="${inv.outstanding}" required />
          </div>
-         <button type="submit" class="btn-primary">Record payment</button>
+         <button type="submit" class="btn-primary" id="paySubmitBtn">${isParent ? 'Continue to Online Checkout' : 'Process Payment'}</button>
        </form>`
     );
     sheetEl.querySelector('#payForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const method = sheetEl.querySelector('#payMethod').value;
+      const amount = Number(sheetEl.querySelector('#payAmount').value);
+      const isOnline = ['paystack', 'monnify', 'flutterwave'].includes(method);
+      const btn = sheetEl.querySelector('#paySubmitBtn');
+      btn.disabled = true;
       try {
+        if (isOnline) {
+          const checkout = await api(`/api/fees/${inv.id}/checkout`, {
+            method: 'POST',
+            body: JSON.stringify({ gateway: method, amount }),
+          });
+          closeSheet();
+          if (checkout.checkout_url) {
+            window.location.href = checkout.checkout_url;
+            return;
+          }
+          toast(`Checkout initialized (${checkout.reference})`);
+          return;
+        }
         const res = await api(`/api/fees/${inv.id}/pay`, {
           method: 'POST',
-          body: JSON.stringify({ amount: Number(sheetEl.querySelector('#payAmount').value) }),
+          headers: { 'Idempotency-Key': idempKey },
+          body: JSON.stringify({ amount, gateway: method }),
         });
         const idx = state.fees.findIndex((f) => f.id === inv.id);
         if (idx >= 0) state.fees[idx] = res.data;
@@ -725,13 +756,14 @@
         await reloadNotifications();
         showBrowserNotification(
           'Tuition payment recorded',
-          `${naira(sheetEl.querySelector('#payAmount').value)} received for ${inv.student_name} (${inv.ref}).`,
+          `${naira(amount)} received for ${inv.student_name} (${inv.ref}).`,
           'payments'
         );
         closeSheet();
         toast(`Payment recorded on ${inv.ref}`);
         renderApp();
       } catch (err) {
+        btn.disabled = false;
         toast(err.message);
       }
     });

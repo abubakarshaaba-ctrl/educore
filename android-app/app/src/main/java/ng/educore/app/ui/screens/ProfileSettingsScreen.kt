@@ -20,6 +20,7 @@ import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.core.notifications.NotificationHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
+import ng.educore.app.ui.roleGroup
 
 @Composable
 fun ProfileSettingsScreen(
@@ -125,6 +126,30 @@ fun ProfileSettingsScreen(
                     )
                 }
                 Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            val roleGrp = user?.roleGroup()
+            if (roleGrp == "staff" || roleGrp == "super_admin") {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateTab("billing") }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Subscription & Billing", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            state.subscriptionSummary?.let {
+                                "${it.state.uppercase()} · ${it.activeStudents}/${it.capacity} student slots"
+                            } ?: "Manage tenant plan, invoices & transfers",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text("Manage", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
             Row(

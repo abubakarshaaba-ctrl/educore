@@ -631,9 +631,13 @@ fun ScoresScreen(
 @Composable
 fun FeesScreen(
     state: AppUiState,
-    onPayInvoice: (invoiceId: Int, amount: Double) -> Unit,
+    onPayInvoice: (invoiceId: Int, amount: Double, gateway: String, paidByName: String, paidByPhone: String) -> Unit,
+    onVerifyPendingFee: () -> Unit = {},
+    onClearPendingFee: () -> Unit = {},
 ) {
     var selectedInvoice by remember { mutableStateOf<InvoiceRecord?>(null) }
+    val roleGroup = state.user?.roleGroup()
+    val isParentOrStudent = roleGroup == "parent" || roleGroup == "student"
 
     Column(
         modifier = Modifier
@@ -644,9 +648,32 @@ fun FeesScreen(
     ) {
         Text("Fees & invoices", style = MaterialTheme.typography.titleLarge)
 
+        state.pendingFeeCheckout?.let { pending ->
+            EduCoreCard {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pending online payment verification", style = MaterialTheme.typography.titleSmall, color = ChampagneGold)
+                    Text(
+                        "Reference: ${pending.reference}${if (pending.amount > 0) " · ${formatNaira(pending.amount)}" else ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onVerifyPendingFee,
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text("Verify now", style = MaterialTheme.typography.labelMedium)
+                        }
+                        TextButton(onClick = onClearPendingFee) {
+                            Text("Dismiss")
+                        }
+                    }
+                }
+            }
+        }
+
         HeroSummaryCard(
             periodLabel = "Termly collection summary",
-            badgeLabel = "${state.stats.collectionRate}%",
+            badgeLabel = "${state.stats.collectionRate.toInt()}%",
             leftLabel = "Collected",
             leftValue = formatNaira(state.stats.totalCollected),
             rightLabel = "Outstanding",
@@ -670,7 +697,7 @@ fun FeesScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(inv.student_name, style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "${inv.ref} · ${inv.class_name} · Due ${inv.due_date}",
+                                    "${inv.ref} · ${inv.class_name}${if (inv.due_date.isNotBlank()) " · Due ${inv.due_date}" else ""}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -682,7 +709,9 @@ fun FeesScreen(
                                     color = if (inv.outstanding > 0) SoftRed else Emerald,
                                 )
                                 Text(
-                                    if (inv.outstanding > 0) "Tap to pay" else "Cleared",
+                                    if (inv.outstanding > 0) {
+                                        if (isParentOrStudent) "Pay online" else "Record / Pay"
+                                    } else "Cleared",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -695,37 +724,166 @@ fun FeesScreen(
                 }
             }
         }
+
+        if (state.feeTransactions.isNotEmpty()) {
+            SectionHeader("Payment history & receipts")
+            EduCoreCard {
+                state.feeTransactions.forEachIndexed { idx, tx ->
+                    HairlineListRow(
+                        title = "${tx.reference.ifBlank { tx.invoice_ref }} · ${tx.gateway.ifBlank { tx.channel }.replace('_', ' ').uppercase()}",
+                        subtitle = buildString {
+                            if (tx.student_name.isNotBlank()) append(tx.student_name)
+                            if (tx.paid_by_name.isNotBlank()) {
+                                if (isNotEmpty()) append(" · ")
+                                append("By ${tx.paid_by_name}")
+                            }
+                            if (tx.paid_at.isNotBlank()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(tx.paid_at.take(10))
+                            }
+                        },
+                        trailingText = formatNaira(tx.amount),
+                        trailingColor = Emerald,
+                        showDivider = idx != state.feeTransactions.lastIndex,
+                    )
+                }
+            }
+        }
     }
 
     selectedInvoice?.let { inv ->
-        var amountInput by remember(inv.id) { mutableStateOf(inv.outstanding.toInt().toString()) }
-        AlertDialog(
-            onDismissRequest = { selectedInvoice = null },
-            title = { Text("Pay ${inv.ref}", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${inv.student_name} · Balance: ${formatNaira(inv.outstanding)}", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(
-                        value = amountInput,
-                        onValueChange = { amountInput = it.filter(Char::isDigit) },
-                        label = { Text("Amount (₦)") },
-                        singleLine = true,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val amt = amountInput.toDoubleOrNull() ?: 0.0
-                    if (amt > 0) {
-                        onPayInvoice(inv.id, amt)
-                        selectedInvoice = null
+        if (isParentOrStudent) {
+            var gateway by remember(inv.id) { mutableStateOf("paystack") }
+            AlertDialog(
+                onDismissRequest = { selectedInvoice = null },
+                title = { Text("Pay ${inv.ref}", style = MaterialTheme.typography.titleMedium) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "${inv.student_name} · Total due: ${formatNaira(inv.outstanding)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text("Select payment gateway", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                "paystack" to "Paystack",
+                                "monnify" to "Monnify",
+                                "flutterwave" to "Flutterwave",
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = gateway == key,
+                                    onClick = { gateway = key },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        Text(
+                            "Hosted checkout charges the full invoice balance and returns automatically to confirm settlement.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                }) { Text("Record payment") }
-            },
-            dismissButton = {
-                TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
-            },
-        )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !state.isSubmittingPayment,
+                        onClick = {
+                            onPayInvoice(inv.id, inv.outstanding, gateway, "", "")
+                            selectedInvoice = null
+                        },
+                    ) { Text("Launch online checkout") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                },
+            )
+        } else {
+            var amountInput by remember(inv.id) { mutableStateOf(inv.outstanding.toInt().toString()) }
+            var method by remember(inv.id) { mutableStateOf("cash") }
+            var payerName by remember(inv.id) { mutableStateOf("") }
+            var payerPhone by remember(inv.id) { mutableStateOf("") }
+            var errorText by remember(inv.id) { mutableStateOf<String?>(null) }
+
+            AlertDialog(
+                onDismissRequest = { selectedInvoice = null },
+                title = { Text("Record ${inv.ref}", style = MaterialTheme.typography.titleMedium) },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("${inv.student_name} · Balance: ${formatNaira(inv.outstanding)}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = amountInput,
+                            onValueChange = {
+                                amountInput = it.filter(Char::isDigit)
+                                errorText = null
+                            },
+                            label = { Text("Amount (₦)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text("Payment channel", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                "cash" to "Cash",
+                                "bank_transfer" to "Bank transfer",
+                                "paystack" to "Paystack",
+                                "monnify" to "Monnify",
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = method == key,
+                                    onClick = { method = key },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = payerName,
+                            onValueChange = { payerName = it },
+                            label = { Text("Paid by (guardian / payer name)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = payerPhone,
+                            onValueChange = { payerPhone = it },
+                            label = { Text("Payer phone (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        errorText?.let {
+                            Text(it, style = MaterialTheme.typography.labelMedium, color = SoftRed)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !state.isSubmittingPayment,
+                        onClick = {
+                            val amt = amountInput.toDoubleOrNull() ?: 0.0
+                            when {
+                                amt <= 0 -> errorText = "Enter a valid amount greater than 0."
+                                amt > inv.outstanding + 0.01 -> errorText = "Amount cannot exceed outstanding balance."
+                                else -> {
+                                    onPayInvoice(inv.id, amt, method, payerName, payerPhone)
+                                    selectedInvoice = null
+                                }
+                            }
+                        },
+                    ) { Text("Record payment") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                },
+            )
+        }
     }
 }
 

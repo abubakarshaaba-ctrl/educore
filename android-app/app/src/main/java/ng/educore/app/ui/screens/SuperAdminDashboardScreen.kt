@@ -96,6 +96,22 @@ fun SuperAdminDashboardScreen(
             }
         }
 
+        EduCoreCard {
+            val pb = state.platformBillingOverview
+            HairlineListRow(
+                title = "Platform Subscription Billing",
+                subtitle = if (pb != null) {
+                    "${pb.confirmedPayments} confirmed · ${pb.pendingTransfers} pending transfer(s)"
+                } else {
+                    "Review tenant invoices, renewals & transfers"
+                },
+                trailingText = if (pb != null) formatNaira(pb.totalRevenue) else "Open",
+                trailingColor = Emerald,
+                showDivider = false,
+                onClick = { onNavigateTab("billing") },
+            )
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Registered schools", actionLabel = "Manage", onActionClick = { onNavigateTab("schools") })
             EduCoreCard {

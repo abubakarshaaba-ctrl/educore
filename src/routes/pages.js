@@ -1,6 +1,19 @@
 import express from 'express';
 import { db, PRICING, WAEC_GRADES, ROLE_EXPERIENCE, resolveGrade, formatNaira } from '../store.js';
 import { verifyCredentials, createSession, clearSession, requireAuth } from '../auth.js';
+import {
+  initiateFeeCheckout,
+  settleFeePayment,
+  recordManualFeePayment,
+  reconcilePendingFeePayments,
+  getTenantSubscriptionState,
+  createSubscriptionInvoice,
+  initiateSubscriptionCheckout,
+  submitSubscriptionBankTransfer,
+  settleSubscriptionAttempt,
+  reverseSubscriptionPayment,
+  reconcilePendingSubscriptions,
+} from '../payments.js';
 
 const router = express.Router();
 
@@ -377,9 +390,10 @@ router.post('/scores', requireAuth, (req, res) => {
   return res.redirect('/scores?msg=' + encodeURIComponent(`Recorded ${subject} score (${ca1 + ca2 + exam}/100).`));
 });
 
-// Fees & Invoices
+// Fees & Invoices (with Gateways, Subaccounts, Installments & Reconciliation)
 router.get('/fees', requireAuth, (req, res) => {
   const rows = db.invoices.map((inv) => {
+    db.buildDefaultInvoiceStructure(inv);
     const st = findStudent(inv.student_id);
     return {
       ...inv,
@@ -391,6 +405,10 @@ router.get('/fees', requireAuth, (req, res) => {
   res.render('fees', {
     title: 'Fees & Invoices — EduCoreNG',
     invoices: rows,
+    gateways: db.gatewayConfigs,
+    subaccounts: db.bankSubaccounts,
+    onlineLogs: db.onlinePaymentLogs,
+    transactions: db.paymentTransactions,
     stats: db.getDashboardStats(),
     formatNaira,
     flash: req.query.msg ? String(req.query.msg) : null,
@@ -399,13 +417,314 @@ router.get('/fees', requireAuth, (req, res) => {
 
 router.post('/fees/:id/pay', requireAuth, (req, res) => {
   const inv = db.invoices.find((item) => item.id === Number(req.params.id));
-  const amount = Math.max(0, Number(req.body.amount) || 0);
-  if (!inv || amount <= 0) {
-    return res.redirect('/fees?msg=' + encodeURIComponent('Enter a valid positive payment amount.'));
+  if (!inv) return res.redirect('/fees?msg=' + encodeURIComponent('Invoice not found.'));
+  try {
+    const result = recordManualFeePayment({
+      invoice: inv,
+      amount: req.body.amount,
+      gateway: req.body.gateway || 'cash',
+      paidByName: req.body.paid_by_name,
+      paidByPhone: req.body.paid_by_phone,
+      idempotencyKey: req.body.idempotency_key || null,
+    });
+    const note = result.duplicate
+      ? `Duplicate submission ignored (${result.transaction.reference} already applied).`
+      : `Recorded ${formatNaira(result.transaction.amount)} (${result.transaction.gateway.replace('_', ' ')}) on ${inv.ref}.`;
+    return res.redirect('/fees?msg=' + encodeURIComponent(note));
+  } catch (err) {
+    return res.redirect('/fees?msg=' + encodeURIComponent(err.message));
   }
-  inv.amount_paid = Math.min(inv.total_amount, inv.amount_paid + amount);
-  inv.status = inv.amount_paid >= inv.total_amount ? 'paid' : 'partially_paid';
-  return res.redirect('/fees?msg=' + encodeURIComponent(`Recorded payment of ${formatNaira(amount)} on ${inv.ref}.`));
+});
+
+router.post('/fees/:id/checkout', requireAuth, (req, res) => {
+  const inv = db.invoices.find((item) => item.id === Number(req.params.id));
+  if (!inv) return res.redirect('/fees?msg=' + encodeURIComponent('Invoice not found.'));
+  try {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const checkout = initiateFeeCheckout({
+      invoice: inv,
+      gateway: req.body.gateway || 'paystack',
+      amount: req.body.amount ? Number(req.body.amount) : null,
+      payerName: req.user?.name,
+      origin,
+    });
+    return res.redirect(checkout.checkout_url);
+  } catch (err) {
+    return res.redirect('/fees?msg=' + encodeURIComponent(err.message));
+  }
+});
+
+router.post('/fees/gateways', requireAuth, (req, res) => {
+  const gateway = String(req.body.gateway || '').toLowerCase();
+  const cfg = db.gatewayConfigs.find((g) => g.gateway === gateway);
+  if (!cfg) return res.redirect('/fees?msg=' + encodeURIComponent('Unknown gateway.'));
+  cfg.enabled = req.body.enabled === 'on' || req.body.enabled === 'true' || req.body.enabled === '1';
+  cfg.is_live = req.body.is_live === 'on' || req.body.is_live === 'true';
+  if (req.body.public_key) cfg.public_key = String(req.body.public_key).trim();
+  if (req.body.secret_key) {
+    cfg.secret_key = String(req.body.secret_key).trim();
+    cfg.webhook_secret = cfg.secret_key;
+  }
+  if (req.body.contract_code) cfg.contract_code = String(req.body.contract_code).trim();
+  return res.redirect('/fees?msg=' + encodeURIComponent(`Updated ${cfg.label} gateway configuration.`));
+});
+
+router.post('/fees/subaccounts', requireAuth, (req, res) => {
+  const purpose_name = String(req.body.purpose_name || '').trim().slice(0, 80);
+  const bank_name = String(req.body.bank_name || '').trim().slice(0, 80);
+  const account_number = String(req.body.account_number || '').trim().slice(0, 20);
+  const account_name = String(req.body.account_name || '').trim().slice(0, 120);
+  const gateway = String(req.body.gateway || 'paystack').trim().toLowerCase();
+  const gateway_subaccount_code = String(req.body.gateway_subaccount_code || '').trim().slice(0, 80);
+  if (!purpose_name || !bank_name || !account_number || !account_name) {
+    return res.redirect('/fees?msg=' + encodeURIComponent('All bank subaccount fields are required.'));
+  }
+  db.bankSubaccounts.push({
+    id: db.nextIds.subaccount++,
+    tenant_id: 1,
+    purpose_name,
+    bank_name,
+    account_number,
+    account_name,
+    gateway,
+    gateway_subaccount_code: gateway_subaccount_code || `ACCT_${Date.now().toString(36)}`,
+    is_default: false,
+  });
+  return res.redirect('/fees?msg=' + encodeURIComponent(`Added bank subaccount: ${purpose_name}.`));
+});
+
+router.post('/fees/reconcile', requireAuth, (req, res) => {
+  const summary = reconcilePendingFeePayments();
+  return res.redirect(
+    '/fees?msg=' +
+      encodeURIComponent(
+        `Reconciler checked ${summary.checked} pending logs: ${summary.settled} settled, ${summary.abandoned} expired, ${summary.overdue_updated} overdue installments flagged.`
+      )
+  );
+});
+
+// Hosted Gateway Checkout & Callback Routes (for automated online verification)
+router.get('/pay/checkout/:reference', (req, res) => {
+  const log = db.onlinePaymentLogs.find((l) => l.reference === req.params.reference);
+  if (!log) return res.status(404).send('Payment session not found.');
+  const inv = db.invoices.find((i) => i.id === log.invoice_id);
+  const student = inv ? findStudent(inv.student_id) : null;
+  res.render('gateway-checkout', {
+    title: `Online Fee Checkout — ${log.gateway.toUpperCase()}`,
+    mode: 'fee',
+    reference: log.reference,
+    gateway: log.gateway,
+    amountNgn: log.amount,
+    status: log.status,
+    itemTitle: `${inv?.ref || 'Invoice'} · ${student ? `${student.first_name} ${student.last_name}` : ''}`,
+    splits: log.subaccount_splits || [],
+    isMobile: Boolean(log.is_mobile || req.query.mobile === '1'),
+    formatNaira,
+  });
+});
+
+router.post('/pay/checkout/:reference/complete', (req, res) => {
+  const log = db.onlinePaymentLogs.find((l) => l.reference === req.params.reference);
+  if (!log) return res.status(404).send('Payment session not found.');
+  const outcome = String(req.body.outcome || 'success').toLowerCase();
+  if (outcome === 'success') {
+    log.provider_confirmed = true;
+    return res.redirect(`/fees/gateway/${encodeURIComponent(log.gateway)}/callback?reference=${encodeURIComponent(log.reference)}`);
+  }
+  log.status = outcome === 'cancel' ? 'abandoned' : 'failed';
+  if (log.is_mobile || req.query.mobile === '1') {
+    return res.redirect(`educore://payment/return?type=fee&reference=${encodeURIComponent(log.reference)}&status=${encodeURIComponent(log.status)}`);
+  }
+  return res.redirect('/fees?msg=' + encodeURIComponent(`Checkout ${log.status} for reference ${log.reference}.`));
+});
+
+router.get('/fees/gateway/:gateway/callback', (req, res) => {
+  const reference = String(req.query.reference || req.query.tx_ref || req.query.paymentReference || '').trim();
+  const log = db.onlinePaymentLogs.find((l) => l.reference === reference);
+  if (!log) {
+    return res.redirect('/fees?msg=' + encodeURIComponent('Unable to locate checkout reference.'));
+  }
+  try {
+    const settled = settleFeePayment({
+      reference,
+      gateway: req.params.gateway,
+      amountNgn: log.amount,
+      source: 'gateway_callback',
+    });
+    if (log.is_mobile) {
+      return res.redirect(`educore://payment/return?type=fee&reference=${encodeURIComponent(reference)}&status=success`);
+    }
+    const msg = settled.alreadySettled
+      ? `Payment ${reference} was already verified and reconciled.`
+      : `Verified ${formatNaira(log.amount)} via ${log.gateway.toUpperCase()} (${reference}).`;
+    return res.redirect('/fees?msg=' + encodeURIComponent(msg));
+  } catch (err) {
+    return res.redirect('/fees?msg=' + encodeURIComponent(err.message));
+  }
+});
+
+// ── Tenant Subscription Billing & Reconciliation Workspace ───────────
+router.get('/billing', requireAuth, (req, res) => {
+  const selectedTenantId = req.user.role === 'super_admin'
+    ? Number(req.query.tenant_id || db.tenants[0].id)
+    : Number(req.user.tenant_id || db.tenants[0].id);
+  const subState = getTenantSubscriptionState(selectedTenantId);
+  res.render('billing', {
+    title: 'Subscription & Platform Billing — EduCoreNG',
+    subState,
+    tenants: db.tenants,
+    allInvoices: db.platformInvoices,
+    allAttempts: db.subscriptionPaymentAttempts,
+    allPayments: db.platformPayments,
+    outbox: db.subscriptionOutbox,
+    referrals: db.agentReferrals,
+    formatNaira,
+    flash: req.query.msg ? String(req.query.msg) : null,
+  });
+});
+
+router.post('/billing/invoices', requireAuth, (req, res) => {
+  const tenantId = Number(req.body.tenant_id || req.user.tenant_id || 1);
+  try {
+    const created = createSubscriptionInvoice({
+      tenantId,
+      operation: req.body.operation || 'renewal',
+      billingCycle: req.body.billing_cycle || 'termly',
+      anticipatedEnrollment: Number(req.body.anticipated_enrollment || 120),
+      purchaseKey: req.body.purchase_key || null,
+    });
+    const note = created.duplicate
+      ? `Existing invoice ${created.invoice.invoice_number} returned (duplicate purchase key).`
+      : `Generated subscription invoice ${created.invoice.invoice_number} (${formatNaira(created.invoice.amount_ngn)}).`;
+    return res.redirect(`/billing?tenant_id=${tenantId}&msg=${encodeURIComponent(note)}`);
+  } catch (err) {
+    return res.redirect(`/billing?tenant_id=${tenantId}&msg=${encodeURIComponent(err.message)}`);
+  }
+});
+
+router.post('/billing/invoices/:id/checkout', requireAuth, (req, res) => {
+  const inv = db.platformInvoices.find((i) => i.id === Number(req.params.id));
+  if (!inv) return res.redirect('/billing?msg=' + encodeURIComponent('Subscription invoice not found.'));
+  try {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const checkout = initiateSubscriptionCheckout({
+      invoice: inv,
+      gateway: req.body.gateway || 'paystack',
+      origin,
+    });
+    return res.redirect(checkout.checkout_url);
+  } catch (err) {
+    return res.redirect(`/billing?tenant_id=${inv.tenant_id}&msg=${encodeURIComponent(err.message)}`);
+  }
+});
+
+router.post('/billing/invoices/:id/bank-transfer', requireAuth, (req, res) => {
+  const inv = db.platformInvoices.find((i) => i.id === Number(req.params.id));
+  if (!inv) return res.redirect('/billing?msg=' + encodeURIComponent('Subscription invoice not found.'));
+  try {
+    const resSub = submitSubscriptionBankTransfer({
+      invoice: inv,
+      transferReference: req.body.transfer_reference,
+    });
+    const msg = resSub.duplicate
+      ? `Bank transfer reference ${resSub.attempt.transfer_reference} already submitted.`
+      : `Submitted bank transfer reference ${resSub.attempt.transfer_reference} for confirmation.`;
+    return res.redirect(`/billing?tenant_id=${inv.tenant_id}&msg=${encodeURIComponent(msg)}`);
+  } catch (err) {
+    return res.redirect(`/billing?tenant_id=${inv.tenant_id}&msg=${encodeURIComponent(err.message)}`);
+  }
+});
+
+router.post('/billing/attempts/:reference/confirm', requireAuth, (req, res) => {
+  if (req.user.role !== 'super_admin') {
+    return res.redirect('/billing?msg=' + encodeURIComponent('Super Admin privileges required to confirm transfers.'));
+  }
+  try {
+    const settled = settleSubscriptionAttempt({
+      reference: req.params.reference,
+      confirmedBy: `super_admin:${req.user.email}`,
+    });
+    return res.redirect(
+      `/billing?tenant_id=${settled.tenant.id}&msg=${encodeURIComponent(`Confirmed ${settled.attempt.reference} and activated subscription.`)}`
+    );
+  } catch (err) {
+    return res.redirect('/billing?msg=' + encodeURIComponent(err.message));
+  }
+});
+
+router.post('/billing/payments/:id/reverse', requireAuth, (req, res) => {
+  if (req.user.role !== 'super_admin') {
+    return res.redirect('/billing?msg=' + encodeURIComponent('Super Admin privileges required to reverse payments.'));
+  }
+  try {
+    const result = reverseSubscriptionPayment({
+      paymentId: req.params.id,
+      reason: req.body.reason || 'Admin reversal / refund',
+    });
+    return res.redirect(
+      `/billing?tenant_id=${result.payment.tenant_id}&msg=${encodeURIComponent(`Reversed payment ${result.payment.reference} and revoked entitlement.`)}`
+    );
+  } catch (err) {
+    return res.redirect('/billing?msg=' + encodeURIComponent(err.message));
+  }
+});
+
+router.post('/billing/reconcile', requireAuth, (req, res) => {
+  const summary = reconcilePendingSubscriptions();
+  return res.redirect(
+    '/billing?msg=' +
+      encodeURIComponent(
+        `Subscription reconciler checked ${summary.checked} pending attempts: ${summary.settled} settled, ${summary.expired} expired, ${summary.outbox_processed} outbox events processed.`
+      )
+  );
+});
+
+router.get('/pay/subscription/:reference', (req, res) => {
+  const attempt = db.subscriptionPaymentAttempts.find((a) => a.reference === req.params.reference);
+  if (!attempt) return res.status(404).send('Subscription checkout session not found.');
+  const inv = db.platformInvoices.find((i) => i.id === attempt.invoice_id);
+  const tenant = db.tenants.find((t) => t.id === attempt.tenant_id);
+  res.render('gateway-checkout', {
+    title: `Subscription Checkout — ${attempt.gateway.toUpperCase()}`,
+    mode: 'subscription',
+    reference: attempt.reference,
+    gateway: attempt.gateway,
+    amountNgn: attempt.amount_ngn,
+    status: attempt.status,
+    itemTitle: `${inv?.invoice_number || 'Subscription'} · ${tenant?.name || 'School'} (${inv?.billing_cycle || 'termly'}, ${inv?.student_count || 0} students)`,
+    splits: [],
+    isMobile: req.query.mobile === '1',
+    formatNaira,
+  });
+});
+
+router.post('/pay/subscription/:reference/complete', (req, res) => {
+  const attempt = db.subscriptionPaymentAttempts.find((a) => a.reference === req.params.reference);
+  if (!attempt) return res.status(404).send('Subscription checkout session not found.');
+  const outcome = String(req.body.outcome || 'success').toLowerCase();
+  if (outcome === 'success') {
+    attempt.provider_confirmed = true;
+    return res.redirect(`/billing/payment-return?reference=${encodeURIComponent(attempt.reference)}`);
+  }
+  attempt.status = 'failed';
+  return res.redirect(`/billing?tenant_id=${attempt.tenant_id}&msg=${encodeURIComponent(`Subscription checkout failed for ${attempt.reference}.`)}`);
+});
+
+router.get('/billing/payment-return', (req, res) => {
+  const reference = String(req.query.reference || req.query.tx_ref || '').trim();
+  if (!reference) return res.redirect('/billing?msg=' + encodeURIComponent('Missing payment reference.'));
+  try {
+    const settled = settleSubscriptionAttempt({
+      reference,
+      confirmedBy: 'billing_return',
+    });
+    const msg = settled.alreadyApplied
+      ? `Subscription payment ${reference} was already verified and applied.`
+      : `Subscription payment ${reference} verified — ${settled.tenant.name} active until ${settled.tenant.subscription_expires_at}.`;
+    return res.redirect(`/billing?tenant_id=${settled.tenant.id}&msg=${encodeURIComponent(msg)}`);
+  } catch (err) {
+    return res.redirect('/billing?msg=' + encodeURIComponent(err.message));
+  }
 });
 
 // Admissions Management

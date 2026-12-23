@@ -1,4 +1,4 @@
-<%- include('partials/app-start', { title, heading: 'Fees & Termly Invoices' }) %>
+<%- include('partials/app-start', { title, heading: 'Fees, Online Checkout & Reconciliation' }) %>
 
 <% if (flash) { %>
   <div class="alert alert-success"><%= flash %></div>
@@ -8,32 +8,75 @@
   <div class="ec-stat-card"><div class="ec-stat-label">Total Invoiced</div><div class="ec-stat-value"><%= formatNaira(stats.totalInvoiced) %></div></div>
   <div class="ec-stat-card"><div class="ec-stat-label">Total Collected</div><div class="ec-stat-value"><%= formatNaira(stats.totalCollected) %></div></div>
   <div class="ec-stat-card"><div class="ec-stat-label">Outstanding Balance</div><div class="ec-stat-value"><%= formatNaira(stats.totalOutstanding) %></div></div>
-  <div class="ec-stat-card"><div class="ec-stat-label">Collection Rate</div><div class="ec-stat-value"><%= stats.collectionRate %>%</div></div>
+  <div class="ec-stat-card"><div class="ec-stat-label">Pending Online Logs</div><div class="ec-stat-value"><%= stats.pendingOnlineLogs || 0 %></div></div>
 </section>
 
 <section class="ec-card">
   <div class="ec-card__header">
-    <h2 class="ec-card__title">Student Invoices</h2>
-    <a href="/tools#fee-reconciliation" class="btn btn-primary btn-xs">Open Fee Calculator</a>
+    <h2 class="ec-card__title">Student Invoices &amp; Automated Checkout</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <form method="POST" action="/fees/reconcile" style="margin:0;">
+        <button type="submit" class="btn btn-secondary btn-xs">Run Fee Reconciler</button>
+      </form>
+      <a href="/tools#fee-reconciliation" class="btn btn-primary btn-xs">Fee Calculator</a>
+    </div>
   </div>
   <div class="ec-table-wrap">
     <table class="ec-table">
-      <thead><tr><th>Invoice Ref</th><th>Student</th><th>Class</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Record Payment</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Invoice</th>
+          <th>Student</th>
+          <th>Installments</th>
+          <th>Total / Paid</th>
+          <th>Balance</th>
+          <th>Status</th>
+          <th>Online Checkout</th>
+          <th>Manual Record</th>
+        </tr>
+      </thead>
       <tbody>
         <% invoices.forEach(inv => { %>
           <tr>
-            <td><strong><%= inv.ref %></strong></td>
-            <td><%= inv.student_name %></td>
-            <td><%= inv.class_name %></td>
-            <td><%= formatNaira(inv.total_amount) %></td>
-            <td><%= formatNaira(inv.amount_paid) %></td>
+            <td><strong><%= inv.ref %></strong><br><span style="font-size:11px;color:var(--a37-muted);"><%= inv.term %></span></td>
+            <td><%= inv.student_name %><br><span style="font-size:11px;color:var(--a37-muted);"><%= inv.class_name %></span></td>
+            <td>
+              <% (inv.installments || []).forEach(inst => { %>
+                <div style="font-size:11px;margin-bottom:2px;">
+                  <span><%= inst.label %>:</span>
+                  <strong><%= formatNaira(inst.amount_paid) %></strong> / <%= formatNaira(inst.amount) %>
+                  <span class="badge badge-<%= inst.status === 'paid' ? 'paid' : inst.status === 'overdue' ? 'unpaid' : 'partially_paid' %>" style="font-size:10px;padding:1px 5px;"><%= inst.status %></span>
+                </div>
+              <% }) %>
+            </td>
+            <td><%= formatNaira(inv.total_amount) %><br><span style="font-size:11px;color:var(--a37-emerald);">Paid: <%= formatNaira(inv.amount_paid) %></span></td>
             <td><strong><%= formatNaira(inv.outstanding) %></strong></td>
             <td><span class="badge badge-<%= inv.status %>"><%= inv.status.replace('_', ' ') %></span></td>
             <td>
               <% if (inv.outstanding > 0) { %>
-                <form method="POST" action="/fees/<%= inv.id %>/pay" style="display:flex;gap:6px;align-items:center;">
-                  <input type="number" name="amount" min="1" max="<%= inv.outstanding %>" value="<%= inv.outstanding %>" style="width:110px;" />
-                  <button type="submit" class="btn btn-primary btn-xs">Pay</button>
+                <form method="POST" action="/fees/<%= inv.id %>/checkout" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                  <select name="gateway" style="font-size:12px;padding:4px 6px;">
+                    <% gateways.filter(g => g.enabled).forEach(g => { %>
+                      <option value="<%= g.gateway %>"><%= g.label %></option>
+                    <% }) %>
+                  </select>
+                  <button type="submit" class="btn btn-indigo btn-xs">Pay Online</button>
+                </form>
+              <% } else { %>
+                <span style="color:var(--a37-emerald);font-size:12px;font-weight:500;">Settled</span>
+              <% } %>
+            </td>
+            <td>
+              <% if (inv.outstanding > 0) { %>
+                <form method="POST" action="/fees/<%= inv.id %>/pay" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                  <input type="hidden" name="idempotency_key" value="web-<%= inv.id %>-<%= Date.now() %>" />
+                  <input type="number" name="amount" min="1" max="<%= inv.outstanding %>" value="<%= inv.outstanding %>" style="width:92px;font-size:12px;" />
+                  <select name="gateway" style="font-size:12px;padding:4px 6px;">
+                    <option value="cash">Cash</option>
+                    <option value="bank_transfer">Transfer</option>
+                    <option value="pos">POS</option>
+                  </select>
+                  <button type="submit" class="btn btn-primary btn-xs">Record</button>
                 </form>
               <% } else { %>
                 <span style="color:var(--a37-emerald);font-size:12px;font-weight:500;">Cleared</span>
@@ -45,5 +88,121 @@
     </table>
   </div>
 </section>
+
+<div class="two-col">
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Gateway Configuration (Multi-Gateway Automation)</h2>
+    </div>
+    <div class="ec-card__body" style="display:grid;gap:12px;">
+      <% gateways.forEach(gw => { %>
+        <form method="POST" action="/fees/gateways" style="border:1px solid var(--a37-border);border-radius:10px;padding:12px;display:grid;gap:8px;">
+          <input type="hidden" name="gateway" value="<%= gw.gateway %>" />
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong><%= gw.label %></strong>
+            <label style="font-size:12px;display:flex;gap:6px;align-items:center;">
+              <input type="checkbox" name="enabled" <%= gw.enabled ? 'checked' : '' %> /> Enabled
+            </label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input type="text" name="public_key" value="<%= gw.public_key || '' %>" placeholder="Public Key" style="font-size:12px;" />
+            <input type="password" name="secret_key" value="" placeholder="Secret / Webhook Hash (unchanged if blank)" style="font-size:12px;" />
+          </div>
+          <% if (gw.gateway === 'monnify') { %>
+            <input type="text" name="contract_code" value="<%= gw.contract_code || '' %>" placeholder="Monnify Contract Code" style="font-size:12px;" />
+          <% } %>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;color:var(--a37-muted);">Webhook: <code>/api/webhooks/<%= gw.gateway %></code></span>
+            <button type="submit" class="btn btn-secondary btn-xs">Save <%= gw.label %></button>
+          </div>
+        </form>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">School Bank Subaccounts (Auto-Split Routing)</h2>
+    </div>
+    <div class="ec-card__body" style="display:grid;gap:12px;">
+      <div class="ec-table-wrap">
+        <table class="ec-table">
+          <thead><tr><th>Purpose</th><th>Bank / Account</th><th>Gateway Code</th></tr></thead>
+          <tbody>
+            <% subaccounts.forEach(sub => { %>
+              <tr>
+                <td><strong><%= sub.purpose_name %></strong></td>
+                <td><%= sub.bank_name %> · <%= sub.account_number %><br><span style="font-size:11px;color:var(--a37-muted);"><%= sub.account_name %></span></td>
+                <td><code><%= sub.gateway_subaccount_code %></code></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <form method="POST" action="/fees/subaccounts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--a37-border);padding-top:12px;">
+        <input type="text" name="purpose_name" placeholder="Purpose (e.g. Boarding Levy)" required style="font-size:12px;" />
+        <input type="text" name="bank_name" placeholder="Bank Name" required style="font-size:12px;" />
+        <input type="text" name="account_number" placeholder="10-digit Account Number" required style="font-size:12px;" />
+        <input type="text" name="account_name" placeholder="Account Name" required style="font-size:12px;" />
+        <input type="text" name="gateway_subaccount_code" placeholder="Paystack/FLW Subaccount Code" style="font-size:12px;" />
+        <button type="submit" class="btn btn-primary btn-xs">Add Subaccount</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<div class="two-col">
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Online Checkout &amp; Webhook Logs</h2>
+    </div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead><tr><th>Reference</th><th>Gateway</th><th>Amount</th><th>Status</th><th>Splits</th></tr></thead>
+        <tbody>
+          <% onlineLogs.forEach(log => { %>
+            <tr>
+              <td><code><%= log.reference %></code></td>
+              <td><%= log.gateway.toUpperCase() %></td>
+              <td><%= formatNaira(log.amount) %></td>
+              <td><span class="badge badge-<%= log.status === 'success' ? 'paid' : log.status === 'pending' ? 'partially_paid' : 'unpaid' %>"><%= log.status %></span></td>
+              <td style="font-size:11px;">
+                <% (log.subaccount_splits || []).forEach(sp => { %>
+                  <div><%= sp.purpose_name %>: <%= formatNaira(sp.amount) %></div>
+                <% }) %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Verified Payment Transactions</h2>
+    </div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead><tr><th>Ref</th><th>Method</th><th>Payer</th><th>Amount</th><th>Split Audit</th></tr></thead>
+        <tbody>
+          <% transactions.forEach(tx => { %>
+            <tr>
+              <td><code><%= tx.reference %></code></td>
+              <td><%= tx.gateway.toUpperCase() %></td>
+              <td><%= tx.paid_by_name %></td>
+              <td><strong><%= formatNaira(tx.amount) %></strong></td>
+              <td style="font-size:11px;">
+                <% (tx.split_breakdown || []).forEach(sp => { %>
+                  <div><%= sp.purpose_name %>: <%= formatNaira(sp.amount) %></div>
+                <% }) %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 
 <%- include('partials/app-end') %>

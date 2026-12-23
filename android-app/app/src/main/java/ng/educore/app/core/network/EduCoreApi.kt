@@ -114,8 +114,47 @@ interface EduCoreApi {
         @Body body: RequestBody,
     ): Response<ResponseBody>
 
+    // ── Accountant & Fees (MobileFeesController) ─────────────────────────
     @GET("api/v1/accountant/dashboard")
     suspend fun accountantDashboard(): Response<ResponseBody>
+
+    @GET("api/v1/fees")
+    suspend fun feesIndex(): Response<ResponseBody>
+
+    @POST("api/v1/fees/invoices/{invoice}/payments")
+    suspend fun recordFeePayment(
+        @Path("invoice") invoiceId: Int,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    // ── Tenant Subscription Billing (SubscriptionBillingController) ───────
+    @GET("api/v1/admin/subscription")
+    suspend fun adminSubscription(): Response<ResponseBody>
+
+    @GET("api/v1/admin/subscription/invoices")
+    suspend fun adminSubscriptionInvoices(): Response<ResponseBody>
+
+    @POST("api/v1/admin/subscription/invoices")
+    suspend fun createSubscriptionInvoice(@Body body: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/admin/subscription/invoices/{invoice}/checkout")
+    suspend fun checkoutSubscriptionInvoice(
+        @Path("invoice") invoiceId: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @POST("api/v1/admin/subscription/invoices/{invoice}/bank-transfer")
+    suspend fun submitSubscriptionBankTransfer(
+        @Path("invoice") invoiceId: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @GET("api/v1/admin/subscription/invoices/{invoice}/status")
+    suspend fun subscriptionInvoiceStatus(@Path("invoice") invoiceId: Int): Response<ResponseBody>
+
+    @POST("api/v1/admin/subscription/verify")
+    suspend fun verifySubscriptionPayment(@Body body: RequestBody): Response<ResponseBody>
 
     // ── Parent & Student Portals ─────────────────────────────────────────
     @GET("api/v1/parent/dashboard")
@@ -132,6 +171,15 @@ interface EduCoreApi {
         @Path("invoice") invoiceId: Int,
         @Body body: RequestBody,
     ): Response<ResponseBody>
+
+    @POST("api/v1/parent/fees/verify")
+    suspend fun verifyParentFeePayment(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/parent/fees/invoices/{invoice}/status")
+    suspend fun parentFeeInvoiceStatus(@Path("invoice") invoiceId: Int): Response<ResponseBody>
+
+    @GET("api/v1/parent/fees/payments")
+    suspend fun parentFeePayments(): Response<ResponseBody>
 
     @GET("api/v1/student/dashboard")
     suspend fun studentDashboard(): Response<ResponseBody>

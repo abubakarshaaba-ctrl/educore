@@ -2,6 +2,7 @@ package ng.educore.app
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -63,6 +64,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(state.launchCheckoutUrl) {
+                val url = state.launchCheckoutUrl
+                if (!url.isNullOrBlank()) {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+                    vm.consumeCheckoutUrl()
+                }
+            }
+
             var publicScreen by remember { mutableStateOf<String?>(null) }
 
             EduCoreTheme(darkTheme = resolvedDark) {
@@ -119,6 +130,13 @@ class MainActivity : ComponentActivity() {
                         onEnrollStudent = vm::enrollStudent,
                         onRecordScore = vm::recordScore,
                         onPayInvoice = vm::payInvoice,
+                        onVerifyPendingFeePayment = { vm.verifyPendingFeePayment() },
+                        onClearPendingFeeCheckout = { vm.clearPendingCheckout("fee") },
+                        onCreateSubscriptionInvoice = vm::createSubscriptionInvoice,
+                        onCheckoutSubscriptionInvoice = vm::checkoutSubscriptionInvoice,
+                        onSubmitSubscriptionBankTransfer = vm::submitSubscriptionBankTransfer,
+                        onVerifyPendingSubscription = { vm.verifyPendingSubscriptionPayment() },
+                        onClearPendingSubscription = { vm.clearPendingCheckout("subscription") },
                         onUpdateAdmissionStatus = vm::updateAdmissionStatus,
                         onPublishAnnouncement = vm::publishAnnouncement,
                         onEstimatePricing = vm::estimatePricing,
@@ -145,6 +163,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        vm.verifyPendingPaymentsOnResume()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -156,6 +179,14 @@ class MainActivity : ComponentActivity() {
         if (!targetTab.isNullOrBlank()) {
             vm.setPendingTargetTab(targetTab)
             intent.removeExtra(NotificationHelper.EXTRA_TARGET_TAB)
+        }
+        val uri = intent?.data
+        if (uri != null && uri.scheme == "educore" && uri.host == "payment") {
+            val type = uri.getQueryParameter("type")
+            val ref = uri.getQueryParameter("reference") ?: uri.getQueryParameter("trxref")
+            vm.handlePaymentReturnUri(type, ref)
+            vm.setPendingTargetTab(if (type == "subscription") "billing" else "payments")
+            intent.data = null
         }
     }
 }

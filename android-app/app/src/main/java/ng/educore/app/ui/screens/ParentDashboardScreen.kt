@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
+import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.ui.AppUiState
@@ -20,8 +21,10 @@ import ng.educore.app.ui.formatNaira
 @Composable
 fun ParentDashboardScreen(
     state: AppUiState,
-    onPayInvoice: (invoiceId: Int, amount: Double) -> Unit,
+    onPayInvoice: (invoiceId: Int, amount: Double, gateway: String, paidByName: String, paidByPhone: String) -> Unit,
     onNavigateTab: (String) -> Unit,
+    onVerifyPendingFee: () -> Unit = {},
+    onClearPendingFee: () -> Unit = {},
 ) {
     val children = state.students
     var selectedIdx by remember { mutableIntStateOf(0) }
@@ -50,6 +53,26 @@ fun ParentDashboardScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        state.pendingFeeCheckout?.let { pending ->
+            EduCoreCard {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pending online payment verification", style = MaterialTheme.typography.titleSmall, color = ChampagneGold)
+                    Text(
+                        "Reference: ${pending.reference}${if (pending.amount > 0) " · ${formatNaira(pending.amount)}" else ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onVerifyPendingFee, shape = RoundedCornerShape(10.dp)) {
+                            Text("Verify now", style = MaterialTheme.typography.labelMedium)
+                        }
+                        TextButton(onClick = onClearPendingFee) {
+                            Text("Dismiss")
+                        }
+                    }
+                }
+            }
         }
 
         if (children.isNotEmpty()) {
@@ -134,34 +157,49 @@ fun ParentDashboardScreen(
     }
 
     if (showPayDialog && childInvoice != null) {
-        var amountInput by remember { mutableStateOf(childInvoice.outstanding.toInt().toString()) }
+        var gateway by remember(childInvoice.id) { mutableStateOf("paystack") }
         AlertDialog(
             onDismissRequest = { showPayDialog = false },
             title = { Text("Pay ${childInvoice.ref}", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "${childInvoice.student_name} · Outstanding: ${formatNaira(childInvoice.outstanding)}",
+                        "${childInvoice.student_name} · Total balance: ${formatNaira(childInvoice.outstanding)}",
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    OutlinedTextField(
-                        value = amountInput,
-                        onValueChange = { amountInput = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Amount (₦)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                    Text("Select payment gateway", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf(
+                            "paystack" to "Paystack",
+                            "monnify" to "Monnify",
+                            "flutterwave" to "Flutterwave",
+                        ).forEach { (key, label) ->
+                            FilterChip(
+                                selected = gateway == key,
+                                onClick = { gateway = key },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    Text(
+                        "You will be redirected to secure checkout to pay the full outstanding balance.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val value = amountInput.toDoubleOrNull() ?: 0.0
-                    if (value > 0) {
-                        onPayInvoice(childInvoice.id, value)
+                TextButton(
+                    enabled = !state.isSubmittingPayment,
+                    onClick = {
+                        onPayInvoice(childInvoice.id, childInvoice.outstanding, gateway, "", "")
                         showPayDialog = false
-                    }
-                }) {
-                    Text("Record payment")
+                    },
+                ) {
+                    Text("Continue to checkout")
                 }
             },
             dismissButton = {

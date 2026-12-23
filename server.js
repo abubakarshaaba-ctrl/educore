@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { attachUser } from './src/auth.js';
+import { reconcilePendingFeePayments, reconcilePendingSubscriptions } from './src/payments.js';
 import pageRoutes from './src/routes/pages.js';
 import apiRoutes from './src/routes/api.js';
 
@@ -19,7 +20,12 @@ app.set('views', path.join(__dirname, 'views'));
 app.set('trust proxy', 1);
 
 app.use(express.urlencoded({ extended: true }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, res, buf) => {
+    req.rawBody = buf.toString('utf8');
+  },
+}));
 app.use(cookieParser());
 
 // Serve preserved EduCore brand assets, Alpha37 assets, and PWA files
@@ -71,4 +77,13 @@ app.use((err, req, res, next) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`EduCoreNG running on http://${HOST}:${PORT}`);
+  const timer = setInterval(() => {
+    try {
+      reconcilePendingFeePayments();
+      reconcilePendingSubscriptions();
+    } catch (err) {
+      console.error('[EduCoreNG Reconciler Error]', err);
+    }
+  }, 60_000);
+  if (typeof timer.unref === 'function') timer.unref();
 });

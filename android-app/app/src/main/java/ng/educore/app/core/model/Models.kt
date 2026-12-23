@@ -256,3 +256,72 @@ data class ChatMessage(
     val created_at: String = "",
     val is_mine: Boolean = false,
 )
+
+data class PaymentTransactionRecord(
+    val id: Int,
+    val invoice_id: Int = 0,
+    val invoice_ref: String = "",
+    val student_name: String = "",
+    val reference: String = "",
+    val gateway: String = "",
+    val channel: String = "",
+    val amount: Double = 0.0,
+    val paid_by_name: String = "",
+    val paid_at: String = "",
+)
+
+data class PendingCheckout(
+    val type: String, // "fee" | "subscription"
+    val invoiceId: Int,
+    val reference: String,
+    val checkoutUrl: String = "",
+    val provider: String = "",
+    val amount: Double = 0.0,
+)
+
+data class SubscriptionSummary(
+    val state: String = "free",
+    val capacity: Int = 50,
+    val activeStudents: Int = 0,
+    val remainingSlots: Int = 50,
+    val expiresAt: String = "",
+    val billingUrl: String = "",
+    val bankName: String = "",
+    val bankAccountName: String = "",
+    val bankAccountNumber: String = "",
+)
+
+data class SubscriptionGatewayOption(
+    val key: String,
+    val label: String,
+    val enabled: Boolean = true,
+)
+
+data class SubscriptionInvoiceRecord(
+    val id: Int,
+    val invoiceNumber: String,
+    val operation: String,
+    val billingCycle: String,
+    val studentCount: Int,
+    val amountNgn: Double,
+    val status: String,
+    val dueDate: String = "",
+    val paidAt: String = "",
+)
+
+data class SubscriptionAttemptRecord(
+    val id: Int = 0,
+    val reference: String,
+    val gateway: String,
+    val amountNgn: Double,
+    val status: String,
+    val transferReference: String = "",
+    val createdAt: String = "",
+)
+
+data class PlatformBillingOverview(
+    val totalRevenue: Double = 0.0,
+    val confirmedPayments: Int = 0,
+    val pendingTransfers: Int = 0,
+    val pendingInvoices: Int = 0,
+)

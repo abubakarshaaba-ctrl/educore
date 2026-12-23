@@ -1,6 +1,21 @@
 import express from 'express';
-import { db, PRICING, WAEC_GRADES, ROLE_EXPERIENCE, resolveGrade } from '../store.js';
+import { db, PRICING, WAEC_GRADES, ROLE_EXPERIENCE, resolveGrade, formatNaira } from '../store.js';
 import { verifyCredentials, createSession, clearSession, requireAuthApi } from '../auth.js';
+import {
+  verifyWebhookSignature,
+  initiateFeeCheckout,
+  settleFeePayment,
+  recordManualFeePayment,
+  reconcilePendingFeePayments,
+  getTenantSubscriptionState,
+  computeSubscriptionQuote,
+  createSubscriptionInvoice,
+  initiateSubscriptionCheckout,
+  submitSubscriptionBankTransfer,
+  settleSubscriptionAttempt,
+  reverseSubscriptionPayment,
+  reconcilePendingSubscriptions,
+} from '../payments.js';
 
 const router = express.Router();
 
@@ -290,45 +305,408 @@ router.post('/scores', requireAuthApi, (req, res) => {
   });
 });
 
+function enrichInvoice(inv) {
+  db.buildDefaultInvoiceStructure(inv);
+  const st = db.students.find((s) => s.id === inv.student_id);
+  return {
+    ...inv,
+    student_name: st ? `${st.first_name} ${st.last_name}` : 'Unknown',
+    class_name: st ? st.class_name : '—',
+    outstanding: Math.max(0, Math.round((inv.total_amount - inv.amount_paid) * 100) / 100),
+  };
+}
+
 router.get('/fees', requireAuthApi, (req, res) => {
-  const data = db.invoices.map((inv) => {
-    const st = db.students.find((s) => s.id === inv.student_id);
-    return {
-      ...inv,
-      student_name: st ? `${st.first_name} ${st.last_name}` : 'Unknown',
-      class_name: st ? st.class_name : '—',
-      outstanding: Math.max(0, inv.total_amount - inv.amount_paid),
-    };
+  const data = db.invoices.map(enrichInvoice);
+  res.json({
+    data,
+    transactions: db.paymentTransactions,
+    onlineLogs: db.onlinePaymentLogs,
+    gateways: db.gatewayConfigs.map(({ secret_key, webhook_secret, ...pub }) => ({ ...pub, has_secret: Boolean(secret_key) })),
+    subaccounts: db.bankSubaccounts,
+    summary: db.getDashboardStats(),
   });
-  res.json({ data, summary: db.getDashboardStats() });
 });
 
 router.post('/fees/:id/pay', requireAuthApi, (req, res) => {
   const inv = db.invoices.find((item) => item.id === Number(req.params.id));
-  const amount = Math.max(0, Number(req.body?.amount) || 0);
-  if (!inv || amount <= 0) {
-    return res.status(422).json({ error: 'Valid invoice id and positive payment amount are required' });
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  const idempotencyKey = req.headers['idempotency-key'] || req.body?.idempotency_key || null;
+  try {
+    const result = recordManualFeePayment({
+      invoice: inv,
+      amount: req.body?.amount,
+      gateway: req.body?.gateway || 'cash',
+      paidByName: req.body?.paid_by_name,
+      paidByPhone: req.body?.paid_by_phone,
+      idempotencyKey,
+    });
+    return res.json({
+      ok: true,
+      duplicate: result.duplicate,
+      data: enrichInvoice(result.invoice),
+      transaction: result.transaction,
+      summary: db.getDashboardStats(),
+    });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
   }
-  inv.amount_paid = Math.min(inv.total_amount, inv.amount_paid + amount);
-  inv.status = inv.amount_paid >= inv.total_amount ? 'paid' : 'partially_paid';
-  const st = db.students.find((s) => s.id === inv.student_id);
-  db.pushNotification({
-    title: 'Tuition payment recorded',
-    body: `₦${amount.toLocaleString('en-NG')} received for ${st ? `${st.first_name} ${st.last_name}` : inv.ref}.`,
-    channel: 'fees',
-    target_tab: 'payments',
-    roles: ['staff', 'parent', 'super_admin'],
-  });
+});
+
+router.post(['/fees/:id/checkout', '/v1/parent/fees/:id/checkout'], requireAuthApi, (req, res) => {
+  const inv = db.invoices.find((item) => item.id === Number(req.params.id));
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  const origin = `${req.protocol}://${req.get('host')}`;
+  try {
+    const checkout = initiateFeeCheckout({
+      invoice: inv,
+      gateway: req.body?.gateway || 'paystack',
+      amount: req.body?.amount ? Number(req.body.amount) : null,
+      payerName: req.user?.name,
+      isMobile: req.path.startsWith('/v1/'),
+      origin,
+    });
+    return res.json({
+      ok: true,
+      provider: checkout.provider,
+      reference: checkout.reference,
+      amount: checkout.amount,
+      currency: checkout.currency,
+      checkout_url: checkout.checkout_url,
+      splits: checkout.splits,
+    });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.post(['/fees/verify', '/v1/parent/fees/verify'], requireAuthApi, (req, res) => {
+  const reference = String(req.body?.reference || '').trim();
+  if (!reference) return res.status(422).json({ error: 'Payment reference is required' });
+  const log = db.onlinePaymentLogs.find((l) => l.reference === reference);
+  if (!log) return res.status(404).json({ error: 'Payment reference not found' });
+  if (!log.provider_confirmed && req.body?.simulate_confirm !== true) {
+    return res.status(202).json({
+      verified: false,
+      status: log.status,
+      message: 'Payment is still pending confirmation at the gateway.',
+      invoice: enrichInvoice(db.invoices.find((i) => i.id === log.invoice_id)),
+    });
+  }
+  try {
+    const settled = settleFeePayment({
+      reference,
+      gateway: log.gateway,
+      amountNgn: log.amount,
+      source: 'api_verify',
+    });
+    return res.json({
+      verified: true,
+      already_settled: settled.alreadySettled,
+      invoice: enrichInvoice(settled.invoice),
+      latest_payment: settled.transaction,
+    });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.get('/v1/parent/fees', requireAuthApi, (req, res) => {
+  const childIds = db.students
+    .filter((s) => !req.user.student_id || s.id === req.user.student_id)
+    .map((s) => s.id);
+  const invoices = db.invoices.filter((i) => childIds.includes(i.student_id)).map(enrichInvoice);
+  res.json({ invoices });
+});
+
+router.get('/v1/parent/fees/invoices/:id/status', requireAuthApi, (req, res) => {
+  const inv = db.invoices.find((item) => item.id === Number(req.params.id));
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  const latestPayment = db.paymentTransactions.find((t) => t.invoice_id === inv.id) || null;
+  return res.json({ invoice: enrichInvoice(inv), latest_payment: latestPayment });
+});
+
+router.get('/v1/parent/fees/payments', requireAuthApi, (req, res) => {
+  const payments = db.paymentTransactions.filter((t) => !req.user.student_id || t.student_id === req.user.student_id);
+  return res.json({ payments });
+});
+
+router.get('/v1/fees', requireAuthApi, (req, res) => {
   return res.json({
-    ok: true,
-    data: {
-      ...inv,
-      student_name: st ? `${st.first_name} ${st.last_name}` : 'Unknown',
-      class_name: st ? st.class_name : '—',
-      outstanding: Math.max(0, inv.total_amount - inv.amount_paid),
-    },
-    summary: db.getDashboardStats(),
+    invoices: db.invoices.map(enrichInvoice),
+    transactions: db.paymentTransactions,
+    metrics: db.getDashboardStats(),
   });
+});
+
+router.post('/v1/fees/invoices/:id/payments', requireAuthApi, (req, res) => {
+  const inv = db.invoices.find((item) => item.id === Number(req.params.id));
+  if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+  try {
+    const resPay = recordManualFeePayment({
+      invoice: inv,
+      amount: req.body?.amount,
+      gateway: req.body?.gateway || 'cash',
+      paidByName: req.body?.paid_by_name,
+      paidByPhone: req.body?.paid_by_phone,
+      idempotencyKey: req.headers['idempotency-key'] || req.body?.idempotency_key || null,
+    });
+    return res.status(201).json({
+      ok: true,
+      duplicate: resPay.duplicate,
+      invoice: enrichInvoice(resPay.invoice),
+      payment: resPay.transaction,
+    });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.post('/payments/reconcile', requireAuthApi, (req, res) => {
+  const feesSummary = reconcilePendingFeePayments();
+  const subscriptionSummary = reconcilePendingSubscriptions();
+  return res.json({ ok: true, fees: feesSummary, subscriptions: subscriptionSummary });
+});
+
+// ── Payment Webhooks (Paystack, Flutterwave, Monnify) ────────────────
+router.post('/webhooks/:gateway(paystack|flutterwave|monnify)', (req, res) => {
+  const gateway = req.params.gateway;
+  if (!verifyWebhookSignature(gateway, req)) {
+    return res.status(401).json({ error: 'Invalid webhook signature' });
+  }
+
+  let reference = '';
+  let statusOk = false;
+  let amountNgn = null;
+  let channel = 'online';
+
+  if (gateway === 'paystack') {
+    const ev = String(req.body?.event || '');
+    const data = req.body?.data || {};
+    reference = String(data.reference || '');
+    statusOk = ev === 'charge.success' && String(data.status || '').toLowerCase() === 'success';
+    if (data.amount !== undefined) amountNgn = Number(data.amount) / 100;
+    channel = String(data.channel || 'card');
+  } else if (gateway === 'flutterwave') {
+    const data = req.body?.data || {};
+    reference = String(data.tx_ref || data.flw_ref || '');
+    statusOk = String(data.status || '').toLowerCase() === 'successful';
+    if (data.amount !== undefined) amountNgn = Number(data.amount);
+    channel = String(data.payment_type || 'card');
+  } else if (gateway === 'monnify') {
+    const data = req.body?.eventData || req.body?.data || {};
+    reference = String(data.paymentReference || data.transactionReference || '');
+    statusOk = String(data.paymentStatus || '').toUpperCase() === 'PAID';
+    if (data.amountPaid !== undefined) amountNgn = Number(data.amountPaid);
+    channel = String(data.paymentMethod || 'account_transfer');
+  }
+
+  if (!reference || !statusOk) {
+    return res.json({ received: true, ignored: true });
+  }
+
+  // Route automatically based on subscription vs student fee reference
+  const subAttempt = db.subscriptionPaymentAttempts.find((a) => a.reference === reference);
+  if (subAttempt) {
+    try {
+      const settled = settleSubscriptionAttempt({
+        reference,
+        amountMinor: amountNgn !== null ? Math.round(amountNgn * 100) : subAttempt.amount_minor,
+        confirmedBy: `${gateway}_webhook`,
+      });
+      return res.json({ received: true, type: 'subscription', already_applied: settled.alreadyApplied });
+    } catch (err) {
+      return res.status(422).json({ error: err.message });
+    }
+  }
+
+  try {
+    const settled = settleFeePayment({
+      reference,
+      gateway,
+      amountNgn,
+      channel,
+      source: `${gateway}_webhook`,
+    });
+    return res.json({ received: true, type: 'school_fee', already_settled: settled.alreadySettled });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+// ── Tenant Subscription & Platform Billing API ───────────────────────
+router.get(['/billing', '/v1/admin/subscription'], requireAuthApi, (req, res) => {
+  const tenantId = Number(req.query.tenant_id || req.user.tenant_id || 1);
+  return res.json({
+    contract_version: 2,
+    ...getTenantSubscriptionState(tenantId),
+    billing_url: '/billing',
+  });
+});
+
+router.post(['/billing/quote', '/v1/admin/subscription/quote'], requireAuthApi, (req, res) => {
+  const tenantId = Number(req.body?.tenant_id || req.user.tenant_id || 1);
+  const quote = computeSubscriptionQuote({
+    tenantId,
+    operation: req.body?.operation || 'renewal',
+    billingCycle: req.body?.billing_cycle || 'termly',
+    anticipatedEnrollment: req.body?.anticipated_enrollment,
+  });
+  return res.json({ ok: true, quote });
+});
+
+router.post(['/billing/invoices', '/v1/admin/subscription/invoices'], requireAuthApi, (req, res) => {
+  const tenantId = Number(req.body?.tenant_id || req.user.tenant_id || 1);
+  try {
+    const created = createSubscriptionInvoice({
+      tenantId,
+      operation: req.body?.operation || 'renewal',
+      billingCycle: req.body?.billing_cycle || 'termly',
+      anticipatedEnrollment: req.body?.anticipated_enrollment,
+      purchaseKey: req.body?.purchase_key || req.headers['idempotency-key'] || null,
+      termsHash: req.body?.terms_hash || null,
+    });
+    return res.status(created.duplicate ? 200 : 201).json({
+      ok: true,
+      duplicate: created.duplicate,
+      invoice: created.invoice,
+    });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.post(['/billing/invoices/:id/checkout', '/v1/admin/subscription/invoices/:id/checkout'], requireAuthApi, (req, res) => {
+  const inv = db.platformInvoices.find((i) => i.id === Number(req.params.id));
+  if (!inv) return res.status(404).json({ error: 'Subscription invoice not found' });
+  const origin = `${req.protocol}://${req.get('host')}`;
+  try {
+    const checkout = initiateSubscriptionCheckout({
+      invoice: inv,
+      gateway: req.body?.gateway || 'paystack',
+      origin,
+    });
+    return res.json({ ok: true, ...checkout });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.post(['/billing/invoices/:id/bank-transfer', '/v1/admin/subscription/invoices/:id/bank-transfer'], requireAuthApi, (req, res) => {
+  const inv = db.platformInvoices.find((i) => i.id === Number(req.params.id));
+  if (!inv) return res.status(404).json({ error: 'Subscription invoice not found' });
+  try {
+    const result = submitSubscriptionBankTransfer({
+      invoice: inv,
+      transferReference: req.body?.transfer_reference,
+    });
+    return res.status(result.duplicate ? 200 : 201).json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.get('/v1/admin/subscription/invoices/:id/status', requireAuthApi, (req, res) => {
+  const inv = db.platformInvoices.find((i) => i.id === Number(req.params.id));
+  if (!inv) return res.status(404).json({ error: 'Subscription invoice not found' });
+  const state = getTenantSubscriptionState(inv.tenant_id);
+  return res.json({ invoice: inv, subscription: state.subscription });
+});
+
+router.post(['/billing/verify', '/v1/admin/subscription/verify'], requireAuthApi, (req, res) => {
+  const reference = String(req.body?.reference || '').trim();
+  const attempt = db.subscriptionPaymentAttempts.find((a) => a.reference === reference);
+  if (!attempt) return res.status(404).json({ error: 'Payment attempt not found' });
+  if (!attempt.provider_confirmed && req.body?.simulate_confirm !== true) {
+    return res.status(202).json({
+      verified: false,
+      message: 'Awaiting gateway confirmation.',
+      attempt,
+    });
+  }
+  try {
+    const settled = settleSubscriptionAttempt({ reference, confirmedBy: 'api_verify' });
+    return res.json({
+      verified: true,
+      already_applied: settled.alreadyApplied,
+      message: `Subscription activated (${settled.invoice.invoice_number}).`,
+      invoice: settled.invoice,
+      subscription: getTenantSubscriptionState(settled.tenant.id).subscription,
+    });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.get('/v1/platform/billing', requireAuthApi, (req, res) => {
+  const totalRevenue = db.platformPayments
+    .filter((p) => p.status === 'confirmed')
+    .reduce((sum, p) => sum + Number(p.amount_ngn || 0), 0);
+  res.json({
+    metrics: {
+      total_revenue: totalRevenue,
+      confirmed_payments: db.platformPayments.filter((p) => p.status === 'confirmed').length,
+      pending_transfers: db.subscriptionPaymentAttempts.filter((a) => a.status === 'submitted').length,
+      pending_invoices: db.platformInvoices.filter((i) => i.status === 'pending').length,
+    },
+    invoices: db.platformInvoices,
+    attempts: db.subscriptionPaymentAttempts,
+    payments: db.platformPayments,
+  });
+});
+
+router.post('/billing/attempts/:reference/confirm', requireAuthApi, (req, res) => {
+  if (req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only platform administrators can confirm bank transfers.' });
+  }
+  try {
+    const settled = settleSubscriptionAttempt({
+      reference: req.params.reference,
+      confirmedBy: `super_admin:${req.user.email}`,
+    });
+    return res.json({ ok: true, ...settled });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.post('/billing/payments/:id/reverse', requireAuthApi, (req, res) => {
+  if (req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only platform administrators can reverse platform payments.' });
+  }
+  try {
+    const result = reverseSubscriptionPayment({
+      paymentId: req.params.id,
+      reason: req.body?.reason || 'Manual reversal',
+    });
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
+router.post('/webhooks/subscriptions/:gateway(paystack|monnify|flutterwave)', (req, res) => {
+  const gateway = req.params.gateway;
+  if (!verifyWebhookSignature(gateway, req)) {
+    return res.status(401).json({ error: 'Invalid subscription webhook signature' });
+  }
+  const reference = String(
+    req.body?.data?.reference ||
+    req.body?.data?.tx_ref ||
+    req.body?.eventData?.paymentReference ||
+    req.body?.reference ||
+    ''
+  ).trim();
+  if (!reference) return res.status(422).json({ error: 'Reference missing in webhook payload' });
+  try {
+    const settled = settleSubscriptionAttempt({
+      reference,
+      confirmedBy: `${gateway}_subscription_webhook`,
+    });
+    return res.json({ received: true, already_applied: settled.alreadyApplied, invoice: settled.invoice });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
 });
 
 router.get('/admissions', requireAuthApi, (req, res) => {
@@ -632,12 +1010,20 @@ router.post('/chat/threads/:id/messages', requireAuthApi, (req, res) => {
 });
 
 router.get('/agent/summary', requireAuthApi, (req, res) => {
+  const referrals = db.agentReferrals;
+  const availableCommission = referrals
+    .filter((r) => r.status === 'paid')
+    .reduce((sum, r) => sum + Number(r.commission_ngn || 0), 0) || 148500;
+  const pendingCommission = referrals
+    .filter((r) => r.status === 'pending')
+    .reduce((sum, r) => sum + Number(r.commission_ngn || 0), 0);
+
   res.json({
     referralCode: req.user.referral_code || 'EDU-TB42',
     referralUrl: `https://educore.ng/apply?ref=${req.user.referral_code || 'EDU-TB42'}`,
-    availableCommission: 148500,
-    pendingCommission: 42000,
-    activeSchools: 14,
+    availableCommission,
+    pendingCommission,
+    activeSchools: Math.max(14, referrals.length),
     conversionRate: 68,
     monthlyTrend: [
       { label: 'May', value: 42 },
@@ -647,11 +1033,13 @@ router.get('/agent/summary', requireAuthApi, (req, res) => {
       { label: 'Sep', value: 89 },
       { label: 'Oct', value: 94 },
     ],
-    transactions: [
-      { id: 'TXN-901', school: 'Victoria Island Model College', amount: 38500, status: 'paid', date: '2025-10-10' },
-      { id: 'TXN-902', school: 'Greenfield Academy', amount: 24000, status: 'paid', date: '2025-10-04' },
-      { id: 'TXN-903', school: 'Crescent Heights School', amount: 18000, status: 'pending', date: '2025-10-01' },
-    ],
+    transactions: referrals.map((r) => ({
+      id: `REF-${String(r.id).padStart(3, '0')}`,
+      school: r.school_name,
+      amount: r.commission_ngn,
+      status: r.status,
+      date: String(r.created_at || '').slice(0, 10),
+    })),
   });
 });
 

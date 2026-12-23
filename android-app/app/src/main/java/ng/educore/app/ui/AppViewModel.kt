@@ -84,6 +84,16 @@ data class AppUiState(
     val publicApplyResult: AdmissionRecord? = null,
     val publicContactSent: Boolean = false,
     val healthStatus: String? = null,
+    val feeTransactions: List<PaymentTransactionRecord> = emptyList(),
+    val pendingFeeCheckout: PendingCheckout? = null,
+    val pendingSubscriptionCheckout: PendingCheckout? = null,
+    val launchCheckoutUrl: String? = null,
+    val subscriptionSummary: SubscriptionSummary? = null,
+    val subscriptionGateways: List<SubscriptionGatewayOption> = emptyList(),
+    val subscriptionInvoices: List<SubscriptionInvoiceRecord> = emptyList(),
+    val subscriptionAttempts: List<SubscriptionAttemptRecord> = emptyList(),
+    val platformBillingOverview: PlatformBillingOverview? = null,
+    val isSubmittingPayment: Boolean = false,
 )
 
 fun formatNaira(amount: Double): String {
@@ -127,6 +137,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             clockedInAt = sessionStore.clockedInAt,
             darkTheme = sessionStore.darkTheme,
             waecScale = defaultWaecTable,
+            pendingFeeCheckout = sessionStore.pendingFeeReference?.let { ref ->
+                PendingCheckout(type = "fee", invoiceId = sessionStore.pendingFeeInvoiceId, reference = ref)
+            },
+            pendingSubscriptionCheckout = sessionStore.pendingSubReference?.let { ref ->
+                PendingCheckout(type = "subscription", invoiceId = sessionStore.pendingSubInvoiceId, reference = ref)
+            },
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -616,6 +632,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         var activeScoreVersion: String? = null
         var chatThreads = emptyList<ChatThread>()
         var chatUnread = 0
+        var feeTransactions = emptyList<PaymentTransactionRecord>()
+        var subscriptionSummary: SubscriptionSummary? = null
+        var subscriptionGateways = emptyList<SubscriptionGatewayOption>()
+        var subscriptionInvoices = emptyList<SubscriptionInvoiceRecord>()
+        var subscriptionAttempts = emptyList<SubscriptionAttemptRecord>()
+        var platformBillingOverview: PlatformBillingOverview? = null
 
         // Parse base v1 dashboard metrics first
         if (dashJson != null) {
@@ -738,7 +760,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
                 val pTenants = runCatching { parseJson(api.platformTenants()) }.getOrNull()
                 val tenantArr = pTenants?.optJSONArray("tenants") ?: pDash?.optJSONArray("recent_schools") ?: JSONArray()
-                tenants = (0 until tenantArr.length()).mapNotNull { idx ->
+                    tenants = (0 until tenantArr.length()).mapNotNull { idx ->
                     val t = tenantArr.optJSONObject(idx) ?: return@mapNotNull null
                     TenantInfo(
                         id = t.optInt("id", idx + 1),
@@ -750,6 +772,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         students_capacity = t.optInt("students_count", t.optInt("students_capacity", 0)),
                         status = t.optString("status", "active"),
                     )
+                }
+
+                val pBill = runCatching { parseJson(api.platformBilling()) }.getOrNull()
+                if (pBill != null) {
+                    val m = pBill.optJSONObject("metrics")
+                    platformBillingOverview = PlatformBillingOverview(
+                        totalRevenue = parseDoubleFlex(m?.opt("total_revenue")),
+                        confirmedPayments = m?.optInt("confirmed_payments", 0) ?: 0,
+                        pendingTransfers = m?.optInt("pending_transfers", 0) ?: 0,
+                        pendingInvoices = m?.optInt("pending_invoices", 0) ?: 0,
+                    )
+                    subscriptionInvoices = parseSubscriptionInvoices(pBill.optJSONArray("invoices"))
+                    subscriptionAttempts = parseSubscriptionAttempts(pBill.optJSONArray("attempts"))
                 }
 
                 val bJson = runCatching { parseJson(api.platformBroadcasts()) }.getOrNull()
@@ -856,6 +891,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         totalOutstanding = totalOut,
                         collectionRate = if (totalBilled > 0) ((totalPaid / totalBilled) * 100.0) else 0.0,
                     )
+                }
+
+                val pPayJson = runCatching { parseJson(api.parentFeePayments()) }.getOrNull()
+                if (pPayJson != null) {
+                    val arr = pPayJson.optJSONArray("payments") ?: pPayJson.optJSONArray("data") ?: JSONArray()
+                    feeTransactions = parsePaymentTransactionList(arr)
                 }
 
                 val pResults = runCatching { parseJson(api.parentResults()) }.getOrNull()
@@ -980,6 +1021,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             totalOutstanding = outstanding,
                             collectionRate = if (billed > 0) ((collected / billed) * 100.0) else 0.0,
                         )
+                    }
+                }
+
+                if (isAdminPortal || resolvedUser.role_key == "accountant") {
+                    val feesIdxJson = runCatching { parseJson(api.feesIndex()) }.getOrNull()
+                    if (feesIdxJson != null) {
+                        val invArr = feesIdxJson.optJSONArray("invoices") ?: feesIdxJson.optJSONArray("data")
+                        if (invArr != null && invArr.length() > 0) {
+                            fees = parseInvoiceList(invArr)
+                        }
+                        val txArr = feesIdxJson.optJSONArray("transactions") ?: feesIdxJson.optJSONArray("payments")
+                        if (txArr != null) {
+                            feeTransactions = parsePaymentTransactionList(txArr)
+                        }
+                    }
+                }
+
+                if (isAdminPortal) {
+                    val subJson = runCatching { parseJson(api.adminSubscription()) }.getOrNull()
+                    if (subJson != null) {
+                        val parsedSub = parseSubscriptionPayload(subJson)
+                        subscriptionSummary = parsedSub.first
+                        subscriptionGateways = parsedSub.second
+                        subscriptionInvoices = parsedSub.third
+                        subscriptionAttempts = parseSubscriptionAttempts(subJson.optJSONArray("attempts"))
                     }
                 }
 
@@ -1175,6 +1241,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 chatThreads = chatThreads,
                 chatUnreadCount = chatUnread,
                 clockedInAt = sessionStore.clockedInAt,
+                feeTransactions = feeTransactions,
+                subscriptionSummary = subscriptionSummary,
+                subscriptionGateways = subscriptionGateways,
+                subscriptionInvoices = subscriptionInvoices,
+                subscriptionAttempts = subscriptionAttempts,
+                platformBillingOverview = platformBillingOverview,
             )
         }
 
@@ -1246,6 +1318,97 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 due_date = o.optString("due_date"),
             )
         }
+    }
+
+    private fun parsePaymentTransactionList(arr: JSONArray?): List<PaymentTransactionRecord> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).mapNotNull { idx ->
+            val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+            PaymentTransactionRecord(
+                id = o.optInt("id", idx + 1),
+                invoice_id = o.optInt("invoice_id", 0),
+                invoice_ref = o.optString("invoice_number").ifBlank { o.optString("invoice_ref") },
+                student_name = o.optString("student_name").ifBlank { o.optString("student") },
+                reference = o.optString("reference").ifBlank { o.optString("gateway_reference") },
+                gateway = o.optString("gateway").ifBlank { o.optString("method") },
+                channel = o.optString("channel"),
+                amount = parseDoubleFlex(o.opt("amount")),
+                paid_by_name = o.optString("paid_by_name"),
+                paid_at = o.optString("paid_at").ifBlank { o.optString("created_at") },
+            )
+        }
+    }
+
+    private fun parseSubscriptionInvoices(arr: JSONArray?): List<SubscriptionInvoiceRecord> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).mapNotNull { idx ->
+            val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+            val minor = parseDoubleFlex(o.opt("amount_minor"))
+            val ngn = parseDoubleFlex(o.opt("amount_ngn")).takeIf { it > 0.0 }
+                ?: parseDoubleFlex(o.opt("amount")).takeIf { it > 0.0 }
+                ?: (minor / 100.0)
+            SubscriptionInvoiceRecord(
+                id = o.optInt("id", idx + 1),
+                invoiceNumber = o.optString("invoice_number").ifBlank { "SUB-${idx + 1}" },
+                operation = o.optString("operation", "renewal"),
+                billingCycle = o.optString("billing_cycle", "termly"),
+                studentCount = o.optInt("student_count", 0),
+                amountNgn = ngn,
+                status = o.optString("status", "pending"),
+                dueDate = o.optString("due_date"),
+                paidAt = o.optString("paid_at"),
+            )
+        }
+    }
+
+    private fun parseSubscriptionAttempts(arr: JSONArray?): List<SubscriptionAttemptRecord> {
+        if (arr == null) return emptyList()
+        return (0 until arr.length()).mapNotNull { idx ->
+            val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+            val minor = parseDoubleFlex(o.opt("amount_minor"))
+            val ngn = parseDoubleFlex(o.opt("amount_ngn")).takeIf { it > 0.0 }
+                ?: parseDoubleFlex(o.opt("amount")).takeIf { it > 0.0 }
+                ?: (minor / 100.0)
+            SubscriptionAttemptRecord(
+                id = o.optInt("id", idx + 1),
+                reference = o.optString("reference"),
+                gateway = o.optString("gateway"),
+                amountNgn = ngn,
+                status = o.optString("status", "pending"),
+                transferReference = o.optString("transfer_reference"),
+                createdAt = o.optString("created_at"),
+            )
+        }
+    }
+
+    private fun parseSubscriptionPayload(subJson: JSONObject): Triple<SubscriptionSummary, List<SubscriptionGatewayOption>, List<SubscriptionInvoiceRecord>> {
+        val subObj = subJson.optJSONObject("subscription") ?: JSONObject()
+        val gwObj = subJson.optJSONObject("gateways")
+        val bankObj = gwObj?.optJSONObject("bank_transfer")
+        val summary = SubscriptionSummary(
+            state = subObj.optString("state", "free"),
+            capacity = subObj.optInt("capacity", 50),
+            activeStudents = subObj.optInt("active_students", 0),
+            remainingSlots = subObj.optInt("remaining_slots", 0),
+            expiresAt = subObj.optString("expires_at"),
+            billingUrl = subJson.optString("billing_url"),
+            bankName = bankObj?.optString("bank_name").orEmpty(),
+            bankAccountName = bankObj?.optString("account_name").orEmpty(),
+            bankAccountNumber = bankObj?.optString("account_number").orEmpty(),
+        )
+        val gateways = mutableListOf<SubscriptionGatewayOption>()
+        listOf("paystack" to "Paystack", "monnify" to "Monnify", "flutterwave" to "Flutterwave").forEach { (key, label) ->
+            val entry = gwObj?.optJSONObject(key)
+            if (entry != null && entry.optBoolean("enabled", true)) {
+                gateways.add(SubscriptionGatewayOption(key = key, label = entry.optString("label").ifBlank { label }, enabled = true))
+            }
+        }
+        if (gateways.isEmpty()) {
+            gateways.add(SubscriptionGatewayOption("paystack", "Paystack", true))
+            gateways.add(SubscriptionGatewayOption("monnify", "Monnify", true))
+        }
+        val invoices = parseSubscriptionInvoices(subJson.optJSONArray("invoices"))
+        return Triple(summary, gateways, invoices)
     }
 
     private fun parsePublishedResults(resJson: JSONObject?): List<ScoreRecord> {
@@ -1890,18 +2053,313 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun payInvoice(invoiceId: Int, amount: Double) {
+    fun payInvoice(
+        invoiceId: Int,
+        amount: Double,
+        gateway: String = "paystack",
+        paidByName: String = "",
+        paidByPhone: String = "",
+    ) {
+        if (_uiState.value.isSubmittingPayment) return
         viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingPayment = true) }
             try {
-                if (_uiState.value.user?.roleGroup() == "parent") {
-                    val resp = api.parentFeeCheckout(invoiceId, jsonBody { put("amount", amount) })
-                    val msg = extractServerMessage(resp, "Fee checkout initialized.")
-                    _uiState.update { it.copy(toastMessage = msg) }
+                val roleGroup = _uiState.value.user?.roleGroup()
+                if (roleGroup == "parent") {
+                    val resp = api.parentFeeCheckout(invoiceId, jsonBody {
+                        put("gateway", gateway)
+                        put("amount", amount)
+                    })
+                    val json = parseJson(resp)
+                    if (!resp.isSuccessful || json == null) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmittingPayment = false,
+                                toastMessage = extractServerMessage(resp, "Could not start online checkout."),
+                            )
+                        }
+                        return@launch
+                    }
+                    val checkoutUrl = json.optString("checkout_url")
+                    val reference = json.optString("reference")
+                    val provider = json.optString("provider", gateway)
+                    val billedAmt = parseDoubleFlex(json.opt("amount")).takeIf { it > 0.0 } ?: amount
+
+                    if (reference.isNotBlank()) {
+                        sessionStore.pendingFeeReference = reference
+                        sessionStore.pendingFeeInvoiceId = invoiceId
+                    }
+                    val pending = if (reference.isNotBlank()) {
+                        PendingCheckout(
+                            type = "fee",
+                            invoiceId = invoiceId,
+                            reference = reference,
+                            checkoutUrl = checkoutUrl,
+                            provider = provider,
+                            amount = billedAmt,
+                        )
+                    } else null
+
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingPayment = false,
+                            pendingFeeCheckout = pending,
+                            launchCheckoutUrl = checkoutUrl.takeIf { url -> url.isNotBlank() },
+                            toastMessage = if (checkoutUrl.isNotBlank()) "Opening $provider checkout…" else "Checkout initialized ($reference)",
+                        )
+                    }
                 } else {
-                    _uiState.update { it.copy(toastMessage = "Online fee checkout is initiated from Parent accounts.") }
+                    val payerName = paidByName.trim().ifBlank { _uiState.value.user?.name ?: "Bursar Desk" }
+                    val idempotencyKey = "android-fee-$invoiceId-${UUID.randomUUID()}"
+                    val resp = api.recordFeePayment(
+                        invoiceId,
+                        idempotencyKey,
+                        jsonBody {
+                            put("amount", amount)
+                            put("gateway", gateway)
+                            put("paid_by_name", payerName)
+                            if (paidByPhone.isNotBlank()) put("paid_by_phone", paidByPhone.trim())
+                        },
+                    )
+                    if (!resp.isSuccessful) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmittingPayment = false,
+                                toastMessage = extractServerMessage(resp, "Could not record fee payment."),
+                            )
+                        }
+                        return@launch
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingPayment = false,
+                            toastMessage = "Recorded ${formatNaira(amount)} (${gateway.replace('_', ' ')})",
+                        )
+                    }
+                    notifyLocal(
+                        channelId = NotificationHelper.CHANNEL_FEES,
+                        title = "Fee payment recorded",
+                        body = "${formatNaira(amount)} recorded via ${gateway.replace('_', ' ')}.",
+                        targetTab = "payments",
+                    )
+                    loadWorkspaceData()
                 }
             } catch (_: Exception) {
-                _uiState.update { it.copy(toastMessage = "Could not start fee payment") }
+                _uiState.update {
+                    it.copy(isSubmittingPayment = false, toastMessage = "Could not process fee payment")
+                }
+            }
+        }
+    }
+
+    fun consumeCheckoutUrl() {
+        _uiState.update { it.copy(launchCheckoutUrl = null) }
+    }
+
+    fun clearPendingCheckout(type: String) {
+        if (type == "subscription") {
+            sessionStore.pendingSubReference = null
+            sessionStore.pendingSubInvoiceId = 0
+            _uiState.update { it.copy(pendingSubscriptionCheckout = null) }
+        } else {
+            sessionStore.pendingFeeReference = null
+            sessionStore.pendingFeeInvoiceId = 0
+            _uiState.update { it.copy(pendingFeeCheckout = null) }
+        }
+    }
+
+    fun handlePaymentReturnUri(type: String?, reference: String?) {
+        if (reference.isNullOrBlank()) {
+            verifyPendingPaymentsOnResume()
+            return
+        }
+        if (type == "subscription") {
+            sessionStore.pendingSubReference = reference
+            verifyPendingSubscriptionPayment(reference)
+        } else {
+            sessionStore.pendingFeeReference = reference
+            verifyPendingFeePayment(reference)
+        }
+    }
+
+    fun verifyPendingPaymentsOnResume() {
+        if (sessionStore.token.isNullOrBlank() || sessionStore.authMode != SessionStore.MODE_API_V1) return
+        val feeRef = _uiState.value.pendingFeeCheckout?.reference ?: sessionStore.pendingFeeReference
+        if (!feeRef.isNullOrBlank()) {
+            verifyPendingFeePayment(feeRef, silentIfPending = true)
+        }
+        val subRef = _uiState.value.pendingSubscriptionCheckout?.reference ?: sessionStore.pendingSubReference
+        if (!subRef.isNullOrBlank()) {
+            verifyPendingSubscriptionPayment(subRef, silentIfPending = true)
+        }
+    }
+
+    fun verifyPendingFeePayment(manualRef: String? = null, silentIfPending: Boolean = false) {
+        val ref = manualRef ?: _uiState.value.pendingFeeCheckout?.reference ?: sessionStore.pendingFeeReference ?: return
+        viewModelScope.launch {
+            try {
+                val resp = api.verifyParentFeePayment(jsonBody { put("reference", ref) })
+                val json = parseJson(resp)
+                val invoiceObj = json?.optJSONObject("invoice")
+                val status = invoiceObj?.optString("status").orEmpty()
+                val verified = json?.optBoolean("verified", resp.isSuccessful && (status == "paid" || status == "partially_paid")) ?: false
+                if (resp.isSuccessful && verified) {
+                    sessionStore.pendingFeeReference = null
+                    sessionStore.pendingFeeInvoiceId = 0
+                    _uiState.update {
+                        it.copy(
+                            pendingFeeCheckout = null,
+                            toastMessage = "Payment $ref verified and reconciled",
+                        )
+                    }
+                    notifyLocal(
+                        channelId = NotificationHelper.CHANNEL_FEES,
+                        title = "Fee payment confirmed",
+                        body = "Reference $ref has been verified and reconciled.",
+                        targetTab = "payments",
+                    )
+                    loadWorkspaceData()
+                } else if (!silentIfPending) {
+                    _uiState.update {
+                        it.copy(toastMessage = extractServerMessage(resp, "Payment $ref is still awaiting gateway confirmation."))
+                    }
+                }
+            } catch (_: Exception) {
+                if (!silentIfPending) {
+                    _uiState.update { it.copy(toastMessage = "Unable to verify payment right now.") }
+                }
+            }
+        }
+    }
+
+    fun createSubscriptionInvoice(operation: String, billingCycle: String, anticipatedEnrollment: Int) {
+        if (_uiState.value.isSubmittingPayment) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingPayment = true) }
+            try {
+                val purchaseKey = "android-sub-${UUID.randomUUID()}"
+                val resp = api.createSubscriptionInvoice(jsonBody {
+                    put("operation", operation)
+                    put("billing_cycle", billingCycle)
+                    put("anticipated_enrollment", anticipatedEnrollment)
+                    put("purchase_key", purchaseKey)
+                })
+                if (!resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingPayment = false,
+                            toastMessage = extractServerMessage(resp, "Could not generate subscription invoice."),
+                        )
+                    }
+                    return@launch
+                }
+                _uiState.update { it.copy(isSubmittingPayment = false, toastMessage = "Subscription invoice generated") }
+                loadWorkspaceData()
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSubmittingPayment = false, toastMessage = "Failed to generate subscription invoice") }
+            }
+        }
+    }
+
+    fun checkoutSubscriptionInvoice(invoiceId: Int, gateway: String) {
+        if (_uiState.value.isSubmittingPayment) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingPayment = true) }
+            try {
+                val resp = api.checkoutSubscriptionInvoice(invoiceId, jsonBody { put("gateway", gateway) })
+                val json = parseJson(resp)
+                if (!resp.isSuccessful || json == null) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingPayment = false,
+                            toastMessage = extractServerMessage(resp, "Could not initialize subscription checkout."),
+                        )
+                    }
+                    return@launch
+                }
+                val ref = json.optString("reference")
+                val url = json.optString("checkout_url")
+                val amt = parseDoubleFlex(json.opt("amount"))
+                if (ref.isNotBlank()) {
+                    sessionStore.pendingSubReference = ref
+                    sessionStore.pendingSubInvoiceId = invoiceId
+                }
+                _uiState.update {
+                    it.copy(
+                        isSubmittingPayment = false,
+                        pendingSubscriptionCheckout = if (ref.isNotBlank()) {
+                            PendingCheckout("subscription", invoiceId, ref, url, gateway, amt)
+                        } else null,
+                        launchCheckoutUrl = url.takeIf { u -> u.isNotBlank() },
+                        toastMessage = if (url.isNotBlank()) "Opening $gateway subscription checkout…" else "Checkout started ($ref)",
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSubmittingPayment = false, toastMessage = "Could not initialize subscription checkout") }
+            }
+        }
+    }
+
+    fun submitSubscriptionBankTransfer(invoiceId: Int, transferReference: String) {
+        val cleanRef = transferReference.trim()
+        if (cleanRef.isEmpty() || _uiState.value.isSubmittingPayment) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingPayment = true) }
+            try {
+                val resp = api.submitSubscriptionBankTransfer(invoiceId, jsonBody {
+                    put("transfer_reference", cleanRef)
+                })
+                if (!resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmittingPayment = false,
+                            toastMessage = extractServerMessage(resp, "Could not submit bank transfer reference."),
+                        )
+                    }
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(isSubmittingPayment = false, toastMessage = "Bank transfer $cleanRef submitted for confirmation")
+                }
+                loadWorkspaceData()
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isSubmittingPayment = false, toastMessage = "Failed to submit transfer reference") }
+            }
+        }
+    }
+
+    fun verifyPendingSubscriptionPayment(manualRef: String? = null, silentIfPending: Boolean = false) {
+        val ref = manualRef ?: _uiState.value.pendingSubscriptionCheckout?.reference ?: sessionStore.pendingSubReference ?: return
+        viewModelScope.launch {
+            try {
+                val resp = api.verifySubscriptionPayment(jsonBody { put("reference", ref) })
+                val json = parseJson(resp)
+                val verified = json?.optBoolean("verified", false) == true
+                if (resp.isSuccessful && verified) {
+                    sessionStore.pendingSubReference = null
+                    sessionStore.pendingSubInvoiceId = 0
+                    _uiState.update {
+                        it.copy(
+                            pendingSubscriptionCheckout = null,
+                            toastMessage = json?.optString("message")?.ifBlank { "Subscription activated ($ref)" } ?: "Subscription activated",
+                        )
+                    }
+                    notifyLocal(
+                        channelId = NotificationHelper.CHANNEL_FEES,
+                        title = "Subscription activated",
+                        body = "Reference $ref verified and school plan updated.",
+                        targetTab = "billing",
+                    )
+                    loadWorkspaceData()
+                } else if (!silentIfPending) {
+                    _uiState.update {
+                        it.copy(toastMessage = extractServerMessage(resp, "Subscription payment $ref is still awaiting confirmation."))
+                    }
+                }
+            } catch (_: Exception) {
+                if (!silentIfPending) {
+                    _uiState.update { it.copy(toastMessage = "Unable to verify subscription right now.") }
+                }
             }
         }
     }

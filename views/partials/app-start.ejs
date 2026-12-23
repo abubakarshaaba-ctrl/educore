@@ -36,6 +36,9 @@
       <a class="nav-item <%= currentPath === '/attendance' ? 'active' : '' %>" href="/attendance">Attendance</a>
       <a class="nav-item <%= currentPath === '/scores' ? 'active' : '' %>" href="/scores">Scorebook &amp; WAEC</a>
       <a class="nav-item <%= currentPath === '/fees' ? 'active' : '' %>" href="/fees">Fees &amp; Invoices</a>
+      <% if (user && (user.role === 'admin' || user.role === 'super_admin' || user.role === 'accountant')) { %>
+        <a class="nav-item <%= currentPath === '/billing' ? 'active' : '' %>" href="/billing">Subscription &amp; Billing</a>
+      <% } %>
       <a class="nav-item <%= currentPath === '/admissions' ? 'active' : '' %>" href="/admissions">Admissions</a>
       <a class="nav-item <%= currentPath === '/timetable' ? 'active' : '' %>" href="/timetable">Timetable</a>
       <a class="nav-item <%= currentPath === '/announcements' ? 'active' : '' %>" href="/announcements">Inbox &amp; Notices</a>

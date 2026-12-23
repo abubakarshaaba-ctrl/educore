@@ -1,0 +1,185 @@
+<%- include('partials/app-start', { title, heading: 'Tenant Subscription & Platform Billing' }) %>
+
+<% if (flash) { %>
+  <div class="alert alert-success"><%= flash %></div>
+<% } %>
+
+<section class="ec-stat-grid">
+  <div class="ec-stat-card">
+    <div class="ec-stat-label">School Plan State</div>
+    <div class="ec-stat-value" style="text-transform:uppercase;"><%= subState.subscription.state %></div>
+  </div>
+  <div class="ec-stat-card">
+    <div class="ec-stat-label">Licensed Capacity</div>
+    <div class="ec-stat-value"><%= subState.subscription.active_students %> / <%= subState.subscription.capacity %></div>
+  </div>
+  <div class="ec-stat-card">
+    <div class="ec-stat-label">Remaining Slots</div>
+    <div class="ec-stat-value"><%= subState.subscription.remaining_slots %></div>
+  </div>
+  <div class="ec-stat-card">
+    <div class="ec-stat-label">Subscription Expiry</div>
+    <div class="ec-stat-value" style="font-size:18px;"><%= subState.subscription.expires_at || 'Free Tier (≤50)' %></div>
+  </div>
+</section>
+
+<% if (user.role === 'super_admin') { %>
+<section class="ec-card">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Platform Billing Overview &amp; Tenant Switcher</h2>
+    <form method="POST" action="/billing/reconcile" style="margin:0;">
+      <button type="submit" class="btn btn-secondary btn-xs">Run Subscription Reconciler</button>
+    </form>
+  </div>
+  <div class="ec-card__body" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <% tenants.forEach(t => { %>
+      <a href="/billing?tenant_id=<%= t.id %>" class="btn <%= t.id === subState.tenant.id ? 'btn-primary' : 'btn-secondary' %> btn-xs">
+        <%= t.name %> (<%= t.students_capacity %> cap)
+      </a>
+    <% }) %>
+  </div>
+</section>
+<% } %>
+
+<div class="two-col">
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Generate Subscription Invoice (<%= subState.tenant.name %>)</h2>
+    </div>
+    <div class="ec-card__body">
+      <form method="POST" action="/billing/invoices" style="display:grid;gap:10px;">
+        <input type="hidden" name="tenant_id" value="<%= subState.tenant.id %>" />
+        <input type="hidden" name="purchase_key" value="web-sub-<%= subState.tenant.id %>-<%= Date.now() %>" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="font-size:12px;">Operation
+            <select name="operation" style="width:100%;margin-top:4px;">
+              <option value="renewal">Renewal (112d / 365d)</option>
+              <option value="top_up">Capacity Top-Up</option>
+              <option value="initial">Initial Activation</option>
+            </select>
+          </label>
+          <label style="font-size:12px;">Billing Cycle
+            <select name="billing_cycle" style="width:100%;margin-top:4px;">
+              <option value="termly">Termly (₦300/student · 112 days)</option>
+              <option value="annual">Annual (₦900/student · 365 days)</option>
+            </select>
+          </label>
+        </div>
+        <label style="font-size:12px;">Anticipated Student Capacity
+          <input type="number" name="anticipated_enrollment" min="51" value="<%= Math.max(120, subState.tenant.students_capacity) %>" style="width:100%;margin-top:4px;" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-xs">Create Subscription Invoice</button>
+      </form>
+      <div style="margin-top:14px;padding:10px;border-radius:8px;border:1px solid var(--a37-border);font-size:12px;">
+        <strong>Bank Transfer Account:</strong><br>
+        <%= subState.gateways.bank_transfer.bank_name %> · <code><%= subState.gateways.bank_transfer.account_number %></code> (<%= subState.gateways.bank_transfer.account_name %>)
+      </div>
+    </div>
+  </section>
+
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Tenant Subscription Invoices</h2>
+    </div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead><tr><th>Invoice</th><th>Plan</th><th>Amount</th><th>Status</th><th>Settlement</th></tr></thead>
+        <tbody>
+          <% subState.invoices.forEach(inv => { %>
+            <tr>
+              <td><strong><%= inv.invoice_number %></strong><br><span style="font-size:11px;color:var(--a37-muted);"><%= inv.operation %> · <%= inv.student_count %> cap</span></td>
+              <td><%= inv.billing_cycle %></td>
+              <td><strong><%= formatNaira(inv.amount_ngn) %></strong></td>
+              <td><span class="badge badge-<%= inv.status === 'paid' ? 'paid' : 'partially_paid' %>"><%= inv.status %></span></td>
+              <td>
+                <% if (inv.status === 'pending') { %>
+                  <form method="POST" action="/billing/invoices/<%= inv.id %>/checkout" style="display:flex;gap:4px;margin-bottom:6px;">
+                    <select name="gateway" style="font-size:11px;">
+                      <option value="paystack">Paystack</option>
+                      <option value="monnify">Monnify</option>
+                      <option value="flutterwave">Flutterwave</option>
+                    </select>
+                    <button type="submit" class="btn btn-indigo btn-xs">Pay Online</button>
+                  </form>
+                  <form method="POST" action="/billing/invoices/<%= inv.id %>/bank-transfer" style="display:flex;gap:4px;">
+                    <input type="text" name="transfer_reference" placeholder="NIP / Teller Ref" required style="width:110px;font-size:11px;" />
+                    <button type="submit" class="btn btn-secondary btn-xs">Submit Ref</button>
+                  </form>
+                <% } else { %>
+                  <span style="font-size:12px;color:var(--a37-emerald);">Active</span>
+                <% } %>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="ec-card">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Subscription Payment Attempts &amp; Bank Transfer Approvals</h2>
+  </div>
+  <div class="ec-table-wrap">
+    <table class="ec-table">
+      <thead><tr><th>Reference</th><th>Gateway</th><th>Amount</th><th>Status</th><th>Provider / Teller Ref</th><th>Action</th></tr></thead>
+      <tbody>
+        <% allAttempts.forEach(att => { %>
+          <tr>
+            <td><code><%= att.reference %></code></td>
+            <td><%= att.gateway.toUpperCase() %></td>
+            <td><%= formatNaira(att.amount_ngn) %></td>
+            <td><span class="badge badge-<%= att.status === 'applied' ? 'paid' : att.status === 'reversed' || att.status === 'failed' ? 'unpaid' : 'partially_paid' %>"><%= att.status %></span></td>
+            <td><code><%= att.transfer_reference || att.provider_transaction_id || '—' %></code></td>
+            <td>
+              <% if (user.role === 'super_admin' && (att.status === 'submitted' || att.status === 'pending')) { %>
+                <form method="POST" action="/billing/attempts/<%= encodeURIComponent(att.reference) %>/confirm" style="margin:0;">
+                  <button type="submit" class="btn btn-primary btn-xs">Confirm &amp; Activate</button>
+                </form>
+              <% } else { %>
+                <span style="font-size:11px;color:var(--a37-muted);"><%= att.applied_at ? att.applied_at.slice(0, 10) : '—' %></span>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<% if (user.role === 'super_admin') { %>
+<section class="ec-card">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Confirmed Platform Payments &amp; Reversal Governance</h2>
+  </div>
+  <div class="ec-table-wrap">
+    <table class="ec-table">
+      <thead><tr><th>Ref</th><th>Gateway</th><th>Amount</th><th>Status</th><th>Confirmed By</th><th>Reversal</th></tr></thead>
+      <tbody>
+        <% allPayments.forEach(pay => { %>
+          <tr>
+            <td><code><%= pay.reference %></code></td>
+            <td><%= pay.gateway.toUpperCase() %></td>
+            <td><strong><%= formatNaira(pay.amount_ngn) %></strong></td>
+            <td><span class="badge badge-<%= pay.status === 'confirmed' ? 'paid' : 'unpaid' %>"><%= pay.status %></span></td>
+            <td><%= pay.confirmed_by %></td>
+            <td>
+              <% if (pay.status === 'confirmed') { %>
+                <form method="POST" action="/billing/payments/<%= pay.id %>/reverse" style="display:flex;gap:4px;">
+                  <input type="text" name="reason" placeholder="Reason" value="Chargeback / refund" style="width:120px;font-size:11px;" />
+                  <button type="submit" class="btn btn-secondary btn-xs">Reverse</button>
+                </form>
+              <% } else { %>
+                <span style="color:var(--a37-red);font-size:11px;">Revoked</span>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<%- include('partials/app-end') %>

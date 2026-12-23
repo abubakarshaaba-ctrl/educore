@@ -30,7 +30,14 @@ fun EduCoreAppShell(
     onSaveAttendance: () -> Unit,
     onEnrollStudent: (String, String, String, String, String, String) -> Unit,
     onRecordScore: (Int, String, Int, Int, Int) -> Unit,
-    onPayInvoice: (Int, Double) -> Unit,
+    onPayInvoice: (Int, Double, String, String, String) -> Unit,
+    onVerifyPendingFeePayment: () -> Unit,
+    onClearPendingFeeCheckout: () -> Unit,
+    onCreateSubscriptionInvoice: (String, String, Int) -> Unit,
+    onCheckoutSubscriptionInvoice: (Int, String) -> Unit,
+    onSubmitSubscriptionBankTransfer: (Int, String) -> Unit,
+    onVerifyPendingSubscription: () -> Unit,
+    onClearPendingSubscription: () -> Unit,
     onUpdateAdmissionStatus: (Int, String) -> Unit,
     onPublishAnnouncement: (String, String, String) -> Unit,
     onEstimatePricing: (Int) -> Unit,
@@ -192,6 +199,16 @@ fun EduCoreAppShell(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }
+                    NavigationDrawerItem(
+                        label = { Text("Subscription & Billing") },
+                        icon = { Icon(Icons.Outlined.ReceiptLong, contentDescription = null) },
+                        selected = activeTab == "billing",
+                        onClick = {
+                            activeTab = "billing"
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
                 }
                 if (group == "agent" || group == "super_admin") {
                     NavigationDrawerItem(
@@ -319,8 +336,21 @@ fun EduCoreAppShell(
                     "payments", "earnings" -> if (group == "agent") {
                         AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
                     } else {
-                        FeesScreen(state = state, onPayInvoice = onPayInvoice)
+                        FeesScreen(
+                            state = state,
+                            onPayInvoice = onPayInvoice,
+                            onVerifyPendingFee = onVerifyPendingFeePayment,
+                            onClearPendingFee = onClearPendingFeeCheckout,
+                        )
                     }
+                    "billing" -> SubscriptionBillingScreen(
+                        state = state,
+                        onCreateInvoice = onCreateSubscriptionInvoice,
+                        onCheckoutInvoice = onCheckoutSubscriptionInvoice,
+                        onSubmitBankTransfer = onSubmitSubscriptionBankTransfer,
+                        onVerifyPendingSubscription = onVerifyPendingSubscription,
+                        onClearPendingSubscription = onClearPendingSubscription,
+                    )
                     "schools" -> SchoolsAdmissionsScreen(
                         state = state,
                         onUpdateAdmissionStatus = onUpdateAdmissionStatus,
@@ -381,6 +411,8 @@ fun EduCoreAppShell(
                             state = state,
                             onPayInvoice = onPayInvoice,
                             onNavigateTab = { activeTab = it },
+                            onVerifyPendingFee = onVerifyPendingFeePayment,
+                            onClearPendingFee = onClearPendingFeeCheckout,
                         )
                         "agent" -> AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
                         "super_admin" -> SuperAdminDashboardScreen(

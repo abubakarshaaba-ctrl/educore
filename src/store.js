@@ -328,15 +328,375 @@ const scores = [
   { id: 10, student_id: 10, subject: 'Biology', ca1: 14, ca2: 16, exam: 47 },
 ];
 
+const gatewayConfigs = [
+  {
+    id: 1,
+    tenant_id: 1,
+    gateway: 'paystack',
+    label: 'Paystack',
+    enabled: true,
+    is_live: false,
+    public_key: 'pk_test_educore_greenfield_01',
+    secret_key: 'sk_test_educore_greenfield_secret',
+    webhook_secret: 'sk_test_educore_greenfield_secret',
+    contract_code: null,
+  },
+  {
+    id: 2,
+    tenant_id: 1,
+    gateway: 'flutterwave',
+    label: 'Flutterwave',
+    enabled: true,
+    is_live: false,
+    public_key: 'FLWPUBK_TEST-EDUCORE-01',
+    secret_key: 'FLWSECK_TEST-EDUCORE-SECRET',
+    webhook_secret: 'flw_verif_hash_greenfield_01',
+    contract_code: null,
+  },
+  {
+    id: 3,
+    tenant_id: 1,
+    gateway: 'monnify',
+    label: 'Monnify',
+    enabled: true,
+    is_live: false,
+    public_key: 'MK_TEST_EDUCORE_01',
+    secret_key: 'monnify_secret_greenfield_01',
+    webhook_secret: 'monnify_secret_greenfield_01',
+    contract_code: '6590123456',
+  },
+];
+
+const bankSubaccounts = [
+  {
+    id: 1,
+    tenant_id: 1,
+    purpose_name: 'Tuition & Academic Fees',
+    bank_name: 'Zenith Bank',
+    account_number: '1014829301',
+    account_name: 'Greenfield Academy Tuition',
+    gateway: 'paystack',
+    gateway_subaccount_code: 'ACCT_gfa_tuition_01',
+    is_default: true,
+  },
+  {
+    id: 2,
+    tenant_id: 1,
+    purpose_name: 'ICT & Science Lab Levy',
+    bank_name: 'Guaranty Trust Bank',
+    account_number: '0248910342',
+    account_name: 'Greenfield Academy Development',
+    gateway: 'paystack',
+    gateway_subaccount_code: 'ACCT_gfa_lab_02',
+    is_default: false,
+  },
+];
+
+const feeCategories = [
+  { id: 1, tenant_id: 1, name: 'Tuition Fee', subaccount_id: 1 },
+  { id: 2, tenant_id: 1, name: 'ICT & Science Lab Levy', subaccount_id: 2 },
+  { id: 3, tenant_id: 1, name: 'Exam & Stationery', subaccount_id: 1 },
+];
+
 const invoices = [
-  { id: 1, ref: 'INV-2025-1001', student_id: 1, term: '1st Term 2025/2026', total_amount: 145000, amount_paid: 145000, status: 'paid', due_date: '2025-10-15' },
-  { id: 2, ref: 'INV-2025-1002', student_id: 2, term: '1st Term 2025/2026', total_amount: 145000, amount_paid: 90000, status: 'partially_paid', due_date: '2025-10-15' },
-  { id: 3, ref: 'INV-2025-1003', student_id: 3, term: '1st Term 2025/2026', total_amount: 145000, amount_paid: 0, status: 'unpaid', due_date: '2025-10-15' },
-  { id: 4, ref: 'INV-2025-1004', student_id: 4, term: '1st Term 2025/2026', total_amount: 150000, amount_paid: 150000, status: 'paid', due_date: '2025-10-15' },
-  { id: 5, ref: 'INV-2025-1005', student_id: 5, term: '1st Term 2025/2026', total_amount: 150000, amount_paid: 100000, status: 'partially_paid', due_date: '2025-10-15' },
-  { id: 6, ref: 'INV-2025-1006', student_id: 7, term: '1st Term 2025/2026', total_amount: 185000, amount_paid: 185000, status: 'paid', due_date: '2025-10-15' },
-  { id: 7, ref: 'INV-2025-1007', student_id: 8, term: '1st Term 2025/2026', total_amount: 185000, amount_paid: 75000, status: 'partially_paid', due_date: '2025-10-15' },
-  { id: 8, ref: 'INV-2025-1008', student_id: 10, term: '1st Term 2025/2026', total_amount: 195000, amount_paid: 195000, status: 'paid', due_date: '2025-10-15' },
+  { id: 1, tenant_id: 1, ref: 'INV-2025-1001', student_id: 1, term: '1st Term 2025/2026', total_amount: 145000, amount_paid: 145000, status: 'paid', due_date: '2025-10-15', paid_at: '2025-09-18T10:15:00Z' },
+  { id: 2, tenant_id: 1, ref: 'INV-2025-1002', student_id: 2, term: '1st Term 2025/2026', total_amount: 145000, amount_paid: 90000, status: 'partially_paid', due_date: '2025-10-15', paid_at: null },
+  { id: 3, tenant_id: 1, ref: 'INV-2025-1003', student_id: 3, term: '1st Term 2025/2026', total_amount: 145000, amount_paid: 0, status: 'unpaid', due_date: '2025-10-15', paid_at: null },
+  { id: 4, tenant_id: 1, ref: 'INV-2025-1004', student_id: 4, term: '1st Term 2025/2026', total_amount: 150000, amount_paid: 150000, status: 'paid', due_date: '2025-10-15', paid_at: '2025-09-20T09:10:00Z' },
+  { id: 5, tenant_id: 1, ref: 'INV-2025-1005', student_id: 5, term: '1st Term 2025/2026', total_amount: 150000, amount_paid: 100000, status: 'partially_paid', due_date: '2025-10-15', paid_at: null },
+  { id: 6, tenant_id: 1, ref: 'INV-2025-1006', student_id: 7, term: '1st Term 2025/2026', total_amount: 185000, amount_paid: 185000, status: 'paid', due_date: '2025-10-15', paid_at: '2025-09-22T14:20:00Z' },
+  { id: 7, tenant_id: 1, ref: 'INV-2025-1007', student_id: 8, term: '1st Term 2025/2026', total_amount: 185000, amount_paid: 75000, status: 'partially_paid', due_date: '2025-10-15', paid_at: null },
+  { id: 8, tenant_id: 1, ref: 'INV-2025-1008', student_id: 10, term: '1st Term 2025/2026', total_amount: 195000, amount_paid: 195000, status: 'paid', due_date: '2025-10-15', paid_at: '2025-09-25T11:45:00Z' },
+];
+
+export function buildDefaultInvoiceStructure(inv) {
+  const total = Number(inv.total_amount || 0);
+  const labShare = Math.min(25000, Math.round(total * 0.17));
+  const examShare = Math.min(10000, Math.round(total * 0.07));
+  const tuitionShare = Math.max(0, total - labShare - examShare);
+
+  if (!Array.isArray(inv.items) || inv.items.length === 0) {
+    inv.items = [
+      { id: 1, category_id: 1, category_name: 'Tuition Fee', subaccount_id: 1, amount: tuitionShare },
+      { id: 2, category_id: 2, category_name: 'ICT & Science Lab Levy', subaccount_id: 2, amount: labShare },
+      { id: 3, category_id: 3, category_name: 'Exam & Stationery', subaccount_id: 1, amount: examShare },
+    ];
+  }
+
+  if (!Array.isArray(inv.installments) || inv.installments.length === 0) {
+    const firstAmt = Math.round(total * 0.6);
+    const secondAmt = Math.max(0, total - firstAmt);
+    const paid = Number(inv.amount_paid || 0);
+    const firstPaid = Math.min(firstAmt, paid);
+    const secondPaid = Math.min(secondAmt, Math.max(0, paid - firstPaid));
+    inv.installments = [
+      {
+        id: 1,
+        label: '1st Installment (60%)',
+        due_date: '2025-09-30',
+        amount: firstAmt,
+        amount_paid: firstPaid,
+        status: firstPaid >= firstAmt ? 'paid' : firstPaid > 0 ? 'partial' : 'pending',
+      },
+      {
+        id: 2,
+        label: '2nd Installment (40%)',
+        due_date: inv.due_date || '2025-10-15',
+        amount: secondAmt,
+        amount_paid: secondPaid,
+        status: secondPaid >= secondAmt ? 'paid' : secondPaid > 0 ? 'partial' : 'pending',
+      },
+    ];
+  }
+  return inv;
+}
+
+invoices.forEach(buildDefaultInvoiceStructure);
+
+const onlinePaymentLogs = [
+  {
+    id: 1,
+    tenant_id: 1,
+    invoice_id: 1,
+    reference: 'EC-FEE-1001-PS',
+    gateway: 'paystack',
+    amount: 145000,
+    currency: 'NGN',
+    status: 'success',
+    provider_confirmed: true,
+    payer_name: 'Ibrahim Danjuma',
+    payer_phone: '08031112233',
+    subaccount_splits: [
+      { subaccount_id: 1, gateway_subaccount_code: 'ACCT_gfa_tuition_01', purpose_name: 'Tuition & Academic Fees', amount: 120000 },
+      { subaccount_id: 2, gateway_subaccount_code: 'ACCT_gfa_lab_02', purpose_name: 'ICT & Science Lab Levy', amount: 25000 },
+    ],
+    verified_at: '2025-09-18T10:15:00Z',
+    created_at: '2025-09-18T10:12:00Z',
+  },
+  {
+    id: 2,
+    tenant_id: 1,
+    invoice_id: 2,
+    reference: 'EC-FEE-1002-PEND',
+    gateway: 'monnify',
+    amount: 55000,
+    currency: 'NGN',
+    status: 'pending',
+    provider_confirmed: true, // Ready for background reconciler simulation or verification
+    payer_name: 'Ngozi Nwosu',
+    payer_phone: '08032223344',
+    subaccount_splits: [
+      { subaccount_id: 1, gateway_subaccount_code: 'ACCT_gfa_tuition_01', purpose_name: 'Tuition & Academic Fees', amount: 45517 },
+      { subaccount_id: 2, gateway_subaccount_code: 'ACCT_gfa_lab_02', purpose_name: 'ICT & Science Lab Levy', amount: 9483 },
+    ],
+    verified_at: null,
+    created_at: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
+  },
+];
+
+const paymentTransactions = [
+  {
+    id: 1,
+    tenant_id: 1,
+    invoice_id: 1,
+    student_id: 1,
+    reference: 'EC-FEE-1001-PS',
+    gateway: 'paystack',
+    channel: 'card',
+    amount: 145000,
+    paid_by_name: 'Ibrahim Danjuma',
+    paid_by_phone: '08031112233',
+    split_breakdown: [
+      { subaccount_id: 1, gateway_subaccount_code: 'ACCT_gfa_tuition_01', purpose_name: 'Tuition & Academic Fees', amount: 120000 },
+      { subaccount_id: 2, gateway_subaccount_code: 'ACCT_gfa_lab_02', purpose_name: 'ICT & Science Lab Levy', amount: 25000 },
+    ],
+    idempotency_key: 'seed-tx-1',
+    paid_at: '2025-09-18T10:15:00Z',
+    created_at: '2025-09-18T10:15:00Z',
+  },
+  {
+    id: 2,
+    tenant_id: 1,
+    invoice_id: 2,
+    student_id: 2,
+    reference: 'EC-CASH-1002-01',
+    gateway: 'cash',
+    channel: 'bursar_desk',
+    amount: 90000,
+    paid_by_name: 'Ngozi Nwosu',
+    paid_by_phone: '08032223344',
+    split_breakdown: [
+      { subaccount_id: 1, gateway_subaccount_code: 'ACCT_gfa_tuition_01', purpose_name: 'Tuition & Academic Fees', amount: 74483 },
+      { subaccount_id: 2, gateway_subaccount_code: 'ACCT_gfa_lab_02', purpose_name: 'ICT & Science Lab Levy', amount: 15517 },
+    ],
+    idempotency_key: 'seed-tx-2',
+    paid_at: '2025-09-19T12:00:00Z',
+    created_at: '2025-09-19T12:00:00Z',
+  },
+];
+
+// ── Tenant Subscription & Platform Billing Store ─────────────────────────
+const subscriptionGateways = {
+  paystack: { key: 'paystack', label: 'Paystack', enabled: true, secret_key: 'sk_test_platform_paystack' },
+  monnify: { key: 'monnify', label: 'Monnify', enabled: true, secret_key: 'monnify_platform_secret', contract_code: '9910002211' },
+  flutterwave: { key: 'flutterwave', label: 'Flutterwave', enabled: true, secret_key: 'flw_platform_verif_hash' },
+  bank_transfer: {
+    key: 'bank_transfer',
+    label: 'Bank Transfer (Manual Confirmation)',
+    enabled: true,
+    bank_name: 'Zenith Bank Plc',
+    account_name: 'EduCoreNG Technologies Ltd',
+    account_number: '1220948172',
+  },
+};
+
+const platformInvoices = [
+  {
+    id: 1,
+    tenant_id: 1,
+    invoice_number: 'SUB-2025-0001',
+    operation: 'renewal',
+    billing_cycle: 'annual',
+    student_count: 500,
+    amount_minor: 45000000,
+    amount_ngn: 450000,
+    currency: 'NGN',
+    purchase_key: 'seed-sub-inv-1',
+    terms_hash: 'v1-500-annual',
+    status: 'paid',
+    due_date: '2025-09-15',
+    paid_at: '2025-09-12T10:00:00Z',
+    created_at: '2025-09-10T09:00:00Z',
+  },
+  {
+    id: 2,
+    tenant_id: 2,
+    invoice_number: 'SUB-2025-0002',
+    operation: 'renewal',
+    billing_cycle: 'termly',
+    student_count: 850,
+    amount_minor: 25500000,
+    amount_ngn: 255000,
+    currency: 'NGN',
+    purchase_key: 'seed-sub-inv-2',
+    terms_hash: 'v1-850-termly',
+    status: 'paid',
+    due_date: '2025-09-18',
+    paid_at: '2025-09-14T15:30:00Z',
+    created_at: '2025-09-12T11:00:00Z',
+  },
+];
+
+const subscriptionPeriods = [
+  {
+    id: 1,
+    tenant_id: 1,
+    invoice_id: 1,
+    starts_at: '2026-07-31',
+    ends_at: '2027-07-31',
+    capacity: 500,
+    status: 'active',
+  },
+  {
+    id: 2,
+    tenant_id: 2,
+    invoice_id: 2,
+    starts_at: '2027-01-08',
+    ends_at: '2027-04-30',
+    capacity: 850,
+    status: 'active',
+  },
+];
+
+const subscriptionPaymentAttempts = [
+  {
+    id: 1,
+    tenant_id: 1,
+    invoice_id: 1,
+    reference: 'EC-SUB-2025-0001',
+    provider_transaction_id: 'PS_SUB_991001',
+    gateway: 'paystack',
+    amount_minor: 45000000,
+    amount_ngn: 450000,
+    currency: 'NGN',
+    status: 'applied',
+    transfer_reference: null,
+    provider_confirmed: true,
+    verified_at: '2025-09-12T10:00:00Z',
+    applied_at: '2025-09-12T10:00:00Z',
+    created_at: '2025-09-12T09:58:00Z',
+  },
+  {
+    id: 2,
+    tenant_id: 2,
+    invoice_id: 2,
+    reference: 'EC-SUB-2025-0002',
+    provider_transaction_id: 'MNFY_SUB_882001',
+    gateway: 'monnify',
+    amount_minor: 25500000,
+    amount_ngn: 255000,
+    currency: 'NGN',
+    status: 'applied',
+    transfer_reference: null,
+    provider_confirmed: true,
+    verified_at: '2025-09-14T15:30:00Z',
+    applied_at: '2025-09-14T15:30:00Z',
+    created_at: '2025-09-14T15:27:00Z',
+  },
+];
+
+const platformPayments = [
+  {
+    id: 1,
+    tenant_id: 1,
+    invoice_id: 1,
+    attempt_id: 1,
+    reference: 'EC-SUB-2025-0001',
+    gateway: 'paystack',
+    amount_minor: 45000000,
+    amount_ngn: 450000,
+    status: 'confirmed',
+    confirmed_by: 'paystack_webhook',
+    paid_at: '2025-09-12T10:00:00Z',
+  },
+  {
+    id: 2,
+    tenant_id: 2,
+    invoice_id: 2,
+    attempt_id: 2,
+    reference: 'EC-SUB-2025-0002',
+    gateway: 'monnify',
+    amount_minor: 25500000,
+    amount_ngn: 255000,
+    status: 'confirmed',
+    confirmed_by: 'monnify_webhook',
+    paid_at: '2025-09-14T15:30:00Z',
+  },
+];
+
+const subscriptionOutbox = [];
+
+const agentReferrals = [
+  {
+    id: 1,
+    agent_id: 8,
+    tenant_id: 2,
+    invoice_id: 2,
+    school_name: 'Victoria Island Model College',
+    commission_ngn: 38500,
+    status: 'paid',
+    created_at: '2025-09-14T15:30:05Z',
+  },
+  {
+    id: 2,
+    agent_id: 8,
+    tenant_id: 1,
+    invoice_id: 1,
+    school_name: 'Greenfield Academy',
+    commission_ngn: 24000,
+    status: 'paid',
+    created_at: '2025-09-12T10:00:05Z',
+  },
 ];
 
 const admissions = [
@@ -493,7 +853,20 @@ export const db = {
   students,
   attendanceRecords,
   scores,
+  gatewayConfigs,
+  bankSubaccounts,
+  feeCategories,
   invoices,
+  onlinePaymentLogs,
+  paymentTransactions,
+  subscriptionGateways,
+  platformInvoices,
+  subscriptionPeriods,
+  subscriptionPaymentAttempts,
+  platformPayments,
+  subscriptionOutbox,
+  agentReferrals,
+  idempotencyKeys: new Map(),
   admissions,
   timetable,
   announcements,
@@ -507,6 +880,15 @@ export const db = {
     student: students.length + 1,
     score: scores.length + 1,
     invoice: invoices.length + 1,
+    subaccount: bankSubaccounts.length + 1,
+    onlineLog: onlinePaymentLogs.length + 1,
+    paymentTx: paymentTransactions.length + 1,
+    platformInvoice: platformInvoices.length + 1,
+    subscriptionPeriod: subscriptionPeriods.length + 1,
+    subscriptionAttempt: subscriptionPaymentAttempts.length + 1,
+    platformPayment: platformPayments.length + 1,
+    outbox: 1,
+    referral: agentReferrals.length + 1,
     admission: admissions.length + 1,
     announcement: announcements.length + 1,
     notification: notifications.length + 1,
@@ -515,6 +897,7 @@ export const db = {
     inquiry: 1,
   },
   todayIso,
+  buildDefaultInvoiceStructure,
   pushNotification({ title, body, channel = 'notices', target_tab = 'inbox', roles = ['all'] }) {
     const item = {
       id: this.nextIds.notification++,
@@ -573,6 +956,10 @@ export const db = {
       pendingAdmissions: this.admissions.filter((a) => a.status === 'pending').length,
       shortlistedAdmissions: this.admissions.filter((a) => a.status === 'shortlisted').length,
       admittedCount: this.admissions.filter((a) => a.status === 'admitted').length,
+      pendingOnlineLogs: this.onlinePaymentLogs.filter((l) => l.status === 'pending').length,
+      confirmedPlatformRevenue: this.platformPayments
+        .filter((p) => p.status === 'confirmed')
+        .reduce((sum, p) => sum + Number(p.amount_ngn || 0), 0),
     };
   },
 };

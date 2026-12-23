@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/alpha37/educore-alpha37-web.css" />
+</head>
+<body style="background:var(--a37-bg);color:var(--a37-text);display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;">
+  <main class="ec-card" style="max-width:480px;width:100%;padding:24px;display:grid;gap:16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--a37-indigo);">
+        <%= gateway.toUpperCase() %> Secure Checkout
+      </span>
+      <span class="badge badge-partially_paid"><%= status %></span>
+    </div>
+    <div>
+      <h1 style="margin:0;font-size:24px;font-weight:600;"><%= formatNaira(amountNgn) %></h1>
+      <p style="margin:4px 0 0;font-size:13px;color:var(--a37-muted);"><%= itemTitle %></p>
+      <p style="margin:4px 0 0;font-size:12px;color:var(--a37-muted);">Reference: <code><%= reference %></code></p>
+    </div>
+
+    <% if (splits && splits.length > 0) { %>
+      <div style="border:1px solid var(--a37-border);border-radius:10px;padding:12px;font-size:12px;display:grid;gap:6px;">
+        <strong>Automatic School Subaccount Split</strong>
+        <% splits.forEach(sp => { %>
+          <div style="display:flex;justify-content:space-between;">
+            <span><%= sp.purpose_name %> (<%= sp.bank_name %>)</span>
+            <strong><%= formatNaira(sp.amount) %></strong>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+
+    <form method="POST" action="<%= mode === 'subscription' ? `/pay/subscription/${encodeURIComponent(reference)}/complete` : `/pay/checkout/${encodeURIComponent(reference)}/complete` %>" style="display:grid;gap:10px;">
+      <% if (isMobile) { %><input type="hidden" name="mobile" value="1" /><% } %>
+      <button type="submit" name="outcome" value="success" class="btn btn-primary" style="width:100%;">Authorize &amp; Verify Payment</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="submit" name="outcome" value="failed" class="btn btn-secondary">Simulate Failure</button>
+        <button type="submit" name="outcome" value="cancel" class="btn btn-secondary">Cancel</button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
