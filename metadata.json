@@ -1,0 +1,5 @@
+{
+  "name": "EduCoreNG",
+  "description": "Multi-tenant Nigerian School ERP platform for admissions, attendance, WAEC-aligned grading, CBT, school fees, and role-based school portals.",
+  "requestFramePermissions": []
+}

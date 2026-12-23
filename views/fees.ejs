@@ -1,0 +1,49 @@
+<%- include('partials/app-start', { title, heading: 'Fees & Termly Invoices' }) %>
+
+<% if (flash) { %>
+  <div class="alert alert-success"><%= flash %></div>
+<% } %>
+
+<section class="ec-stat-grid">
+  <div class="ec-stat-card"><div class="ec-stat-label">Total Invoiced</div><div class="ec-stat-value"><%= formatNaira(stats.totalInvoiced) %></div></div>
+  <div class="ec-stat-card"><div class="ec-stat-label">Total Collected</div><div class="ec-stat-value"><%= formatNaira(stats.totalCollected) %></div></div>
+  <div class="ec-stat-card"><div class="ec-stat-label">Outstanding Balance</div><div class="ec-stat-value"><%= formatNaira(stats.totalOutstanding) %></div></div>
+  <div class="ec-stat-card"><div class="ec-stat-label">Collection Rate</div><div class="ec-stat-value"><%= stats.collectionRate %>%</div></div>
+</section>
+
+<section class="ec-card">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Student Invoices</h2>
+    <a href="/tools#fee-reconciliation" class="btn btn-primary btn-xs">Open Fee Calculator</a>
+  </div>
+  <div class="ec-table-wrap">
+    <table class="ec-table">
+      <thead><tr><th>Invoice Ref</th><th>Student</th><th>Class</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Record Payment</th></tr></thead>
+      <tbody>
+        <% invoices.forEach(inv => { %>
+          <tr>
+            <td><strong><%= inv.ref %></strong></td>
+            <td><%= inv.student_name %></td>
+            <td><%= inv.class_name %></td>
+            <td><%= formatNaira(inv.total_amount) %></td>
+            <td><%= formatNaira(inv.amount_paid) %></td>
+            <td><strong><%= formatNaira(inv.outstanding) %></strong></td>
+            <td><span class="badge badge-<%= inv.status %>"><%= inv.status.replace('_', ' ') %></span></td>
+            <td>
+              <% if (inv.outstanding > 0) { %>
+                <form method="POST" action="/fees/<%= inv.id %>/pay" style="display:flex;gap:6px;align-items:center;">
+                  <input type="number" name="amount" min="1" max="<%= inv.outstanding %>" value="<%= inv.outstanding %>" style="width:110px;" />
+                  <button type="submit" class="btn btn-primary btn-xs">Pay</button>
+                </form>
+              <% } else { %>
+                <span style="color:var(--a37-emerald);font-size:12px;font-weight:500;">Cleared</span>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/app-end') %>

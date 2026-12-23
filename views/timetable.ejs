@@ -1,0 +1,27 @@
+<%- include('partials/app-start', { title, heading: 'Weekly Timetable' }) %>
+
+<section class="ec-card">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Active Lesson Schedule</h2>
+    <a href="/tools#timetable-week" class="btn btn-primary btn-xs">Timetable Builder</a>
+  </div>
+  <div class="ec-table-wrap">
+    <table class="ec-table">
+      <thead><tr><th>Day</th><th>Period</th><th>Class Arm</th><th>Subject</th><th>Teacher</th><th>Room</th></tr></thead>
+      <tbody>
+        <% entries.forEach(item => { %>
+          <tr>
+            <td><strong><%= item.day %></strong></td>
+            <td><%= item.period %></td>
+            <td><span class="ec-chip"><%= item.class_name %></span></td>
+            <td><%= item.subject %></td>
+            <td><%= item.teacher %></td>
+            <td><%= item.room %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/app-end') %>

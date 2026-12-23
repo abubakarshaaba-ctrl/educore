@@ -1,0 +1,74 @@
+<%- include('partials/app-start', { title, heading: 'Scorebook & WAEC Grading' }) %>
+
+<% if (flash) { %>
+  <div class="alert alert-success"><%= flash %></div>
+<% } %>
+
+<section class="ec-card">
+  <div class="ec-card__header"><h2 class="ec-card__title">Record Subject Score (CA 1 + CA 2 + Exam)</h2></div>
+  <div class="ec-card__body">
+    <form method="POST" action="/scores" class="form-grid">
+      <div class="field"><label>Student</label>
+        <select name="student_id" required>
+          <% students.forEach(s => { %>
+            <option value="<%= s.id %>"><%= s.first_name %> <%= s.last_name %> (<%= s.class_name %>)</option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="field"><label>Subject</label>
+        <select name="subject" required>
+          <% subjects.forEach(sub => { %><option value="<%= sub.name %>"><%= sub.name %></option><% }) %>
+        </select>
+      </div>
+      <div class="field"><label>CA 1 (max 20)</label><input type="number" name="ca1" min="0" max="20" value="14" required /></div>
+      <div class="field"><label>CA 2 (max 20)</label><input type="number" name="ca2" min="0" max="20" value="16" required /></div>
+      <div class="field"><label>Exam (max 60)</label><input type="number" name="exam" min="0" max="60" value="48" required /></div>
+      <div><button type="submit" class="btn btn-primary" style="width:100%;">Save Score</button></div>
+    </form>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="ec-card">
+    <div class="ec-card__header"><h2 class="ec-card__title">Recorded Scores (<%= scores.length %>)</h2></div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead><tr><th>Student</th><th>Subject</th><th>CA1</th><th>CA2</th><th>Exam</th><th>Total</th><th>Grade</th><th>Remark</th></tr></thead>
+        <tbody>
+          <% scores.forEach(sc => { %>
+            <tr>
+              <td><strong><%= sc.student_name %></strong><br /><small style="color:var(--a37-muted);"><%= sc.class_name %></small></td>
+              <td><%= sc.subject %></td>
+              <td><%= sc.ca1 %></td>
+              <td><%= sc.ca2 %></td>
+              <td><%= sc.exam %></td>
+              <td><strong><%= sc.total %></strong></td>
+              <td><span class="badge <%= sc.is_pass ? 'badge-pass' : 'badge-fail' %>"><%= sc.grade_letter %></span></td>
+              <td><%= sc.remark %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ec-card">
+    <div class="ec-card__header"><h2 class="ec-card__title">Nigerian WAEC Grading Scale</h2></div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead><tr><th>Grade</th><th>Range</th><th>Remark</th></tr></thead>
+        <tbody>
+          <% grades.forEach(g => { %>
+            <tr>
+              <td><span class="badge <%= g.is_pass_grade ? 'badge-pass' : 'badge-fail' %>"><%= g.grade_letter %></span></td>
+              <td><%= g.min_score %>–<%= g.max_score %></td>
+              <td><%= g.remark %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<%- include('partials/app-end') %>

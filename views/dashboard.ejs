@@ -1,0 +1,166 @@
+<%- include('partials/app-start', { title, heading: experience.label + ' — ' + experience.homeEmphasis }) %>
+
+<section style="background:var(--a37-navy-surface);color:#FFFFFF;border-radius:16px;padding:20px 22px;display:grid;gap:18px;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:rgba(255,255,255,0.78);">
+    <span>Good day, <%= user.name %> · <%= tenant.name %></span>
+    <span><%= tenant.current_term %> · <%= tenant.current_session %></span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;">
+    <div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.72);margin-bottom:4px;">Active students</div>
+      <div style="font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;"><%= stats.activeStudents %></div>
+    </div>
+    <div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.72);margin-bottom:4px;">Attendance today</div>
+      <div style="font-size:20px;font-weight:500;color:#5BE2B7;font-variant-numeric:tabular-nums;"><%= stats.attendanceRate %>%</div>
+    </div>
+    <div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.72);margin-bottom:4px;">Fee collection</div>
+      <div style="font-size:20px;font-weight:500;color:#F5CE6B;font-variant-numeric:tabular-nums;"><%= stats.collectionRate %>%</div>
+    </div>
+    <div>
+      <div style="font-size:12px;color:rgba(255,255,255,0.72);margin-bottom:4px;">Collected this term</div>
+      <div style="font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;"><%= formatNaira(stats.totalCollected) %></div>
+    </div>
+  </div>
+</section>
+
+<section class="ec-stat-grid">
+  <div class="ec-stat-card">
+    <div class="ec-stat-label">Outstanding balance</div>
+    <div class="ec-stat-value" style="color:var(--a37-red);"><%= formatNaira(stats.totalOutstanding) %></div>
+  </div>
+  <div class="ec-stat-card">
+    <div class="ec-stat-label">Pending admissions</div>
+    <div class="ec-stat-value"><%= stats.pendingAdmissions %></div>
+  </div>
+  <div class="ec-stat-card">
+    <div class="ec-stat-label">Class arms</div>
+    <div class="ec-stat-value"><%= stats.totalClasses %></div>
+  </div>
+</section>
+
+<section>
+  <h2 style="margin:0 0 12px;font-size:16px;font-weight:500;color:var(--a37-text);">Quick actions</h2>
+  <div class="quick-grid">
+    <% experience.quickActions.forEach(action => { %>
+      <a class="quick-card" href="<%= action.href %>">
+        <strong><%= action.title %> &rarr;</strong>
+        <span><%= action.desc %></span>
+      </a>
+    <% }) %>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Recent Term Invoices</h2>
+      <a href="/fees" class="btn btn-primary btn-xs">View All</a>
+    </div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead>
+          <tr><th>Reference</th><th>Student</th><th>Total</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <% recentInvoices.forEach(inv => { %>
+            <tr>
+              <td><strong><%= inv.ref %></strong></td>
+              <td><%= inv.student_name %></td>
+              <td><%= formatNaira(inv.total_amount) %></td>
+              <td><span class="badge badge-<%= inv.status %>"><%= inv.status.replace('_', ' ') %></span></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Admissions Pipeline</h2>
+      <a href="/admissions" class="btn btn-primary btn-xs">Review</a>
+    </div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead>
+          <tr><th>Applicant</th><th>Class</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <% recentAdmissions.forEach(adm => { %>
+            <tr>
+              <td><strong><%= adm.applicant_name %></strong></td>
+              <td><%= adm.target_class %></td>
+              <td><span class="badge badge-<%= adm.status %>"><%= adm.status %></span></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<div class="two-col">
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Class Levels &amp; Arms</h2>
+    </div>
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead><tr><th>Level</th><th>Arms</th><th>Enrolled</th></tr></thead>
+        <tbody>
+          <% classSummary.forEach(cls => { %>
+            <tr>
+              <td><strong><%= cls.name %></strong></td>
+              <td><%= cls.arms %></td>
+              <td><%= cls.count %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="ec-card">
+    <div class="ec-card__header">
+      <h2 class="ec-card__title">Latest Announcements</h2>
+      <a href="/announcements" class="btn btn-primary btn-xs">Post</a>
+    </div>
+    <div class="ec-card__body" style="display:grid;gap:12px;">
+      <% announcements.forEach(a => { %>
+        <div style="border-bottom:1px solid var(--a37-border);padding-bottom:10px;">
+          <strong style="color:var(--a37-text);font-size:14px;font-weight:500;"><%= a.title %></strong>
+          <div style="font-size:12px;color:var(--a37-muted);margin:2px 0 5px;"><%= a.audience %> · <%= a.date %></div>
+          <p style="margin:0;font-size:13px;line-height:1.5;color:var(--a37-text);"><%= a.body %></p>
+        </div>
+      <% }) %>
+    </div>
+  </section>
+</div>
+
+<% if (user.role === 'super_admin') { %>
+<section class="ec-card" id="schools">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Registered Schools (Multi-Tenant Overview)</h2>
+  </div>
+  <div class="ec-table-wrap">
+    <table class="ec-table">
+      <thead><tr><th>School</th><th>Subdomain</th><th>Location</th><th>Capacity</th><th>Status</th></tr></thead>
+      <tbody>
+        <% tenants.forEach(t => { %>
+          <tr>
+            <td><strong><%= t.name %></strong></td>
+            <td><%= t.subdomain %></td>
+            <td><%= t.address %></td>
+            <td><%= t.students_capacity %> students</td>
+            <td><span class="badge badge-paid"><%= t.status %></span></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+<% } %>
+
+<%- include('partials/app-end') %>

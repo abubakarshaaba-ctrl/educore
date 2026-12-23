@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <meta name="description" content="EduCoreNG Alpha37 Android visual redesign mockups — Material 3, fintech clarity, and minimalist education management across all account roles." />
+  <meta property="og:title" content="EduCoreNG Alpha37 — Visual Redesign Mockups" />
+  <meta property="og:description" content="Interactive high-fidelity approval mockups for EduCoreNG Android across Staff, Parent, Agent, Super Admin, Messaging, Profile, and Navigation Drawer." />
+  <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
+  <link rel="stylesheet" href="/alpha37/alpha37.css" />
+</head>
+<body>
+  <header class="studio-header">
+    <a href="/" class="studio-brand">Edu<span>CoreNG</span></a>
+    <nav class="studio-nav" aria-label="Primary">
+      <a href="#mockups">Mockups</a>
+      <a href="#palette">Palette</a>
+      <a href="#typography">Typography</a>
+      <a href="/erp">Web ERP</a>
+      <a href="/tools">Calculators</a>
+    </nav>
+    <a href="/app" class="studio-cta">Launch Mobile App</a>
+  </header>
+
+  <main class="studio-wrap" id="studioWrap">
+    <section class="studio-intro" id="mockups">
+      <div>
+        <h1>EduCoreNG Alpha37 visual mockups</h1>
+        <div class="studio-meta">
+          <span>Material 3</span>
+          <span aria-hidden="true">·</span>
+          <span>Modern fintech clarity</span>
+          <span aria-hidden="true">·</span>
+          <span>Minimalist education UI</span>
+          <span aria-hidden="true">·</span>
+          <span>8 interactive screens for approval</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="studio-toolbar">
+      <div class="segmented" role="tablist" aria-label="Preview layout">
+        <button type="button" class="seg-btn active" data-view="focus">Interactive preview</button>
+        <button type="button" class="seg-btn" data-view="gallery">All 8 screens</button>
+      </div>
+      <div class="toolbar-actions">
+        <button type="button" class="util-btn" id="skeletonToggle">Skeleton state</button>
+        <button type="button" class="util-btn" id="themeToggle">Dark theme</button>
+      </div>
+    </div>
+
+    <section class="focus-stage" aria-label="Interactive Android mockup stage">
+      <aside class="screen-list-panel" id="screenList"></aside>
+      <div class="phone-frame" aria-label="Android device preview">
+        <div class="phone-screen" id="focusPhone"></div>
+      </div>
+      <aside class="spec-panel" id="specPanel"></aside>
+    </section>
+
+    <section class="gallery-grid" id="galleryGrid" aria-label="All 8 Alpha37 Android screens"></section>
+
+    <section class="system-section" id="palette">
+      <div>
+        <h2>Refined brand colour palette</h2>
+        <p class="spec-desc">Preserving Midnight Navy and Champagne Gold with softer supporting neutrals and semantic accents.</p>
+      </div>
+      <div class="swatch-grid">
+        <div class="swatch-card"><div class="swatch-color" style="background:#102A4C;"></div><div class="swatch-meta"><strong>Midnight Navy</strong><span>#102A4C · Primary brand</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#D6A32E;"></div><div class="swatch-meta"><strong>Champagne Gold</strong><span>#D6A32E · Highlights</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#F6F8FC;"></div><div class="swatch-meta"><strong>Cloud White</strong><span>#F6F8FC · Page canvas</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#FFFFFF;"></div><div class="swatch-meta"><strong>Pure White</strong><span>#FFFFFF · Cards</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#16A37A;"></div><div class="swatch-meta"><strong>Emerald</strong><span>#16A37A · Positive metrics</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#EAF1FF;"></div><div class="swatch-meta"><strong>Soft Blue</strong><span>#EAF1FF · Icon surfaces</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#64748B;"></div><div class="swatch-meta"><strong>Slate Grey</strong><span>#64748B · Secondary text</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#1E293B;"></div><div class="swatch-meta"><strong>Charcoal</strong><span>#1E293B · Primary text</span></div></div>
+        <div class="swatch-card"><div class="swatch-color" style="background:#DC5252;"></div><div class="swatch-meta"><strong>Soft Red</strong><span>#DC5252 · Balances &amp; errors</span></div></div>
+      </div>
+    </section>
+
+    <section class="system-section" id="typography">
+      <div>
+        <h2>Universal typography &amp; navigation</h2>
+        <p class="spec-desc">Inter Regular (400) and Medium (500) across every role — tabular numerals for financial figures and counters.</p>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:20px;">
+        <table class="type-table" aria-label="Inter typography scale">
+          <thead><tr><th>Element</th><th>Size</th><th>Weight</th></tr></thead>
+          <tbody>
+            <tr><td style="font-size:18px;font-weight:500;">Page title</td><td class="tnum">18sp</td><td>Medium 500</td></tr>
+            <tr><td style="font-size:16px;font-weight:500;">Section heading</td><td class="tnum">16sp</td><td>Medium 500</td></tr>
+            <tr><td style="font-size:14px;font-weight:500;">Card heading</td><td class="tnum">14sp</td><td>Medium 500</td></tr>
+            <tr><td style="font-size:14px;font-weight:400;">Body text</td><td class="tnum">14sp</td><td>Regular 400</td></tr>
+            <tr><td style="font-size:13px;font-weight:400;">Supporting text</td><td class="tnum">13sp</td><td>Regular 400</td></tr>
+            <tr><td style="font-size:12px;font-weight:500;">Labels &amp; navigation</td><td class="tnum">12sp</td><td>Medium 500</td></tr>
+            <tr><td style="font-size:20px;font-weight:500;" class="tnum">₦428,500</td><td class="tnum">20sp</td><td>Medium 500</td></tr>
+          </tbody>
+        </table>
+
+        <table class="type-table" aria-label="Bottom navigation destinations by role">
+          <thead><tr><th>Role</th><th>5 bottom destinations</th></tr></thead>
+          <tbody>
+            <tr><td>Staff</td><td>Home · Classes · Attend · Inbox · Me</td></tr>
+            <tr><td>Parent</td><td>Home · Children · Payments · Inbox · Profile</td></tr>
+            <tr><td>Agent</td><td>Home · Referrals · Earnings · Messages · Profile</td></tr>
+            <tr><td>Super Admin</td><td>Overview · Schools · Analytics · Messages · More</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/alpha37/alpha37.js"></script>
+</body>
+</html>

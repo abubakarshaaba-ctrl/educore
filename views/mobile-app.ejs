@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title><%= title || 'EduCoreNG Mobile' %></title>
+  <meta name="description" content="EduCoreNG Alpha37 mobile app for staff, parents, agents, and administrators — installable on Android and iOS." />
+  <meta property="og:title" content="EduCoreNG Mobile" />
+  <meta property="og:description" content="EduCoreNG Alpha37 school ERP mobile app for attendance, scores, fees, messaging, and partner earnings." />
+  <meta name="theme-color" content="#102A4C" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="EduCoreNG" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/pwa-192x192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/pwa/app.css" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('educore-alpha37-theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
+</head>
+<body>
+  <div class="pwa-stage">
+    <div class="pwa-shell" id="appRoot">
+      <div class="offline-banner" id="offlineBanner" hidden>
+        Offline mode — showing saved data. Changes require a connection.
+      </div>
+      <div class="pwa-loading" id="bootLoader">
+        <img src="/icons/pwa-192x192.png" alt="EduCoreNG" width="56" height="56" />
+        <p>Loading EduCoreNG…</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-out Navigation Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  <aside class="app-drawer" id="appDrawer" aria-label="App navigation" hidden></aside>
+
+  <!-- Modal / Bottom Sheet Container -->
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <div class="bottom-sheet" id="bottomSheet" role="dialog" aria-modal="true" hidden></div>
+
+  <!-- Toast Notification -->
+  <div class="app-toast" id="appToast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/pwa/app.js"></script>
+</body>
+</html>

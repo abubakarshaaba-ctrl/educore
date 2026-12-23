@@ -1,0 +1,53 @@
+<%- include('partials/app-start', { title, heading: 'Daily Attendance Register' }) %>
+
+<% if (flash) { %>
+  <div class="alert alert-success"><%= flash %></div>
+<% } %>
+
+<section class="ec-stat-grid">
+  <div class="ec-stat-card"><div class="ec-stat-label">Present Today</div><div class="ec-stat-value"><%= stats.presentToday %></div></div>
+  <div class="ec-stat-card"><div class="ec-stat-label">Late Today</div><div class="ec-stat-value"><%= stats.lateToday %></div></div>
+  <div class="ec-stat-card"><div class="ec-stat-label">Absent Today</div><div class="ec-stat-value"><%= stats.absentToday %></div></div>
+  <div class="ec-stat-card"><div class="ec-stat-label">Attendance Rate</div><div class="ec-stat-value"><%= stats.attendanceRate %>%</div></div>
+</section>
+
+<section class="ec-card">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Roll Call for <%= date %></h2>
+    <form method="GET" action="/attendance" style="display:flex;gap:8px;align-items:center;">
+      <input type="date" name="date" value="<%= date %>" style="padding:5px 9px;border-radius:6px;border:1px solid #cbd5e1;font-size:12.5px;background:#fff;" />
+      <button type="submit" class="btn btn-primary btn-xs">Load Date</button>
+    </form>
+  </div>
+  <form method="POST" action="/attendance">
+    <input type="hidden" name="date" value="<%= date %>" />
+    <div class="ec-table-wrap">
+      <table class="ec-table">
+        <thead><tr><th>Admission No</th><th>Student</th><th>Class Arm</th><th>Current Mark</th><th>Update Status</th></tr></thead>
+        <tbody>
+          <% rows.forEach(row => { %>
+            <tr>
+              <td><strong><%= row.admission_no %></strong></td>
+              <td><%= row.first_name %> <%= row.last_name %></td>
+              <td><span class="ec-chip"><%= row.class_name %></span></td>
+              <td><span class="badge badge-<%= row.mark %>"><%= row.mark %></span></td>
+              <td>
+                <select name="status_<%= row.id %>">
+                  <option value="present" <%= row.mark === 'present' ? 'selected' : '' %>>Present</option>
+                  <option value="late" <%= row.mark === 'late' ? 'selected' : '' %>>Late</option>
+                  <option value="absent" <%= row.mark === 'absent' ? 'selected' : '' %>>Absent</option>
+                  <option value="excused" <%= row.mark === 'excused' ? 'selected' : '' %>>Excused</option>
+                </select>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <div style="padding:14px 18px;border-top:1px solid var(--a37-border);display:flex;justify-content:flex-end;">
+      <button type="submit" class="btn btn-primary">Save Attendance Register</button>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/app-end') %>

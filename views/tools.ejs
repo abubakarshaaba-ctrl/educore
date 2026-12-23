@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
+  <link rel="stylesheet" href="/brand/educore-home.css" />
+  <link rel="stylesheet" href="/brand/school-tools.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a href="/" class="wordmark">
+        <img src="/brand/educore-icon.svg" alt="" width="34" height="34" />
+        Edu<span>CoreNG</span>
+      </a>
+      <nav class="primary-nav">
+        <a href="/">Home</a>
+        <a href="/apply">Admissions</a>
+        <a href="/login">Sign in</a>
+      </nav>
+      <a class="button button-gold" href="<%= user ? '/dashboard' : '/login' %>"><%= user ? 'Workspace' : 'Sign in' %></a>
+    </div>
+  </header>
+
+  <main class="wrap" style="padding-block:40px 64px;">
+    <p class="kicker">Free Browser Utilities</p>
+    <h1 style="font-size:clamp(30px,4vw,46px);">School Operations Calculators</h1>
+    <p class="section-description" style="max-width:680px;">Powered directly by EduCoreNG’s built-in calculation engine for weighted exam scores, fee reconciliation, CBT batch planning, and admission capacity.</p>
+
+    <section class="school-tool" id="weighted-score" data-calculator="score" hidden>
+      <h2>Weighted Exam Score Calculator</h2>
+      <p>Convert a raw exam mark to its weighted term contribution and add total continuous assessment (CA).</p>
+      <div class="tool-fields">
+        <label>Raw Exam Score<input type="number" step="0.5" value="48" /></label>
+        <label>Max Exam Score<input type="number" step="1" value="60" /></label>
+        <label>Exam Weight (%)<input type="number" step="1" value="60" /></label>
+        <label>Total CA Score<input type="number" step="0.5" value="32" /></label>
+      </div>
+      <output></output>
+      <button type="button">Reset values</button>
+    </section>
+
+    <section class="school-tool" id="fee-reconciliation" data-calculator="fees" hidden>
+      <h2>School Fee Net Bill Calculator</h2>
+      <p>Reconcile current term charges, brought-forward balance, discounts, and recorded payments.</p>
+      <div class="tool-fields">
+        <label>Current Term Charges (₦)<input type="number" step="1" value="145000" /></label>
+        <label>Previous Balance (₦)<input type="number" step="1" value="20000" /></label>
+        <label>Discount / Scholarship (₦)<input type="number" step="1" value="15000" /></label>
+        <label>Total Paid (₦)<input type="number" step="1" value="100000" /></label>
+      </div>
+      <output></output>
+      <button type="button">Reset values</button>
+    </section>
+
+    <section class="school-tool" id="cbt-batches" data-calculator="batches" hidden>
+      <h2>CBT Sitting Batch Planner</h2>
+      <p>Estimate the number of sittings and total exam duration for a local-network CBT lab.</p>
+      <div class="tool-fields">
+        <label>Total Candidates<input type="number" step="1" value="180" /></label>
+        <label>Computers in Lab<input type="number" step="1" value="40" /></label>
+        <label>Reserve / Spare PCs<input type="number" step="1" value="4" /></label>
+        <label>Minutes per Sitting<input type="number" step="1" value="45" /></label>
+        <label>Changeover Buffer (min)<input type="number" step="1" value="15" /></label>
+      </div>
+      <output></output>
+      <button type="button">Reset values</button>
+    </section>
+
+    <section class="school-tool" id="admission-capacity" data-calculator="places" hidden>
+      <h2>Admission Seat Capacity Checker</h2>
+      <p>Calculate remaining available places for a class level after accounting for returning students and confirmed offers.</p>
+      <div class="tool-fields">
+        <label>Class Capacity<input type="number" step="1" value="90" /></label>
+        <label>Returning Students<input type="number" step="1" value="62" /></label>
+        <label>Accepted New Offers<input type="number" step="1" value="18" /></label>
+      </div>
+      <output></output>
+      <button type="button">Reset values</button>
+    </section>
+
+    <section class="school-tool" id="timetable-week" data-calculator="week" hidden>
+      <h2>Weekly Timetable Builder</h2>
+      <p>Distribute subjects evenly across days. Format: <code>Subject, Weekly Periods</code> (one per line).</p>
+      <div class="tool-fields">
+        <label>Days per Week<input type="number" step="1" value="5" /></label>
+        <label>Periods per Day<input type="number" step="1" value="6" /></label>
+        <label class="tool-wide">Subjects &amp; Weekly Periods
+          <textarea rows="5">Mathematics, 5
+English Language, 5
+Basic Science, 4
+Civic Education, 3
+Computer Studies, 3
+Social Studies, 3</textarea>
+        </label>
+      </div>
+      <output></output>
+      <div class="tool-result"></div>
+      <button type="button">Reset values</button>
+    </section>
+  </main>
+
+  <script src="/brand/school-tools.js"></script>
+</body>
+</html>

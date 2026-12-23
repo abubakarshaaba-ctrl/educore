@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
+  <link rel="stylesheet" href="/alpha37/educore-alpha37-web.css" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem('educore-alpha37-theme');
+      if (saved === 'dark' || saved === 'light') {
+        document.documentElement.setAttribute('data-theme', saved);
+      }
+    })();
+  </script>
+  <style>
+    .auth-page {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      background: var(--a37-bg);
+    }
+    .auth-shell {
+      width: min(440px, 100%);
+      display: grid;
+      gap: 20px;
+    }
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .auth-brand a {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--a37-text);
+      font-size: 18px;
+      font-weight: 500;
+    }
+    .auth-brand span { color: var(--a37-gold); }
+    .demo-list {
+      display: grid;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .demo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--a37-border);
+      background: var(--a37-surface);
+      color: var(--a37-text);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 150ms var(--a37-ease), background 150ms var(--a37-ease);
+    }
+    .demo-row:hover { border-color: var(--a37-gold); background: var(--a37-subtle); }
+    .demo-row strong { font-weight: 500; }
+    .demo-row span { color: var(--a37-muted); }
+  </style>
+</head>
+<body class="auth-page">
+  <main class="auth-shell">
+    <div class="auth-brand">
+      <a href="/">
+        <img src="/brand/educore-icon.svg" alt="" width="34" height="34" style="border-radius:10px;border:1px solid var(--a37-border);" />
+        Edu<span>CoreNG</span>
+      </a>
+      <button type="button" class="btn btn-secondary btn-xs" id="loginThemeBtn">Dark</button>
+    </div>
+
+    <section class="ec-card">
+      <div class="ec-card__body" style="display:grid;gap:16px;padding:24px;">
+        <div>
+          <h1 style="margin:0;font-size:18px;font-weight:500;color:var(--a37-text);">Sign in to Greenfield Academy</h1>
+          <p style="margin:4px 0 0;font-size:13px;color:var(--a37-muted);">2025/2026 Academic Session · First Term</p>
+        </div>
+
+        <% if (error) { %>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--a37-red-soft);color:var(--a37-red);font-size:13px;font-weight:500;"><%= error %></div>
+        <% } %>
+
+        <form method="POST" action="/login" style="display:grid;gap:14px;">
+          <input type="hidden" name="next" value="<%= next %>" />
+          <div class="field">
+            <label for="emailInput">Email address</label>
+            <input type="email" name="email" id="emailInput" required value="<%= email %>" placeholder="admin@greenfieldacademy.ng" />
+          </div>
+          <div class="field">
+            <label for="passwordInput">Password</label>
+            <input type="password" name="password" id="passwordInput" required placeholder="Enter password" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;min-height:48px;">Sign in</button>
+        </form>
+
+        <div style="border-top:1px solid var(--a37-border);padding-top:14px;">
+          <div style="font-size:12px;font-weight:500;color:var(--a37-muted);">Quick-fill demo accounts</div>
+          <div class="demo-list">
+            <button type="button" class="demo-row" data-email="admin@greenfieldacademy.ng" data-pass="Admin@2025!"><strong>School Admin</strong><span>admin@greenfieldacademy.ng</span></button>
+            <button type="button" class="demo-row" data-email="teacher@greenfieldacademy.ng" data-pass="Teacher@2025!"><strong>Teacher</strong><span>teacher@greenfieldacademy.ng</span></button>
+            <button type="button" class="demo-row" data-email="bursar@greenfieldacademy.ng" data-pass="Bursar@2025!"><strong>Accountant / Bursar</strong><span>bursar@greenfieldacademy.ng</span></button>
+            <button type="button" class="demo-row" data-email="admissions@greenfieldacademy.ng" data-pass="Admit@2025!"><strong>Admission Officer</strong><span>admissions@greenfieldacademy.ng</span></button>
+            <button type="button" class="demo-row" data-email="parent@greenfieldacademy.ng" data-pass="Parent@2025!"><strong>Parent / Guardian</strong><span>parent@greenfieldacademy.ng</span></button>
+            <button type="button" class="demo-row" data-email="student@greenfieldacademy.ng" data-pass="Student@2025!"><strong>Student</strong><span>student@greenfieldacademy.ng</span></button>
+            <button type="button" class="demo-row" data-email="super@educore.ng" data-pass="Super@2025!"><strong>Platform Admin</strong><span>super@educore.ng</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div style="display:flex;justify-content:center;gap:20px;font-size:12px;">
+      <a href="/alpha37" style="color:var(--a37-muted);text-decoration:none;">Alpha37 Mockups</a>
+      <a href="/erp" style="color:var(--a37-muted);text-decoration:none;">Marketing Home</a>
+      <a href="/tools" style="color:var(--a37-muted);text-decoration:none;">Calculators</a>
+    </div>
+  </main>
+
+  <script>
+    document.querySelectorAll('.demo-row').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.getElementById('emailInput').value = btn.dataset.email;
+        document.getElementById('passwordInput').value = btn.dataset.pass;
+      });
+    });
+    var root = document.documentElement;
+    var themeBtn = document.getElementById('loginThemeBtn');
+    function sync() { themeBtn.textContent = root.getAttribute('data-theme') === 'dark' ? 'Light' : 'Dark'; }
+    sync();
+    themeBtn.addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      localStorage.setItem('educore-alpha37-theme', next);
+      sync();
+    });
+  </script>
+</body>
+</html>

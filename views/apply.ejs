@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
+  <link rel="stylesheet" href="/brand/educore-home.css" />
+  <link rel="stylesheet" href="/brand/educore-brand.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a href="/" class="wordmark">
+        <img src="/brand/educore-icon.svg" alt="" width="34" height="34" />
+        Edu<span>CoreNG</span>
+      </a>
+      <nav class="primary-nav">
+        <a href="/">Home</a>
+        <a href="/tools">Calculators</a>
+        <a href="/login">Staff Portal</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" style="padding-block:40px 64px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:32px;align-items:start;">
+    <div>
+      <p class="kicker">2025/2026 Admissions</p>
+      <h1 style="font-size:clamp(30px,4vw,42px);color:var(--brand-navy);">Apply to Greenfield Academy</h1>
+      <p style="margin-top:12px;color:var(--brand-gray);">Submit your child’s application directly into the admissions queue. Admissions officers review applications inside the EduCoreNG portal.</p>
+      <img src="/brand/admissions-classroom.webp" alt="Greenfield Academy classroom" style="margin-top:20px;border-radius:14px;border:1px solid var(--brand-border);" />
+    </div>
+
+    <div class="ec-card">
+      <div class="ec-card__header">
+        <h2 class="ec-card__title">Student Application Form</h2>
+      </div>
+      <div class="ec-card__body">
+        <% if (submitted) { %>
+          <div style="padding:14px;border-radius:10px;background:#dcfce7;color:#166534;margin-bottom:16px;">
+            <strong>Application submitted!</strong><br />
+            Reference: <strong><%= submitted.ref %></strong> for <%= submitted.applicant_name %> (<%= submitted.target_class %>).
+          </div>
+          <a href="/apply" class="button button-gold" style="width:100%;">Submit Another Application</a>
+        <% } else { %>
+          <% if (error) { %>
+            <div style="padding:12px;border-radius:8px;background:#fee2e2;color:#991b1b;margin-bottom:14px;font-size:14px;font-weight:600;"><%= error %></div>
+          <% } %>
+          <form method="POST" action="/apply" style="display:grid;gap:14px;">
+            <label style="display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--brand-navy);">Applicant Full Name *
+              <input name="applicant_name" required placeholder="e.g., Kemi Adeola" style="padding:11px;border-radius:8px;border:1px solid var(--brand-border);" />
+            </label>
+            <label style="display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--brand-navy);">Target Class Level *
+              <select name="target_class" required style="padding:11px;border-radius:8px;border:1px solid var(--brand-border);background:#fff;">
+                <% classLevels.forEach(lvl => { %>
+                  <option value="<%= lvl.name %>"><%= lvl.name %></option>
+                <% }) %>
+              </select>
+            </label>
+            <label style="display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--brand-navy);">Parent / Guardian Name *
+              <input name="guardian_name" required placeholder="e.g., Mr. Femi Adeola" style="padding:11px;border-radius:8px;border:1px solid var(--brand-border);" />
+            </label>
+            <label style="display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--brand-navy);">Guardian Phone *
+              <input name="phone" required placeholder="080..." style="padding:11px;border-radius:8px;border:1px solid var(--brand-border);" />
+            </label>
+            <label style="display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--brand-navy);">Guardian Email
+              <input type="email" name="email" placeholder="parent@example.ng" style="padding:11px;border-radius:8px;border:1px solid var(--brand-border);" />
+            </label>
+            <button type="submit" class="button button-gold" style="margin-top:4px;">Submit Application</button>
+          </form>
+        <% } %>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

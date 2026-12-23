@@ -1,0 +1,43 @@
+<%- include('partials/app-start', { title, heading: 'Admissions Pipeline' }) %>
+
+<% if (flash) { %>
+  <div class="alert alert-success"><%= flash %></div>
+<% } %>
+
+<section class="ec-card">
+  <div class="ec-card__header">
+    <h2 class="ec-card__title">Incoming Applications (<%= admissions.length %>)</h2>
+    <a href="/apply" class="btn btn-primary btn-xs">Open Public Form</a>
+  </div>
+  <div class="ec-table-wrap">
+    <table class="ec-table">
+      <thead><tr><th>Ref</th><th>Applicant</th><th>Class</th><th>Guardian</th><th>Phone</th><th>Date</th><th>Status</th><th>Decision</th></tr></thead>
+      <tbody>
+        <% admissions.forEach(adm => { %>
+          <tr>
+            <td><strong><%= adm.ref %></strong></td>
+            <td><%= adm.applicant_name %></td>
+            <td><span class="ec-chip"><%= adm.target_class %></span></td>
+            <td><%= adm.guardian_name %></td>
+            <td><%= adm.phone %></td>
+            <td><%= adm.application_date %></td>
+            <td><span class="badge badge-<%= adm.status %>"><%= adm.status %></span></td>
+            <td>
+              <form method="POST" action="/admissions/<%= adm.id %>/status" style="display:flex;gap:6px;align-items:center;">
+                <select name="status">
+                  <option value="pending" <%= adm.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                  <option value="shortlisted" <%= adm.status === 'shortlisted' ? 'selected' : '' %>>Shortlisted</option>
+                  <option value="admitted" <%= adm.status === 'admitted' ? 'selected' : '' %>>Admitted</option>
+                  <option value="rejected" <%= adm.status === 'rejected' ? 'selected' : '' %>>Rejected</option>
+                </select>
+                <button type="submit" class="btn btn-primary btn-xs">Update</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include('partials/app-end') %>

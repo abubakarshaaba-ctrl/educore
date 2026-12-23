@@ -1,0 +1,43 @@
+<%- include('partials/app-start', { title, heading: 'Announcements & Notices' }) %>
+
+<% if (flash) { %>
+  <div class="alert alert-success"><%= flash %></div>
+<% } %>
+
+<section class="ec-card">
+  <div class="ec-card__header"><h2 class="ec-card__title">Publish School Announcement</h2></div>
+  <div class="ec-card__body">
+    <form method="POST" action="/announcements" style="display:grid;gap:12px;">
+      <div class="form-grid">
+        <div class="field"><label>Title</label><input name="title" required placeholder="e.g., PTA General Meeting" /></div>
+        <div class="field"><label>Audience</label>
+          <select name="audience">
+            <option>All Parents &amp; Staff</option>
+            <option>Academic Staff</option>
+            <option>All Students</option>
+            <option>SSS 3 Students &amp; Parents</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Message</label><textarea name="body" rows="3" required placeholder="Write notice details..."></textarea></div>
+      <div><button type="submit" class="btn btn-primary">Publish Announcement</button></div>
+    </form>
+  </div>
+</section>
+
+<div style="display:grid;gap:14px;">
+  <% announcements.forEach(a => { %>
+    <article class="ec-card">
+      <div class="ec-card__header">
+        <h2 class="ec-card__title"><%= a.title %></h2>
+        <span class="badge" style="background:rgba(255,255,255,.16);color:#fff;"><%= a.audience %></span>
+      </div>
+      <div class="ec-card__body">
+        <p style="margin:0 0 8px;line-height:1.6;"><%= a.body %></p>
+        <small style="color:var(--a37-muted);">Posted by <%= a.author %> on <%= a.date %></small>
+      </div>
+    </article>
+  <% }) %>
+</div>
+
+<%- include('partials/app-end') %>

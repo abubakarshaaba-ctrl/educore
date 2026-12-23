@@ -1,0 +1,23 @@
+{
+  "name": "educore-ng",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EduCoreNG School ERP — Migrated from Laravel PHP to Node.js (Express + EJS) with in-memory data store",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check src/store.js && node --check src/auth.js && node --check src/routes/pages.js && node --check src/routes/api.js",
+    "lint": "node --check server.js && node --check src/store.js && node --check src/auth.js && node --check src/routes/pages.js && node --check src/routes/api.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

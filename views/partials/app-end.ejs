@@ -1,0 +1,46 @@
+    </main>
+  </div>
+</div>
+
+<nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+  <a href="/dashboard" class="<%= currentPath === '/dashboard' ? 'active' : '' %>">Home</a>
+  <a href="/students" class="<%= currentPath === '/students' ? 'active' : '' %>">Students</a>
+  <a href="/attendance" class="<%= currentPath === '/attendance' ? 'active' : '' %>">Attend</a>
+  <a href="/announcements" class="<%= currentPath === '/announcements' ? 'active' : '' %>">Inbox</a>
+  <a href="/fees" class="<%= currentPath === '/fees' ? 'active' : '' %>">Fees</a>
+</nav>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var themeBtn = document.getElementById('globalThemeBtn');
+    function syncLabel() {
+      if (!themeBtn) return;
+      themeBtn.textContent = root.getAttribute('data-theme') === 'dark' ? 'Light' : 'Dark';
+    }
+    syncLabel();
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        localStorage.setItem('educore-alpha37-theme', next);
+        syncLabel();
+      });
+    }
+    var sidebar = document.getElementById('appSidebar');
+    var toggle = document.getElementById('sidebarToggle');
+    if (toggle && sidebar) {
+      toggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        sidebar.classList.toggle('open');
+      });
+      document.addEventListener('click', function (e) {
+        if (sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== toggle) {
+          sidebar.classList.remove('open');
+        }
+      });
+    }
+  })();
+</script>
+</body>
+</html>

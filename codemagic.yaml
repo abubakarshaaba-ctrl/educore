@@ -1,19 +1,119 @@
+# Codemagic CI/CD configuration for EduCoreNG Alpha37 (native Android Jetpack Compose)
+# Docs: https://docs.codemagic.io/yaml-basic-configuration/yaml-getting-started/
+
 workflows:
-  android-release:
-    name: EduCore Staff APK
+  educore-alpha37-debug:
+    name: EduCoreNG Alpha37 — Debug APK
+    instance_type: linux_x2
     max_build_duration: 30
-    instance_type: mac_mini_m2
-    working_directory: mobile
+    working_directory: android-app
     environment:
-      flutter: stable
-      java: 21
+      java: 17
+      vars:
+        GRADLE_VERSION: "8.10.2"
+        # Optional: override in Codemagic UI to point the APK at your deployed backend
+        EDUCORE_API_BASE_URL: "https://ais-pre-wjzpfwshhty4qgh5wvqk2d-98831280762.europe-west2.run.app/"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+        - pattern: master
+          include: true
+          source: true
+        - pattern: mobile-build
+          include: true
+          source: true
+        - pattern: release/android-v3-codemagic
+          include: true
+          source: true
     scripts:
-      - name: Get packages
-        script: flutter pub get
-      - name: Generate launcher icons
-        script: dart run flutter_launcher_icons
-      - name: Build release APK (arm64)
-        script: flutter build apk --release --target-platform android-arm64
+      - name: Configure Android SDK location
+        script: |
+          if [ -n "${ANDROID_HOME:-}" ]; then
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+          elif [ -n "${ANDROID_SDK_ROOT:-}" ]; then
+            echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          fi
+      - name: Ensure Gradle wrapper is available
+        script: |
+          if [ -x "./gradlew" ]; then
+            echo "Using existing gradlew"
+          else
+            echo "Installing Gradle ${GRADLE_VERSION}..."
+            curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -o /tmp/gradle.zip
+            unzip -q -o /tmp/gradle.zip -d /tmp
+            echo "/tmp/gradle-${GRADLE_VERSION}/bin" >> "$CM_ENV"
+            export PATH="/tmp/gradle-${GRADLE_VERSION}/bin:$PATH"
+            gradle --version
+          fi
+      - name: Build Debug APK
+        script: |
+          if [ -x "./gradlew" ]; then
+            ./gradlew --no-daemon assembleDebug
+          else
+            export PATH="/tmp/gradle-${GRADLE_VERSION}/bin:$PATH"
+            gradle --no-daemon assembleDebug
+          fi
     artifacts:
-      - build/app/outputs/flutter-apk/*.apk
-      - mobile/build/app/outputs/flutter-apk/*.apk
+      - android-app/app/build/outputs/apk/debug/*.apk
+    publishing:
+      email:
+        recipients:
+          - abubakarshaaba@gmail.com
+        notify:
+          success: true
+          failure: true
+
+  educore-alpha37-release:
+    name: EduCoreNG Alpha37 — Release APK & AAB
+    instance_type: linux_x2
+    max_build_duration: 30
+    working_directory: android-app
+    environment:
+      java: 17
+      # To sign release builds, upload your keystore in Codemagic UI under:
+      # Team settings -> Code signing identities -> Android keystores (reference: educore_keystore)
+      android_signing:
+        - educore_keystore
+      vars:
+        GRADLE_VERSION: "8.10.2"
+        EDUCORE_API_BASE_URL: "https://ais-pre-wjzpfwshhty4qgh5wvqk2d-98831280762.europe-west2.run.app/"
+    scripts:
+      - name: Configure Android SDK location
+        script: |
+          if [ -n "${ANDROID_HOME:-}" ]; then
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+          elif [ -n "${ANDROID_SDK_ROOT:-}" ]; then
+            echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          fi
+      - name: Ensure Gradle wrapper is available
+        script: |
+          if [ -x "./gradlew" ]; then
+            echo "Using existing gradlew"
+          else
+            curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -o /tmp/gradle.zip
+            unzip -q -o /tmp/gradle.zip -d /tmp
+            export PATH="/tmp/gradle-${GRADLE_VERSION}/bin:$PATH"
+            gradle --version
+          fi
+      - name: Build Release APK & App Bundle
+        script: |
+          if [ -x "./gradlew" ]; then
+            ./gradlew --no-daemon assembleRelease bundleRelease
+          else
+            export PATH="/tmp/gradle-${GRADLE_VERSION}/bin:$PATH"
+            gradle --no-daemon assembleRelease bundleRelease
+          fi
+    artifacts:
+      - android-app/app/build/outputs/apk/release/*.apk
+      - android-app/app/build/outputs/bundle/release/*.aab
+    publishing:
+      email:
+        recipients:
+          - abubakarshaaba@gmail.com
+        notify:
+          success: true
+          failure: true
