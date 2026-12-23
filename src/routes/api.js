@@ -31,6 +31,71 @@ router.get('/pricing', (req, res) => {
   });
 });
 
+// ── Public Admissions & Contact (for Android & Mobile parity) ────────
+router.get('/public/classes', (req, res) => {
+  res.json({ data: db.classLevels, tenant: db.tenants[0] });
+});
+
+router.post('/public/apply', (req, res) => {
+  const applicant_name = String(req.body?.applicant_name || '').trim().slice(0, 120);
+  const target_class = String(req.body?.target_class || '').trim().slice(0, 40);
+  const guardian_name = String(req.body?.guardian_name || '').trim().slice(0, 120);
+  const phone = String(req.body?.phone || '').trim().slice(0, 40);
+  const email = String(req.body?.email || '').trim().slice(0, 180);
+
+  if (!applicant_name || !target_class || !guardian_name || !phone) {
+    return res.status(422).json({ error: 'Applicant name, class, guardian name, and phone are required.' });
+  }
+
+  const ref = `ADM-2025-${String(40 + db.nextIds.admission).padStart(3, '0')}`;
+  const record = {
+    id: db.nextIds.admission++,
+    ref,
+    applicant_name,
+    target_class,
+    guardian_name,
+    phone,
+    email,
+    application_date: db.todayIso(),
+    status: 'pending',
+    fee_status: 'awaiting_verification',
+  };
+  db.admissions.unshift(record);
+  db.pushNotification({
+    title: 'New admission application',
+    body: `${applicant_name} applied for ${target_class} (${ref}).`,
+    channel: 'admissions',
+    target_tab: 'schools',
+    roles: ['staff', 'super_admin'],
+  });
+  return res.status(201).json({ ok: true, data: record });
+});
+
+router.post('/public/contact', (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 120);
+  const email = String(req.body?.email || '').trim().slice(0, 180);
+  const message = String(req.body?.message || '').trim().slice(0, 2000);
+  if (!name || !email || !message) {
+    return res.status(422).json({ error: 'Name, email, and message are required.' });
+  }
+  const inquiry = {
+    id: db.nextIds.inquiry++,
+    name,
+    email,
+    message,
+    createdAt: new Date().toISOString(),
+  };
+  db.inquiries.unshift(inquiry);
+  db.pushNotification({
+    title: `New inquiry from ${name}`,
+    body: message.slice(0, 140),
+    channel: 'notices',
+    target_tab: 'notifications',
+    roles: ['staff', 'super_admin'],
+  });
+  return res.status(201).json({ ok: true, data: inquiry });
+});
+
 router.post('/auth/login', (req, res) => {
   const user = verifyCredentials(req.body?.email, req.body?.password);
   if (!user) {
@@ -69,11 +134,16 @@ router.get('/meta', requireAuthApi, (req, res) => {
 });
 
 router.get('/dashboard', requireAuthApi, (req, res) => {
+  const classSummary = db.classLevels.map((lvl) => {
+    const count = db.students.filter((s) => s.class_name.startsWith(lvl.name)).length;
+    return { name: lvl.name, arms: lvl.arms.join(', '), count };
+  });
   res.json({
     user: req.user,
     tenant: db.tenants[0],
     tenants: db.tenants,
     stats: db.getDashboardStats(),
+    classSummary,
     timetable: db.timetable,
     announcements: db.announcements.slice(0, 5),
     experience: ROLE_EXPERIENCE[req.user.role] || ROLE_EXPERIENCE.admin,
@@ -105,14 +175,29 @@ router.post('/students', requireAuthApi, (req, res) => {
     admission_date: db.todayIso(),
   };
   db.students.unshift(student);
+
+  // Mirror web POST /students: create initial termly invoice automatically
+  const invId = db.nextIds.invoice++;
+  const invoice = {
+    id: invId,
+    ref: `INV-2025-${1000 + invId}`,
+    student_id: student.id,
+    term: '1st Term 2025/2026',
+    total_amount: class_name.startsWith('SSS') ? 185000 : 145000,
+    amount_paid: 0,
+    status: 'unpaid',
+    due_date: '2025-10-15',
+  };
+  db.invoices.unshift(invoice);
+
   db.pushNotification({
     title: 'New student enrolled',
-    body: `${first_name} ${last_name} added to ${class_name}.`,
+    body: `${first_name} ${last_name} added to ${class_name} (invoice ${invoice.ref}).`,
     channel: 'admissions',
     target_tab: 'classes',
     roles: ['staff', 'super_admin'],
   });
-  return res.status(201).json({ data: student });
+  return res.status(201).json({ data: student, invoice });
 });
 
 router.get('/attendance', requireAuthApi, (req, res) => {
@@ -356,6 +441,194 @@ router.delete('/notifications/token', requireAuthApi, (req, res) => {
     db.deviceTokens.set(req.user.id, existing.filter((entry) => entry.token !== token));
   }
   return res.json({ ok: true });
+});
+
+// ── Real-Time Agent & Support Chat (SSE + REST) ──────────────────────
+const chatClients = new Set();
+
+function broadcastChatEvent(eventName, payload, allowedRoles = ['agent', 'super_admin']) {
+  const frame = `event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`;
+  for (const client of chatClients) {
+    if (allowedRoles.includes('all') || allowedRoles.includes(client.roleGroup)) {
+      try {
+        client.res.write(frame);
+      } catch {
+        chatClients.delete(client);
+      }
+    }
+  }
+}
+
+function summarizeThread(thread, userId) {
+  const msgs = db.chatMessages.filter((m) => m.thread_id === thread.id);
+  const last = msgs[msgs.length - 1] || null;
+  const unreadCount = msgs.filter((m) => m.sender_id !== userId && !(m.read_by || []).includes(userId)).length;
+  return {
+    ...thread,
+    last_message: last ? last.body : '',
+    last_sender_name: last ? last.sender_name : '',
+    last_message_at: last ? last.created_at : thread.updated_at,
+    unread_count: unreadCount,
+  };
+}
+
+function canAccessThread(thread, roleGroup) {
+  if (!thread) return false;
+  if (thread.roles.includes('all')) return true;
+  if (thread.roles.includes(roleGroup)) return true;
+  return roleGroup === 'super_admin';
+}
+
+router.get('/chat/stream', requireAuthApi, (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const client = {
+    res,
+    userId: req.user.id,
+    roleGroup: roleGroupFor(req.user.role),
+  };
+  chatClients.add(client);
+  res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, userId: req.user.id })}\n\n`);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(heartbeat);
+      chatClients.delete(client);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    chatClients.delete(client);
+  });
+});
+
+router.get('/chat/threads', requireAuthApi, (req, res) => {
+  const group = roleGroupFor(req.user.role);
+  const threads = db.chatThreads
+    .filter((t) => canAccessThread(t, group))
+    .map((t) => summarizeThread(t, req.user.id))
+    .sort((a, b) => String(b.last_message_at).localeCompare(String(a.last_message_at)));
+  const totalUnread = threads.reduce((sum, t) => sum + t.unread_count, 0);
+  res.json({ data: threads, totalUnread });
+});
+
+router.post('/chat/threads', requireAuthApi, (req, res) => {
+  const title = String(req.body?.title || '').trim().slice(0, 120);
+  const subtitle = String(req.body?.subtitle || 'Partner support conversation').trim().slice(0, 180);
+  const initialMessage = String(req.body?.message || '').trim().slice(0, 1500);
+  if (!title) return res.status(422).json({ error: 'title is required' });
+
+  const now = new Date().toISOString();
+  const roles = ['agent', 'super_admin'];
+  const thread = {
+    id: db.nextIds.chatThread++,
+    title,
+    subtitle,
+    roles,
+    created_by: req.user.id,
+    created_at: now,
+    updated_at: now,
+  };
+  db.chatThreads.unshift(thread);
+
+  let firstMsg = null;
+  if (initialMessage) {
+    firstMsg = {
+      id: db.nextIds.chatMessage++,
+      thread_id: thread.id,
+      sender_id: req.user.id,
+      sender_name: req.user.name,
+      sender_role: req.user.role,
+      body: initialMessage,
+      created_at: now,
+      read_by: [req.user.id],
+    };
+    db.chatMessages.push(firstMsg);
+  }
+
+  const notification = db.pushNotification({
+    title: `New chat: ${title}`,
+    body: initialMessage || `${req.user.name} started a conversation.`,
+    channel: 'agent_chat',
+    target_tab: 'chat',
+    roles,
+  });
+
+  const summary = summarizeThread(thread, req.user.id);
+  broadcastChatEvent('chat:thread', { thread: summary, message: firstMsg, notification }, roles);
+  return res.status(201).json({ data: summary, message: firstMsg });
+});
+
+router.get('/chat/threads/:id/messages', requireAuthApi, (req, res) => {
+  const threadId = Number(req.params.id);
+  const group = roleGroupFor(req.user.role);
+  const thread = db.chatThreads.find((t) => t.id === threadId);
+  if (!thread) return res.status(404).json({ error: 'Thread not found' });
+  if (!canAccessThread(thread, group)) return res.status(403).json({ error: 'Forbidden' });
+
+  const messages = db.chatMessages.filter((m) => m.thread_id === threadId);
+  for (const m of messages) {
+    if (!Array.isArray(m.read_by)) m.read_by = [];
+    if (!m.read_by.includes(req.user.id)) m.read_by.push(req.user.id);
+  }
+  res.json({ thread: summarizeThread(thread, req.user.id), data: messages });
+});
+
+router.post('/chat/threads/:id/messages', requireAuthApi, (req, res) => {
+  const threadId = Number(req.params.id);
+  const group = roleGroupFor(req.user.role);
+  const thread = db.chatThreads.find((t) => t.id === threadId);
+  if (!thread) return res.status(404).json({ error: 'Thread not found' });
+  if (!canAccessThread(thread, group)) return res.status(403).json({ error: 'Forbidden' });
+
+  const body = String(req.body?.body || '').trim().slice(0, 1500);
+  const clientId = String(req.body?.client_id || '').trim().slice(0, 80) || null;
+  if (!body) return res.status(422).json({ error: 'Message body is required' });
+
+  if (clientId) {
+    const existing = db.chatMessages.find((m) => m.thread_id === threadId && m.client_id === clientId);
+    if (existing) {
+      return res.json({ data: existing, duplicate: true });
+    }
+  }
+
+  const now = new Date().toISOString();
+  const message = {
+    id: db.nextIds.chatMessage++,
+    thread_id: threadId,
+    sender_id: req.user.id,
+    sender_name: req.user.name,
+    sender_role: req.user.role,
+    body,
+    client_id: clientId,
+    created_at: now,
+    read_by: [req.user.id],
+  };
+  db.chatMessages.push(message);
+  thread.updated_at = now;
+
+  const notification = db.pushNotification({
+    title: `${req.user.name} · ${thread.title}`,
+    body,
+    channel: 'agent_chat',
+    target_tab: 'chat',
+    roles: thread.roles,
+  });
+
+  broadcastChatEvent(
+    'chat:message',
+    { threadId, message, notification, threadTitle: thread.title },
+    thread.roles
+  );
+
+  return res.status(201).json({ data: message, notification });
 });
 
 router.get('/agent/summary', requireAuthApi, (req, res) => {

@@ -57,11 +57,44 @@ fun StaffDashboardScreen(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Quick actions")
+            val role = state.user?.role.orEmpty()
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                QuickActionTile("Attend", Icons.Outlined.CheckBox, onClick = { onNavigateTab("attend") }, modifier = Modifier.weight(1f))
-                QuickActionTile("Scores", Icons.Outlined.Grading, onClick = { onNavigateTab("scores") }, modifier = Modifier.weight(1f))
-                QuickActionTile("Schedule", Icons.Outlined.Schedule, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
-                QuickActionTile("Chat", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
+                when (role) {
+                    "accountant" -> {
+                        QuickActionTile("Fees", Icons.Outlined.AccountBalanceWallet, onClick = { onNavigateTab("payments") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Students", Icons.Outlined.PeopleOutline, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Tools", Icons.Outlined.Calculate, onClick = { onNavigateTab("tools") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Notices", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
+                    }
+                    "admission_officer" -> {
+                        QuickActionTile("Admit", Icons.Outlined.School, onClick = { onNavigateTab("schools") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Roster", Icons.Outlined.PeopleOutline, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Tools", Icons.Outlined.Calculate, onClick = { onNavigateTab("tools") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Notices", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
+                    }
+                    else -> {
+                        QuickActionTile("Attend", Icons.Outlined.CheckBox, onClick = { onNavigateTab("attend") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Scores", Icons.Outlined.Grading, onClick = { onNavigateTab("scores") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Schedule", Icons.Outlined.Schedule, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
+                        QuickActionTile("Notices", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        if (state.classSummary.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader("Class levels & arms", actionLabel = "Roster", onActionClick = { onNavigateTab("classes") })
+                EduCoreCard {
+                    state.classSummary.forEachIndexed { idx, lvl ->
+                        HairlineListRow(
+                            title = lvl.name,
+                            subtitle = "Arms: ${lvl.arms}",
+                            trailingText = "${lvl.count} students",
+                            showDivider = idx != state.classSummary.lastIndex,
+                        )
+                    }
+                }
             }
         }
 

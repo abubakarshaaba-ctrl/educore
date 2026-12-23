@@ -80,11 +80,33 @@ data class SubjectItem(
     val code: String,
 )
 
+data class WaecGradeScaleItem(
+    val grade_letter: String,
+    val min_score: Int,
+    val max_score: Int,
+    val remark: String,
+    val is_pass_grade: Boolean,
+    val grade_point: Int = 0,
+)
+
+data class ClassLevelItem(
+    val name: String,
+    val arms: List<String> = emptyList(),
+)
+
+data class ClassSummaryItem(
+    val name: String,
+    val arms: String = "",
+    val count: Int = 0,
+)
+
 data class MetaResponse(
     val tenant: TenantInfo,
     val tenants: List<TenantInfo> = emptyList(),
+    val classLevels: List<ClassLevelItem> = emptyList(),
     val classArms: List<String> = emptyList(),
     val subjects: List<SubjectItem> = emptyList(),
+    val waecScale: List<WaecGradeScaleItem> = emptyList(),
 )
 
 data class DashboardResponse(
@@ -92,6 +114,7 @@ data class DashboardResponse(
     val tenant: TenantInfo,
     val tenants: List<TenantInfo> = emptyList(),
     val stats: DashboardStats,
+    val classSummary: List<ClassSummaryItem> = emptyList(),
     val timetable: List<TimetableEntry> = emptyList(),
     val announcements: List<AnnouncementItem> = emptyList(),
 )
@@ -170,6 +193,7 @@ data class ScoreRecord(
 
 data class ScoresResponse(
     val data: List<ScoreRecord> = emptyList(),
+    val waecScale: List<WaecGradeScaleItem> = emptyList(),
     val subjects: List<SubjectItem> = emptyList(),
 )
 
@@ -217,8 +241,10 @@ data class AdmissionRecord(
     val target_class: String,
     val guardian_name: String,
     val phone: String = "",
+    val email: String = "",
     val application_date: String = "",
     val status: String,
+    val fee_status: String = "",
 )
 
 data class AdmissionStatusRequest(
@@ -297,6 +323,100 @@ data class DeviceTokenRequest(
     val platform: String = "android",
 )
 
+data class ChatThread(
+    val id: Int,
+    val title: String,
+    val subtitle: String = "",
+    val last_message: String = "",
+    val last_sender_name: String = "",
+    val last_message_at: String = "",
+    val unread_count: Int = 0,
+)
+
+data class ChatMessage(
+    val id: Int,
+    val thread_id: Int,
+    val sender_id: Int,
+    val sender_name: String,
+    val sender_role: String,
+    val body: String,
+    val client_id: String? = null,
+    val created_at: String = "",
+)
+
+data class ChatThreadsResponse(
+    val data: List<ChatThread> = emptyList(),
+    val totalUnread: Int = 0,
+)
+
+data class ChatMessagesResponse(
+    val thread: ChatThread? = null,
+    val data: List<ChatMessage> = emptyList(),
+)
+
+data class CreateChatThreadRequest(
+    val title: String,
+    val subtitle: String = "Partner support conversation",
+    val message: String = "",
+)
+
+data class CreateChatThreadResponse(
+    val data: ChatThread,
+    val message: ChatMessage? = null,
+)
+
+data class SendChatMessageRequest(
+    val body: String,
+    val client_id: String? = null,
+)
+
+data class SendChatMessageResponse(
+    val data: ChatMessage,
+    val duplicate: Boolean = false,
+)
+
+data class CreateStudentResponse(
+    val data: StudentRecord,
+    val invoice: InvoiceRecord? = null,
+)
+
+data class HealthResponse(
+    val status: String,
+    val service: String = "EduCoreNG",
+    val runtime: String = "",
+    val database: String = "",
+    val tenant: String = "",
+)
+
+data class PublicClassesResponse(
+    val data: List<ClassLevelItem> = emptyList(),
+    val tenant: TenantInfo? = null,
+)
+
+data class PublicApplyRequest(
+    val applicant_name: String,
+    val target_class: String,
+    val guardian_name: String,
+    val phone: String,
+    val email: String = "",
+)
+
+data class PublicApplyResponse(
+    val ok: Boolean = true,
+    val data: AdmissionRecord,
+)
+
+data class ContactRequest(
+    val name: String,
+    val email: String,
+    val message: String,
+)
+
+data class ContactResponse(
+    val ok: Boolean = true,
+)
+
 data class ListResponse<T>(val data: List<T> = emptyList())
 data class ItemResponse<T>(val data: T)
+
 

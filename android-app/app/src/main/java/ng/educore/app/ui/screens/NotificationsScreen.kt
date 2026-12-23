@@ -24,6 +24,7 @@ private fun channelLabel(channelId: String): String = when (channelId) {
     NotificationHelper.CHANNEL_FEES -> "Fees"
     NotificationHelper.CHANNEL_ADMISSIONS -> "Admissions"
     NotificationHelper.CHANNEL_AGENT -> "Agent"
+    NotificationHelper.CHANNEL_AGENT_CHAT -> "Agent Chat"
     else -> "Notices"
 }
 

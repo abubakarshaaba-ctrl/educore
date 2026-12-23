@@ -40,6 +40,7 @@ fun LoginScreen(
     onToggleTheme: () -> Unit,
     onClearError: () -> Unit,
     onSignIn: (email: String, password: String) -> Unit,
+    onOpenPublicScreen: (String) -> Unit = {},
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -272,6 +273,31 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                TextButton(onClick = { onOpenPublicScreen("apply") }) {
+                    Text("Admissions", style = MaterialTheme.typography.labelMedium)
+                }
+                TextButton(onClick = { onOpenPublicScreen("tools") }) {
+                    Text("Calculators", style = MaterialTheme.typography.labelMedium)
+                }
+                TextButton(onClick = { onOpenPublicScreen("contact") }) {
+                    Text("Contact", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                TextButton(onClick = { onOpenPublicScreen("privacy") }) {
+                    Text("Privacy", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = { onOpenPublicScreen("terms") }) {
+                    Text("Terms", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             Spacer(Modifier.height(16.dp))
         }
     }

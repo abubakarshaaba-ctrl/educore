@@ -33,6 +33,7 @@ object NotificationHelper {
     const val CHANNEL_FEES = "fees"
     const val CHANNEL_ADMISSIONS = "admissions"
     const val CHANNEL_AGENT = "agent_activity"
+    const val CHANNEL_AGENT_CHAT = "agent_chat"
 
     val allChannels: List<NotificationChannelSpec> = listOf(
         NotificationChannelSpec(
@@ -69,6 +70,12 @@ object NotificationHelper {
             id = CHANNEL_AGENT,
             name = "Agent Referrals & Payouts",
             description = "Referral onboarding updates and commission payout alerts",
+            importance = NotificationManager.IMPORTANCE_HIGH,
+        ),
+        NotificationChannelSpec(
+            id = CHANNEL_AGENT_CHAT,
+            name = "Agent Chat Messages",
+            description = "Live partner support and onboarding desk chat alerts",
             importance = NotificationManager.IMPORTANCE_HIGH,
         ),
     )

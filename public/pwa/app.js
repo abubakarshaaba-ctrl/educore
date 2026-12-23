@@ -67,6 +67,11 @@
     notifications: [],
     unreadCount: 0,
     notifPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
+    chatThreads: [],
+    activeChatThreadId: null,
+    chatMessages: [],
+    chatUnreadCount: 0,
+    chatEventSource: null,
   };
 
   function esc(val) {
@@ -177,7 +182,7 @@
   }
 
   async function loadAllData() {
-    const [dash, meta, students, attendance, scores, fees, admissions, timetable, announcements, agent, notifs] =
+    const [dash, meta, students, attendance, scores, fees, admissions, timetable, announcements, agent, notifs, chatRes] =
       await Promise.all([
         api('/api/dashboard'),
         api('/api/meta'),
@@ -190,6 +195,7 @@
         api('/api/announcements'),
         api('/api/agent/summary'),
         api('/api/notifications').catch(() => ({ data: [], unreadCount: 0 })),
+        api('/api/chat/threads').catch(() => ({ data: [], totalUnread: 0 })),
       ]);
 
     state.user = dash.user;
@@ -208,6 +214,8 @@
     state.agentSummary = agent;
     state.notifications = notifs.data || [];
     state.unreadCount = Number(notifs.unreadCount || 0);
+    state.chatThreads = chatRes.data || [];
+    state.chatUnreadCount = Number(chatRes.totalUnread || 0);
   }
 
   async function reloadNotifications() {
@@ -217,6 +225,123 @@
     state.unreadCount = Number(notifs.unreadCount || 0);
   }
 
+  async function reloadChatThreads() {
+    const chatRes = await api('/api/chat/threads').catch(() => null);
+    if (!chatRes) return;
+    state.chatThreads = chatRes.data || [];
+    state.chatUnreadCount = Number(chatRes.totalUnread || 0);
+  }
+
+  function startChatStream() {
+    if (state.chatEventSource || typeof EventSource === 'undefined' || !state.user) return;
+    try {
+      const es = new EventSource('/api/chat/stream');
+      state.chatEventSource = es;
+
+      es.addEventListener('chat:message', async (ev) => {
+        try {
+          const payload = JSON.parse(ev.data || '{}');
+          const msg = payload.message;
+          if (!msg) return;
+          if (state.activeChatThreadId === msg.thread_id) {
+            if (!state.chatMessages.some((m) => m.id === msg.id)) {
+              state.chatMessages.push(msg);
+            }
+          }
+          if (msg.sender_id !== state.user?.id) {
+            showBrowserNotification(
+              `${msg.sender_name} · ${payload.threadTitle || 'Partner chat'}`,
+              msg.body,
+              'chat'
+            );
+            toast(`New chat: ${msg.sender_name}`);
+          }
+          await Promise.all([reloadChatThreads(), reloadNotifications()]);
+          if (state.user) renderApp();
+        } catch {
+          // Ignore malformed SSE payload
+        }
+      });
+
+      es.addEventListener('chat:thread', async (ev) => {
+        try {
+          const payload = JSON.parse(ev.data || '{}');
+          if (payload.message && payload.message.sender_id !== state.user?.id) {
+            showBrowserNotification(
+              payload.notification?.title || 'New partner chat',
+              payload.notification?.body || 'A new conversation was started.',
+              'chat'
+            );
+          }
+          await Promise.all([reloadChatThreads(), reloadNotifications()]);
+          if (state.user) renderApp();
+        } catch {
+          // Ignore malformed SSE payload
+        }
+      });
+    } catch {
+      // SSE unavailable; REST actions still work
+    }
+  }
+
+  function stopChatStream() {
+    if (state.chatEventSource) {
+      state.chatEventSource.close();
+      state.chatEventSource = null;
+    }
+  }
+
+  async function openChatThread(threadId) {
+    state.activeChatThreadId = threadId;
+    state.chatMessages = [];
+    renderApp();
+    try {
+      const res = await api(`/api/chat/threads/${threadId}/messages`);
+      if (state.activeChatThreadId === threadId) {
+        state.chatMessages = res.data || [];
+      }
+      await reloadChatThreads();
+      renderApp();
+    } catch (err) {
+      toast(err.message);
+    }
+  }
+
+  function openNewChatSheet() {
+    openSheet(
+      'Start Partner Chat',
+      `<form id="newChatForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label for="chatTitle">Topic or school name</label>
+          <input class="input" id="chatTitle" required placeholder="e.g. Crescent Heights Onboarding" />
+        </div>
+        <div class="field">
+          <label for="chatMessage">Message</label>
+          <textarea class="textarea" id="chatMessage" required placeholder="Write your message…"></textarea>
+        </div>
+        <button type="submit" class="btn-primary">Start conversation</button>
+      </form>`
+    );
+    sheetEl.querySelector('#newChatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api('/api/chat/threads', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: sheetEl.querySelector('#chatTitle').value,
+            message: sheetEl.querySelector('#chatMessage').value,
+          }),
+        });
+        closeSheet();
+        await Promise.all([reloadChatThreads(), reloadNotifications()]);
+        state.activeTab = 'chat';
+        await openChatThread(res.data.id);
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+  }
+
   function channelLabel(ch) {
     const labels = {
       attendance: 'Attendance',
@@ -224,6 +349,7 @@
       fees: 'Fees',
       admissions: 'Admissions',
       agent_activity: 'Agent',
+      agent_chat: 'Agent Chat',
       notices: 'Notices',
     };
     return labels[ch] || 'Notices';
@@ -365,6 +491,9 @@
         ${group === 'staff' ? `<button type="button" class="drawer-item" data-drawer-tab="payments">${ICONS.wallet}<span>Fees &amp; Invoices</span></button>` : ''}
         ${(group === 'staff' || group === 'super_admin') ? `<button type="button" class="drawer-item" data-drawer-tab="schools">${ICONS.school}<span>Admissions &amp; Schools</span></button>` : ''}
         <div class="drawer-section">Tools &amp; App</div>
+        ${(group === 'agent' || group === 'super_admin')
+          ? `<button type="button" class="drawer-item ${state.activeTab === 'chat' ? 'active' : ''}" data-drawer-tab="chat">${ICONS.mail}<span>${state.chatUnreadCount > 0 ? `Partner chat (${state.chatUnreadCount})` : 'Partner chat'}</span></button>`
+          : ''}
         <button type="button" class="drawer-item ${state.activeTab === 'notifications' ? 'active' : ''}" data-drawer-tab="notifications">${ICONS.bell}<span>${state.unreadCount > 0 ? `Notifications (${state.unreadCount})` : 'Notifications'}</span></button>
         <button type="button" class="drawer-item" id="drawerPricingBtn">${ICONS.chart}<span>Fee Estimator</span></button>
         ${!state.isStandalone ? `<button type="button" class="drawer-item" id="drawerInstallBtn">${ICONS.download}<span>Install App</span></button>` : ''}
@@ -703,6 +832,7 @@
         body: JSON.stringify({ email: state.loginEmail.trim(), password: state.loginPass }),
       });
       await loadAllData();
+      startChatStream();
       state.activeTab = 'home';
       state.loginPass = '';
       toast(`Welcome, ${state.user.name}`);
@@ -717,8 +847,13 @@
 
   async function handleLogout() {
     closeDrawer();
+    stopChatStream();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.user = null;
+    state.chatThreads = [];
+    state.chatMessages = [];
+    state.activeChatThreadId = null;
+    state.chatUnreadCount = 0;
     state.loginError = '';
     state.loginPass = '';
     renderLogin();
@@ -1045,6 +1180,17 @@
         </div>
       </section>
 
+      <section class="card">
+        <button type="button" class="notif-row ${state.chatUnreadCount > 0 ? 'unread' : ''}" data-go-tab="chat">
+          <span class="notif-dot ${state.chatUnreadCount > 0 ? 'unread' : ''}"></span>
+          <div class="row-body">
+            <div class="row-title">Partner support chat</div>
+            <div class="row-sub">${state.chatUnreadCount > 0 ? `${state.chatUnreadCount} unread message(s) from Onboarding Desk` : 'Message EduCoreNG Operations in real time'}</div>
+          </div>
+          ${state.chatUnreadCount > 0 ? `<span class="chat-unread-count">${state.chatUnreadCount}</span>` : `<span class="status-text ok">Open</span>`}
+        </button>
+      </section>
+
       <section class="card card-pad">
         <div class="section-head">
           <h2>Referral performance</h2>
@@ -1322,11 +1468,76 @@
     `;
   }
 
+  function renderChatTab() {
+    const active = state.chatThreads.find((t) => t.id === state.activeChatThreadId);
+    if (active) {
+      return `
+        <div class="chat-header">
+          <button type="button" class="chat-back-btn" id="chatBackBtn" aria-label="Back to conversations">←</button>
+          <div class="row-body">
+            <div class="row-title">${esc(active.title)}</div>
+            <div class="row-sub">${esc(active.subtitle || 'Live partner support')}</div>
+          </div>
+        </div>
+        <div class="chat-thread-body">
+          ${state.chatMessages.length
+            ? state.chatMessages
+                .map((m) => {
+                  const mine = m.sender_id === state.user.id;
+                  return `<div class="chat-bubble ${mine ? 'outgoing' : 'incoming'}">
+                    ${!mine ? `<div class="chat-sender">${esc(m.sender_name)}</div>` : ''}
+                    <div>${esc(m.body)}</div>
+                    <div class="chat-ts">${esc(String(m.created_at || '').slice(11, 16))}</div>
+                  </div>`;
+                })
+                .join('')
+            : `<div class="empty-state">No messages yet. Start the conversation below.</div>`}
+        </div>
+        <form class="chat-composer" id="chatSendForm">
+          <input class="input" id="chatDraftInput" placeholder="Write a message…" required autocomplete="off" />
+          <button type="submit" class="btn-primary btn-sm">Send</button>
+        </form>
+      `;
+    }
+
+    return `
+      <div class="section-head">
+        <h2>Partner chat</h2>
+        <button type="button" class="btn-primary btn-sm" id="newChatBtn">${ICONS.plus}<span>New</span></button>
+      </div>
+      <div class="card">
+        ${state.chatThreads.length
+          ? state.chatThreads
+              .map(
+                (t) => `<button type="button" class="notif-row ${t.unread_count > 0 ? 'unread' : ''}" data-chat-thread-id="${t.id}">
+                  <span class="notif-dot ${t.unread_count > 0 ? 'unread' : ''}"></span>
+                  <div class="row-body">
+                    <div class="notif-meta">
+                      <span class="notif-channel">${esc(t.title)}</span>
+                      <span class="notif-time">${esc(formatNotifTime(t.last_message_at))}</span>
+                    </div>
+                    <div class="row-sub">${esc(t.last_message || t.subtitle)}</div>
+                  </div>
+                  ${t.unread_count > 0 ? `<span class="chat-unread-count">${t.unread_count}</span>` : ''}
+                </button>`
+              )
+              .join('')
+          : `<div class="empty-state">No conversations yet. Tap New to message the Onboarding Desk.</div>`}
+      </div>
+    `;
+  }
+
   function renderInboxTab() {
+    const group = getRoleGroup(state.user.role);
     return `
       <div class="section-head">
         <h2>Inbox &amp; notices</h2>
-        <button type="button" class="btn-primary btn-sm" id="composeMsgBtn">${ICONS.plus}<span>New</span></button>
+        <div style="display:flex;gap:8px;">
+          ${(group === 'agent' || group === 'super_admin')
+            ? `<button type="button" class="btn-secondary btn-sm" data-go-tab="chat">${state.chatUnreadCount > 0 ? `Chat (${state.chatUnreadCount})` : 'Live chat'}</button>`
+            : ''}
+          <button type="button" class="btn-primary btn-sm" id="composeMsgBtn">${ICONS.plus}<span>New</span></button>
+        </div>
       </div>
       <div class="card">
         ${state.announcements
@@ -1445,6 +1656,7 @@
     const group = getRoleGroup(state.user.role);
     const tab = state.activeTab;
 
+    if (tab === 'chat') return renderChatTab();
     if (tab === 'notifications') return renderNotificationsTab();
     if (tab === 'inbox') return renderInboxTab();
     if (tab === 'profile') return renderProfileTab();
@@ -1492,6 +1704,37 @@
         if (tab && tab !== 'notifications') state.activeTab = tab;
         renderApp();
       });
+    });
+    root.querySelectorAll('[data-chat-thread-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openChatThread(Number(btn.dataset.chatThreadId));
+      });
+    });
+    root.querySelector('#chatBackBtn')?.addEventListener('click', () => {
+      state.activeChatThreadId = null;
+      state.chatMessages = [];
+      renderApp();
+    });
+    root.querySelector('#newChatBtn')?.addEventListener('click', openNewChatSheet);
+    root.querySelector('#chatSendForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = root.querySelector('#chatDraftInput');
+      const body = input ? input.value.trim() : '';
+      if (!body || !state.activeChatThreadId) return;
+      input.value = '';
+      try {
+        const res = await api(`/api/chat/threads/${state.activeChatThreadId}/messages`, {
+          method: 'POST',
+          body: JSON.stringify({ body, client_id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` }),
+        });
+        if (res.data && !state.chatMessages.some((m) => m.id === res.data.id)) {
+          state.chatMessages.push(res.data);
+        }
+        await Promise.all([reloadChatThreads(), reloadNotifications()]);
+        renderApp();
+      } catch (err) {
+        toast(err.message);
+      }
     });
     root.querySelector('#avatarBtn')?.addEventListener('click', () => {
       state.activeTab = 'profile';
@@ -1718,6 +1961,7 @@
     try {
       await api('/api/auth/me');
       await Promise.all([loadAllData(), minSplash]);
+      startChatStream();
       renderApp();
     } catch {
       await minSplash;

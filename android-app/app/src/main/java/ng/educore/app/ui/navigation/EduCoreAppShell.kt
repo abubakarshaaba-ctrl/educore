@@ -26,6 +26,7 @@ fun EduCoreAppShell(
     onRefresh: () -> Unit,
     onToggleClockIn: () -> Unit,
     onMarkAttendance: (Int, String) -> Unit,
+    onLoadAttendanceDate: (String) -> Unit,
     onSaveAttendance: () -> Unit,
     onEnrollStudent: (String, String, String, String, String, String) -> Unit,
     onRecordScore: (Int, String, Int, Int, Int) -> Unit,
@@ -35,6 +36,15 @@ fun EduCoreAppShell(
     onEstimatePricing: (Int) -> Unit,
     onMarkNotificationRead: (NotificationItem) -> Unit,
     onMarkAllNotificationsRead: () -> Unit,
+    onOpenChatThread: (Int) -> Unit,
+    onCloseChatThread: () -> Unit,
+    onCreateChatThread: (String, String) -> Unit,
+    onSendChatMessage: (Int, String) -> Unit,
+    onLoadPublicClasses: () -> Unit,
+    onSubmitPublicApplication: (String, String, String, String, String) -> Unit,
+    onSubmitPublicContact: (String, String, String) -> Unit,
+    onClearPublicFeedback: () -> Unit,
+    onCheckServerHealth: () -> Unit,
     onConsumePendingTargetTab: () -> Unit,
     onClearToast: () -> Unit,
     onSignOut: () -> Unit,
@@ -127,7 +137,29 @@ fun EduCoreAppShell(
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
-                if (group == "staff") {
+                if (group == "staff" || group == "super_admin") {
+                    if (group == "super_admin") {
+                        NavigationDrawerItem(
+                            label = { Text("Classes & roster") },
+                            icon = { Icon(Icons.Outlined.PeopleOutline, contentDescription = null) },
+                            selected = activeTab == "classes",
+                            onClick = {
+                                activeTab = "classes"
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                        NavigationDrawerItem(
+                            label = { Text("Attendance register") },
+                            icon = { Icon(Icons.Outlined.CheckBox, contentDescription = null) },
+                            selected = activeTab == "attend",
+                            onClick = {
+                                activeTab = "attend"
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
                     NavigationDrawerItem(
                         label = { Text("Scorebook & WAEC") },
                         icon = { Icon(Icons.Outlined.Grading, contentDescription = null) },
@@ -138,27 +170,61 @@ fun EduCoreAppShell(
                         },
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
+                    if (group == "staff") {
+                        NavigationDrawerItem(
+                            label = { Text("Fees & Invoices") },
+                            icon = { Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null) },
+                            selected = activeTab == "payments",
+                            onClick = {
+                                activeTab = "payments"
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                        NavigationDrawerItem(
+                            label = { Text("Admissions & Schools") },
+                            icon = { Icon(Icons.Outlined.School, contentDescription = null) },
+                            selected = activeTab == "schools",
+                            onClick = {
+                                activeTab = "schools"
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                        )
+                    }
+                }
+                if (group == "agent" || group == "super_admin") {
                     NavigationDrawerItem(
-                        label = { Text("Fees & Invoices") },
-                        icon = { Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null) },
-                        selected = activeTab == "payments",
+                        label = { Text(if (state.chatUnreadCount > 0) "Partner chat (${state.chatUnreadCount})" else "Partner chat") },
+                        icon = { Icon(Icons.Outlined.Chat, contentDescription = null) },
+                        selected = activeTab == "chat",
                         onClick = {
-                            activeTab = "payments"
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Admissions & Schools") },
-                        icon = { Icon(Icons.Outlined.School, contentDescription = null) },
-                        selected = activeTab == "schools",
-                        onClick = {
-                            activeTab = "schools"
+                            activeTab = "chat"
                             scope.launch { drawerState.close() }
                         },
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
+                NavigationDrawerItem(
+                    label = { Text("School calculators") },
+                    icon = { Icon(Icons.Outlined.Calculate, contentDescription = null) },
+                    selected = activeTab == "tools",
+                    onClick = {
+                        activeTab = "tools"
+                        scope.launch { drawerState.close() }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                NavigationDrawerItem(
+                    label = { Text("Contact & support") },
+                    icon = { Icon(Icons.Outlined.SupportAgent, contentDescription = null) },
+                    selected = activeTab == "contact",
+                    onClick = {
+                        activeTab = "contact"
+                        scope.launch { drawerState.close() }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
                 NavigationDrawerItem(
                     label = { Text(if (state.unreadCount > 0) "Notifications (${state.unreadCount})" else "Notifications") },
                     icon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
@@ -239,6 +305,7 @@ fun EduCoreAppShell(
                     "attend" -> AttendanceScreen(
                         state = state,
                         onMarkStatus = onMarkAttendance,
+                        onLoadDate = onLoadAttendanceDate,
                         onSave = onSaveAttendance,
                     )
                     "classes" -> ClassesRosterScreen(
@@ -250,7 +317,7 @@ fun EduCoreAppShell(
                         onRecordScore = onRecordScore,
                     )
                     "payments", "earnings" -> if (group == "agent") {
-                        AgentDashboardScreen(state = state)
+                        AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
                     } else {
                         FeesScreen(state = state, onPayInvoice = onPayInvoice)
                     }
@@ -258,10 +325,20 @@ fun EduCoreAppShell(
                         state = state,
                         onUpdateAdmissionStatus = onUpdateAdmissionStatus,
                     )
-                    "referrals" -> AgentDashboardScreen(state = state)
+                    "referrals" -> AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
+                    "chat" -> AgentChatScreen(
+                        state = state,
+                        onOpenThread = onOpenChatThread,
+                        onCloseThread = onCloseChatThread,
+                        onCreateThread = onCreateChatThread,
+                        onSendMessage = onSendChatMessage,
+                    )
                     "inbox" -> MessagingScreen(
                         state = state,
                         onPublish = onPublishAnnouncement,
+                        onOpenChat = if (group == "agent" || group == "super_admin") {
+                            { activeTab = "chat" }
+                        } else null,
                     )
                     "notifications" -> NotificationsScreen(
                         state = state,
@@ -273,6 +350,22 @@ fun EduCoreAppShell(
                         },
                         onMarkAllRead = onMarkAllNotificationsRead,
                     )
+                    "tools" -> SchoolCalculatorsScreen(onBack = { activeTab = "home" })
+                    "apply" -> PublicApplyScreen(
+                        state = state,
+                        onLoadClasses = onLoadPublicClasses,
+                        onSubmit = onSubmitPublicApplication,
+                        onClearFeedback = onClearPublicFeedback,
+                        onBack = { activeTab = "home" },
+                    )
+                    "contact" -> ContactInquiryScreen(
+                        state = state,
+                        onSubmit = onSubmitPublicContact,
+                        onClearFeedback = onClearPublicFeedback,
+                        onBack = { activeTab = "home" },
+                    )
+                    "privacy" -> LegalInfoScreen(isTerms = false, onBack = { activeTab = "profile" })
+                    "terms" -> LegalInfoScreen(isTerms = true, onBack = { activeTab = "profile" })
                     "profile" -> ProfileSettingsScreen(
                         state = state,
                         darkTheme = darkTheme,
@@ -280,6 +373,8 @@ fun EduCoreAppShell(
                         onEstimatePricing = onEstimatePricing,
                         onRefresh = onRefresh,
                         onSignOut = onSignOut,
+                        onNavigateTab = { activeTab = it },
+                        onCheckHealth = onCheckServerHealth,
                     )
                     else -> when (group) {
                         "parent", "student" -> ParentDashboardScreen(
@@ -287,7 +382,7 @@ fun EduCoreAppShell(
                             onPayInvoice = onPayInvoice,
                             onNavigateTab = { activeTab = it },
                         )
-                        "agent" -> AgentDashboardScreen(state = state)
+                        "agent" -> AgentDashboardScreen(state = state, onOpenChat = { activeTab = "chat" })
                         "super_admin" -> SuperAdminDashboardScreen(
                             state = state,
                             onNavigateTab = { activeTab = it },

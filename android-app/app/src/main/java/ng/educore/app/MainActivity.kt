@@ -21,8 +21,16 @@ import ng.educore.app.core.designsystem.theme.EduCoreTheme
 import ng.educore.app.core.notifications.NotificationHelper
 import ng.educore.app.ui.AppViewModel
 import ng.educore.app.ui.navigation.EduCoreAppShell
+import ng.educore.app.ui.screens.ContactInquiryScreen
+import ng.educore.app.ui.screens.LegalInfoScreen
 import ng.educore.app.ui.screens.LoginScreen
+import ng.educore.app.ui.screens.PublicApplyScreen
+import ng.educore.app.ui.screens.SchoolCalculatorsScreen
 import ng.educore.app.ui.screens.SplashScreen
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -55,17 +63,48 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            var publicScreen by remember { mutableStateOf<String?>(null) }
+
             EduCoreTheme(darkTheme = resolvedDark) {
                 when {
                     state.showSplash -> SplashScreen()
-                    state.user == null -> LoginScreen(
-                        isLoading = state.isLoading,
-                        errorMessage = state.authError,
-                        darkTheme = resolvedDark,
-                        onToggleTheme = { vm.toggleDarkTheme(resolvedDark) },
-                        onClearError = vm::clearAuthError,
-                        onSignIn = vm::signIn,
-                    )
+                    state.user == null -> when (publicScreen) {
+                        "apply" -> Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            PublicApplyScreen(
+                                state = state,
+                                onLoadClasses = vm::loadPublicClasses,
+                                onSubmit = vm::submitPublicApplication,
+                                onClearFeedback = vm::clearPublicFeedback,
+                                onBack = { publicScreen = null },
+                            )
+                        }
+                        "tools" -> Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            SchoolCalculatorsScreen(onBack = { publicScreen = null })
+                        }
+                        "contact" -> Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            ContactInquiryScreen(
+                                state = state,
+                                onSubmit = vm::submitPublicContact,
+                                onClearFeedback = vm::clearPublicFeedback,
+                                onBack = { publicScreen = null },
+                            )
+                        }
+                        "privacy" -> Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            LegalInfoScreen(isTerms = false, onBack = { publicScreen = null })
+                        }
+                        "terms" -> Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                            LegalInfoScreen(isTerms = true, onBack = { publicScreen = null })
+                        }
+                        else -> LoginScreen(
+                            isLoading = state.isLoading,
+                            errorMessage = state.authError,
+                            darkTheme = resolvedDark,
+                            onToggleTheme = { vm.toggleDarkTheme(resolvedDark) },
+                            onClearError = vm::clearAuthError,
+                            onSignIn = vm::signIn,
+                            onOpenPublicScreen = { publicScreen = it },
+                        )
+                    }
                     else -> EduCoreAppShell(
                         state = state,
                         darkTheme = resolvedDark,
@@ -73,6 +112,7 @@ class MainActivity : ComponentActivity() {
                         onRefresh = vm::refresh,
                         onToggleClockIn = vm::toggleClockIn,
                         onMarkAttendance = vm::setAttendanceMark,
+                        onLoadAttendanceDate = vm::loadAttendanceForDate,
                         onSaveAttendance = vm::saveAttendance,
                         onEnrollStudent = vm::enrollStudent,
                         onRecordScore = vm::recordScore,
@@ -82,9 +122,21 @@ class MainActivity : ComponentActivity() {
                         onEstimatePricing = vm::estimatePricing,
                         onMarkNotificationRead = vm::markNotificationRead,
                         onMarkAllNotificationsRead = vm::markAllNotificationsRead,
+                        onOpenChatThread = vm::openChatThread,
+                        onCloseChatThread = vm::closeChatThread,
+                        onCreateChatThread = vm::createChatThread,
+                        onSendChatMessage = vm::sendChatMessage,
+                        onLoadPublicClasses = vm::loadPublicClasses,
+                        onSubmitPublicApplication = vm::submitPublicApplication,
+                        onSubmitPublicContact = vm::submitPublicContact,
+                        onClearPublicFeedback = vm::clearPublicFeedback,
+                        onCheckServerHealth = vm::checkServerHealth,
                         onConsumePendingTargetTab = vm::consumePendingTargetTab,
                         onClearToast = vm::clearToast,
-                        onSignOut = vm::signOut,
+                        onSignOut = {
+                            publicScreen = null
+                            vm.signOut()
+                        },
                     )
                 }
             }

@@ -6,22 +6,33 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import ng.educore.app.BuildConfig
 import ng.educore.app.core.model.*
 import ng.educore.app.core.network.EduCoreApiClient
 import ng.educore.app.core.network.SessionStore
 import ng.educore.app.core.notifications.NotificationHelper
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import retrofit2.HttpException
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 data class AppUiState(
     val showSplash: Boolean = true,
@@ -32,8 +43,11 @@ data class AppUiState(
     val user: UserProfile? = null,
     val tenant: TenantInfo? = null,
     val tenants: List<TenantInfo> = emptyList(),
+    val classLevels: List<ClassLevelItem> = emptyList(),
     val classArms: List<String> = emptyList(),
+    val classSummary: List<ClassSummaryItem> = emptyList(),
     val subjects: List<SubjectItem> = emptyList(),
+    val waecScale: List<WaecGradeScaleItem> = emptyList(),
     val stats: DashboardStats = DashboardStats(),
     val students: List<StudentRecord> = emptyList(),
     val attendanceDate: String = "",
@@ -47,9 +61,18 @@ data class AppUiState(
     val pricingQuote: PricingQuote? = null,
     val notifications: List<NotificationItem> = emptyList(),
     val unreadCount: Int = 0,
+    val chatThreads: List<ChatThread> = emptyList(),
+    val activeChatThreadId: Int? = null,
+    val chatMessages: List<ChatMessage> = emptyList(),
+    val chatUnreadCount: Int = 0,
     val pendingTargetTab: String? = null,
     val clockedInAt: String? = null,
     val darkTheme: Boolean? = null,
+    val publicSubmitting: Boolean = false,
+    val publicFormError: String? = null,
+    val publicApplyResult: AdmissionRecord? = null,
+    val publicContactSent: Boolean = false,
+    val healthStatus: String? = null,
 )
 
 fun formatNaira(amount: Double): String {
@@ -69,6 +92,11 @@ fun UserProfile.roleGroup(): String = when (role) {
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val sessionStore = SessionStore(application)
     private val api = EduCoreApiClient.create(sessionStore)
+    private var chatStreamJob: Job? = null
+    private val sseClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.SECONDS)
+        .build()
 
     private val _uiState = MutableStateFlow(
         AppUiState(
@@ -133,6 +161,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun signOut() {
         viewModelScope.launch {
+            stopChatStream()
             val savedFcm = sessionStore.fcmToken
             if (!savedFcm.isNullOrBlank()) {
                 runCatching {
@@ -181,14 +210,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val announcements = runCatching { api.announcements().data }.getOrDefault(dash.announcements)
         val agent = runCatching { api.agentSummary() }.getOrNull()
         val notifRes = runCatching { api.notifications() }.getOrNull()
+        val chatRes = runCatching { api.chatThreads() }.getOrNull()
 
         _uiState.update {
             it.copy(
                 user = dash.user,
                 tenant = dash.tenant,
                 tenants = dash.tenants.ifEmpty { meta?.tenants.orEmpty() },
+                classLevels = meta?.classLevels.orEmpty(),
                 classArms = meta?.classArms.orEmpty(),
+                classSummary = dash.classSummary,
                 subjects = meta?.subjects.orEmpty().ifEmpty { scoresRes?.subjects.orEmpty() },
+                waecScale = scoresRes?.waecScale.orEmpty().ifEmpty { meta?.waecScale.orEmpty() },
                 stats = dash.stats,
                 students = students,
                 attendanceDate = attendance?.date ?: "",
@@ -201,8 +234,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 agentSummary = agent,
                 notifications = notifRes?.data.orEmpty(),
                 unreadCount = notifRes?.unreadCount ?: 0,
+                chatThreads = chatRes?.data.orEmpty(),
+                chatUnreadCount = chatRes?.totalUnread ?: 0,
             )
         }
+        startChatStream()
     }
 
     private suspend fun reloadNotifications() {
@@ -213,6 +249,165 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 unreadCount = notifRes.unreadCount,
             )
         }
+    }
+
+    private suspend fun reloadChatThreads() {
+        val chatRes = runCatching { api.chatThreads() }.getOrNull() ?: return
+        _uiState.update {
+            it.copy(
+                chatThreads = chatRes.data,
+                chatUnreadCount = chatRes.totalUnread,
+            )
+        }
+    }
+
+    fun openChatThread(threadId: Int) {
+        _uiState.update { it.copy(activeChatThreadId = threadId, chatMessages = emptyList()) }
+        viewModelScope.launch {
+            runCatching { api.chatMessages(threadId) }.onSuccess { res ->
+                _uiState.update { state ->
+                    if (state.activeChatThreadId == threadId) {
+                        state.copy(chatMessages = res.data)
+                    } else state
+                }
+                reloadChatThreads()
+            }
+        }
+    }
+
+    fun closeChatThread() {
+        _uiState.update { it.copy(activeChatThreadId = null, chatMessages = emptyList()) }
+    }
+
+    fun createChatThread(title: String, message: String) {
+        viewModelScope.launch {
+            try {
+                val res = api.createChatThread(CreateChatThreadRequest(title = title, message = message))
+                reloadChatThreads()
+                openChatThread(res.data.id)
+                reloadNotifications()
+                _uiState.update { it.copy(toastMessage = "Conversation started") }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(toastMessage = "Could not start chat") }
+            }
+        }
+    }
+
+    fun sendChatMessage(threadId: Int, body: String) {
+        val clientId = UUID.randomUUID().toString()
+        viewModelScope.launch {
+            try {
+                val res = api.sendChatMessage(threadId, SendChatMessageRequest(body = body, client_id = clientId))
+                _uiState.update { state ->
+                    val exists = state.chatMessages.any { it.id == res.data.id }
+                    val updatedMsgs = if (state.activeChatThreadId == threadId && !exists) {
+                        state.chatMessages + res.data
+                    } else state.chatMessages
+                    state.copy(chatMessages = updatedMsgs)
+                }
+                reloadChatThreads()
+                reloadNotifications()
+            } catch (_: Exception) {
+                _uiState.update { it.copy(toastMessage = "Failed to send message") }
+            }
+        }
+    }
+
+    private fun startChatStream() {
+        if (chatStreamJob?.isActive == true) return
+        val token = sessionStore.token ?: return
+        val url = "${BuildConfig.API_BASE_URL}api/chat/stream"
+        chatStreamJob = viewModelScope.launch(Dispatchers.IO) {
+            while (isActive && !sessionStore.token.isNullOrBlank()) {
+                try {
+                    val req = Request.Builder()
+                        .url(url)
+                        .header("Authorization", "Bearer $token")
+                        .header("Accept", "text/event-stream")
+                        .build()
+                    sseClient.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            delay(5000)
+                            return@use
+                        }
+                        val reader = BufferedReader(InputStreamReader(resp.body?.byteStream() ?: return@use))
+                        var eventName = ""
+                        var line: String?
+                        while (isActive && reader.readLine().also { line = it } != null) {
+                            val current = line.orEmpty()
+                            when {
+                                current.startsWith("event:") -> eventName = current.removePrefix("event:").trim()
+                                current.startsWith("data:") -> {
+                                    val jsonText = current.removePrefix("data:").trim()
+                                    if (eventName == "chat:message" || eventName == "chat:thread") {
+                                        handleIncomingChatEvent(eventName, jsonText)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                    delay(5000)
+                }
+            }
+        }
+    }
+
+    private suspend fun handleIncomingChatEvent(eventName: String, jsonText: String) {
+        val obj = runCatching { JSONObject(jsonText) }.getOrNull() ?: return
+        val msgObj = obj.optJSONObject("message")
+        val myId = _uiState.value.user?.id
+        if (eventName == "chat:message" && msgObj != null) {
+            val incoming = ChatMessage(
+                id = msgObj.optInt("id"),
+                thread_id = msgObj.optInt("thread_id"),
+                sender_id = msgObj.optInt("sender_id"),
+                sender_name = msgObj.optString("sender_name"),
+                sender_role = msgObj.optString("sender_role"),
+                body = msgObj.optString("body"),
+                client_id = msgObj.optString("client_id").takeIf { it.isNotBlank() },
+                created_at = msgObj.optString("created_at"),
+            )
+            _uiState.update { state ->
+                val matchesActive = state.activeChatThreadId == incoming.thread_id
+                val exists = state.chatMessages.any { it.id == incoming.id }
+                state.copy(
+                    chatMessages = if (matchesActive && !exists) state.chatMessages + incoming else state.chatMessages
+                )
+            }
+            if (incoming.sender_id != myId) {
+                notifyLocal(
+                    channelId = NotificationHelper.CHANNEL_AGENT_CHAT,
+                    title = "${incoming.sender_name} · ${obj.optString("threadTitle", "Partner chat")}",
+                    body = incoming.body,
+                    targetTab = "chat",
+                )
+            }
+        } else if (eventName == "chat:thread") {
+            val notifObj = obj.optJSONObject("notification")
+            if (msgObj == null || msgObj.optInt("sender_id") != myId) {
+                if (notifObj != null) {
+                    notifyLocal(
+                        channelId = NotificationHelper.CHANNEL_AGENT_CHAT,
+                        title = notifObj.optString("title", "New partner chat"),
+                        body = notifObj.optString("body", "New conversation started."),
+                        targetTab = "chat",
+                    )
+                }
+            }
+        }
+        reloadChatThreads()
+        reloadNotifications()
+    }
+
+    private fun stopChatStream() {
+        chatStreamJob?.cancel()
+        chatStreamJob = null
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopChatStream()
     }
 
     fun markNotificationRead(item: NotificationItem) {
@@ -318,6 +513,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun loadAttendanceForDate(date: String) {
+        val clean = date.trim()
+        if (!Regex("""\d{4}-\d{2}-\d{2}""").matches(clean)) {
+            _uiState.update { it.copy(toastMessage = "Use date format YYYY-MM-DD") }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val res = api.attendance(date = clean)
+                _uiState.update {
+                    it.copy(
+                        attendanceDate = res.date,
+                        attendanceRows = res.data,
+                        stats = res.stats,
+                        toastMessage = "Loaded register for ${res.date}",
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(toastMessage = "Could not load attendance for $clean") }
+            }
+        }
+    }
+
     fun saveAttendance() {
         viewModelScope.launch {
             val snapshot = _uiState.value
@@ -362,16 +580,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val res = api.createStudent(
                     CreateStudentRequest(firstName.trim(), lastName.trim(), gender, className, guardian.trim(), phone.trim())
                 )
+                val invoiceNote = res.invoice?.let { " · Invoice ${it.ref}" }.orEmpty()
                 _uiState.update {
                     it.copy(
                         students = listOf(res.data) + it.students,
-                        toastMessage = "Enrolled ${res.data.first_name} ${res.data.last_name}",
+                        toastMessage = "Enrolled ${res.data.first_name} ${res.data.last_name}$invoiceNote",
                     )
                 }
                 notifyLocal(
                     channelId = NotificationHelper.CHANNEL_ADMISSIONS,
                     title = "New student enrolled",
-                    body = "${res.data.first_name} ${res.data.last_name} added to ${res.data.class_name}.",
+                    body = "${res.data.first_name} ${res.data.last_name} added to ${res.data.class_name}$invoiceNote.",
                     targetTab = "classes",
                 )
                 refresh()
@@ -481,6 +700,112 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(pricingQuote = res.quote) }
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Could not calculate estimate") }
+            }
+        }
+    }
+
+    fun loadPublicClasses() {
+        viewModelScope.launch {
+            runCatching { api.publicClasses() }.onSuccess { res ->
+                _uiState.update { state ->
+                    state.copy(
+                        classLevels = res.data.ifEmpty { state.classLevels },
+                        tenant = res.tenant ?: state.tenant,
+                    )
+                }
+            }
+        }
+    }
+
+    fun submitPublicApplication(
+        applicantName: String,
+        targetClass: String,
+        guardianName: String,
+        phone: String,
+        email: String,
+    ) {
+        if (applicantName.isBlank() || targetClass.isBlank() || guardianName.isBlank() || phone.isBlank()) {
+            _uiState.update { it.copy(publicFormError = "Please fill in applicant name, target class, guardian name, and phone.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(publicSubmitting = true, publicFormError = null, publicApplyResult = null) }
+            try {
+                val res = api.publicApply(
+                    PublicApplyRequest(
+                        applicant_name = applicantName.trim(),
+                        target_class = targetClass.trim(),
+                        guardian_name = guardianName.trim(),
+                        phone = phone.trim(),
+                        email = email.trim(),
+                    )
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        publicSubmitting = false,
+                        publicApplyResult = res.data,
+                        admissions = if (state.user != null) listOf(res.data) + state.admissions else state.admissions,
+                        toastMessage = "Application submitted (${res.data.ref})",
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        publicSubmitting = false,
+                        publicFormError = "Could not submit application. Please check your connection and try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun submitPublicContact(name: String, email: String, message: String) {
+        if (name.isBlank() || email.isBlank() || message.isBlank()) {
+            _uiState.update { it.copy(publicFormError = "Please enter your name, email address, and message.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(publicSubmitting = true, publicFormError = null, publicContactSent = false) }
+            try {
+                api.publicContact(ContactRequest(name.trim(), email.trim(), message.trim()))
+                _uiState.update {
+                    it.copy(
+                        publicSubmitting = false,
+                        publicContactSent = true,
+                        toastMessage = "Inquiry sent to EduCoreNG support",
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        publicSubmitting = false,
+                        publicFormError = "Unable to send inquiry right now. Please try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearPublicFeedback() {
+        _uiState.update {
+            it.copy(
+                publicFormError = null,
+                publicApplyResult = null,
+                publicContactSent = false,
+                publicSubmitting = false,
+            )
+        }
+    }
+
+    fun checkServerHealth() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(healthStatus = "Checking...") }
+            try {
+                val res = api.health()
+                val label = "Online · ${res.service} (${res.tenant.ifBlank { res.runtime }})"
+                _uiState.update { it.copy(healthStatus = label, toastMessage = "Server is online") }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(healthStatus = "Offline or unreachable", toastMessage = "Could not reach server") }
             }
         }
     }

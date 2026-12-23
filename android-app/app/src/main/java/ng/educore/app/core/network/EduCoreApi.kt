@@ -17,6 +17,18 @@ interface EduCoreApi {
     @POST("api/auth/logout")
     suspend fun logout()
 
+    @GET("api/health")
+    suspend fun health(): HealthResponse
+
+    @GET("api/public/classes")
+    suspend fun publicClasses(): PublicClassesResponse
+
+    @POST("api/public/apply")
+    suspend fun publicApply(@Body body: PublicApplyRequest): PublicApplyResponse
+
+    @POST("api/public/contact")
+    suspend fun publicContact(@Body body: ContactRequest): ContactResponse
+
     @GET("api/auth/me")
     suspend fun me(): AuthMeResponse
 
@@ -33,7 +45,7 @@ interface EduCoreApi {
     suspend fun students(): ListResponse<StudentRecord>
 
     @POST("api/students")
-    suspend fun createStudent(@Body request: CreateStudentRequest): ItemResponse<StudentRecord>
+    suspend fun createStudent(@Body request: CreateStudentRequest): CreateStudentResponse
 
     @GET("api/attendance")
     suspend fun attendance(@Query("date") date: String? = null): AttendanceResponse
@@ -88,6 +100,21 @@ interface EduCoreApi {
 
     @HTTP(method = "DELETE", path = "api/notifications/token", hasBody = true)
     suspend fun unregisterPushToken(@Body body: DeviceTokenRequest): OkResponse
+
+    @GET("api/chat/threads")
+    suspend fun chatThreads(): ChatThreadsResponse
+
+    @POST("api/chat/threads")
+    suspend fun createChatThread(@Body body: CreateChatThreadRequest): CreateChatThreadResponse
+
+    @GET("api/chat/threads/{id}/messages")
+    suspend fun chatMessages(@Path("id") threadId: Int): ChatMessagesResponse
+
+    @POST("api/chat/threads/{id}/messages")
+    suspend fun sendChatMessage(
+        @Path("id") threadId: Int,
+        @Body body: SendChatMessageRequest,
+    ): SendChatMessageResponse
 }
 
 object EduCoreApiClient {

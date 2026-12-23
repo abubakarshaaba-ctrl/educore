@@ -14,10 +14,12 @@ import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.ui.AppUiState
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessagingScreen(
     state: AppUiState,
     onPublish: (title: String, body: String, audience: String) -> Unit,
+    onOpenChat: (() -> Unit)? = null,
 ) {
     var showCompose by remember { mutableStateOf(false) }
 
@@ -33,15 +35,30 @@ fun MessagingScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Inbox & notices", style = MaterialTheme.typography.titleLarge)
-            Button(
-                onClick = { showCompose = true },
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.height(36.dp),
-            ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("New", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onOpenChat != null) {
+                    OutlinedButton(
+                        onClick = onOpenChat,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.height(36.dp),
+                    ) {
+                        Text(
+                            if (state.chatUnreadCount > 0) "Chat (${state.chatUnreadCount})" else "Live chat",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+                Button(
+                    onClick = { showCompose = true },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("New", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
 
@@ -65,9 +82,16 @@ fun MessagingScreen(
     }
 
     if (showCompose) {
+        val audienceOptions = listOf(
+            "All Parents & Staff",
+            "Academic Staff",
+            "Parents",
+            "SSS 3 Students & Parents",
+        )
         var title by remember { mutableStateOf("") }
         var body by remember { mutableStateOf("") }
-        var audience by remember { mutableStateOf("All Parents & Staff") }
+        var audience by remember { mutableStateOf(audienceOptions.first()) }
+        var audienceExpanded by remember { mutableStateOf(false) }
 
         AlertDialog(
             onDismissRequest = { showCompose = false },
@@ -81,13 +105,35 @@ fun MessagingScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = audience,
-                        onValueChange = { audience = it },
-                        label = { Text("Audience") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    ExposedDropdownMenuBox(
+                        expanded = audienceExpanded,
+                        onExpandedChange = { audienceExpanded = !audienceExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = audience,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Audience") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = audienceExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = audienceExpanded,
+                            onDismissRequest = { audienceExpanded = false },
+                        ) {
+                            audienceOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        audience = option
+                                        audienceExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = body,
                         onValueChange = { body = it },
@@ -100,7 +146,7 @@ fun MessagingScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (title.isNotBlank() && body.isNotBlank()) {
-                        onPublish(title, body, audience.ifBlank { "All Parents & Staff" })
+                        onPublish(title, body, audience)
                         showCompose = false
                     }
                 }) { Text("Publish") }

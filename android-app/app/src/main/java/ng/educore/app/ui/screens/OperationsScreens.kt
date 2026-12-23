@@ -2,12 +2,15 @@ package ng.educore.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,19 +20,36 @@ import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.InvoiceRecord
+import ng.educore.app.core.model.WaecGradeScaleItem
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 import ng.educore.app.ui.roleGroup
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+private fun shiftIsoDate(isoDate: String, daysDelta: Int): String {
+    return runCatching {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance()
+        fmt.parse(isoDate)?.let { cal.time = it }
+        cal.add(Calendar.DAY_OF_MONTH, daysDelta)
+        fmt.format(cal.time)
+    }.getOrDefault(isoDate)
+}
 
 @Composable
 fun AttendanceScreen(
     state: AppUiState,
     onMarkStatus: (studentId: Int, status: String) -> Unit,
+    onLoadDate: (date: String) -> Unit,
     onSave: () -> Unit,
 ) {
     val presentCount = state.attendanceRows.count { it.status == "present" }
     val lateCount = state.attendanceRows.count { it.status == "late" }
     val absentCount = state.attendanceRows.count { it.status == "absent" }
+    val excusedCount = state.attendanceRows.count { it.status == "excused" }
+    var dateInput by remember(state.attendanceDate) { mutableStateOf(state.attendanceDate) }
 
     Column(
         modifier = Modifier
@@ -38,9 +58,57 @@ fun AttendanceScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Attendance register", style = MaterialTheme.typography.titleLarge)
-            Text(state.attendanceDate, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Attendance register", style = MaterialTheme.typography.titleLarge)
+
+        EduCoreCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                IconButton(
+                    onClick = {
+                        val base = dateInput.ifBlank { state.attendanceDate }
+                        if (base.isNotBlank()) {
+                            val prev = shiftIsoDate(base, -1)
+                            dateInput = prev
+                            onLoadDate(prev)
+                        }
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day")
+                }
+                OutlinedTextField(
+                    value = dateInput,
+                    onValueChange = { dateInput = it },
+                    label = { Text("Date (YYYY-MM-DD)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = {
+                        val base = dateInput.ifBlank { state.attendanceDate }
+                        if (base.isNotBlank()) {
+                            val next = shiftIsoDate(base, 1)
+                            dateInput = next
+                            onLoadDate(next)
+                        }
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day")
+                }
+                TextButton(
+                    onClick = { onLoadDate(dateInput) },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) {
+                    Text("Load", style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -53,9 +121,9 @@ fun AttendanceScreen(
             }
             EduCoreCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Absent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Absent / Excused", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text("$absentCount", style = MaterialTheme.typography.headlineSmall, color = SoftRed)
+                    Text("$absentCount / $excusedCount", style = MaterialTheme.typography.headlineSmall, color = SoftRed)
                 }
             }
         }
@@ -82,12 +150,18 @@ fun AttendanceScreen(
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                listOf("present" to "P", "late" to "L", "absent" to "A").forEach { (status, short) ->
+                                listOf(
+                                    "present" to "P",
+                                    "late" to "L",
+                                    "absent" to "A",
+                                    "excused" to "E",
+                                ).forEach { (status, short) ->
                                     val active = row.status == status
                                     val bg = when {
                                         active && status == "present" -> Emerald
                                         active && status == "late" -> ChampagneGold
                                         active && status == "absent" -> SoftRed
+                                        active && status == "excused" -> MidnightNavy
                                         else -> MaterialTheme.colorScheme.surfaceVariant
                                     }
                                     val fg = when {
@@ -99,7 +173,7 @@ fun AttendanceScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         color = bg,
                                         modifier = Modifier
-                                            .size(width = 34.dp, height = 34.dp)
+                                            .size(width = 32.dp, height = 34.dp)
                                             .clickable { onMarkStatus(row.id, status) },
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -117,6 +191,12 @@ fun AttendanceScreen(
             }
         }
 
+        Text(
+            "P = Present · L = Late · A = Absent · E = Excused",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
         Button(
             onClick = onSave,
             shape = RoundedCornerShape(12.dp),
@@ -128,20 +208,30 @@ fun AttendanceScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClassesRosterScreen(
     state: AppUiState,
     onEnrollStudent: (first: String, last: String, gender: String, className: String, guardian: String, phone: String) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    var selectedArm by remember { mutableStateOf("All") }
     var showEnrollDialog by remember { mutableStateOf(false) }
-    val isStaff = state.user?.roleGroup() == "staff"
+    val roleGroup = state.user?.roleGroup()
+    val canEnroll = roleGroup == "staff" || roleGroup == "super_admin"
 
-    val filtered = remember(state.students, query) {
+    val availableArms = remember(state.classArms, state.students) {
+        if (state.classArms.isNotEmpty()) state.classArms
+        else state.students.map { it.class_name }.distinct().sorted()
+    }
+
+    val filtered = remember(state.students, query, selectedArm) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) state.students
-        else state.students.filter {
-            "${it.first_name} ${it.last_name} ${it.class_name} ${it.admission_no}".lowercase().contains(q)
+        state.students.filter { st ->
+            val matchesArm = selectedArm == "All" || st.class_name == selectedArm
+            val matchesQuery = q.isEmpty() ||
+                "${st.first_name} ${st.last_name} ${st.class_name} ${st.admission_no} ${st.guardian} ${st.phone}".lowercase().contains(q)
+            matchesArm && matchesQuery
         }
     }
 
@@ -154,7 +244,7 @@ fun ClassesRosterScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Classes & roster", style = MaterialTheme.typography.titleLarge)
-            if (isStaff) {
+            if (canEnroll) {
                 Button(
                     onClick = { showEnrollDialog = true },
                     shape = RoundedCornerShape(10.dp),
@@ -171,21 +261,49 @@ fun ClassesRosterScreen(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search name, class, or ID…") },
+            placeholder = { Text("Search name, class, guardian, or ID…") },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
         )
 
+        if (availableArms.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("All").plus(availableArms).forEach { arm ->
+                    FilterChip(
+                        selected = selectedArm == arm,
+                        onClick = { selectedArm = arm },
+                        label = { Text(arm, style = MaterialTheme.typography.labelMedium) },
+                    )
+                }
+            }
+        }
+
         EduCoreCard {
             if (filtered.isEmpty()) {
-                HairlineListRow("No matching students", "Try a different search term.", showDivider = false)
+                HairlineListRow("No matching students", "Try a different search term or class filter.", showDivider = false)
             } else {
                 filtered.forEachIndexed { idx, s ->
+                    val guardianLine = buildString {
+                        if (s.guardian.isNotBlank()) append("Guardian: ${s.guardian}")
+                        if (s.phone.isNotBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append(s.phone)
+                        }
+                    }
                     HairlineListRow(
                         title = "${s.first_name} ${s.last_name}",
-                        subtitle = "${s.class_name} · ${s.admission_no}",
+                        subtitle = if (guardianLine.isNotEmpty()) {
+                            "${s.class_name} · ${s.admission_no}\n$guardianLine"
+                        } else {
+                            "${s.class_name} · ${s.admission_no}"
+                        },
                         trailingText = s.status.replaceFirstChar { it.uppercase() },
                         trailingColor = Emerald,
                         showDivider = idx != filtered.lastIndex,
@@ -212,10 +330,13 @@ fun ClassesRosterScreen(
     }
 
     if (showEnrollDialog) {
+        val arms = availableArms.ifEmpty { listOf("JSS 1 A", "JSS 1 B", "JSS 2 A", "JSS 3 A", "SSS 1 A", "SSS 2 A", "SSS 3 A") }
         var first by remember { mutableStateOf("") }
         var last by remember { mutableStateOf("") }
         var gender by remember { mutableStateOf("Female") }
-        var className by remember { mutableStateOf(state.classArms.firstOrNull() ?: "JSS 1 A") }
+        var genderExpanded by remember { mutableStateOf(false) }
+        var className by remember { mutableStateOf(arms.first()) }
+        var classExpanded by remember { mutableStateOf(false) }
         var guardian by remember { mutableStateOf("") }
         var phone by remember { mutableStateOf("") }
 
@@ -223,19 +344,86 @@ fun ClassesRosterScreen(
             onDismissRequest = { showEnrollDialog = false },
             title = { Text("Enroll new student", style = MaterialTheme.typography.titleMedium) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = first, onValueChange = { first = it }, label = { Text("First name") }, singleLine = true)
-                    OutlinedTextField(value = last, onValueChange = { last = it }, label = { Text("Last name") }, singleLine = true)
-                    OutlinedTextField(value = className, onValueChange = { className = it }, label = { Text("Class arm") }, singleLine = true)
-                    OutlinedTextField(value = gender, onValueChange = { gender = it }, label = { Text("Gender (Female/Male)") }, singleLine = true)
-                    OutlinedTextField(value = guardian, onValueChange = { guardian = it }, label = { Text("Guardian name") }, singleLine = true)
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone number") }, singleLine = true)
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(value = first, onValueChange = { first = it }, label = { Text("First name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = last, onValueChange = { last = it }, label = { Text("Last name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                    ExposedDropdownMenuBox(
+                        expanded = classExpanded,
+                        onExpandedChange = { classExpanded = !classExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = className,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Class arm") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = classExpanded,
+                            onDismissRequest = { classExpanded = false },
+                        ) {
+                            arms.forEach { arm ->
+                                DropdownMenuItem(
+                                    text = { Text(arm) },
+                                    onClick = {
+                                        className = arm
+                                        classExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(
+                        expanded = genderExpanded,
+                        onExpandedChange = { genderExpanded = !genderExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = gender,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Gender") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = genderExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = genderExpanded,
+                            onDismissRequest = { genderExpanded = false },
+                        ) {
+                            listOf("Female", "Male").forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        gender = option
+                                        genderExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(value = guardian, onValueChange = { guardian = it }, label = { Text("Guardian name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        "An initial termly invoice is generated automatically on enrollment.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (first.isNotBlank() && last.isNotBlank()) {
-                        onEnrollStudent(first, last, if (gender.equals("Male", true)) "Male" else "Female", className, guardian, phone)
+                        onEnrollStudent(first, last, gender, className, guardian, phone)
                         showEnrollDialog = false
                     }
                 }) { Text("Enroll") }
@@ -247,13 +435,28 @@ fun ClassesRosterScreen(
     }
 }
 
+private val defaultWaecScale = listOf(
+    WaecGradeScaleItem("A1", 75, 100, "Excellent", true, 1),
+    WaecGradeScaleItem("B2", 70, 74, "Very Good", true, 2),
+    WaecGradeScaleItem("B3", 65, 69, "Good", true, 3),
+    WaecGradeScaleItem("C4", 60, 64, "Credit", true, 4),
+    WaecGradeScaleItem("C5", 55, 59, "Credit", true, 5),
+    WaecGradeScaleItem("C6", 50, 54, "Credit", true, 6),
+    WaecGradeScaleItem("D7", 45, 49, "Pass", true, 7),
+    WaecGradeScaleItem("E8", 40, 44, "Pass", true, 8),
+    WaecGradeScaleItem("F9", 0, 39, "Fail", false, 9),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScoresScreen(
     state: AppUiState,
     onRecordScore: (studentId: Int, subject: String, ca1: Int, ca2: Int, exam: Int) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    val isStaff = state.user?.roleGroup() == "staff"
+    val roleGroup = state.user?.roleGroup()
+    val canAdd = roleGroup == "staff" || roleGroup == "super_admin"
+    val scale = state.waecScale.ifEmpty { defaultWaecScale }
 
     Column(
         modifier = Modifier
@@ -264,7 +467,7 @@ fun ScoresScreen(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("WAEC Scorebook", style = MaterialTheme.typography.titleLarge)
-            if (isStaff && state.students.isNotEmpty()) {
+            if (canAdd && state.students.isNotEmpty()) {
                 Button(
                     onClick = { showAddDialog = true },
                     shape = RoundedCornerShape(10.dp),
@@ -285,7 +488,7 @@ fun ScoresScreen(
                 state.scores.forEachIndexed { idx, sc ->
                     HairlineListRow(
                         title = sc.subject,
-                        subtitle = "${sc.student_name} · ${sc.class_name} (CA ${sc.ca1 + sc.ca2} · Exam ${sc.exam})",
+                        subtitle = "${sc.student_name} · ${sc.class_name}\nCA1 ${sc.ca1} · CA2 ${sc.ca2} · Exam ${sc.exam} · ${sc.grade.remark}",
                         trailingText = "${sc.total} · ${sc.grade.grade_letter}",
                         trailingColor = if (sc.grade.is_pass_grade) Emerald else SoftRed,
                         showDivider = idx != state.scores.lastIndex,
@@ -293,12 +496,31 @@ fun ScoresScreen(
                 }
             }
         }
+
+        SectionHeader("Nigerian WAEC Grading Scale")
+        EduCoreCard {
+            scale.forEachIndexed { idx, g ->
+                HairlineListRow(
+                    title = "${g.grade_letter} · ${g.remark}",
+                    subtitle = "${g.min_score} – ${g.max_score}%",
+                    leadingText = "P${g.grade_point}",
+                    trailingText = if (g.is_pass_grade) "Pass" else "Fail",
+                    trailingColor = if (g.is_pass_grade) Emerald else SoftRed,
+                    showDivider = idx != scale.lastIndex,
+                )
+            }
+        }
     }
 
     if (showAddDialog) {
-        val defaultStudent = state.students.first()
-        var studentId by remember { mutableIntStateOf(defaultStudent.id) }
-        var subject by remember { mutableStateOf(state.subjects.firstOrNull()?.name ?: "Mathematics") }
+        val subjectOptions = remember(state.subjects) {
+            if (state.subjects.isNotEmpty()) state.subjects.map { it.name }
+            else listOf("Mathematics", "English Language", "Physics", "Chemistry", "Biology", "Civic Education", "Computer Studies", "Economics")
+        }
+        var selectedStudent by remember { mutableStateOf(state.students.first()) }
+        var studentExpanded by remember { mutableStateOf(false) }
+        var subject by remember { mutableStateOf(subjectOptions.first()) }
+        var subjectExpanded by remember { mutableStateOf(false) }
         var ca1 by remember { mutableStateOf("15") }
         var ca2 by remember { mutableStateOf("16") }
         var exam by remember { mutableStateOf("48") }
@@ -307,34 +529,90 @@ fun ScoresScreen(
             onDismissRequest = { showAddDialog = false },
             title = { Text("Record WAEC score", style = MaterialTheme.typography.titleMedium) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = subject,
-                        onValueChange = { subject = it },
-                        label = { Text("Subject") },
-                        singleLine = true,
-                    )
-                    Text("Student ID: $studentId (${state.students.find { it.id == studentId }?.first_name ?: ""})", style = MaterialTheme.typography.labelMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(value = ca1, onValueChange = { ca1 = it.filter(Char::isDigit) }, label = { Text("CA1") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = ca2, onValueChange = { ca2 = it.filter(Char::isDigit) }, label = { Text("CA2") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = exam, onValueChange = { exam = it.filter(Char::isDigit) }, label = { Text("Exam") }, singleLine = true, modifier = Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        state.students.take(3).forEach { st ->
-                            FilterChip(
-                                selected = studentId == st.id,
-                                onClick = { studentId = st.id },
-                                label = { Text(st.first_name, style = MaterialTheme.typography.labelMedium) },
-                            )
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExposedDropdownMenuBox(
+                        expanded = studentExpanded,
+                        onExpandedChange = { studentExpanded = !studentExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = "${selectedStudent.first_name} ${selectedStudent.last_name} (${selectedStudent.class_name})",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Student") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = studentExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = studentExpanded,
+                            onDismissRequest = { studentExpanded = false },
+                        ) {
+                            state.students.forEach { st ->
+                                DropdownMenuItem(
+                                    text = { Text("${st.first_name} ${st.last_name} · ${st.class_name}") },
+                                    onClick = {
+                                        selectedStudent = st
+                                        studentExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
+
+                    ExposedDropdownMenuBox(
+                        expanded = subjectExpanded,
+                        onExpandedChange = { subjectExpanded = !subjectExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = subject,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Subject") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = subjectExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = subjectExpanded,
+                            onDismissRequest = { subjectExpanded = false },
+                        ) {
+                            subjectOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        subject = option
+                                        subjectExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(value = ca1, onValueChange = { ca1 = it.filter(Char::isDigit) }, label = { Text("CA1 (20)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = ca2, onValueChange = { ca2 = it.filter(Char::isDigit) }, label = { Text("CA2 (20)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = exam, onValueChange = { exam = it.filter(Char::isDigit) }, label = { Text("Exam (60)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                    val previewTotal = (ca1.toIntOrNull() ?: 0).coerceIn(0, 20) +
+                        (ca2.toIntOrNull() ?: 0).coerceIn(0, 20) +
+                        (exam.toIntOrNull() ?: 0).coerceIn(0, 60)
+                    val previewGrade = scale.find { previewTotal in it.min_score..it.max_score }
+                    Text(
+                        "Preview: $previewTotal / 100${previewGrade?.let { " · ${it.grade_letter} (${it.remark})" }.orEmpty()}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (previewGrade?.is_pass_grade != false) Emerald else SoftRed,
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     onRecordScore(
-                        studentId,
+                        selectedStudent.id,
                         subject.trim(),
                         (ca1.toIntOrNull() ?: 0).coerceIn(0, 20),
                         (ca2.toIntOrNull() ?: 0).coerceIn(0, 20),
@@ -486,6 +764,15 @@ fun SchoolsAdmissionsScreen(
                 HairlineListRow("No applications", "Incoming admissions appear here.", showDivider = false)
             } else {
                 state.admissions.forEachIndexed { idx, adm ->
+                    val feeLabel = adm.fee_status
+                        .replace('_', ' ')
+                        .replaceFirstChar { it.uppercase() }
+                        .ifBlank { "Awaiting verification" }
+                    val metaLine = buildString {
+                        append(adm.guardian_name)
+                        if (adm.phone.isNotBlank()) append(" · ${adm.phone}")
+                        if (adm.application_date.isNotBlank()) append(" · ${adm.application_date}")
+                    }
                     Column {
                         Column(
                             modifier = Modifier
@@ -497,9 +784,19 @@ fun SchoolsAdmissionsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(adm.applicant_name, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "${adm.ref} · ${adm.target_class} · ${adm.guardian_name}",
+                                        "${adm.ref} · ${adm.target_class}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        metaLine,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        "Fee status: $feeLabel",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (adm.fee_status == "verified" || adm.fee_status == "paid") Emerald else ChampagneGold,
                                     )
                                 }
                                 Text(
@@ -512,7 +809,10 @@ fun SchoolsAdmissionsScreen(
                                     },
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 listOf("pending", "shortlisted", "admitted", "rejected").forEach { st ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),

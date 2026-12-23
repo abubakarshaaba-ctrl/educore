@@ -2,6 +2,7 @@ package ng.educore.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,9 +23,7 @@ fun ParentDashboardScreen(
     onPayInvoice: (invoiceId: Int, amount: Double) -> Unit,
     onNavigateTab: (String) -> Unit,
 ) {
-    val children = remember(state.students) {
-        state.students.take(4)
-    }
+    val children = state.students
     var selectedIdx by remember { mutableIntStateOf(0) }
     val active = children.getOrNull(selectedIdx) ?: children.firstOrNull()
     val childInvoice = active?.let { c -> state.fees.find { it.student_id == c.id } } ?: state.fees.firstOrNull()
@@ -56,16 +55,18 @@ fun ParentDashboardScreen(
         if (children.isNotEmpty()) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
             ) {
-                children.take(2).forEachIndexed { idx, child ->
+                children.forEachIndexed { idx, child ->
                     val isSelected = idx == selectedIdx
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                         modifier = Modifier
-                            .weight(1f)
+                            .widthIn(min = 152.dp)
                             .clickable { selectedIdx = idx },
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {

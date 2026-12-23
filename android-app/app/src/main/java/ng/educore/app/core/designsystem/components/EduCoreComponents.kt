@@ -199,11 +199,13 @@ fun HairlineListRow(
     trailingText: String? = null,
     trailingColor: Color = MaterialTheme.colorScheme.onSurface,
     showDivider: Boolean = true,
+    onClick: (() -> Unit)? = null,
 ) {
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

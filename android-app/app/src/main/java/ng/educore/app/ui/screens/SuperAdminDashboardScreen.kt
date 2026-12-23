@@ -114,5 +114,21 @@ fun SuperAdminDashboardScreen(
                 }
             }
         }
+
+        if (state.classSummary.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader("Class levels & arms", actionLabel = "Roster", onActionClick = { onNavigateTab("classes") })
+                EduCoreCard {
+                    state.classSummary.forEachIndexed { idx, lvl ->
+                        HairlineListRow(
+                            title = lvl.name,
+                            subtitle = "Arms: ${lvl.arms}",
+                            trailingText = "${lvl.count} students",
+                            showDivider = idx != state.classSummary.lastIndex,
+                        )
+                    }
+                }
+            }
+        }
     }
 }

@@ -407,6 +407,80 @@ const notifications = [
     read: false,
     created_at: new Date().toISOString(),
   },
+  {
+    id: 5,
+    title: 'New message from Onboarding Desk',
+    body: 'Your referral code EDU-TB42 has been linked to Crescent Heights School.',
+    channel: 'agent_chat',
+    target_tab: 'chat',
+    roles: ['agent', 'super_admin'],
+    read: false,
+    created_at: new Date().toISOString(),
+  },
+];
+
+const chatThreads = [
+  {
+    id: 1,
+    title: 'Partner Onboarding Desk',
+    subtitle: 'Direct support with EduCoreNG Operations',
+    roles: ['agent', 'super_admin'],
+    created_by: 7,
+    created_at: new Date(Date.now() - 3600 * 1000 * 5).toISOString(),
+    updated_at: new Date(Date.now() - 3600 * 1000 * 1).toISOString(),
+  },
+  {
+    id: 2,
+    title: 'Victoria Island Model College',
+    subtitle: 'Referral follow-up & termly payout confirmation',
+    roles: ['agent', 'super_admin'],
+    created_by: 8,
+    created_at: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
+    updated_at: new Date(Date.now() - 3600 * 1000 * 6).toISOString(),
+  },
+];
+
+const chatMessages = [
+  {
+    id: 1,
+    thread_id: 1,
+    sender_id: 7,
+    sender_name: 'Platform Administrator',
+    sender_role: 'super_admin',
+    body: 'Welcome to the Partner Support channel. Let us know if any referred school needs onboarding assistance.',
+    created_at: new Date(Date.now() - 3600 * 1000 * 5).toISOString(),
+    read_by: [7],
+  },
+  {
+    id: 2,
+    thread_id: 1,
+    sender_id: 7,
+    sender_name: 'Platform Administrator',
+    sender_role: 'super_admin',
+    body: 'Your referral code EDU-TB42 has been linked to Crescent Heights School.',
+    created_at: new Date(Date.now() - 3600 * 1000 * 1).toISOString(),
+    read_by: [7],
+  },
+  {
+    id: 3,
+    thread_id: 2,
+    sender_id: 8,
+    sender_name: 'Tunde Bakare',
+    sender_role: 'agent',
+    body: 'Confirming that Victoria Island Model College completed first term onboarding.',
+    created_at: new Date(Date.now() - 3600 * 1000 * 8).toISOString(),
+    read_by: [8, 7],
+  },
+  {
+    id: 4,
+    thread_id: 2,
+    sender_id: 7,
+    sender_name: 'Platform Administrator',
+    sender_role: 'super_admin',
+    body: 'Confirmed — commission TXN-901 (₦38,500) has been marked paid.',
+    created_at: new Date(Date.now() - 3600 * 1000 * 6).toISOString(),
+    read_by: [7, 8],
+  },
 ];
 
 const deviceTokens = new Map();
@@ -425,6 +499,8 @@ export const db = {
   announcements,
   inquiries,
   notifications,
+  chatThreads,
+  chatMessages,
   deviceTokens,
   sessions: new Map(),
   nextIds: {
@@ -434,6 +510,8 @@ export const db = {
     admission: admissions.length + 1,
     announcement: announcements.length + 1,
     notification: notifications.length + 1,
+    chatThread: chatThreads.length + 1,
+    chatMessage: chatMessages.length + 1,
     inquiry: 1,
   },
   todayIso,

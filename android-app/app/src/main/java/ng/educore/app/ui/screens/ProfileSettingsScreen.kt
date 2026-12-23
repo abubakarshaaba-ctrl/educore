@@ -29,6 +29,8 @@ fun ProfileSettingsScreen(
     onEstimatePricing: (students: Int) -> Unit,
     onRefresh: () -> Unit,
     onSignOut: () -> Unit,
+    onNavigateTab: (String) -> Unit = {},
+    onCheckHealth: () -> Unit = {},
 ) {
     var showIdCard by remember { mutableStateOf(false) }
     var showEstimator by remember { mutableStateOf(false) }
@@ -142,6 +144,55 @@ fun ProfileSettingsScreen(
                     )
                 }
                 Text("Sync", style = MaterialTheme.typography.labelMedium, color = Emerald)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onCheckHealth)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text("Server status check", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        state.healthStatus ?: "Verify live API connectivity",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text("Check", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        Text("Tools & resources", style = MaterialTheme.typography.titleMedium)
+
+        EduCoreCard {
+            listOf(
+                Triple("School Operations Calculators", "Score, fee, CBT, capacity & timetable", "tools"),
+                Triple("Online Admissions Form", "Submit a new applicant request", "apply"),
+                Triple("Contact & Support", "Send an inquiry to EduCoreNG", "contact"),
+                Triple("Privacy Policy", "Data stewardship & runtime notes", "privacy"),
+                Triple("Terms of Service", "Pricing & acceptable use", "terms"),
+            ).forEachIndexed { idx, (label, desc, route) ->
+                if (idx > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateTab(route) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(label, style = MaterialTheme.typography.titleSmall)
+                        Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
 

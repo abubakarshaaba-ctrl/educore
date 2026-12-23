@@ -1,4 +1,4 @@
-const CACHE_NAME = 'educoreng-alpha37-v2';
+const CACHE_NAME = 'educoreng-alpha37-v3';
 const APP_SHELL = [
   '/app',
   '/manifest.webmanifest',

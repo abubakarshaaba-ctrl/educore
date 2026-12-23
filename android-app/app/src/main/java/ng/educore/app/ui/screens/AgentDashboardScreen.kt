@@ -1,5 +1,6 @@
 package ng.educore.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,6 +13,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
@@ -24,8 +26,10 @@ import ng.educore.app.ui.formatNaira
 @Composable
 fun AgentDashboardScreen(
     state: AppUiState,
+    onOpenChat: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     val summary = state.agentSummary
 
@@ -62,6 +66,46 @@ fun AgentDashboardScreen(
                 }
             },
         )
+
+        if (!summary?.referralUrl.isNullOrBlank()) {
+            EduCoreCard {
+                HairlineListRow(
+                    title = "Share referral link",
+                    subtitle = summary?.referralUrl.orEmpty(),
+                    trailingText = "Share",
+                    trailingColor = ChampagneGold,
+                    showDivider = false,
+                    onClick = {
+                        val url = summary?.referralUrl.orEmpty()
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Join EduCoreNG School ERP for smarter attendance, WAEC results, and fee tracking: $url",
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Share EduCoreNG referral link"))
+                    },
+                )
+            }
+        }
+
+        if (onOpenChat != null) {
+            EduCoreCard {
+                HairlineListRow(
+                    title = "Partner support chat",
+                    subtitle = if (state.chatUnreadCount > 0) {
+                        "${state.chatUnreadCount} unread message(s) from Onboarding Desk"
+                    } else {
+                        "Message EduCoreNG Operations in real time"
+                    },
+                    trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} new" else "Open",
+                    trailingColor = if (state.chatUnreadCount > 0) ChampagneGold else Emerald,
+                    showDivider = false,
+                    onClick = onOpenChat,
+                )
+            }
+        }
 
         val trend = summary?.monthlyTrend.orEmpty()
         if (trend.isNotEmpty()) {
