@@ -43,5 +43,5 @@ All Android screens connect directly to the EduCoreNG web REST API using `Author
 ## Push Notifications (Local + FCM)
 The Android app includes 7 notification channels (`notices`, `attendance`, `scores`, `fees`, `admissions`, `agent_activity`, `agent_chat`), an unread badge on the top-bar bell, a dedicated Notifications Center with deep-linking, real-time Partner Support Chat over Server-Sent Events (`api/chat/stream`), per-channel toggles in **Profile & settings**, and Android 13+ runtime permission prompting.
 - **Works out of the box:** Local alerts fire on school updates and incoming partner chat messages, and Codemagic builds cleanly without any Firebase config file.
-- **Enable background FCM pushes:** Place your Firebase project's `google-services.json` inside `android-app/app/`. Gradle detects it automatically and enables `EduCoreFirebaseMessagingService` and token registration to `/api/notifications/token`.
+- **Enable background FCM pushes:** `google-services.json` (`educore-35d95` / `online.educoreng.educore.v3`) is included in `android-app/app/`. Gradle automatically activates `com.google.gms.google-services`, `EduCoreFirebaseMessagingService`, and FCM token registration to `/api/notifications/token`.
 

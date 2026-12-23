@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "ng.educore.app"
+        applicationId = "online.educoreng.educore.v3"
         minSdk = 24
         targetSdk = 35
         versionCode = 37
