@@ -83,7 +83,7 @@ fun AgentDashboardScreen(
                             type = "text/plain"
                             putExtra(
                                 Intent.EXTRA_TEXT,
-                                "Join EduCoreNG School ERP for smarter attendance, WAEC results, and fee tracking: $url",
+                                "Join EduCoreNG School ERP for smarter attendance, term results, and fee tracking: $url",
                             )
                         }
                         context.startActivity(Intent.createChooser(shareIntent, "Share EduCoreNG referral link"))

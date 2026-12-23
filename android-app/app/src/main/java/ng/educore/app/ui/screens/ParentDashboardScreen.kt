@@ -25,10 +25,11 @@ fun ParentDashboardScreen(
     onNavigateTab: (String) -> Unit,
     onVerifyPendingFee: () -> Unit = {},
     onClearPendingFee: () -> Unit = {},
+    onSelectChild: (Int) -> Unit = {},
+    onCheckFeeInvoiceStatus: (Int) -> Unit = {},
 ) {
     val children = state.students
-    var selectedIdx by remember { mutableIntStateOf(0) }
-    val active = children.getOrNull(selectedIdx) ?: children.firstOrNull()
+    val active = state.activeChildId?.let { id -> children.find { it.id == id } } ?: children.firstOrNull()
     val childInvoice = active?.let { c -> state.fees.find { it.student_id == c.id } } ?: state.fees.firstOrNull()
     val childScores = active?.let { c -> state.scores.filter { it.student_id == c.id } }.orEmpty()
         .ifEmpty { state.scores }
@@ -82,15 +83,15 @@ fun ParentDashboardScreen(
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
             ) {
-                children.forEachIndexed { idx, child ->
-                    val isSelected = idx == selectedIdx
+                children.forEach { child ->
+                    val isSelected = active?.id == child.id
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .widthIn(min = 152.dp)
-                            .clickable { selectedIdx = idx },
+                            .clickable { onSelectChild(child.id) },
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Text("${child.first_name} ${child.last_name}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
@@ -140,7 +141,7 @@ fun ParentDashboardScreen(
             SectionHeader("Latest performance", actionLabel = "Full results", onActionClick = { onNavigateTab("scores") })
             EduCoreCard {
                 if (childScores.isEmpty()) {
-                    HairlineListRow("No scores recorded yet", "Published WAEC results appear here.", showDivider = false)
+                    HairlineListRow("No scores recorded yet", "Published term results appear here.", showDivider = false)
                 } else {
                     childScores.forEachIndexed { idx, sc ->
                         HairlineListRow(
@@ -163,10 +164,10 @@ fun ParentDashboardScreen(
                 } else {
                     val itemsShown = mutableListOf<Triple<String, String, String>>()
                     state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", "Notice"))
+                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", if (!notice.isRead) "New" else "Notice"))
                     }
                     state.messages.take(2).forEach { msg ->
-                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Message"))
+                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Read"))
                     }
                     itemsShown.forEachIndexed { idx, (t, s, badge) ->
                         HairlineListRow(
@@ -229,7 +230,10 @@ fun ParentDashboardScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPayDialog = false }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onCheckFeeInvoiceStatus(childInvoice.id) }) { Text("Check status") }
+                    TextButton(onClick = { showPayDialog = false }) { Text("Cancel") }
+                }
             },
         )
     }

@@ -54,6 +54,7 @@ interface EduCoreApi {
     suspend fun classAttendance(
         @Path("classArm") classArmId: Long,
         @Query("date") date: String? = null,
+        @Query("session") session: String? = null,
     ): Response<ResponseBody>
 
     @POST("api/v1/classes/{classArm}/attendance")
@@ -85,6 +86,12 @@ interface EduCoreApi {
 
     @GET("api/v1/schedule")
     suspend fun schedule(): Response<ResponseBody>
+
+    @GET("api/v1/exam-timetable")
+    suspend fun examTimetable(): Response<ResponseBody>
+
+    @GET("api/v1/duty-timetable")
+    suspend fun dutyTimetable(): Response<ResponseBody>
 
     // ── School Admin & Admissions & Accountant ───────────────────────────
     @GET("api/v1/admin/dashboard")
@@ -228,6 +235,12 @@ interface EduCoreApi {
     @GET("api/v1/announcements")
     suspend fun announcements(): Response<ResponseBody>
 
+    @POST("api/v1/announcements/{id}/read")
+    suspend fun markAnnouncementRead(@Path("id") id: Int): Response<ResponseBody>
+
+    @GET("api/v1/calendar/events")
+    suspend fun calendarEvents(): Response<ResponseBody>
+
     @POST("api/v1/calendar/events")
     suspend fun createCalendarEvent(@Body body: RequestBody): Response<ResponseBody>
 
@@ -245,6 +258,12 @@ interface EduCoreApi {
 
     @GET("api/v1/messages")
     suspend fun messages(@Query("per_page") perPage: Int = 50): Response<ResponseBody>
+
+    @POST("api/v1/messages/{id}/read")
+    suspend fun markMessageRead(@Path("id") id: Int): Response<ResponseBody>
+
+    @POST("api/v1/messages/read-all")
+    suspend fun markAllMessagesRead(): Response<ResponseBody>
 
     @POST("api/v1/push/register")
     suspend fun registerPushToken(@Body body: RequestBody): Response<ResponseBody>

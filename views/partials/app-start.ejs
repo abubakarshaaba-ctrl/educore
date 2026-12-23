@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><%= title || 'EduCoreNG — School ERP' %></title>
-  <meta name="description" content="Multi-tenant Nigerian School ERP platform for admissions, attendance, WAEC-aligned grading, CBT, school fees, and role-based school portals." />
+  <meta name="description" content="Multi-tenant Nigerian School ERP platform for admissions, attendance, continuous assessment and grading, CBT, school fees, and role-based school portals." />
   <meta property="og:title" content="EduCoreNG" />
-  <meta property="og:description" content="Multi-tenant Nigerian School ERP platform for admissions, attendance, WAEC-aligned grading, CBT, school fees, and role-based school portals." />
+  <meta property="og:description" content="Multi-tenant Nigerian School ERP platform for admissions, attendance, continuous assessment and grading, CBT, school fees, and role-based school portals." />
   <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
   <link rel="stylesheet" href="/alpha37/educore-alpha37-web.css" />
   <script>
@@ -40,7 +40,7 @@
         <a class="nav-item <%= currentPath === '/attendance' ? 'active' : '' %>" href="/attendance">Attendance</a>
       <% } %>
       <% if (['admin', 'super_admin', 'teacher', 'parent', 'student'].includes(r)) { %>
-        <a class="nav-item <%= currentPath === '/scores' ? 'active' : '' %>" href="/scores"><%= ['parent', 'student'].includes(r) ? 'Results & WAEC' : 'Scorebook & WAEC' %></a>
+        <a class="nav-item <%= currentPath === '/scores' ? 'active' : '' %>" href="/scores"><%= ['parent', 'student'].includes(r) ? 'Results & Grades' : 'Scorebook & Assessment' %></a>
       <% } %>
       <% if (['admin', 'super_admin', 'accountant', 'parent', 'student'].includes(r)) { %>
         <a class="nav-item <%= currentPath === '/fees' ? 'active' : '' %>" href="/fees">Fees &amp; Invoices</a>

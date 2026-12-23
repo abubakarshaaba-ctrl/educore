@@ -112,6 +112,19 @@ fun SuperAdminDashboardScreen(
             )
         }
 
+        EduCoreCard {
+            val activeAgents = state.platformAgents.count { it.active }
+            val totalReferrals = state.platformAgents.sumOf { it.referrals }
+            HairlineListRow(
+                title = "Partner agents",
+                subtitle = "$activeAgents active agent(s) · $totalReferrals referral(s)",
+                trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} unread" else "Chat",
+                trailingColor = if (state.chatUnreadCount > 0) ChampagneGold else Emerald,
+                showDivider = false,
+                onClick = { onNavigateTab("chat") },
+            )
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Registered schools", actionLabel = "Manage", onActionClick = { onNavigateTab("schools") })
             EduCoreCard {
@@ -155,10 +168,10 @@ fun SuperAdminDashboardScreen(
                 } else {
                     val itemsShown = mutableListOf<Triple<String, String, String>>()
                     state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", "Notice"))
+                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", if (!notice.isRead) "New" else "Notice"))
                     }
                     state.messages.take(2).forEach { msg ->
-                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Message"))
+                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Read"))
                     }
                     itemsShown.forEachIndexed { idx, (t, s, badge) ->
                         HairlineListRow(

@@ -133,12 +133,34 @@ fun AgentChatScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = if (isMine) PureWhite else MaterialTheme.colorScheme.onSurface,
                                     )
-                                    Text(
-                                        shortChatTime(msg.created_at),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isMine) PureWhite.copy(alpha = 0.72f)
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    val receiptLabel = if (isMine && msg.status.isNotBlank()) {
+                                        when (msg.status.lowercase()) {
+                                            "read", "seen" -> "Read"
+                                            "delivered" -> "Delivered"
+                                            else -> "Sent"
+                                        }
+                                    } else ""
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        val timeText = shortChatTime(msg.created_at)
+                                        if (timeText.isNotBlank()) {
+                                            Text(
+                                                timeText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isMine) PureWhite.copy(alpha = 0.72f)
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        if (receiptLabel.isNotBlank()) {
+                                            Text(
+                                                receiptLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (receiptLabel == "Read") ChampagneGold else PureWhite.copy(alpha = 0.72f),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -50,7 +50,7 @@ object NotificationHelper {
         ),
         NotificationChannelSpec(
             id = CHANNEL_SCORES,
-            name = "Results & WAEC Grades",
+            name = "Results & Grades",
             description = "New continuous assessment and exam score updates",
             importance = NotificationManager.IMPORTANCE_DEFAULT,
         ),

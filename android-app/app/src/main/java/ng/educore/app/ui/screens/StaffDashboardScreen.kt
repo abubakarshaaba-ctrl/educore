@@ -110,7 +110,7 @@ fun StaffDashboardScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Today's schedule", actionLabel = "View all", onActionClick = { onNavigateTab("classes") })
+            SectionHeader("Today's schedule", actionLabel = "Timetables", onActionClick = { onNavigateTab("timetable") })
             EduCoreCard {
                 if (state.timetable.isEmpty()) {
                     HairlineListRow("No classes scheduled", "Check the weekly timetable for upcoming periods.", showDivider = false)
@@ -136,10 +136,10 @@ fun StaffDashboardScreen(
                 } else {
                     val itemsShown = mutableListOf<Triple<String, String, String>>()
                     state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date}", "Notice"))
+                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", if (!notice.isRead) "New" else "Notice"))
                     }
                     state.messages.take(2).forEach { msg ->
-                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Message"))
+                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Read"))
                     }
                     itemsShown.forEachIndexed { idx, (t, s, badge) ->
                         HairlineListRow(

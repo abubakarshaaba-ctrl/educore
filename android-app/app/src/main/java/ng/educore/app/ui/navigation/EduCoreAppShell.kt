@@ -38,6 +38,7 @@ fun EduCoreAppShell(
     onMarkAllAttendance: (String) -> Unit,
     onLoadAttendanceClassDate: (Long, String) -> Unit,
     onLoadAttendanceDate: (String) -> Unit,
+    onSelectAttendanceSession: (String) -> Unit,
     onSaveAttendance: () -> Unit,
     onEnrollStudent: (String, String, String, String, String, String) -> Unit,
     onSelectScoreAssignment: (Long, Long) -> Unit,
@@ -52,6 +53,10 @@ fun EduCoreAppShell(
     onClearPendingSubscription: () -> Unit,
     onUpdateAdmissionStatus: (Int, String) -> Unit,
     onPublishAnnouncement: (String, String, String) -> Unit,
+    onMarkNoticeRead: (ng.educore.app.core.model.AnnouncementItem) -> Unit,
+    onMarkAllNoticesRead: () -> Unit,
+    onMarkMessageRead: (ng.educore.app.core.model.MessageItem) -> Unit,
+    onMarkAllMessagesRead: () -> Unit,
     onEstimatePricing: (Int) -> Unit,
     onMarkNotificationRead: (NotificationItem) -> Unit,
     onMarkAllNotificationsRead: () -> Unit,
@@ -67,6 +72,10 @@ fun EduCoreAppShell(
     onConsumePendingTargetTab: () -> Unit,
     onClearToast: () -> Unit,
     onSignOut: () -> Unit,
+    onSelectParentChild: (Int) -> Unit = {},
+    onCheckFeeInvoiceStatus: (Int) -> Unit = {},
+    onCheckSubscriptionInvoiceStatus: (Int) -> Unit = {},
+    onCreateCalendarEvent: (String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _ -> },
 ) {
     val user = state.user ?: return
     val portalRole = user.portalRole()
@@ -138,18 +147,22 @@ fun EduCoreAppShell(
         }
     }
 
-    val drawerExtras = remember(portalRole, state.chatUnreadCount) {
+    val unreadInboxCount = state.announcements.count { !it.isRead } + state.messages.count { !it.isRead }
+
+    val drawerExtras = remember(portalRole, state.chatUnreadCount, unreadInboxCount) {
         when (portalRole) {
             "super_admin" -> listOf(
                 NavTab("chat", if (state.chatUnreadCount > 0) "Partner chat (${state.chatUnreadCount})" else "Partner chat", Icons.Outlined.Chat),
                 NavTab("payments", "Fee Ledger", Icons.Outlined.AccountBalanceWallet),
                 NavTab("classes", "Classes & roster", Icons.Outlined.PeopleOutline),
                 NavTab("attend", "Attendance register", Icons.Outlined.CheckBox),
-                NavTab("scores", "Scorebook & WAEC", Icons.Outlined.Grading),
+                NavTab("scores", "Scorebook & Assessment", Icons.Outlined.Grading),
+                NavTab("timetable", "Timetables & Calendar", Icons.Outlined.Schedule),
             )
             "admin" -> listOf(
                 NavTab("staff_attendance", "Staff attendance", Icons.Outlined.Badge),
-                NavTab("scores", "Scorebook & WAEC", Icons.Outlined.Grading),
+                NavTab("scores", "Scorebook & Assessment", Icons.Outlined.Grading),
+                NavTab("timetable", "Timetables & Calendar", Icons.Outlined.Schedule),
                 NavTab("payments", "Fees & Invoices", Icons.Outlined.AccountBalanceWallet),
                 NavTab("schools", "Admissions", Icons.Outlined.School),
                 NavTab("billing", "Subscription & Billing", Icons.Outlined.ReceiptLong),
@@ -164,16 +177,19 @@ fun EduCoreAppShell(
             )
             "teacher" -> listOf(
                 NavTab("staff_attendance", "Staff attendance", Icons.Outlined.Badge),
-                NavTab("inbox", "Messages & notices", Icons.Outlined.MailOutline),
+                NavTab("timetable", "Timetables & Calendar", Icons.Outlined.Schedule),
+                NavTab("inbox", if (unreadInboxCount > 0) "Messages & notices ($unreadInboxCount)" else "Messages & notices", Icons.Outlined.MailOutline),
             )
             "parent" -> listOf(
-                NavTab("classes", "Class & Timetable", Icons.Outlined.Schedule),
+                NavTab("timetable", "Timetables & Calendar", Icons.Outlined.Schedule),
+                NavTab("classes", "My children", Icons.Outlined.PeopleOutline),
             )
             "student" -> listOf(
+                NavTab("timetable", "Timetables & Calendar", Icons.Outlined.Schedule),
                 NavTab("payments", "School Fees", Icons.Outlined.AccountBalanceWallet),
             )
             "agent" -> listOf(
-                NavTab("inbox", "Partner notices", Icons.Outlined.MailOutline),
+                NavTab("inbox", if (unreadInboxCount > 0) "Partner notices ($unreadInboxCount)" else "Partner notices", Icons.Outlined.MailOutline),
             )
             else -> emptyList()
         }
@@ -256,10 +272,15 @@ fun EduCoreAppShell(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     tabs.forEach { tab ->
+                        val tabBadgeCount = when (tab.id) {
+                            "inbox" -> unreadInboxCount
+                            "chat" -> state.chatUnreadCount
+                            else -> 0
+                        }
                         NavigationDrawerItem(
                             label = {
                                 Text(
-                                    tab.label,
+                                    if (tabBadgeCount > 0) "${tab.label} ($tabBadgeCount)" else tab.label,
                                     fontWeight = if (activeTab == tab.id) FontWeight.SemiBold else FontWeight.Medium,
                                 )
                             },
@@ -312,17 +333,19 @@ fun EduCoreAppShell(
                         },
                         modifier = Modifier.padding(horizontal = 10.dp),
                     )
-                    NavigationDrawerItem(
-                        label = { Text("Contact & support") },
-                        icon = { Icon(Icons.Outlined.SupportAgent, contentDescription = null) },
-                        selected = activeTab == "contact",
-                        colors = drawerItemColors,
-                        onClick = {
-                            activeTab = "contact"
-                            scope.launch { drawerState.close() }
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                    )
+                    if (portalRole == "admin") {
+                        NavigationDrawerItem(
+                            label = { Text("Contact & support") },
+                            icon = { Icon(Icons.Outlined.SupportAgent, contentDescription = null) },
+                            selected = activeTab == "contact",
+                            colors = drawerItemColors,
+                            onClick = {
+                                activeTab = "contact"
+                                scope.launch { drawerState.close() }
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        )
+                    }
                     NavigationDrawerItem(
                         label = { Text(if (darkTheme) "Light theme" else "Dark theme") },
                         icon = { Icon(if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, contentDescription = null) },
@@ -388,12 +411,31 @@ fun EduCoreAppShell(
                     ) {
                         tabs.forEach { tab ->
                             val isSelected = activeTab == tab.id
+                            val badgeCount = when (tab.id) {
+                                "inbox" -> unreadInboxCount
+                                "chat" -> state.chatUnreadCount
+                                else -> 0
+                            }
                             NavigationBarItem(
                                 selected = isSelected,
                                 onClick = { activeTab = tab.id },
                                 alwaysShowLabel = true,
                                 colors = navBarItemColors,
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = {
+                                    if (badgeCount > 0) {
+                                        BadgedBox(
+                                            badge = {
+                                                Badge {
+                                                    Text(if (badgeCount > 9) "9+" else badgeCount.toString())
+                                                }
+                                            },
+                                        ) {
+                                            Icon(tab.icon, contentDescription = tab.label)
+                                        }
+                                    } else {
+                                        Icon(tab.icon, contentDescription = tab.label)
+                                    }
+                                },
                                 label = {
                                     Text(
                                         tab.label,
@@ -421,7 +463,12 @@ fun EduCoreAppShell(
                         onMarkAll = onMarkAllAttendance,
                         onLoadClassDate = onLoadAttendanceClassDate,
                         onLoadDate = onLoadAttendanceDate,
+                        onSelectSession = onSelectAttendanceSession,
                         onSave = onSaveAttendance,
+                    )
+                    "timetable" -> TimetableScreen(
+                        state = state,
+                        onCreateEvent = onCreateCalendarEvent,
                     )
                     "classes" -> ClassesRosterScreen(
                         state = state,
@@ -437,6 +484,7 @@ fun EduCoreAppShell(
                         onPayInvoice = onPayInvoice,
                         onVerifyPendingFee = onVerifyPendingFeePayment,
                         onClearPendingFee = onClearPendingFeeCheckout,
+                        onCheckFeeInvoiceStatus = onCheckFeeInvoiceStatus,
                     )
                     "earnings" -> AgentEarningsScreen(state = state)
                     "billing" -> SubscriptionBillingScreen(
@@ -446,10 +494,16 @@ fun EduCoreAppShell(
                         onSubmitBankTransfer = onSubmitSubscriptionBankTransfer,
                         onVerifyPendingSubscription = onVerifyPendingSubscription,
                         onClearPendingSubscription = onClearPendingSubscription,
+                        onEstimatePricing = onEstimatePricing,
+                        onCheckInvoiceStatus = onCheckSubscriptionInvoiceStatus,
                     )
                     "schools" -> SchoolsAdmissionsScreen(
                         state = state,
                         onUpdateAdmissionStatus = onUpdateAdmissionStatus,
+                        onOpenAgentChat = { agentId ->
+                            onOpenChatThread(agentId)
+                            activeTab = "chat"
+                        },
                     )
                     "referrals" -> AgentReferralsScreen(
                         state = state,
@@ -465,6 +519,10 @@ fun EduCoreAppShell(
                     "inbox" -> MessagingScreen(
                         state = state,
                         onPublish = onPublishAnnouncement,
+                        onMarkNoticeRead = onMarkNoticeRead,
+                        onMarkAllNoticesRead = onMarkAllNoticesRead,
+                        onMarkMessageRead = onMarkMessageRead,
+                        onMarkAllMessagesRead = onMarkAllMessagesRead,
                         onOpenChat = if (group == "agent" || group == "super_admin") {
                             { activeTab = "chat" }
                         } else null,
@@ -492,15 +550,19 @@ fun EduCoreAppShell(
                         onClockOut = onClockOutStaff,
                         onRefresh = onLoadStaffAttendance,
                     )
-                    "contact" -> ContactInquiryScreen(
-                        state = state,
-                        onSubmit = onSubmitPublicContact,
-                        onClearFeedback = onClearPublicFeedback,
-                        onBack = { activeTab = "home" },
-                        onOpenChat = if (group == "agent" || group == "super_admin") {
-                            { activeTab = "chat" }
-                        } else null,
-                    )
+                    "contact" -> if (portalRole == "admin") {
+                        ContactInquiryScreen(
+                            state = state,
+                            onSubmit = onSubmitPublicContact,
+                            onClearFeedback = onClearPublicFeedback,
+                            onBack = { activeTab = "home" },
+                            onOpenChat = null,
+                        )
+                    } else {
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            activeTab = "home"
+                        }
+                    }
                     "privacy" -> LegalInfoScreen(isTerms = false, onBack = { activeTab = "profile" })
                     "terms" -> LegalInfoScreen(isTerms = true, onBack = { activeTab = "profile" })
                     "profile" -> ProfileSettingsScreen(
@@ -520,6 +582,8 @@ fun EduCoreAppShell(
                             onNavigateTab = { activeTab = it },
                             onVerifyPendingFee = onVerifyPendingFeePayment,
                             onClearPendingFee = onClearPendingFeeCheckout,
+                            onSelectChild = onSelectParentChild,
+                            onCheckFeeInvoiceStatus = onCheckFeeInvoiceStatus,
                         )
                         "agent" -> AgentDashboardScreen(
                             state = state,

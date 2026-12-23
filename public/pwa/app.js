@@ -42,6 +42,7 @@
     students: [],
     attendance: [],
     attendanceDate: new Date().toISOString().slice(0, 10),
+    attendanceSession: new Date().getHours() < 12 ? 'morning' : 'afternoon',
     scores: [],
     subjects: [],
     fees: [],
@@ -214,7 +215,7 @@
         api('/api/dashboard'),
         api('/api/meta'),
         api('/api/students'),
-        api(`/api/attendance?date=${encodeURIComponent(state.attendanceDate)}`),
+        api(`/api/attendance?date=${encodeURIComponent(state.attendanceDate)}&session=${encodeURIComponent(state.attendanceSession)}`),
         api('/api/scores'),
         api('/api/fees'),
         api('/api/admissions'),
@@ -516,7 +517,7 @@
           )
           .join('')}
         ${role === 'teacher' ? `<button type="button" class="drawer-item" data-drawer-tab="inbox">${ICONS.mail}<span>Inbox &amp; Notices</span></button>` : ''}
-        ${role === 'admin' ? `<button type="button" class="drawer-item" data-drawer-tab="scores">${ICONS.score}<span>Scorebook &amp; WAEC</span></button>` : ''}
+        ${role === 'admin' ? `<button type="button" class="drawer-item" data-drawer-tab="scores">${ICONS.score}<span>Scorebook &amp; Assessment</span></button>` : ''}
         ${role === 'admin' ? `<button type="button" class="drawer-item" data-drawer-tab="payments">${ICONS.wallet}<span>Fees &amp; Invoices</span></button>` : ''}
         ${role === 'admin' ? `<button type="button" class="drawer-item" data-drawer-tab="schools">${ICONS.school}<span>Admissions</span></button>` : ''}
         ${role === 'agent' ? `<button type="button" class="drawer-item" data-drawer-tab="inbox">${ICONS.mail}<span>Partner Notices</span></button>` : ''}
@@ -679,7 +680,7 @@
 
   function openScoreSheet() {
     openSheet(
-      'Record Score (WAEC)',
+      'Record Score',
       `<form id="scoreForm" style="display:flex;flex-direction:column;gap:12px;">
         <div class="field">
           <label for="scStudent">Student</label>
@@ -1452,10 +1453,15 @@
   function renderAttendanceTab() {
     const presentCount = state.attendance.filter((r) => r.status !== 'absent').length;
     const absentCount = state.attendance.filter((r) => r.status === 'absent').length;
+    const sessionLabel = state.attendanceSession === 'afternoon' ? 'Afternoon' : 'Morning';
     return `
       <div class="section-head">
         <h2>Attendance register</h2>
         <span class="status-text muted tnum">${esc(state.attendanceDate)}</span>
+      </div>
+      <div class="mark-group" style="display:flex;gap:8px;margin-bottom:10px;" role="group" aria-label="Attendance session">
+        <button type="button" class="mark-btn ${state.attendanceSession === 'morning' ? 'active present' : ''}" style="flex:1;" data-att-session="morning">Morning session</button>
+        <button type="button" class="mark-btn ${state.attendanceSession === 'afternoon' ? 'active present' : ''}" style="flex:1;" data-att-session="afternoon">Afternoon session</button>
       </div>
       <div class="kpi-2">
         <div class="kpi-tile"><label>Present</label><strong style="color:var(--emerald);">${presentCount}</strong></div>
@@ -1477,7 +1483,7 @@
           )
           .join('')}
       </div>
-      <button type="button" class="btn-primary" id="saveAttendanceBtn">Save roll call</button>
+      <button type="button" class="btn-primary" id="saveAttendanceBtn">Save ${sessionLabel} roll call</button>
     `;
   }
 
@@ -1532,7 +1538,7 @@
     const group = getRoleGroup(state.user.role);
     return `
       <div class="section-head">
-        <h2>WAEC Scorebook</h2>
+        <h2>Scorebook &amp; Assessment</h2>
         ${group === 'staff' ? `<button type="button" class="btn-primary btn-sm" id="addScoreBtn">${ICONS.plus}<span>Add</span></button>` : ''}
       </div>
       <div class="card">
@@ -1948,6 +1954,21 @@
     root.querySelector('#copyRefBtn')?.addEventListener('click', copyHandler);
     root.querySelector('#copyRefHeroBtn')?.addEventListener('click', copyHandler);
 
+    root.querySelectorAll('[data-att-session]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const nextSession = btn.dataset.attSession === 'afternoon' ? 'afternoon' : 'morning';
+        if (nextSession === state.attendanceSession) return;
+        state.attendanceSession = nextSession;
+        try {
+          const att = await api(`/api/attendance?date=${encodeURIComponent(state.attendanceDate)}&session=${encodeURIComponent(state.attendanceSession)}`);
+          state.attendance = att.data || [];
+        } catch (err) {
+          toast(err.message);
+        }
+        renderApp();
+      });
+    });
+
     root.querySelectorAll('[data-att-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = Number(btn.dataset.attId);
@@ -1964,17 +1985,19 @@
           method: 'POST',
           body: JSON.stringify({
             date: state.attendanceDate,
+            session: state.attendanceSession,
             records: state.attendance.map((r) => ({ student_id: r.id, status: r.status })),
           }),
         });
         if (res.stats) state.stats = res.stats;
+        const sessionLabel = state.attendanceSession === 'afternoon' ? 'Afternoon' : 'Morning';
         await reloadNotifications();
         showBrowserNotification(
-          'Attendance roll call saved',
-          `${res.updated} attendance mark(s) recorded for ${state.attendanceDate}.`,
+          `${sessionLabel} attendance saved`,
+          `${res.updated} ${state.attendanceSession} mark(s) recorded for ${state.attendanceDate}.`,
           'attend'
         );
-        toast(`Saved ${res.updated} attendance marks`);
+        toast(`Saved ${res.updated} ${state.attendanceSession} marks`);
         renderApp();
       } catch (err) {
         toast(err.message);

@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
                         onMarkAllAttendance = vm::markAllAttendance,
                         onLoadAttendanceClassDate = vm::loadAttendanceForClassAndDate,
                         onLoadAttendanceDate = vm::loadAttendanceForDate,
+                        onSelectAttendanceSession = vm::selectAttendanceSession,
                         onSaveAttendance = vm::saveAttendance,
                         onEnrollStudent = vm::enrollStudent,
                         onSelectScoreAssignment = vm::selectScoreAssignment,
@@ -141,6 +142,10 @@ class MainActivity : ComponentActivity() {
                         onClearPendingSubscription = { vm.clearPendingCheckout("subscription") },
                         onUpdateAdmissionStatus = vm::updateAdmissionStatus,
                         onPublishAnnouncement = vm::publishAnnouncement,
+                        onMarkNoticeRead = vm::markNoticeRead,
+                        onMarkAllNoticesRead = vm::markAllNoticesRead,
+                        onMarkMessageRead = vm::markMessageRead,
+                        onMarkAllMessagesRead = vm::markAllMessagesRead,
                         onEstimatePricing = vm::estimatePricing,
                         onMarkNotificationRead = vm::markNotificationRead,
                         onMarkAllNotificationsRead = vm::markAllNotificationsRead,
@@ -159,6 +164,10 @@ class MainActivity : ComponentActivity() {
                             publicScreen = null
                             vm.signOut()
                         },
+                        onSelectParentChild = vm::selectParentChild,
+                        onCheckFeeInvoiceStatus = vm::checkFeeInvoiceStatus,
+                        onCheckSubscriptionInvoiceStatus = vm::checkSubscriptionInvoiceStatus,
+                        onCreateCalendarEvent = vm::createCalendarEvent,
                     )
                 }
             }

@@ -312,16 +312,24 @@ router.post('/students', requireAuth, (req, res) => {
   return res.redirect('/students?msg=' + encodeURIComponent(`Added ${first_name} ${last_name} (${admission_no}).`));
 });
 
-// Attendance
+// Attendance (twice daily: morning & afternoon, Present / Absent only)
+function normalizeAttendanceSession(raw) {
+  return String(raw || '').toLowerCase() === 'afternoon' ? 'afternoon' : 'morning';
+}
+
 router.get('/attendance', requireAuth, (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : db.todayIso();
+  const session = req.query.session
+    ? normalizeAttendanceSession(req.query.session)
+    : (new Date().getHours() < 12 ? 'morning' : 'afternoon');
   const rows = db.students.map((s) => ({
     ...s,
-    mark: db.attendanceRecords.get(`${date}:${s.id}`) || 'unmarked',
+    mark: db.attendanceRecords.get(`${date}:${session}:${s.id}`) || 'unmarked',
   }));
   res.render('attendance', {
     title: 'Attendance Register — EduCoreNG',
     date,
+    session,
     rows,
     stats: db.getDashboardStats(),
     flash: req.query.msg ? String(req.query.msg) : null,
@@ -330,17 +338,19 @@ router.get('/attendance', requireAuth, (req, res) => {
 
 router.post('/attendance', requireAuth, (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.date || '')) ? String(req.body.date) : db.todayIso();
+  const session = normalizeAttendanceSession(req.body.session);
   const allowed = new Set(['present', 'absent']);
   for (const s of db.students) {
     const mark = String(req.body[`status_${s.id}`] || '').toLowerCase();
     if (allowed.has(mark)) {
-      db.attendanceRecords.set(`${date}:${s.id}`, mark);
+      db.attendanceRecords.set(`${date}:${session}:${s.id}`, mark);
     }
   }
-  return res.redirect(`/attendance?date=${encodeURIComponent(date)}&msg=${encodeURIComponent('Attendance register saved.')}`);
+  const sessionLabel = session === 'afternoon' ? 'Afternoon' : 'Morning';
+  return res.redirect(`/attendance?date=${encodeURIComponent(date)}&session=${encodeURIComponent(session)}&msg=${encodeURIComponent(`${sessionLabel} attendance register saved.`)}`);
 });
 
-// Scores & WAEC Report Card View
+// Scores & Assessment Report Card View
 router.get('/scores', requireAuth, (req, res) => {
   const enriched = db.scores.map((sc) => {
     const st = findStudent(sc.student_id);
@@ -357,7 +367,7 @@ router.get('/scores', requireAuth, (req, res) => {
     };
   });
   res.render('scores', {
-    title: 'Scorebook & WAEC Grading — EduCoreNG',
+    title: 'Scorebook & Assessment — EduCoreNG',
     scores: enriched,
     students: db.students,
     subjects: db.subjects,

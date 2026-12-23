@@ -60,11 +60,13 @@ fun AttendanceScreen(
     onMarkAll: (status: String) -> Unit,
     onLoadClassDate: (classArmId: Long, date: String) -> Unit,
     onLoadDate: (date: String) -> Unit,
+    onSelectSession: (session: String) -> Unit = {},
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
     val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val activeDate = state.attendanceDate.ifBlank { todayIso }
+    val activeSession = if (state.attendanceSession.equals("afternoon", ignoreCase = true)) "afternoon" else "morning"
     var dateInput by remember(activeDate) { mutableStateOf(activeDate) }
     val presentCount = state.attendanceRows.count { it.status != "absent" }
     val absentCount = state.attendanceRows.count { it.status == "absent" }
@@ -136,6 +138,30 @@ fun AttendanceScreen(
                         },
                     )
                 }
+            }
+        }
+
+        // Twice-daily roll call switcher (Morning & Afternoon)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(
+                "morning" to "Morning session",
+                "afternoon" to "Afternoon session",
+            ).forEach { (key, label) ->
+                FilterChip(
+                    selected = activeSession == key,
+                    onClick = { onSelectSession(key) },
+                    label = {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (activeSession == key) FontWeight.SemiBold else FontWeight.Medium,
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -286,7 +312,10 @@ fun AttendanceScreen(
             colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
-            Text("Save roll call", style = MaterialTheme.typography.labelLarge)
+            Text(
+                "Save ${activeSession.replaceFirstChar { it.uppercase() }} roll call",
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
@@ -326,7 +355,10 @@ fun ClassesRosterScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Classes & roster", style = MaterialTheme.typography.titleLarge)
+            Text(
+                if (portalRole == "parent") "My children" else "Classes & roster",
+                style = MaterialTheme.typography.titleLarge,
+            )
             if (canEnroll) {
                 Button(
                     onClick = { showEnrollDialog = true },
@@ -518,18 +550,6 @@ fun ClassesRosterScreen(
     }
 }
 
-private val defaultWaecScale = listOf(
-    WaecGradeScaleItem("A1", 75, 100, "Excellent", true, 1),
-    WaecGradeScaleItem("B2", 70, 74, "Very Good", true, 2),
-    WaecGradeScaleItem("B3", 65, 69, "Good", true, 3),
-    WaecGradeScaleItem("C4", 60, 64, "Credit", true, 4),
-    WaecGradeScaleItem("C5", 55, 59, "Credit", true, 5),
-    WaecGradeScaleItem("C6", 50, 54, "Credit", true, 6),
-    WaecGradeScaleItem("D7", 45, 49, "Pass", true, 7),
-    WaecGradeScaleItem("E8", 40, 44, "Pass", true, 8),
-    WaecGradeScaleItem("F9", 0, 39, "Fail", false, 9),
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScoresScreen(
@@ -541,7 +561,7 @@ fun ScoresScreen(
     var editingStudentId by remember { mutableStateOf<Int?>(null) }
     val portalRole = state.user?.portalRole()
     val canEdit = portalRole in listOf("super_admin", "admin", "teacher")
-    val scale = state.waecScale.ifEmpty { defaultWaecScale }
+    val scale = state.waecScale
     val activeAssignment = state.scoreAssignments.find {
         it.classId == state.activeScoreClassId && it.subjectId == state.activeScoreSubjectId
     } ?: state.scoreAssignments.firstOrNull()
@@ -615,7 +635,11 @@ fun ScoresScreen(
             val totalMax = state.scoreAssessments.sumOf { it.max }
             EduCoreCard {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Active Assessment Template", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        state.scoreTemplateName.takeIf { it.isNotBlank() }?.let { "Assessment Template: $it" }
+                            ?: "Active Assessment Template",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
                     Text(
                         state.scoreAssessments.joinToString(" · ") {
                             "${it.name} (${formatCompNum(it.max)})"
@@ -647,14 +671,16 @@ fun ScoresScreen(
                     } else {
                         "CA1 ${sc.ca1} · CA2 ${sc.ca2} · Exam ${sc.exam}"
                     }
+                    val gradeBadge = sc.grade.grade_letter.takeIf { it.isNotBlank() }
+                    val remarkSuffix = sc.grade.remark.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
                     HairlineListRow(
                         title = if (canEdit) sc.student_name else sc.subject,
                         subtitle = if (canEdit) {
-                            "${sc.subject} · ${sc.class_name}\n$breakdownText · ${sc.grade.remark}"
+                            "${sc.subject} · ${sc.class_name}\n$breakdownText$remarkSuffix"
                         } else {
-                            "${sc.student_name} · ${sc.class_name}\n$breakdownText · ${sc.grade.remark}"
+                            "${sc.student_name} · ${sc.class_name}\n$breakdownText$remarkSuffix"
                         },
-                        trailingText = "${sc.total} · ${sc.grade.grade_letter}",
+                        trailingText = if (gradeBadge != null) "${sc.total} · $gradeBadge" else "${sc.total}",
                         trailingColor = if (sc.grade.is_pass_grade) Emerald else SoftRed,
                         showDivider = idx != state.scores.lastIndex,
                         onClick = if (canEdit && state.scoreAssessments.isNotEmpty()) {
@@ -668,17 +694,19 @@ fun ScoresScreen(
             }
         }
 
-        SectionHeader("Nigerian WAEC Grading Scale")
-        EduCoreCard {
-            scale.forEachIndexed { idx, g ->
-                HairlineListRow(
-                    title = "${g.grade_letter} · ${g.remark}",
-                    subtitle = "${g.min_score} – ${g.max_score}%",
-                    leadingText = "P${g.grade_point}",
-                    trailingText = if (g.is_pass_grade) "Pass" else "Fail",
-                    trailingColor = if (g.is_pass_grade) Emerald else SoftRed,
-                    showDivider = idx != scale.lastIndex,
-                )
+        if (scale.isNotEmpty()) {
+            SectionHeader("School Grading Scale")
+            EduCoreCard {
+                scale.forEachIndexed { idx, g ->
+                    HairlineListRow(
+                        title = "${g.grade_letter} · ${g.remark}",
+                        subtitle = "${g.min_score} – ${g.max_score}%",
+                        leadingText = if (g.grade_point > 0) "P${g.grade_point}" else null,
+                        trailingText = if (g.is_pass_grade) "Pass" else "Fail",
+                        trailingColor = if (g.is_pass_grade) Emerald else SoftRed,
+                        showDivider = idx != scale.lastIndex,
+                    )
+                }
             }
         }
     }
@@ -788,7 +816,7 @@ fun ScoresScreen(
                             )
                             previewGrade?.let {
                                 Text(
-                                    "WAEC Grade: ${it.grade_letter} · ${it.remark}",
+                                    "Grade: ${it.grade_letter}${if (it.remark.isNotBlank()) " · ${it.remark}" else ""}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -835,6 +863,7 @@ fun FeesScreen(
     onPayInvoice: (invoiceId: Int, amount: Double, gateway: String, paidByName: String, paidByPhone: String) -> Unit,
     onVerifyPendingFee: () -> Unit = {},
     onClearPendingFee: () -> Unit = {},
+    onCheckFeeInvoiceStatus: (Int) -> Unit = {},
 ) {
     var selectedInvoice by remember { mutableStateOf<InvoiceRecord?>(null) }
     val roleGroup = state.user?.roleGroup()
@@ -998,7 +1027,10 @@ fun FeesScreen(
                     ) { Text("Launch online checkout") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { onCheckFeeInvoiceStatus(inv.id) }) { Text("Check status") }
+                        TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                    }
                 },
             )
         } else {
@@ -1092,6 +1124,7 @@ fun FeesScreen(
 fun SchoolsAdmissionsScreen(
     state: AppUiState,
     onUpdateAdmissionStatus: (id: Int, status: String) -> Unit,
+    onOpenAgentChat: (Int) -> Unit = {},
 ) {
     val isSuperAdmin = state.user?.portalRole() == "super_admin"
     Column(
@@ -1114,6 +1147,43 @@ fun SchoolsAdmissionsScreen(
                             trailingText = t.status.replaceFirstChar { it.uppercase() },
                             trailingColor = Emerald,
                             showDivider = idx != state.tenants.lastIndex,
+                        )
+                    }
+                }
+            }
+            SectionHeader("Partner agents")
+            EduCoreCard {
+                if (state.platformAgents.isEmpty()) {
+                    HairlineListRow("No partner agents found", "Registered partner agents appear here.", showDivider = false)
+                } else {
+                    state.platformAgents.forEachIndexed { idx, agent ->
+                        val contactLine = listOfNotNull(
+                            agent.email.takeIf { it.isNotBlank() },
+                            agent.phone.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        val meta = buildString {
+                            if (contactLine.isNotBlank()) append(contactLine)
+                            if (isNotEmpty()) append("\n")
+                            append("${agent.referrals} referral(s) · ")
+                            append(if (agent.active) "Active" else "Inactive")
+                        }
+                        HairlineListRow(
+                            title = agent.name.ifBlank { "Agent #${agent.id}" },
+                            subtitle = meta,
+                            trailingText = when {
+                                agent.unread > 0 -> "${agent.unread} unread"
+                                agent.active -> "Chat"
+                                else -> "Inactive"
+                            },
+                            trailingColor = when {
+                                agent.unread > 0 -> ChampagneGold
+                                agent.active -> Emerald
+                                else -> SoftRed
+                            },
+                            showDivider = idx != state.platformAgents.lastIndex,
+                            onClick = if (agent.active) {
+                                { onOpenAgentChat(agent.id) }
+                            } else null,
                         )
                     }
                 }

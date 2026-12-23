@@ -27,6 +27,8 @@ fun SubscriptionBillingScreen(
     onSubmitBankTransfer: (invoiceId: Int, transferReference: String) -> Unit,
     onVerifyPendingSubscription: () -> Unit,
     onClearPendingSubscription: () -> Unit,
+    onEstimatePricing: (Int) -> Unit = {},
+    onCheckInvoiceStatus: (Int) -> Unit = {},
 ) {
     val sub = state.subscriptionSummary
     val roleGroup = state.user?.roleGroup()
@@ -179,6 +181,36 @@ fun SubscriptionBillingScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    OutlinedButton(
+                        onClick = {
+                            val cap = enrollment.toIntOrNull() ?: 51
+                            onEstimatePricing(cap)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text("Preview quote", style = MaterialTheme.typography.labelMedium)
+                    }
+                    state.pricingQuote?.let { q ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    if (q.isFree) "Free tier (${q.students} students)"
+                                    else "Estimate for ${q.students} students",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Emerald,
+                                )
+                                Text(
+                                    "Termly: ${formatNaira(q.termlyNgn)} · Annual: ${formatNaira(q.annualNgn)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -282,7 +314,10 @@ fun SubscriptionBillingScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selectedInvoiceForPay = null }) { Text("Cancel") }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onCheckInvoiceStatus(inv.id) }) { Text("Check status") }
+                    TextButton(onClick = { selectedInvoiceForPay = null }) { Text("Cancel") }
+                }
             },
         )
     }

@@ -92,6 +92,14 @@ dependencies {
     // Push notifications (FCM) — builds cleanly even before google-services.json is added
     implementation("com.google.firebase:firebase-messaging:24.1.0")
 
+    // CameraX + ZXing pure-Java QR decoder (no Play Services required)
+    val cameraXVersion = "1.4.0"
+    implementation("androidx.camera:camera-core:$cameraXVersion")
+    implementation("androidx.camera:camera-camera2:$cameraXVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
+    implementation("androidx.camera:camera-view:$cameraXVersion")
+    implementation("com.google.zxing:core:3.5.3")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 

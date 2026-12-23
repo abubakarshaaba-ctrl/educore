@@ -79,6 +79,7 @@ data class AnnouncementItem(
     val audience: String,
     val author: String,
     val date: String,
+    val isRead: Boolean = false,
 )
 
 data class AnnouncementRequest(
@@ -277,6 +278,7 @@ data class ChatMessage(
     val client_id: String? = null,
     val created_at: String = "",
     val is_mine: Boolean = false,
+    val status: String = "",
 )
 
 data class PaymentTransactionRecord(
@@ -367,5 +369,45 @@ data class StaffAttendanceRecord(
     val clockOutTime: String = "",
     val status: String = "present",
     val method: String = "",
+)
+
+data class ExamTimetableEntry(
+    val id: Int = 0,
+    val date: String = "",
+    val time: String = "",
+    val subject: String = "",
+    val className: String = "",
+    val venue: String = "",
+    val invigilator: String = "",
+)
+
+data class DutyTimetableEntry(
+    val id: Int = 0,
+    val day: String = "",
+    val date: String = "",
+    val duty: String = "",
+    val staffName: String = "",
+    val location: String = "",
+    val shift: String = "",
+)
+
+data class CalendarEventItem(
+    val id: Int = 0,
+    val title: String = "",
+    val description: String = "",
+    val startDate: String = "",
+    val endDate: String = "",
+    val category: String = "",
+    val audience: String = "",
+)
+
+data class PlatformAgentItem(
+    val id: Int,
+    val name: String,
+    val email: String = "",
+    val phone: String = "",
+    val referrals: Int = 0,
+    val active: Boolean = true,
+    val unread: Int = 0,
 )
 

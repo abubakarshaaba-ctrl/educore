@@ -33,7 +33,7 @@
       title: 'Parent dashboard',
       role: 'Parent portal',
       bottomNav: ['Home', 'Children', 'Payments', 'Inbox', 'Profile'],
-      description: 'Child profile switcher with school portraits, calm fee balance summary with Pay button, radial attendance ring, and WAEC-aligned subject grades.',
+      description: 'Child profile switcher with school portraits, calm fee balance summary with Pay button, radial attendance ring, and term subject grades.',
       highlights: [
         'Switch between Aisha (JSS 2A) and Yusuf (Primary 5B)',
         '20sp Medium 500 financial figures in Soft Red or Emerald',

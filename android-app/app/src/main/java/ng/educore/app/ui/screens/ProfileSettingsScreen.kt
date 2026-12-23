@@ -234,7 +234,9 @@ fun ProfileSettingsScreen(
                 if (portalRole in listOf("agent", "super_admin")) {
                     add(Triple("Partner Support Chat", "Live onboarding & partner desk", "chat"))
                 }
-                add(Triple("Contact & Support", "Send an inquiry to EduCoreNG", "contact"))
+                if (portalRole == "admin") {
+                    add(Triple("Contact & Support", "Send an inquiry to EduCoreNG", "contact"))
+                }
                 add(Triple("Privacy Policy", "Data stewardship & security notes", "privacy"))
                 add(Triple("Terms of Service", "Pricing & acceptable use", "terms"))
             }

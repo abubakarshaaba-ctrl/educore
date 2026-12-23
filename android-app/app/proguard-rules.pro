@@ -5,3 +5,7 @@
 -keepattributes *Annotation*
 -dontwarn okhttp3.**
 -dontwarn retrofit2.**
+-dontwarn com.google.zxing.**
+-keep class com.google.zxing.** { *; }
+-keep class androidx.camera.** { *; }
+-keep interface androidx.camera.** { *; }

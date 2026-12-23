@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
  * - Tenant: Greenfield Academy (Abuja, FCT)
  * - Session: 2025/2026 (1st Term active)
  * - Classes: JSS 1–3 & SSS 1–3 with arms
- * - Grading: Nigerian WAEC scale (A1–F9)
+ * - Grading: Configurable school grading scale (A1–F9)
  * - Pricing: Free up to 50 students, ₦300 / student / term beyond 50
  */
 
@@ -63,7 +63,7 @@ export const ROLE_EXPERIENCE = {
     homeEmphasis: 'School pulse',
     quickActions: [
       { key: 'attendance', title: 'Student Attendance', href: '/attendance', desc: 'Record today’s class roll call' },
-      { key: 'scores', title: 'Enter Scores', href: '/scores', desc: 'Record CA and exam scores with WAEC grading' },
+      { key: 'scores', title: 'Enter Scores', href: '/scores', desc: 'Record CA and exam scores with automatic grading' },
       { key: 'students', title: 'Students', href: '/students', desc: 'Manage student profiles and class arms' },
       { key: 'fees', title: 'Fees & Invoices', href: '/fees', desc: 'Track collections and record payments' },
       { key: 'admissions', title: 'Admissions', href: '/admissions', desc: 'Process new student applications' },
@@ -104,7 +104,7 @@ export const ROLE_EXPERIENCE = {
     label: 'Parent / Guardian',
     homeEmphasis: 'Family overview',
     quickActions: [
-      { key: 'scores', title: 'Child Results', href: '/scores', desc: 'View term scores and WAEC grades' },
+      { key: 'scores', title: 'Child Results', href: '/scores', desc: 'View term scores and grades' },
       { key: 'fees', title: 'Fees & Payments', href: '/fees', desc: 'Check invoice balance and payment history' },
       { key: 'timetable', title: 'Child Timetable', href: '/timetable', desc: 'See weekly lesson schedule' },
       { key: 'announcements', title: 'Messages', href: '/announcements', desc: 'Read school notices' },
@@ -303,16 +303,16 @@ const students = [
 ];
 
 const attendanceRecords = new Map([
-  [`${todayIso()}:1`, 'present'],
-  [`${todayIso()}:2`, 'present'],
-  [`${todayIso()}:3`, 'present'],
-  [`${todayIso()}:4`, 'late'],
-  [`${todayIso()}:5`, 'present'],
-  [`${todayIso()}:6`, 'present'],
-  [`${todayIso()}:7`, 'present'],
-  [`${todayIso()}:8`, 'absent'],
-  [`${todayIso()}:9`, 'present'],
-  [`${todayIso()}:10`, 'present'],
+  [`${todayIso()}:morning:1`, 'present'],
+  [`${todayIso()}:morning:2`, 'present'],
+  [`${todayIso()}:morning:3`, 'present'],
+  [`${todayIso()}:morning:4`, 'present'],
+  [`${todayIso()}:morning:5`, 'present'],
+  [`${todayIso()}:morning:6`, 'present'],
+  [`${todayIso()}:morning:7`, 'present'],
+  [`${todayIso()}:morning:8`, 'absent'],
+  [`${todayIso()}:morning:9`, 'present'],
+  [`${todayIso()}:morning:10`, 'present'],
 ]);
 
 const scores = [
@@ -932,14 +932,18 @@ export const db = {
     let presentToday = 0;
     let lateToday = 0;
     let absentToday = 0;
+    const defaultSession = new Date().getHours() < 12 ? 'morning' : 'afternoon';
     for (const st of this.students) {
-      const mark = this.attendanceRecords.get(`${today}:${st.id}`) || 'unmarked';
+      const mark =
+        this.attendanceRecords.get(`${today}:${defaultSession}:${st.id}`) ||
+        this.attendanceRecords.get(`${today}:morning:${st.id}`) ||
+        this.attendanceRecords.get(`${today}:afternoon:${st.id}`) ||
+        'unmarked';
       if (mark === 'present') presentToday++;
-      else if (mark === 'late') lateToday++;
       else if (mark === 'absent') absentToday++;
     }
-    const markedTotal = presentToday + lateToday + absentToday;
-    const attendanceRate = markedTotal > 0 ? Math.round(((presentToday + lateToday) / markedTotal) * 1000) / 10 : 0;
+    const markedTotal = presentToday + absentToday;
+    const attendanceRate = markedTotal > 0 ? Math.round((presentToday / markedTotal) * 1000) / 10 : 0;
 
     return {
       activeStudents,

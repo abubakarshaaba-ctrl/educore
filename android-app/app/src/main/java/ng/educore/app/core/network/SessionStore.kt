@@ -110,6 +110,40 @@ class SessionStore(context: Context) {
         return runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
     }
 
+    fun getReadNoticeIds(userKey: String): Set<Int> {
+        return prefs.getStringSet("$KEY_READ_NOTICES_PREFIX$userKey", emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    fun markNoticeIdsRead(userKey: String, ids: Collection<Int>) {
+        if (ids.isEmpty()) return
+        val existing = getReadNoticeIds(userKey).toMutableSet()
+        existing.addAll(ids)
+        prefs.edit().putStringSet(
+            "$KEY_READ_NOTICES_PREFIX$userKey",
+            existing.map { it.toString() }.toSet(),
+        ).apply()
+    }
+
+    fun getReadMessageIds(userKey: String): Set<Int> {
+        return prefs.getStringSet("$KEY_READ_MESSAGES_PREFIX$userKey", emptySet())
+            ?.mapNotNull { it.toIntOrNull() }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    fun markMessageIdsRead(userKey: String, ids: Collection<Int>) {
+        if (ids.isEmpty()) return
+        val existing = getReadMessageIds(userKey).toMutableSet()
+        existing.addAll(ids)
+        prefs.edit().putStringSet(
+            "$KEY_READ_MESSAGES_PREFIX$userKey",
+            existing.map { it.toString() }.toSet(),
+        ).apply()
+    }
+
     fun clearAuth() {
         val editor = prefs.edit()
             .remove(KEY_TOKEN)
@@ -121,7 +155,13 @@ class SessionStore(context: Context) {
             .remove(KEY_PENDING_FEE_INV_ID)
             .remove(KEY_PENDING_SUB_REF)
             .remove(KEY_PENDING_SUB_INV_ID)
-        prefs.all.keys.filter { it.startsWith(KEY_COOKIES_PREFIX) }.forEach { editor.remove(it) }
+        prefs.all.keys
+            .filter {
+                it.startsWith(KEY_COOKIES_PREFIX) ||
+                    it.startsWith(KEY_READ_NOTICES_PREFIX) ||
+                    it.startsWith(KEY_READ_MESSAGES_PREFIX)
+            }
+            .forEach { editor.remove(it) }
         editor.apply()
     }
 
@@ -142,5 +182,7 @@ class SessionStore(context: Context) {
         private const val KEY_PENDING_SUB_REF = "pending_sub_ref"
         private const val KEY_PENDING_SUB_INV_ID = "pending_sub_inv_id"
         private const val KEY_COOKIES_PREFIX = "cookies_"
+        private const val KEY_READ_NOTICES_PREFIX = "read_notices_"
+        private const val KEY_READ_MESSAGES_PREFIX = "read_messages_"
     }
 }

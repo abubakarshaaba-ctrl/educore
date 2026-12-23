@@ -1,17 +1,52 @@
 package ng.educore.app.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.util.Size
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FlashOff
+import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.NotFoundException
+import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.components.HeroSummaryCard
@@ -26,6 +61,8 @@ import ng.educore.app.ui.portalRole
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
 fun StaffAttendanceScreen(
@@ -36,6 +73,7 @@ fun StaffAttendanceScreen(
 ) {
     LaunchedEffect(Unit) { onRefresh() }
 
+    val context = LocalContext.current
     val portalRole = state.user?.portalRole().orEmpty()
     val isAdmin = portalRole in listOf("admin", "super_admin")
     val today = state.staffAttendanceToday
@@ -46,7 +84,33 @@ fun StaffAttendanceScreen(
         ?: state.user?.staff_id?.takeIf { it.isNotBlank() }
         .orEmpty()
     var tokenInput by remember(defaultToken) { mutableStateOf(defaultToken) }
+    var showScanner by remember { mutableStateOf(false) }
+    var cameraPermissionDenied by remember { mutableStateOf(false) }
     val dateLabel = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            cameraPermissionDenied = false
+            showScanner = true
+        } else {
+            cameraPermissionDenied = true
+        }
+    }
+
+    fun launchQrScanner() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            cameraPermissionDenied = false
+            showScanner = true
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -85,7 +149,7 @@ fun StaffAttendanceScreen(
             rightLabel = "Clock out",
             rightValue = today?.clockOutTime?.take(16)?.ifBlank { "—" } ?: "—",
             footerText = state.user?.staff_id?.takeIf { it.isNotBlank() }?.let { "Staff ID: $it" }
-                ?: "Use school display QR or Staff ID card code to verify clock-in.",
+                ?: "Scan the school display QR code or enter your Staff ID token.",
         )
 
         EduCoreCard {
@@ -99,8 +163,50 @@ fun StaffAttendanceScreen(
                 )
                 if (!isClockedIn) {
                     Text(
-                        "Enter the daily QR token shown on your school's attendance display screen or your verified Staff ID card code.",
+                        "Scan the daily QR code displayed on your school's attendance screen to clock in instantly.",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = { launchQrScanner() },
+                        enabled = !state.isClockingInOut,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.QrCodeScanner,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (state.isClockingInOut) "Clocking in..." else "Scan QR code to clock in",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    if (cameraPermissionDenied) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = SoftRed.copy(alpha = 0.1f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                "Camera permission is required to scan QR codes. Enable Camera in Android App Settings, or enter the code manually below.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SoftRed,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+
+                    Text(
+                        "Or enter token manually",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
@@ -120,15 +226,16 @@ fun StaffAttendanceScreen(
                             Text("Use my ID ($defaultToken)", style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    Button(
+                    OutlinedButton(
                         onClick = { onClockInWithToken(tokenInput) },
                         enabled = !state.isClockingInOut && tokenInput.isNotBlank(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp),
                     ) {
                         Text(
-                            if (state.isClockingInOut) "Clocking in..." else "Clock in",
+                            if (state.isClockingInOut) "Clocking in..." else "Clock in with code",
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -143,7 +250,9 @@ fun StaffAttendanceScreen(
                         enabled = !state.isClockingInOut,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SoftRed, contentColor = PureWhite),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
                     ) {
                         Text(
                             if (state.isClockingInOut) "Clocking out..." else "Clock out",
@@ -213,5 +322,219 @@ fun StaffAttendanceScreen(
                 }
             }
         }
+    }
+
+    if (showScanner) {
+        QrScannerDialog(
+            onDismiss = { showScanner = false },
+            onQrDetected = { rawCode ->
+                showScanner = false
+                val trimmed = rawCode.trim()
+                if (trimmed.isNotEmpty()) {
+                    tokenInput = trimmed
+                    onClockInWithToken(trimmed)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun QrScannerDialog(
+    onDismiss: () -> Unit,
+    onQrDetected: (String) -> Unit,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val hasDetected = remember { AtomicBoolean(false) }
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    var cameraRef by remember { mutableStateOf<Camera?>(null) }
+    var torchEnabled by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { cameraRef?.cameraControl?.enableTorch(false) }
+            analysisExecutor.shutdown()
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            if (errorText == null) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        val previewView = PreviewView(ctx).apply {
+                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                        }
+                        val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                        cameraProviderFuture.addListener(
+                            {
+                                runCatching {
+                                    val cameraProvider = cameraProviderFuture.get()
+                                    val preview = Preview.Builder().build().also {
+                                        it.setSurfaceProvider(previewView.surfaceProvider)
+                                    }
+                                    val reader = MultiFormatReader().apply {
+                                        setHints(
+                                            mapOf(
+                                                DecodeHintType.POSSIBLE_FORMATS to listOf(
+                                                    BarcodeFormat.QR_CODE,
+                                                    BarcodeFormat.CODE_128,
+                                                ),
+                                                DecodeHintType.TRY_HARDER to true,
+                                            )
+                                        )
+                                    }
+                                    @Suppress("DEPRECATION")
+                                    val analysis = ImageAnalysis.Builder()
+                                        .setTargetResolution(Size(1280, 720))
+                                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                        .build()
+                                        .also { ia ->
+                                            ia.setAnalyzer(analysisExecutor) { imageProxy ->
+                                                val decoded = decodeQrFromProxy(reader, imageProxy)
+                                                imageProxy.close()
+                                                if (!decoded.isNullOrBlank() && hasDetected.compareAndSet(false, true)) {
+                                                    ContextCompat.getMainExecutor(ctx).execute {
+                                                        onQrDetected(decoded)
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                    cameraProvider.unbindAll()
+                                    val camera = cameraProvider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        CameraSelector.DEFAULT_BACK_CAMERA,
+                                        preview,
+                                        analysis,
+                                    )
+                                    cameraRef = camera
+                                }.onFailure { err ->
+                                    errorText = err.localizedMessage ?: "Unable to start camera preview."
+                                }
+                            },
+                            ContextCompat.getMainExecutor(ctx),
+                        )
+                        previewView
+                    },
+                )
+            }
+
+            // Viewfinder reticle
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Scan attendance QR",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PureWhite,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (cameraRef?.cameraInfo?.hasFlashUnit() == true) {
+                            IconButton(
+                                onClick = {
+                                    val next = !torchEnabled
+                                    torchEnabled = next
+                                    runCatching { cameraRef?.cameraControl?.enableTorch(next) }
+                                },
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.White.copy(alpha = 0.16f)),
+                            ) {
+                                Icon(
+                                    if (torchEnabled) Icons.Outlined.FlashOff else Icons.Outlined.FlashOn,
+                                    contentDescription = "Toggle flash",
+                                    tint = ChampagneGold,
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.16f)),
+                        ) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Close scanner", tint = PureWhite)
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(250.dp)
+                        .border(
+                            border = BorderStroke(3.dp, ChampagneGold),
+                            shape = RoundedCornerShape(20.dp),
+                        ),
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Black.copy(alpha = 0.65f),
+                ) {
+                    Text(
+                        text = errorText
+                            ?: "Align the school attendance QR code inside the frame. It will clock you in automatically.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (errorText != null) SoftRed else PureWhite,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun decodeQrFromProxy(reader: MultiFormatReader, imageProxy: ImageProxy): String? {
+    return try {
+        val plane = imageProxy.planes.firstOrNull() ?: return null
+        val buffer = plane.buffer
+        val bytes = ByteArray(buffer.remaining())
+        buffer.get(bytes)
+        val width = imageProxy.width
+        val height = imageProxy.height
+        val rowStride = plane.rowStride.coerceAtLeast(width)
+        val required = rowStride * height
+        val padded = if (bytes.size >= required) bytes else bytes.copyOf(required)
+        val source = PlanarYUVLuminanceSource(
+            padded,
+            rowStride,
+            height,
+            0,
+            0,
+            width,
+            height,
+            false,
+        )
+        val bitmap = BinaryBitmap(HybridBinarizer(source))
+        reader.decodeWithState(bitmap).text
+    } catch (_: NotFoundException) {
+        null
+    } catch (_: Throwable) {
+        null
+    } finally {
+        reader.reset()
     }
 }

@@ -140,6 +140,7 @@ router.get('/meta', requireAuthApi, (req, res) => {
     classLevels: db.classLevels,
     classArms: db.getAllClassArms(),
     subjects: db.subjects,
+    gradingScale: WAEC_GRADES,
     waecScale: WAEC_GRADES,
     pricing: {
       freeThreshold: PRICING.FREE_THRESHOLD,
@@ -215,17 +216,26 @@ router.post('/students', requireAuthApi, (req, res) => {
   return res.status(201).json({ data: student, invoice });
 });
 
+function normalizeAttendanceSession(raw) {
+  return String(raw || '').toLowerCase() === 'afternoon' ? 'afternoon' : 'morning';
+}
+
 router.get('/attendance', requireAuthApi, (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '')) ? String(req.query.date) : db.todayIso();
+  const session = req.query.session
+    ? normalizeAttendanceSession(req.query.session)
+    : (new Date().getHours() < 12 ? 'morning' : 'afternoon');
   const rows = db.students.map((s) => ({
     ...s,
-    status: db.attendanceRecords.get(`${date}:${s.id}`) || 'unmarked',
+    status: db.attendanceRecords.get(`${date}:${session}:${s.id}`) || 'unmarked',
+    session,
   }));
-  res.json({ date, data: rows, stats: db.getDashboardStats() });
+  res.json({ date, session, data: rows, stats: db.getDashboardStats() });
 });
 
 router.post('/attendance', requireAuthApi, (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : db.todayIso();
+  const session = normalizeAttendanceSession(req.body?.session);
   const allowed = new Set(['present', 'absent']);
   let updated = 0;
 
@@ -234,7 +244,7 @@ router.post('/attendance', requireAuthApi, (req, res) => {
       const sid = Number(entry?.student_id);
       const status = String(entry?.status || '').toLowerCase();
       if (db.students.some((s) => s.id === sid) && allowed.has(status)) {
-        db.attendanceRecords.set(`${date}:${sid}`, status);
+        db.attendanceRecords.set(`${date}:${session}:${sid}`, status);
         updated++;
       }
     }
@@ -244,18 +254,19 @@ router.post('/attendance', requireAuthApi, (req, res) => {
     if (!db.students.some((s) => s.id === sid) || !allowed.has(status)) {
       return res.status(422).json({ error: 'Invalid student_id or status' });
     }
-    db.attendanceRecords.set(`${date}:${sid}`, status);
+    db.attendanceRecords.set(`${date}:${session}:${sid}`, status);
     updated = 1;
   }
 
+  const sessionLabel = session === 'afternoon' ? 'Afternoon' : 'Morning';
   db.pushNotification({
-    title: 'Attendance roll call saved',
-    body: `${updated} attendance mark(s) recorded for ${date}.`,
+    title: `${sessionLabel} attendance saved`,
+    body: `${updated} ${session} mark(s) recorded for ${date}.`,
     channel: 'attendance',
     target_tab: 'attend',
     roles: ['staff', 'parent', 'super_admin'],
   });
-  return res.json({ ok: true, date, updated, stats: db.getDashboardStats() });
+  return res.json({ ok: true, date, session, updated, stats: db.getDashboardStats() });
 });
 
 router.get('/scores', requireAuthApi, (req, res) => {
@@ -270,7 +281,7 @@ router.get('/scores', requireAuthApi, (req, res) => {
       grade: resolveGrade(total),
     };
   });
-  res.json({ data, waecScale: WAEC_GRADES, subjects: db.subjects });
+  res.json({ data, gradingScale: WAEC_GRADES, waecScale: WAEC_GRADES, subjects: db.subjects });
 });
 
 router.post('/scores', requireAuthApi, (req, res) => {
@@ -765,6 +776,32 @@ router.post('/announcements', requireAuthApi, (req, res) => {
   return res.status(201).json({ data: item });
 });
 
+router.post(['/announcements/:id/read', '/v1/announcements/:id/read'], requireAuthApi, (req, res) => {
+  const id = Number(req.params.id);
+  const item = db.announcements.find((a) => a.id === id);
+  if (!item) return res.status(404).json({ error: 'Announcement not found' });
+  item.is_read = true;
+  return res.json({ ok: true, id });
+});
+
+router.post(['/messages/:id/read', '/v1/messages/:id/read'], requireAuthApi, (req, res) => {
+  const id = Number(req.params.id);
+  const msg = db.chatMessages.find((m) => m.id === id);
+  if (msg) {
+    if (!Array.isArray(msg.read_by)) msg.read_by = [];
+    if (!msg.read_by.includes(req.user.id)) msg.read_by.push(req.user.id);
+  }
+  return res.json({ ok: true, id });
+});
+
+router.post(['/messages/read-all', '/v1/messages/read-all'], requireAuthApi, (req, res) => {
+  for (const m of db.chatMessages) {
+    if (!Array.isArray(m.read_by)) m.read_by = [];
+    if (!m.read_by.includes(req.user.id)) m.read_by.push(req.user.id);
+  }
+  return res.json({ ok: true });
+});
+
 // ── Notifications & Device Push Tokens ───────────────────────────────
 function roleGroupFor(role) {
   if (role === 'parent') return 'parent';
@@ -1061,6 +1098,60 @@ router.post('/v1/support/inquiries', requireAuthApi, (req, res) => {
   };
   db.inquiries.unshift(inquiry);
   return res.status(201).json({ status: 'ok', message: 'Support inquiry received.', data: inquiry });
+});
+
+// ── Timetables, Calendar Events & Messages Mirror Routes ─────────────
+const calendarEventsStore = [];
+let nextCalendarEventId = 1;
+
+router.get('/v1/exam-timetable', requireAuthApi, (req, res) => {
+  res.json({ data: Array.isArray(db.examTimetable) ? db.examTimetable : [] });
+});
+
+router.get('/v1/duty-timetable', requireAuthApi, (req, res) => {
+  res.json({ data: Array.isArray(db.dutyTimetable) ? db.dutyTimetable : [] });
+});
+
+router.get('/v1/calendar/events', requireAuthApi, (req, res) => {
+  const existing = Array.isArray(db.calendarEvents) ? db.calendarEvents : [];
+  res.json({ data: [...calendarEventsStore, ...existing] });
+});
+
+router.post('/v1/calendar/events', requireAuthApi, (req, res) => {
+  const title = String(req.body?.title || '').trim().slice(0, 140);
+  const description = String(req.body?.description || '').trim().slice(0, 1000);
+  const start_date = String(req.body?.start_date || db.todayIso()).trim().slice(0, 20);
+  const end_date = String(req.body?.end_date || start_date).trim().slice(0, 20);
+  const category = String(req.body?.category || 'event').trim().slice(0, 40);
+  const audience = String(req.body?.audience || 'all').trim().slice(0, 40);
+  if (!title) {
+    return res.status(422).json({ error: 'title is required' });
+  }
+  const event = {
+    id: nextCalendarEventId++,
+    title,
+    description,
+    start_date,
+    end_date,
+    category,
+    audience,
+    created_by: req.user?.name || 'Admin',
+  };
+  calendarEventsStore.unshift(event);
+  return res.status(201).json({ data: event });
+});
+
+router.get('/v1/messages', requireAuthApi, (req, res) => {
+  const msgs = Array.isArray(db.chatMessages) ? db.chatMessages : [];
+  const data = msgs.map((m) => ({
+    id: m.id,
+    subject: m.subject || 'Direct message',
+    body: m.body || '',
+    sender_name: m.sender_name || 'School',
+    created_at: m.created_at || new Date().toISOString(),
+    is_read: Array.isArray(m.read_by) && m.read_by.includes(req.user.id),
+  }));
+  res.json({ data });
 });
 
 // Stub remaining Laravel API routes cleanly with HTTP 501

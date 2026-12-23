@@ -12,14 +12,19 @@
 
 <section class="ec-card">
   <div class="ec-card__header">
-    <h2 class="ec-card__title">Roll Call for <%= date %></h2>
-    <form method="GET" action="/attendance" style="display:flex;gap:8px;align-items:center;">
+    <h2 class="ec-card__title"><%= session === 'afternoon' ? 'Afternoon' : 'Morning' %> Roll Call for <%= date %></h2>
+    <form method="GET" action="/attendance" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select name="session" style="padding:5px 9px;border-radius:6px;border:1px solid #cbd5e1;font-size:12.5px;background:#fff;">
+        <option value="morning" <%= session === 'morning' ? 'selected' : '' %>>Morning session</option>
+        <option value="afternoon" <%= session === 'afternoon' ? 'selected' : '' %>>Afternoon session</option>
+      </select>
       <input type="date" name="date" value="<%= date %>" style="padding:5px 9px;border-radius:6px;border:1px solid #cbd5e1;font-size:12.5px;background:#fff;" />
-      <button type="submit" class="btn btn-primary btn-xs">Load Date</button>
+      <button type="submit" class="btn btn-primary btn-xs">Load</button>
     </form>
   </div>
   <form method="POST" action="/attendance">
     <input type="hidden" name="date" value="<%= date %>" />
+    <input type="hidden" name="session" value="<%= session %>" />
     <div class="ec-table-wrap">
       <table class="ec-table">
         <thead><tr><th>Admission No</th><th>Student</th><th>Class Arm</th><th>Current Mark</th><th>Update Status</th></tr></thead>
@@ -42,7 +47,7 @@
       </table>
     </div>
     <div style="padding:14px 18px;border-top:1px solid var(--a37-border);display:flex;justify-content:flex-end;">
-      <button type="submit" class="btn btn-primary">Save Attendance Register</button>
+      <button type="submit" class="btn btn-primary">Save <%= session === 'afternoon' ? 'Afternoon' : 'Morning' %> Register</button>
     </div>
   </form>
 </section>
