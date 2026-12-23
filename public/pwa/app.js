@@ -9,17 +9,6 @@
   const sheetBackdrop = document.getElementById('sheetBackdrop');
   const toastEl = document.getElementById('appToast');
 
-  const DEMO_ACCOUNTS = [
-    { label: 'Teacher (Staff)', email: 'teacher@greenfieldacademy.ng', pass: 'Teacher@2025!' },
-    { label: 'School Admin', email: 'admin@greenfieldacademy.ng', pass: 'Admin@2025!' },
-    { label: 'Parent / Guardian', email: 'parent@greenfieldacademy.ng', pass: 'Parent@2025!' },
-    { label: 'Referral Agent', email: 'agent@educore.ng', pass: 'Agent@2025!' },
-    { label: 'Super Admin', email: 'super@educore.ng', pass: 'Super@2025!' },
-    { label: 'Bursar', email: 'bursar@greenfieldacademy.ng', pass: 'Bursar@2025!' },
-    { label: 'Admission Officer', email: 'admissions@greenfieldacademy.ng', pass: 'Admit@2025!' },
-    { label: 'Student', email: 'student@greenfieldacademy.ng', pass: 'Student@2025!' },
-  ];
-
   const ICONS = {
     menu: '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>',
     bell: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
@@ -70,9 +59,14 @@
       window.navigator.standalone === true,
     isIos: /iphone|ipad|ipod/i.test(window.navigator.userAgent),
     loginError: '',
-    loginEmail: 'teacher@greenfieldacademy.ng',
-    loginPass: 'Teacher@2025!',
+    loginEmail: '',
+    loginPass: '',
+    loginSubmitting: false,
     showPass: false,
+    classArms: [],
+    notifications: [],
+    unreadCount: 0,
+    notifPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   };
 
   function esc(val) {
@@ -183,9 +177,10 @@
   }
 
   async function loadAllData() {
-    const [dash, students, attendance, scores, fees, admissions, timetable, announcements, agent] =
+    const [dash, meta, students, attendance, scores, fees, admissions, timetable, announcements, agent, notifs] =
       await Promise.all([
         api('/api/dashboard'),
+        api('/api/meta'),
         api('/api/students'),
         api(`/api/attendance?date=${encodeURIComponent(state.attendanceDate)}`),
         api('/api/scores'),
@@ -194,11 +189,13 @@
         api('/api/timetable'),
         api('/api/announcements'),
         api('/api/agent/summary'),
+        api('/api/notifications').catch(() => ({ data: [], unreadCount: 0 })),
       ]);
 
     state.user = dash.user;
     state.tenant = dash.tenant;
     state.tenants = dash.tenants || [];
+    state.classArms = meta.classArms || [];
     state.stats = dash.stats;
     state.students = students.data || [];
     state.attendance = attendance.data || [];
@@ -209,6 +206,75 @@
     state.timetable = timetable.data || [];
     state.announcements = announcements.data || [];
     state.agentSummary = agent;
+    state.notifications = notifs.data || [];
+    state.unreadCount = Number(notifs.unreadCount || 0);
+  }
+
+  async function reloadNotifications() {
+    const notifs = await api('/api/notifications').catch(() => null);
+    if (!notifs) return;
+    state.notifications = notifs.data || [];
+    state.unreadCount = Number(notifs.unreadCount || 0);
+  }
+
+  function channelLabel(ch) {
+    const labels = {
+      attendance: 'Attendance',
+      scores: 'Results',
+      fees: 'Fees',
+      admissions: 'Admissions',
+      agent_activity: 'Agent',
+      notices: 'Notices',
+    };
+    return labels[ch] || 'Notices';
+  }
+
+  function formatNotifTime(iso) {
+    const str = String(iso || '');
+    if (str.length >= 16) return `${str.slice(0, 10)} · ${str.slice(11, 16)}`;
+    return str || 'Just now';
+  }
+
+  async function showBrowserNotification(title, body, targetTab = 'notifications') {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const options = {
+      body: body || 'You have a new school update.',
+      icon: '/icons/pwa-192x192.png',
+      badge: '/icons/pwa-192x192.png',
+      data: { url: `/app#${targetTab}` },
+    };
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.showNotification) {
+          await reg.showNotification(title, options);
+          return;
+        }
+      }
+      new Notification(title, options);
+    } catch {
+      // Ignore browser notification errors in restricted contexts
+    }
+  }
+
+  async function requestBrowserNotifPermission() {
+    if (typeof Notification === 'undefined') {
+      toast('Notifications are not supported in this browser');
+      return;
+    }
+    try {
+      const result = await Notification.requestPermission();
+      state.notifPermission = result;
+      if (result === 'granted') {
+        toast('Notifications enabled');
+        showBrowserNotification('EduCoreNG alerts enabled', 'You will receive school updates here.', 'notifications');
+      } else if (result === 'denied') {
+        toast('Notifications blocked in browser settings');
+      }
+      renderApp();
+    } catch {
+      toast('Could not update notification permission');
+    }
   }
 
   // ── PWA Install & Offline Lifecycle ───────────────────────────────
@@ -297,12 +363,14 @@
           .join('')}
         ${group === 'staff' ? `<button type="button" class="drawer-item" data-drawer-tab="scores">${ICONS.score}<span>Scorebook &amp; WAEC</span></button>` : ''}
         ${group === 'staff' ? `<button type="button" class="drawer-item" data-drawer-tab="payments">${ICONS.wallet}<span>Fees &amp; Invoices</span></button>` : ''}
+        ${(group === 'staff' || group === 'super_admin') ? `<button type="button" class="drawer-item" data-drawer-tab="schools">${ICONS.school}<span>Admissions &amp; Schools</span></button>` : ''}
         <div class="drawer-section">Tools &amp; App</div>
+        <button type="button" class="drawer-item ${state.activeTab === 'notifications' ? 'active' : ''}" data-drawer-tab="notifications">${ICONS.bell}<span>${state.unreadCount > 0 ? `Notifications (${state.unreadCount})` : 'Notifications'}</span></button>
+        <button type="button" class="drawer-item" id="drawerPricingBtn">${ICONS.chart}<span>Fee Estimator</span></button>
         ${!state.isStandalone ? `<button type="button" class="drawer-item" id="drawerInstallBtn">${ICONS.download}<span>Install App</span></button>` : ''}
         <button type="button" class="drawer-item" id="drawerIdBtn">${ICONS.id}<span>Digital ID Card</span></button>
         <button type="button" class="drawer-item" id="drawerThemeBtn">${ICONS.moon}<span>${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Light theme' : 'Dark theme'}</span></button>
         <a class="drawer-item" href="/dashboard">${ICONS.grid}<span>Full Web ERP</span></a>
-        <a class="drawer-item" href="/alpha37">${ICONS.eye}<span>Design Showcase</span></a>
         <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border-subtle);">
           <button type="button" class="drawer-item" id="drawerLogoutBtn" style="color:var(--red);">${ICONS.logout}<span>Sign out</span></button>
         </div>
@@ -317,6 +385,10 @@
         closeDrawer();
         renderApp();
       });
+    });
+    drawerEl.querySelector('#drawerPricingBtn')?.addEventListener('click', () => {
+      closeDrawer();
+      openPricingSheet();
     });
     drawerEl.querySelector('#drawerInstallBtn')?.addEventListener('click', () => {
       closeDrawer();
@@ -429,6 +501,12 @@
         });
         const res = await api('/api/announcements');
         state.announcements = res.data || [];
+        await reloadNotifications();
+        showBrowserNotification(
+          sheetEl.querySelector('#msgTitle').value,
+          sheetEl.querySelector('#msgBody').value,
+          'inbox'
+        );
         closeSheet();
         toast('Announcement published');
         renderApp();
@@ -476,6 +554,12 @@
           }),
         });
         state.scores.unshift(res.data);
+        await reloadNotifications();
+        showBrowserNotification(
+          `New ${res.data.subject} score`,
+          `${res.data.student_name} scored ${res.data.total}/100 (${res.data.grade.grade_letter}).`,
+          'scores'
+        );
         closeSheet();
         toast(`Saved ${res.data.subject} (${res.data.total}/100 · ${res.data.grade.grade_letter})`);
         renderApp();
@@ -509,9 +593,98 @@
         const idx = state.fees.findIndex((f) => f.id === inv.id);
         if (idx >= 0) state.fees[idx] = res.data;
         if (res.summary) state.stats = res.summary;
+        await reloadNotifications();
+        showBrowserNotification(
+          'Tuition payment recorded',
+          `${naira(sheetEl.querySelector('#payAmount').value)} received for ${inv.student_name} (${inv.ref}).`,
+          'payments'
+        );
         closeSheet();
         toast(`Payment recorded on ${inv.ref}`);
         renderApp();
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+  }
+
+  function openAddStudentSheet() {
+    const arms = state.classArms.length ? state.classArms : ['JSS 1 A', 'JSS 2 A', 'SSS 1 Science'];
+    openSheet(
+      'Enroll New Student',
+      `<form id="addStudentForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="form-grid-3" style="grid-template-columns:1fr 1fr;">
+          <div class="field"><label for="stFirst">First name</label><input class="input" id="stFirst" required placeholder="First name" /></div>
+          <div class="field"><label for="stLast">Last name</label><input class="input" id="stLast" required placeholder="Last name" /></div>
+        </div>
+        <div class="form-grid-3" style="grid-template-columns:1fr 1fr;">
+          <div class="field">
+            <label for="stGender">Gender</label>
+            <select class="select" id="stGender"><option value="Female">Female</option><option value="Male">Male</option></select>
+          </div>
+          <div class="field">
+            <label for="stClass">Class arm</label>
+            <select class="select" id="stClass">${arms.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div class="field"><label for="stGuardian">Guardian name</label><input class="input" id="stGuardian" required placeholder="Parent or guardian" /></div>
+        <div class="field"><label for="stPhone">Phone number</label><input class="input" id="stPhone" type="tel" placeholder="080..." /></div>
+        <button type="submit" class="btn-primary">Enroll student</button>
+      </form>`
+    );
+    sheetEl.querySelector('#addStudentForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api('/api/students', {
+          method: 'POST',
+          body: JSON.stringify({
+            first_name: sheetEl.querySelector('#stFirst').value,
+            last_name: sheetEl.querySelector('#stLast').value,
+            gender: sheetEl.querySelector('#stGender').value,
+            class_name: sheetEl.querySelector('#stClass').value,
+            guardian: sheetEl.querySelector('#stGuardian').value,
+            phone: sheetEl.querySelector('#stPhone').value,
+          }),
+        });
+        state.students.unshift(res.data);
+        await reloadNotifications();
+        showBrowserNotification(
+          'New student enrolled',
+          `${res.data.first_name} ${res.data.last_name} added to ${res.data.class_name}.`,
+          'classes'
+        );
+        closeSheet();
+        toast(`Enrolled ${res.data.first_name} ${res.data.last_name}`);
+        renderApp();
+      } catch (err) {
+        toast(err.message);
+      }
+    });
+  }
+
+  function openPricingSheet() {
+    openSheet(
+      'Subscription Estimator',
+      `<form id="pricingForm" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="field">
+          <label for="prStudents">Active student count</label>
+          <input class="input tnum" id="prStudents" type="number" min="1" value="120" required />
+        </div>
+        <button type="submit" class="btn-primary">Calculate quote</button>
+      </form>
+      <div id="pricingResult" style="margin-top:14px;"></div>`
+    );
+    sheetEl.querySelector('#pricingForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const count = Math.max(1, Number(sheetEl.querySelector('#prStudents').value) || 1);
+      try {
+        const res = await api(`/api/pricing?students=${encodeURIComponent(count)}`);
+        const q = res.quote;
+        sheetEl.querySelector('#pricingResult').innerHTML = `
+          <div class="card">
+            <div class="list-row"><div class="row-body"><div class="row-title">Termly fee</div><div class="row-sub">${q.students} active students</div></div><div class="row-val emerald">${q.isFree ? 'Free' : naira(q.termlyNgn)}</div></div>
+            <div class="list-row"><div class="row-body"><div class="row-title">Annual (3 terms)</div><div class="row-sub">Standard billing rate</div></div><div class="row-val">${q.isFree ? 'Free' : naira(q.annualNgn)}</div></div>
+          </div>`;
       } catch (err) {
         toast(err.message);
       }
@@ -522,18 +695,23 @@
   async function handleLogin(e) {
     if (e) e.preventDefault();
     state.loginError = '';
+    state.loginSubmitting = true;
+    renderLogin();
     try {
       await api('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: state.loginEmail, password: state.loginPass }),
+        body: JSON.stringify({ email: state.loginEmail.trim(), password: state.loginPass }),
       });
       await loadAllData();
       state.activeTab = 'home';
+      state.loginPass = '';
       toast(`Welcome, ${state.user.name}`);
       renderApp();
     } catch (err) {
-      state.loginError = err.message || 'Sign in failed';
+      state.loginError = 'Invalid email or password. Please try again.';
       renderLogin();
+    } finally {
+      state.loginSubmitting = false;
     }
   }
 
@@ -542,66 +720,73 @@
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     state.user = null;
     state.loginError = '';
+    state.loginPass = '';
     renderLogin();
   }
 
   function renderLogin() {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     root.innerHTML = `
       <div class="offline-banner" id="offlineBanner" ${navigator.onLine ? 'hidden' : ''}>
         Offline mode — reconnect to sign in.
       </div>
       <div class="login-screen">
-        <div class="login-brand">
-          <img src="/icons/pwa-192x192.png" alt="EduCoreNG" />
-          <div>
-            <strong>Edu<span>CoreNG</span></strong>
-            <small>Alpha37 Mobile Workspace</small>
-          </div>
-        </div>
-
-        <div class="login-head">
-          <h1>Sign in to your portal</h1>
-          <p>Access attendance, scores, tuition, referrals, or platform analytics.</p>
-        </div>
-
-        <form id="loginForm" style="display:flex;flex-direction:column;gap:12px;">
-          ${state.loginError ? `<div class="error-msg">${esc(state.loginError)}</div>` : ''}
-          <div class="field">
-            <label for="emailInput">Email address</label>
-            <input class="input" id="emailInput" type="email" value="${esc(state.loginEmail)}" required autocomplete="email" />
-          </div>
-          <div class="field">
-            <label for="passInput">Password</label>
-            <div class="password-wrap">
-              <input class="input" id="passInput" type="${state.showPass ? 'text' : 'password'}" value="${esc(state.loginPass)}" required autocomplete="current-password" />
-              <button type="button" class="password-toggle" id="togglePass" aria-label="Toggle password visibility">${ICONS.eye}</button>
+        <div class="login-hero">
+          <div class="login-hero-row">
+            <div class="login-brand">
+              <img src="/icons/pwa-192x192.png" alt="EduCoreNG" />
+              <strong>Edu<span>CoreNG</span></strong>
             </div>
+            <button type="button" class="login-theme-chip" id="loginThemeBtn">${isDark ? 'Light' : 'Dark'}</button>
           </div>
-          <button type="submit" class="btn-primary">Sign in</button>
-        </form>
-
-        <div>
-          <div style="font-size:12px;font-weight:500;color:var(--text-muted);margin-bottom:8px;">Quick demo accounts</div>
-          <div class="role-grid">
-            ${DEMO_ACCOUNTS.map(
-              (acc) => `<button type="button" class="role-btn ${state.loginEmail === acc.email ? 'selected' : ''}" data-email="${esc(acc.email)}" data-pass="${esc(acc.pass)}">
-                <strong>${esc(acc.label)}</strong>
-                <span>${esc(acc.email)}</span>
-              </button>`
-            ).join('')}
+          <div class="login-head">
+            <h1>Welcome back</h1>
+            <p>Sign in with your school account to access attendance, results, fees, and messages.</p>
           </div>
         </div>
 
-        ${
-          !state.isStandalone
-            ? `<button type="button" class="btn-secondary" id="loginInstallBtn">${ICONS.download}<span>Install EduCoreNG App</span></button>`
-            : ''
-        }
+        <div class="login-body">
+          <div class="login-card">
+            <form id="loginForm" style="display:flex;flex-direction:column;gap:14px;">
+              ${state.loginError ? `<div class="error-msg">${esc(state.loginError)}</div>` : ''}
+              <div class="field">
+                <label for="emailInput">Email address</label>
+                <div class="input-icon-wrap">
+                  <span class="input-lead">${ICONS.mail}</span>
+                  <input class="input" id="emailInput" type="email" value="${esc(state.loginEmail)}" placeholder="you@school.edu.ng" required autocomplete="email" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="passInput">Password</label>
+                <div class="password-wrap">
+                  <input class="input" id="passInput" type="${state.showPass ? 'text' : 'password'}" value="${esc(state.loginPass)}" placeholder="Enter your password" required autocomplete="current-password" />
+                  <button type="button" class="password-toggle" id="togglePass" aria-label="Toggle password visibility">${ICONS.eye}</button>
+                </div>
+              </div>
+              <div class="login-row-meta">
+                <button type="button" class="text-link-btn" id="forgotPwBtn">Forgot password?</button>
+              </div>
+              <button type="submit" class="btn-primary" ${state.loginSubmitting ? 'disabled' : ''}>
+                ${state.loginSubmitting ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+          </div>
 
-        <div style="display:flex;justify-content:center;gap:16px;font-size:12px;color:var(--text-muted);">
-          <a href="/erp" style="color:inherit;text-decoration:none;">Web ERP</a>
-          <a href="/alpha37" style="color:inherit;text-decoration:none;">Design System</a>
-          <a href="/tools" style="color:inherit;text-decoration:none;">Calculators</a>
+          <div class="login-help">
+            Need an account? Contact your school administrator for portal access.
+          </div>
+
+          ${
+            !state.isStandalone
+              ? `<button type="button" class="btn-secondary" id="loginInstallBtn">${ICONS.download}<span>Install EduCoreNG App</span></button>`
+              : ''
+          }
+
+          <div class="login-footer-links">
+            <a href="/apply">Admissions</a>
+            <a href="/tools">Calculators</a>
+            <a href="/privacy">Privacy</a>
+          </div>
         </div>
       </div>
     `;
@@ -612,15 +797,22 @@
       state.showPass = !state.showPass;
       renderLogin();
     });
+    root.querySelector('#loginThemeBtn').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('educore-alpha37-theme', next);
+      renderLogin();
+    });
+    root.querySelector('#forgotPwBtn').addEventListener('click', () => {
+      openSheet(
+        'Reset Password',
+        `<p style="margin:0;font-size:14px;color:var(--text-muted);line-height:1.5;">
+          For school security, password resets are issued by your school administrator or ICT coordinator. Please contact your school office to regain access.
+        </p>`
+      );
+    });
     root.querySelector('#loginForm').addEventListener('submit', handleLogin);
     root.querySelector('#loginInstallBtn')?.addEventListener('click', triggerInstall);
-    root.querySelectorAll('.role-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.loginEmail = btn.dataset.email;
-        state.loginPass = btn.dataset.pass;
-        handleLogin();
-      });
-    });
   }
 
   // ── SVG Performance Bar Chart ─────────────────────────────────────
@@ -1002,10 +1194,11 @@
     const filtered = state.students.filter(
       (s) => !q || `${s.first_name} ${s.last_name} ${s.class_name} ${s.admission_no}`.toLowerCase().includes(q)
     );
+    const group = getRoleGroup(state.user.role);
     return `
       <div class="section-head">
         <h2>Classes &amp; roster</h2>
-        <span class="status-text muted tnum">${filtered.length} students</span>
+        ${group === 'staff' ? `<button type="button" class="btn-primary btn-sm" id="addStudentBtn">${ICONS.plus}<span>Enroll</span></button>` : `<span class="status-text muted tnum">${filtered.length} students</span>`}
       </div>
       <div class="search-bar">
         ${ICONS.search}
@@ -1101,6 +1294,34 @@
     `;
   }
 
+  function renderNotificationsTab() {
+    return `
+      <div class="section-head">
+        <h2>Notifications</h2>
+        ${state.unreadCount > 0 ? `<button type="button" class="text-link-btn" id="markAllReadBtn">Mark all read</button>` : `<span class="status-text muted">All caught up</span>`}
+      </div>
+      <div class="card">
+        ${state.notifications.length
+          ? state.notifications
+              .map(
+                (n) => `<button type="button" class="notif-row ${n.read ? '' : 'unread'}" data-notif-id="${n.id}" data-notif-tab="${esc(n.target_tab || 'inbox')}">
+                  <span class="notif-dot ${n.read ? '' : 'unread'}"></span>
+                  <div class="row-body">
+                    <div class="notif-meta">
+                      <span class="notif-channel">${esc(channelLabel(n.channel))}</span>
+                      <span class="notif-time">${esc(formatNotifTime(n.created_at))}</span>
+                    </div>
+                    <div class="row-title">${esc(n.title)}</div>
+                    <div class="row-sub">${esc(n.body)}</div>
+                  </div>
+                </button>`
+              )
+              .join('')
+          : `<div class="empty-state">No notifications yet. School updates will appear here.</div>`}
+      </div>
+    `;
+  }
+
   function renderInboxTab() {
     return `
       <div class="section-head">
@@ -1184,6 +1405,18 @@
           <div class="row-body"><div class="row-title">Dark appearance</div><div class="row-sub">Alpha37 Navy night theme</div></div>
           <button type="button" class="switch ${isDark ? 'on' : ''}" id="profileThemeSwitch" aria-label="Toggle dark appearance"></button>
         </div>
+        <button type="button" class="list-row" id="profileNotifBtn" style="width:100%;border:none;border-top:1px solid var(--border-subtle);background:transparent;text-align:left;">
+          <div class="row-body"><div class="row-title">Push alerts</div><div class="row-sub">${
+            state.notifPermission === 'granted'
+              ? 'Browser alerts active for school updates'
+              : state.notifPermission === 'denied'
+                ? 'Blocked in browser settings'
+                : 'Enable instant school update alerts'
+          }</div></div>
+          <span class="status-text ${state.notifPermission === 'granted' ? 'ok' : state.notifPermission === 'denied' ? 'err' : 'muted'}">${
+            state.notifPermission === 'granted' ? 'Enabled' : state.notifPermission === 'denied' ? 'Blocked' : 'Enable'
+          }</span>
+        </button>
         <button type="button" class="list-row" id="profileIdBtn" style="width:100%;border:none;border-top:1px solid var(--border-subtle);background:transparent;text-align:left;">
           <div class="row-body"><div class="row-title">Digital Identity Card</div><div class="row-sub">Show QR-verified ID card</div></div>
           <span class="status-text muted">View</span>
@@ -1212,6 +1445,7 @@
     const group = getRoleGroup(state.user.role);
     const tab = state.activeTab;
 
+    if (tab === 'notifications') return renderNotificationsTab();
     if (tab === 'inbox') return renderInboxTab();
     if (tab === 'profile') return renderProfileTab();
     if (tab === 'attend') return renderAttendanceTab();
@@ -1235,8 +1469,29 @@
   function bindHandlers() {
     root.querySelector('#menuBtn')?.addEventListener('click', openDrawer);
     root.querySelector('#bellBtn')?.addEventListener('click', () => {
-      state.activeTab = 'inbox';
+      state.activeTab = 'notifications';
       renderApp();
+    });
+    root.querySelector('#markAllReadBtn')?.addEventListener('click', async () => {
+      state.notifications = state.notifications.map((n) => ({ ...n, read: true }));
+      state.unreadCount = 0;
+      renderApp();
+      await api('/api/notifications/read-all', { method: 'POST' }).catch(() => {});
+      toast('All notifications marked as read');
+    });
+    root.querySelectorAll('[data-notif-id]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.dataset.notifId);
+        const tab = btn.dataset.notifTab || 'inbox';
+        const target = state.notifications.find((n) => n.id === id);
+        if (target && !target.read) {
+          target.read = true;
+          state.unreadCount = state.notifications.filter((n) => !n.read).length;
+          api(`/api/notifications/${id}/read`, { method: 'POST' }).catch(() => {});
+        }
+        if (tab && tab !== 'notifications') state.activeTab = tab;
+        renderApp();
+      });
     });
     root.querySelector('#avatarBtn')?.addEventListener('click', () => {
       state.activeTab = 'profile';
@@ -1329,6 +1584,12 @@
           }),
         });
         if (res.stats) state.stats = res.stats;
+        await reloadNotifications();
+        showBrowserNotification(
+          'Attendance roll call saved',
+          `${res.updated} attendance mark(s) recorded for ${state.attendanceDate}.`,
+          'attend'
+        );
         toast(`Saved ${res.updated} attendance marks`);
         renderApp();
       } catch (err) {
@@ -1350,6 +1611,7 @@
       });
     }
 
+    root.querySelector('#addStudentBtn')?.addEventListener('click', openAddStudentSheet);
     root.querySelector('#addScoreBtn')?.addEventListener('click', openScoreSheet);
     root.querySelector('#composeMsgBtn')?.addEventListener('click', openComposeSheet);
 
@@ -1362,8 +1624,17 @@
             body: JSON.stringify({ status: sel.value }),
           });
           const item = state.admissions.find((a) => a.id === id);
-          if (item) item.status = sel.value;
+          if (item) {
+            item.status = sel.value;
+            await reloadNotifications();
+            showBrowserNotification(
+              'Admission status updated',
+              `${item.applicant_name} is now ${sel.value}.`,
+              'schools'
+            );
+          }
           toast(`Updated status to ${sel.value}`);
+          renderApp();
         } catch (err) {
           toast(err.message);
         }
@@ -1371,6 +1642,7 @@
     });
 
     root.querySelector('#profileThemeSwitch')?.addEventListener('click', toggleTheme);
+    root.querySelector('#profileNotifBtn')?.addEventListener('click', requestBrowserNotifPermission);
     root.querySelector('#profileIdBtn')?.addEventListener('click', openDigitalIdSheet);
     root.querySelector('#profileInstallBtn')?.addEventListener('click', triggerInstall);
     root.querySelector('#profileLogoutBtn')?.addEventListener('click', handleLogout);
@@ -1401,7 +1673,10 @@
             ? `<button type="button" class="install-chip" id="topInstallBtn">${ICONS.download}<span>Install</span></button>`
             : ''}
           <button type="button" class="icon-btn" id="refreshBtn" aria-label="Refresh data">${ICONS.refresh}</button>
-          <button type="button" class="icon-btn" id="bellBtn" aria-label="Notifications">${ICONS.bell}</button>
+          <button type="button" class="icon-btn" id="bellBtn" aria-label="Notifications">
+            ${ICONS.bell}
+            ${state.unreadCount > 0 ? `<span class="icon-badge">${state.unreadCount > 9 ? '9+' : state.unreadCount}</span>` : ''}
+          </button>
           <button type="button" class="avatar-btn" id="avatarBtn" aria-label="Profile">
             ${avatar ? `<img src="${esc(avatar)}" alt="${esc(state.user.name)}" />` : esc(state.user.name.slice(0, 1))}
           </button>
@@ -1431,11 +1706,21 @@
     const hashTab = window.location.hash.replace('#', '');
     if (hashTab) state.activeTab = hashTab;
 
+    window.addEventListener('hashchange', () => {
+      const nextTab = window.location.hash.replace('#', '');
+      if (nextTab && state.user) {
+        state.activeTab = nextTab;
+        renderApp();
+      }
+    });
+
+    const minSplash = new Promise((resolve) => setTimeout(resolve, 650));
     try {
       await api('/api/auth/me');
-      await loadAllData();
+      await Promise.all([loadAllData(), minSplash]);
       renderApp();
     } catch {
+      await minSplash;
       renderLogin();
     }
     updateOfflineBanner();

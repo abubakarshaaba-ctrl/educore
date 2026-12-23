@@ -12,9 +12,14 @@ import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
+import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.formatNaira
 
 @Composable
-fun SuperAdminDashboardScreen() {
+fun SuperAdminDashboardScreen(
+    state: AppUiState,
+    onNavigateTab: (String) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -33,40 +38,80 @@ fun SuperAdminDashboardScreen() {
 
         HeroSummaryCard(
             periodLabel = "Revenue & subscriptions",
-            badgeLabel = "3 schools",
+            badgeLabel = "${state.tenants.size} schools",
             leftLabel = "Collected",
-            leftValue = "₦940,000",
+            leftValue = formatNaira(state.stats.totalCollected),
             rightLabel = "Collection rate",
-            rightValue = "70.1%",
-            footerText = "Website conversion: +18% QoQ",
+            rightValue = "${state.stats.collectionRate}%",
+            footerText = "${state.stats.activeStudents} active students in tenant",
+            actionLabel = "Schools",
+            onActionClick = { onNavigateTab("schools") },
         )
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("Pending admissions", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Text("${state.stats.pendingAdmissions}", style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("Attendance today", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Text("${state.stats.attendanceRate}%", style = MaterialTheme.typography.headlineSmall, color = Emerald)
+                }
+            }
+        }
 
         EduCoreCard {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Conversion funnel", style = MaterialTheme.typography.titleSmall)
+                Text("Fee collection progress", style = MaterialTheme.typography.titleSmall)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Website visitors", style = MaterialTheme.typography.bodySmall)
-                        Text("1,240", style = MaterialTheme.typography.labelMedium)
+                        Text("Collected", style = MaterialTheme.typography.bodySmall)
+                        Text(formatNaira(state.stats.totalCollected), style = MaterialTheme.typography.labelMedium)
                     }
-                    LinearProgressIndicator(progress = { 1f }, color = Emerald, modifier = Modifier.fillMaxWidth().height(7.dp))
+                    LinearProgressIndicator(
+                        progress = { (state.stats.collectionRate / 100.0).toFloat().coerceIn(0f, 1f) },
+                        color = Emerald,
+                        modifier = Modifier.fillMaxWidth().height(7.dp),
+                    )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Demos booked", style = MaterialTheme.typography.bodySmall)
-                        Text("186", style = MaterialTheme.typography.labelMedium)
+                        Text("Outstanding", style = MaterialTheme.typography.bodySmall)
+                        Text(formatNaira(state.stats.totalOutstanding), style = MaterialTheme.typography.labelMedium)
                     }
-                    LinearProgressIndicator(progress = { 0.62f }, color = ChampagneGold, modifier = Modifier.fillMaxWidth().height(7.dp))
+                    val outRatio = if (state.stats.totalInvoiced > 0) {
+                        (state.stats.totalOutstanding / state.stats.totalInvoiced).toFloat().coerceIn(0f, 1f)
+                    } else 0f
+                    LinearProgressIndicator(
+                        progress = { outRatio },
+                        color = ChampagneGold,
+                        modifier = Modifier.fillMaxWidth().height(7.dp),
+                    )
                 }
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Registered schools")
+            SectionHeader("Registered schools", actionLabel = "Manage", onActionClick = { onNavigateTab("schools") })
             EduCoreCard {
-                HairlineListRow("Greenfield Academy", "greenfield.educore.ng · Cap 500", trailingText = "Active", trailingColor = Emerald)
-                HairlineListRow("VI Model College", "vimodel.educore.ng · Cap 850", trailingText = "Active", trailingColor = Emerald)
-                HairlineListRow("Crescent Heights", "crescentheights.educore.ng · Cap 50", trailingText = "Active", trailingColor = Emerald, showDivider = false)
+                if (state.tenants.isEmpty()) {
+                    HairlineListRow("No schools loaded", "Pull or tap refresh to sync tenants.", showDivider = false)
+                } else {
+                    state.tenants.forEachIndexed { idx, school ->
+                        HairlineListRow(
+                            title = school.name,
+                            subtitle = "${school.subdomain}.educore.ng · Cap ${school.students_capacity}",
+                            trailingText = school.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = Emerald,
+                            showDivider = idx != state.tenants.lastIndex,
+                        )
+                    }
+                }
             }
         }
     }

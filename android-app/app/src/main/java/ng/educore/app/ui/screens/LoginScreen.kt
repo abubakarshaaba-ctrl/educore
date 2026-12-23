@@ -1,137 +1,296 @@
 package ng.educore.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ng.educore.app.R
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.MidnightNavy
-
-data class DemoRoleAccount(val label: String, val email: String, val password: String)
-
-private val DemoRoles = listOf(
-    DemoRoleAccount("Staff / Teacher", "teacher@greenfieldacademy.ng", "Teacher@2025!"),
-    DemoRoleAccount("School Admin", "admin@greenfieldacademy.ng", "Admin@2025!"),
-    DemoRoleAccount("Parent", "parent@greenfieldacademy.ng", "Parent@2025!"),
-    DemoRoleAccount("Referral Agent", "agent@educore.ng", "Agent@2025!"),
-    DemoRoleAccount("Super Admin", "super@educore.ng", "Super@2025!"),
-)
+import ng.educore.app.core.designsystem.theme.MidnightNavyElevated
+import ng.educore.app.core.designsystem.theme.PureWhite
 
 @Composable
 fun LoginScreen(
-    onSignedIn: (role: String, name: String) -> Unit,
+    isLoading: Boolean,
+    errorMessage: String?,
+    darkTheme: Boolean,
+    onToggleTheme: () -> Unit,
+    onClearError: () -> Unit,
+    onSignIn: (email: String, password: String) -> Unit,
 ) {
-    var email by remember { mutableStateOf(DemoRoles.first().email) }
-    var password by remember { mutableStateOf(DemoRoles.first().password) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var showForgotDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState()),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row {
-                Text("Edu", style = MaterialTheme.typography.headlineSmall, color = MidnightNavy)
-                Text("CoreNG", style = MaterialTheme.typography.headlineSmall, color = ChampagneGold)
-            }
-            Text(
-                "Sign in to your portal",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                "Access attendance, scorebooks, tuition, referrals, or platform analytics.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                value = email,
-                onValueChange = { email = it },
-                label = { Text("Email address") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Password") },
-                singleLine = true,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(
-                            imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = "Toggle password",
-                        )
-                    }
-                },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = {
-                    val matched = DemoRoles.find { it.email.equals(email.trim(), ignoreCase = true) }
-                    val role = when {
-                        email.contains("parent", true) -> "parent"
-                        email.contains("agent", true) -> "agent"
-                        email.contains("super", true) -> "super_admin"
-                        else -> "staff"
-                    }
-                    onSignedIn(role, matched?.label ?: "EduCoreNG User")
-                },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                Text("Sign in", style = MaterialTheme.typography.labelLarge)
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "Demo accounts",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            DemoRoles.forEach { role ->
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            email = role.email
-                            password = role.password
-                        },
+        // Curved Midnight Navy Executive Hero Header
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(MidnightNavy, MidnightNavyElevated),
+                    )
+                )
+                .statusBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 48.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        Text(role.label, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            role.email,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(11.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = PureWhite.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.22f)),
+                            modifier = Modifier.size(42.dp),
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.mipmap.ic_launcher_round),
+                                contentDescription = "EduCoreNG logo",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(2.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                            )
+                        }
+                        Row {
+                            Text(
+                                "Edu",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = PureWhite,
+                            )
+                            Text(
+                                "CoreNG",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ChampagneGold,
+                            )
+                        }
+                    }
+                    IconButton(onClick = onToggleTheme) {
+                        Icon(
+                            imageVector = if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = "Toggle theme",
+                            tint = PureWhite,
                         )
                     }
                 }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Welcome back",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = PureWhite,
+                        letterSpacing = (-0.4).sp,
+                    )
+                    Text(
+                        text = "Sign in with your school account to access attendance, results, fees, and messages.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PureWhite.copy(alpha = 0.78f),
+                    )
+                }
             }
         }
+
+        // Elevated Card Overlapping Header
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-26).dp)
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    if (!errorMessage.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.1f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = {
+                            email = it
+                            if (errorMessage != null) onClearError()
+                        },
+                        label = { Text("Email address") },
+                        placeholder = { Text("you@school.edu.ng") },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.MailOutline, contentDescription = null)
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Next,
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            if (errorMessage != null) onClearError()
+                        },
+                        label = { Text("Password") },
+                        placeholder = { Text("Enter your password") },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Lock, contentDescription = null)
+                        },
+                        singleLine = true,
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (showPassword) "Hide password" else "Show password",
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (!isLoading) onSignIn(email, password)
+                            }
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            onClick = { showForgotDialog = true },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                        ) {
+                            Text(
+                                "Forgot password?",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { onSignIn(email, password) },
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MidnightNavy,
+                            contentColor = PureWhite,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                color = PureWhite,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text("Signing in…", style = MaterialTheme.typography.labelLarge)
+                        } else {
+                            Text("Sign in", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Need an account? Contact your school administrator for portal access.",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (showForgotDialog) {
+        AlertDialog(
+            onDismissRequest = { showForgotDialog = false },
+            title = { Text("Reset Password", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Text(
+                    "For school security, password resets are issued by your school administrator or ICT coordinator. Please contact your school office to regain access.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showForgotDialog = false }) {
+                    Text("Got it")
+                }
+            },
+        )
     }
 }

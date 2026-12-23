@@ -1,5 +1,6 @@
 package ng.educore.app.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,18 +8,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
+import ng.educore.app.core.designsystem.theme.MidnightNavy
+import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.formatNaira
 
 @Composable
-fun AgentDashboardScreen() {
+fun AgentDashboardScreen(
+    state: AppUiState,
+) {
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
-    val referralUrl = "https://educore.ng/apply?ref=EDU-TB42"
+    val summary = state.agentSummary
 
     Column(
         modifier = Modifier
@@ -28,9 +37,10 @@ fun AgentDashboardScreen() {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Good morning, Tunde", style = MaterialTheme.typography.titleLarge)
+            val firstName = state.user?.name?.split(" ")?.firstOrNull().orEmpty().ifBlank { "there" }
+            Text("Good morning, $firstName", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Partner Referral Agent · EDU-TB42",
+                "Partner Referral Agent · ${summary?.referralCode ?: state.user?.referral_code ?: ""}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -38,25 +48,78 @@ fun AgentDashboardScreen() {
 
         HeroSummaryCard(
             periodLabel = "Partner wallet",
-            badgeLabel = "14 active schools",
+            badgeLabel = "${summary?.activeSchools ?: 0} active schools",
             leftLabel = "Available",
-            leftValue = "₦148,500",
+            leftValue = formatNaira(summary?.availableCommission ?: 0.0),
             rightLabel = "Pending",
-            rightValue = "₦42,000",
-            footerText = "Conversion rate: 68%",
+            rightValue = formatNaira(summary?.pendingCommission ?: 0.0),
+            footerText = "Conversion rate: ${summary?.conversionRate ?: 0}%",
             actionLabel = if (copied) "Copied" else "Copy link",
             onActionClick = {
-                clipboard.setText(AnnotatedString(referralUrl))
-                copied = true
+                summary?.referralUrl?.let {
+                    clipboard.setText(AnnotatedString(it))
+                    copied = true
+                }
             },
         )
+
+        val trend = summary?.monthlyTrend.orEmpty()
+        if (trend.isNotEmpty()) {
+            EduCoreCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Referral performance", style = MaterialTheme.typography.titleSmall)
+                        Text("Monthly trend", style = MaterialTheme.typography.labelMedium, color = Emerald)
+                    }
+                    val maxVal = (trend.maxOfOrNull { it.value } ?: 1).coerceAtLeast(1)
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(104.dp),
+                    ) {
+                        val gap = 14.dp.toPx()
+                        val barW = ((size.width - gap * (trend.size - 1)) / trend.size).coerceAtLeast(10f)
+                        trend.forEachIndexed { idx, pt ->
+                            val ratio = pt.value.toFloat() / maxVal.toFloat()
+                            val h = (size.height * ratio).coerceAtLeast(6f)
+                            drawRoundRect(
+                                color = if (idx == trend.lastIndex) ChampagneGold else MidnightNavy,
+                                topLeft = Offset(x = idx * (barW + gap), y = size.height - h),
+                                size = Size(width = barW, height = h),
+                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                            )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        trend.forEach { pt ->
+                            Text(
+                                pt.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Recent transactions")
             EduCoreCard {
-                HairlineListRow("Victoria Island Model College", "TXN-901 · 10 Oct", trailingText = "₦38,500", trailingColor = Emerald)
-                HairlineListRow("Greenfield Academy", "TXN-902 · 04 Oct", trailingText = "₦24,000", trailingColor = Emerald)
-                HairlineListRow("Crescent Heights School", "TXN-903 · 01 Oct", trailingText = "₦18,000", trailingColor = ChampagneGold, showDivider = false)
+                val txns = summary?.transactions.orEmpty()
+                if (txns.isEmpty()) {
+                    HairlineListRow("No transactions yet", "Commission payouts will appear here.", showDivider = false)
+                } else {
+                    txns.forEachIndexed { idx, tx ->
+                        HairlineListRow(
+                            title = tx.school,
+                            subtitle = "${tx.id} · ${tx.date}",
+                            trailingText = formatNaira(tx.amount),
+                            trailingColor = if (tx.status == "paid") Emerald else ChampagneGold,
+                            showDivider = idx != txns.lastIndex,
+                        )
+                    }
+                }
             }
         }
     }

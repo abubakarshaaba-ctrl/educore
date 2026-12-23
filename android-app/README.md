@@ -31,11 +31,17 @@ A ready-to-use `codemagic.yaml` is included at the repository root:
 3. Update `API_BASE_URL` in `app/build.gradle.kts` to your deployed HTTPS backend URL (defaults to `http://10.0.2.2:3000/` for the Android Emulator).
 4. Run **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 
-## Demo Accounts
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| Teacher (Staff) | `teacher@greenfieldacademy.ng` | `Teacher@2025!` |
-| School Admin | `admin@greenfieldacademy.ng` | `Admin@2025!` |
-| Parent | `parent@greenfieldacademy.ng` | `Parent@2025!` |
-| Referral Agent | `agent@educore.ng` | `Agent@2025!` |
-| Super Admin | `super@educore.ng` | `Super@2025!` |
+## Live API Integration
+All Android screens connect directly to the EduCoreNG web REST API using `Authorization: Bearer <token>` authentication stored securely in app preferences:
+- Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`
+- Operations: `GET /api/dashboard`, `GET /api/meta`, `GET /api/pricing`
+- Academics: `GET/POST /api/students`, `GET/POST /api/attendance`, `GET/POST /api/scores`, `GET /api/timetable`
+- Finance & Admissions: `GET /api/fees`, `POST /api/fees/:id/pay`, `GET /api/admissions`, `POST /api/admissions/:id/status`
+- Communications & Partners: `GET/POST /api/announcements`, `GET /api/agent/summary`
+- Notifications: `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/notifications/read-all`, `POST/DELETE /api/notifications/token`
+
+## Push Notifications (Local + FCM)
+The Android app includes 6 notification channels (`notices`, `attendance`, `scores`, `fees`, `admissions`, `agent_activity`), an unread badge on the top-bar bell, a dedicated Notifications Center with deep-linking, per-channel toggles in **Profile & settings**, and Android 13+ runtime permission prompting.
+- **Works out of the box:** Local alerts fire on school updates (attendance, enrollments, scores, payments, admissions, announcements) and Codemagic builds cleanly without any Firebase config file.
+- **Enable background FCM pushes:** Place your Firebase project's `google-services.json` inside `android-app/app/`. Gradle detects it automatically and enables `EduCoreFirebaseMessagingService` and token registration to `/api/notifications/token`.
+

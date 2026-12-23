@@ -1,0 +1,145 @@
+package ng.educore.app.core.notifications
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import ng.educore.app.MainActivity
+import ng.educore.app.R
+import java.util.concurrent.atomic.AtomicInteger
+
+data class NotificationChannelSpec(
+    val id: String,
+    val name: String,
+    val description: String,
+    val importance: Int,
+)
+
+object NotificationHelper {
+    const val EXTRA_TARGET_TAB = "educore_target_tab"
+    private const val PREFS_NAME = "educore_notification_prefs"
+    private val idCounter = AtomicInteger(1000)
+
+    const val CHANNEL_NOTICES = "notices"
+    const val CHANNEL_ATTENDANCE = "attendance"
+    const val CHANNEL_SCORES = "scores"
+    const val CHANNEL_FEES = "fees"
+    const val CHANNEL_ADMISSIONS = "admissions"
+    const val CHANNEL_AGENT = "agent_activity"
+
+    val allChannels: List<NotificationChannelSpec> = listOf(
+        NotificationChannelSpec(
+            id = CHANNEL_NOTICES,
+            name = "Announcements & Messages",
+            description = "School broadcasts, notices, and direct messages",
+            importance = NotificationManager.IMPORTANCE_HIGH,
+        ),
+        NotificationChannelSpec(
+            id = CHANNEL_ATTENDANCE,
+            name = "Attendance Updates",
+            description = "Daily roll call confirmations and absence alerts",
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
+        ),
+        NotificationChannelSpec(
+            id = CHANNEL_SCORES,
+            name = "Results & WAEC Grades",
+            description = "New continuous assessment and exam score updates",
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
+        ),
+        NotificationChannelSpec(
+            id = CHANNEL_FEES,
+            name = "Fees & Payment Receipts",
+            description = "Tuition invoices, balance reminders, and payment confirmations",
+            importance = NotificationManager.IMPORTANCE_HIGH,
+        ),
+        NotificationChannelSpec(
+            id = CHANNEL_ADMISSIONS,
+            name = "Admissions & Enrollments",
+            description = "New student enrollments and application status changes",
+            importance = NotificationManager.IMPORTANCE_DEFAULT,
+        ),
+        NotificationChannelSpec(
+            id = CHANNEL_AGENT,
+            name = "Agent Referrals & Payouts",
+            description = "Referral onboarding updates and commission payout alerts",
+            importance = NotificationManager.IMPORTANCE_HIGH,
+        ),
+    )
+
+    fun createChannels(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            allChannels.forEach { spec ->
+                val channel = NotificationChannel(spec.id, spec.name, spec.importance).apply {
+                    description = spec.description
+                }
+                manager.createNotificationChannel(channel)
+            }
+        }
+    }
+
+    fun isChannelEnabled(context: Context, channelId: String): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean("channel_$channelId", true)
+    }
+
+    fun setChannelEnabled(context: Context, channelId: String, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("channel_$channelId", enabled).apply()
+    }
+
+    fun hasNotificationPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    fun showNotification(
+        context: Context,
+        channelId: String,
+        title: String,
+        body: String,
+        targetTab: String = "notifications",
+    ) {
+        if (!hasNotificationPermission(context)) return
+        if (!isChannelEnabled(context, channelId)) return
+
+        createChannels(context)
+
+        val resolvedChannel = allChannels.find { it.id == channelId }?.id ?: CHANNEL_NOTICES
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_TARGET_TAB, targetTab)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            idCounter.incrementAndGet(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(context, resolvedChannel)
+            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(idCounter.incrementAndGet(), notification)
+    }
+}

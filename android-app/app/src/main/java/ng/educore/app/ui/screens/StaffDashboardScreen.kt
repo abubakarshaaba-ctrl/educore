@@ -7,16 +7,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
+import ng.educore.app.ui.AppUiState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun StaffDashboardScreen(
-    onOpenInbox: () -> Unit,
+    state: AppUiState,
+    onToggleClockIn: () -> Unit,
+    onNavigateTab: (String) -> Unit,
 ) {
-    var clockedIn by remember { mutableStateOf(false) }
+    val firstName = state.user?.name?.split(" ")?.firstOrNull().orEmpty().ifBlank { "there" }
+    val tenant = state.tenant
+    val todayLabel = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
+    val isClockedIn = !state.clockedInAt.isNullOrBlank()
 
     Column(
         modifier = Modifier
@@ -26,49 +35,69 @@ fun StaffDashboardScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Good morning, Ibrahim", style = MaterialTheme.typography.titleLarge)
+            Text("Good morning, $firstName", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Greenfield International School",
+                tenant?.name ?: "EduCoreNG",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         HeroSummaryCard(
-            periodLabel = "First Term · 2026/2027",
-            badgeLabel = if (clockedIn) "Clocked in" else "Ready",
+            periodLabel = "${tenant?.current_term ?: "1st Term"} · ${tenant?.current_session ?: ""}",
+            badgeLabel = if (isClockedIn) "Clocked in" else "Ready",
             leftLabel = "Attendance",
-            leftValue = "96%",
+            leftValue = "${state.stats.attendanceRate}%",
             rightLabel = "Classes",
-            rightValue = "08",
-            footerText = if (clockedIn) "Active since 07:48" else "Monday, 14 September",
-            actionLabel = if (clockedIn) "Clock out" else "Clock in",
-            onActionClick = { clockedIn = !clockedIn },
+            rightValue = state.stats.totalClasses.toString().padStart(2, '0'),
+            footerText = if (isClockedIn) "Since ${state.clockedInAt}" else todayLabel,
+            actionLabel = if (isClockedIn) "Clock out" else "Clock in",
+            onActionClick = onToggleClockIn,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Quick actions")
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                QuickActionTile("Attend", Icons.Outlined.CheckBox, onClick = {}, modifier = Modifier.weight(1f))
-                QuickActionTile("Scores", Icons.Outlined.Grading, onClick = {}, modifier = Modifier.weight(1f))
-                QuickActionTile("Schedule", Icons.Outlined.Schedule, onClick = {}, modifier = Modifier.weight(1f))
-                QuickActionTile("Chat", Icons.Outlined.MailOutline, onClick = onOpenInbox, modifier = Modifier.weight(1f))
+                QuickActionTile("Attend", Icons.Outlined.CheckBox, onClick = { onNavigateTab("attend") }, modifier = Modifier.weight(1f))
+                QuickActionTile("Scores", Icons.Outlined.Grading, onClick = { onNavigateTab("scores") }, modifier = Modifier.weight(1f))
+                QuickActionTile("Schedule", Icons.Outlined.Schedule, onClick = { onNavigateTab("classes") }, modifier = Modifier.weight(1f))
+                QuickActionTile("Chat", Icons.Outlined.MailOutline, onClick = { onNavigateTab("inbox") }, modifier = Modifier.weight(1f))
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Today's schedule", actionLabel = "View all", onActionClick = {})
+            SectionHeader("Today's schedule", actionLabel = "View all", onActionClick = { onNavigateTab("classes") })
             EduCoreCard {
-                HairlineListRow("Mathematics", "JSS 2A · 40 students", leadingText = "08:00")
-                HairlineListRow("Basic Science", "JSS 1B · 32 students", leadingText = "09:00", showDivider = false)
+                if (state.timetable.isEmpty()) {
+                    HairlineListRow("No classes scheduled", "Check the weekly timetable for upcoming periods.", showDivider = false)
+                } else {
+                    state.timetable.take(3).forEachIndexed { idx, entry ->
+                        val startTime = entry.period.substringBefore("–").trim()
+                        HairlineListRow(
+                            title = entry.subject,
+                            subtitle = "${entry.class_name} · ${entry.room}",
+                            leadingText = startTime,
+                            showDivider = idx != state.timetable.take(3).lastIndex,
+                        )
+                    }
+                }
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Recent announcements", actionLabel = "Inbox", onActionClick = onOpenInbox)
+            SectionHeader("Recent announcements", actionLabel = "Inbox", onActionClick = { onNavigateTab("inbox") })
             EduCoreCard {
-                HairlineListRow("1st Term Mid-Term Break", "All Parents & Staff · 12 Oct")
-                HairlineListRow("CA 1 Score Entry Deadline", "Academic Staff · 09 Oct", showDivider = false)
+                if (state.announcements.isEmpty()) {
+                    HairlineListRow("No notices yet", "Published school notices appear here.", showDivider = false)
+                } else {
+                    state.announcements.take(2).forEachIndexed { idx, notice ->
+                        HairlineListRow(
+                            title = notice.title,
+                            subtitle = "${notice.audience} · ${notice.date}",
+                            showDivider = idx != state.announcements.take(2).lastIndex,
+                        )
+                    }
+                }
             }
         }
     }

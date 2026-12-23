@@ -105,6 +105,13 @@ router.post('/students', requireAuthApi, (req, res) => {
     admission_date: db.todayIso(),
   };
   db.students.unshift(student);
+  db.pushNotification({
+    title: 'New student enrolled',
+    body: `${first_name} ${last_name} added to ${class_name}.`,
+    channel: 'admissions',
+    target_tab: 'classes',
+    roles: ['staff', 'super_admin'],
+  });
   return res.status(201).json({ data: student });
 });
 
@@ -141,6 +148,13 @@ router.post('/attendance', requireAuthApi, (req, res) => {
     updated = 1;
   }
 
+  db.pushNotification({
+    title: 'Attendance roll call saved',
+    body: `${updated} attendance mark(s) recorded for ${date}.`,
+    channel: 'attendance',
+    target_tab: 'attend',
+    roles: ['staff', 'parent', 'super_admin'],
+  });
   return res.json({ ok: true, date, updated, stats: db.getDashboardStats() });
 });
 
@@ -172,13 +186,21 @@ router.post('/scores', requireAuthApi, (req, res) => {
   const score = { id: db.nextIds.score++, student_id, subject, ca1, ca2, exam };
   db.scores.unshift(score);
   const total = ca1 + ca2 + exam;
+  const grade = resolveGrade(total);
+  db.pushNotification({
+    title: `New ${subject} score`,
+    body: `${student.first_name} ${student.last_name} scored ${total}/100 (${grade.grade_letter}).`,
+    channel: 'scores',
+    target_tab: 'scores',
+    roles: ['staff', 'parent', 'student'],
+  });
   return res.status(201).json({
     data: {
       ...score,
       student_name: `${student.first_name} ${student.last_name}`,
       class_name: student.class_name,
       total,
-      grade: resolveGrade(total),
+      grade,
     },
   });
 });
@@ -205,6 +227,13 @@ router.post('/fees/:id/pay', requireAuthApi, (req, res) => {
   inv.amount_paid = Math.min(inv.total_amount, inv.amount_paid + amount);
   inv.status = inv.amount_paid >= inv.total_amount ? 'paid' : 'partially_paid';
   const st = db.students.find((s) => s.id === inv.student_id);
+  db.pushNotification({
+    title: 'Tuition payment recorded',
+    body: `₦${amount.toLocaleString('en-NG')} received for ${st ? `${st.first_name} ${st.last_name}` : inv.ref}.`,
+    channel: 'fees',
+    target_tab: 'payments',
+    roles: ['staff', 'parent', 'super_admin'],
+  });
   return res.json({
     ok: true,
     data: {
@@ -229,6 +258,13 @@ router.post('/admissions/:id/status', requireAuthApi, (req, res) => {
     return res.status(422).json({ error: 'Invalid admission id or status' });
   }
   record.status = status;
+  db.pushNotification({
+    title: 'Admission status updated',
+    body: `${record.applicant_name} is now ${status}.`,
+    channel: 'admissions',
+    target_tab: 'schools',
+    roles: ['staff', 'super_admin'],
+  });
   return res.json({ ok: true, data: record });
 });
 
@@ -256,7 +292,70 @@ router.post('/announcements', requireAuthApi, (req, res) => {
     date: db.todayIso(),
   };
   db.announcements.unshift(item);
+  db.pushNotification({
+    title,
+    body,
+    channel: 'notices',
+    target_tab: 'inbox',
+    roles: ['all'],
+  });
   return res.status(201).json({ data: item });
+});
+
+// ── Notifications & Device Push Tokens ───────────────────────────────
+function roleGroupFor(role) {
+  if (role === 'parent') return 'parent';
+  if (role === 'agent') return 'agent';
+  if (role === 'super_admin') return 'super_admin';
+  if (role === 'student') return 'student';
+  return 'staff';
+}
+
+router.get('/notifications', requireAuthApi, (req, res) => {
+  const group = roleGroupFor(req.user.role);
+  const items = db.notifications.filter(
+    (n) => n.roles.includes('all') || n.roles.includes(group)
+  );
+  const unreadCount = items.filter((n) => !n.read).length;
+  res.json({ data: items, unreadCount });
+});
+
+router.post('/notifications/:id/read', requireAuthApi, (req, res) => {
+  const id = Number(req.params.id);
+  const item = db.notifications.find((n) => n.id === id);
+  if (!item) return res.status(404).json({ error: 'Notification not found' });
+  item.read = true;
+  return res.json({ ok: true, data: item });
+});
+
+router.post('/notifications/read-all', requireAuthApi, (req, res) => {
+  const group = roleGroupFor(req.user.role);
+  for (const n of db.notifications) {
+    if (n.roles.includes('all') || n.roles.includes(group)) {
+      n.read = true;
+    }
+  }
+  return res.json({ ok: true });
+});
+
+router.post('/notifications/token', requireAuthApi, (req, res) => {
+  const token = String(req.body?.token || '').trim().slice(0, 512);
+  const platform = String(req.body?.platform || 'android').trim().slice(0, 32);
+  if (!token) return res.status(422).json({ error: 'token is required' });
+  const existing = db.deviceTokens.get(req.user.id) || [];
+  const filtered = existing.filter((entry) => entry.token !== token);
+  filtered.unshift({ token, platform, updatedAt: new Date().toISOString() });
+  db.deviceTokens.set(req.user.id, filtered.slice(0, 10));
+  return res.json({ ok: true, registeredCount: filtered.length });
+});
+
+router.delete('/notifications/token', requireAuthApi, (req, res) => {
+  const token = String(req.body?.token || '').trim();
+  if (token) {
+    const existing = db.deviceTokens.get(req.user.id) || [];
+    db.deviceTokens.set(req.user.id, existing.filter((entry) => entry.token !== token));
+  }
+  return res.json({ ok: true });
 });
 
 router.get('/agent/summary', requireAuthApi, (req, res) => {

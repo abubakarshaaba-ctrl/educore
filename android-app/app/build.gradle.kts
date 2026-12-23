@@ -89,5 +89,13 @@ dependencies {
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    // Push notifications (FCM) — builds cleanly even before google-services.json is added
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+// Activate Google Services automatically once google-services.json is added to android-app/app/
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }

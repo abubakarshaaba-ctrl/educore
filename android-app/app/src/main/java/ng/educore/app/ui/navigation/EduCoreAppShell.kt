@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ng.educore.app.core.designsystem.theme.ChampagneGold
+import ng.educore.app.core.model.NotificationItem
+import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.roleGroup
 import ng.educore.app.ui.screens.*
 
 private data class NavTab(val id: String, val label: String, val icon: ImageVector)
@@ -17,17 +20,33 @@ private data class NavTab(val id: String, val label: String, val icon: ImageVect
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EduCoreAppShell(
-    role: String,
-    displayName: String,
+    state: AppUiState,
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
+    onRefresh: () -> Unit,
+    onToggleClockIn: () -> Unit,
+    onMarkAttendance: (Int, String) -> Unit,
+    onSaveAttendance: () -> Unit,
+    onEnrollStudent: (String, String, String, String, String, String) -> Unit,
+    onRecordScore: (Int, String, Int, Int, Int) -> Unit,
+    onPayInvoice: (Int, Double) -> Unit,
+    onUpdateAdmissionStatus: (Int, String) -> Unit,
+    onPublishAnnouncement: (String, String, String) -> Unit,
+    onEstimatePricing: (Int) -> Unit,
+    onMarkNotificationRead: (NotificationItem) -> Unit,
+    onMarkAllNotificationsRead: () -> Unit,
+    onConsumePendingTargetTab: () -> Unit,
+    onClearToast: () -> Unit,
     onSignOut: () -> Unit,
 ) {
-    val tabs = remember(role) {
-        when (role) {
+    val user = state.user ?: return
+    val group = user.roleGroup()
+
+    val tabs = remember(group) {
+        when (group) {
             "parent" -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
-                NavTab("children", "Children", Icons.Outlined.PeopleOutline),
+                NavTab("scores", "Results", Icons.Outlined.Grading),
                 NavTab("payments", "Payments", Icons.Outlined.AccountBalanceWallet),
                 NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
                 NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
@@ -42,9 +61,16 @@ fun EduCoreAppShell(
             "super_admin" -> listOf(
                 NavTab("home", "Overview", Icons.Outlined.Home),
                 NavTab("schools", "Schools", Icons.Outlined.School),
-                NavTab("analytics", "Analytics", Icons.Outlined.BarChart),
+                NavTab("payments", "Finance", Icons.Outlined.BarChart),
                 NavTab("inbox", "Messages", Icons.Outlined.MailOutline),
                 NavTab("profile", "More", Icons.Outlined.GridView),
+            )
+            "student" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("classes", "Classes", Icons.Outlined.GridView),
+                NavTab("scores", "Results", Icons.Outlined.Grading),
+                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
+                NavTab("profile", "Me", Icons.Outlined.PersonOutline),
             )
             else -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
@@ -59,15 +85,30 @@ fun EduCoreAppShell(
     var activeTab by remember { mutableStateOf("home") }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(state.toastMessage) {
+        state.toastMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            onClearToast()
+        }
+    }
+
+    LaunchedEffect(state.pendingTargetTab) {
+        state.pendingTargetTab?.let { target ->
+            activeTab = target
+            onConsumePendingTargetTab()
+        }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(displayName, style = MaterialTheme.typography.titleMedium)
+                    Text(user.name, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        role.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                        user.title ?: user.role.replace('_', ' ').replaceFirstChar { it.uppercase() },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -86,6 +127,48 @@ fun EduCoreAppShell(
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                 }
+                if (group == "staff") {
+                    NavigationDrawerItem(
+                        label = { Text("Scorebook & WAEC") },
+                        icon = { Icon(Icons.Outlined.Grading, contentDescription = null) },
+                        selected = activeTab == "scores",
+                        onClick = {
+                            activeTab = "scores"
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Fees & Invoices") },
+                        icon = { Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null) },
+                        selected = activeTab == "payments",
+                        onClick = {
+                            activeTab = "payments"
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Admissions & Schools") },
+                        icon = { Icon(Icons.Outlined.School, contentDescription = null) },
+                        selected = activeTab == "schools",
+                        onClick = {
+                            activeTab = "schools"
+                            scope.launch { drawerState.close() }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+                NavigationDrawerItem(
+                    label = { Text(if (state.unreadCount > 0) "Notifications (${state.unreadCount})" else "Notifications") },
+                    icon = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
+                    selected = activeTab == "notifications",
+                    onClick = {
+                        activeTab = "notifications"
+                        scope.launch { drawerState.close() }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
                 NavigationDrawerItem(
                     label = { Text(if (darkTheme) "Light theme" else "Dark theme") },
                     icon = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
@@ -100,6 +183,7 @@ fun EduCoreAppShell(
         },
     ) {
         Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
                     title = {
@@ -114,8 +198,21 @@ fun EduCoreAppShell(
                         }
                     },
                     actions = {
-                        IconButton(onClick = { activeTab = "inbox" }) {
-                            Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
+                        IconButton(onClick = onRefresh) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                        }
+                        IconButton(onClick = { activeTab = "notifications" }) {
+                            BadgedBox(
+                                badge = {
+                                    if (state.unreadCount > 0) {
+                                        Badge {
+                                            Text(if (state.unreadCount > 9) "9+" else state.unreadCount.toString())
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
+                            }
                         }
                     },
                 )
@@ -133,21 +230,73 @@ fun EduCoreAppShell(
                 }
             },
         ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
                 when (activeTab) {
-                    "inbox" -> MessagingScreen()
+                    "attend" -> AttendanceScreen(
+                        state = state,
+                        onMarkStatus = onMarkAttendance,
+                        onSave = onSaveAttendance,
+                    )
+                    "classes" -> ClassesRosterScreen(
+                        state = state,
+                        onEnrollStudent = onEnrollStudent,
+                    )
+                    "scores" -> ScoresScreen(
+                        state = state,
+                        onRecordScore = onRecordScore,
+                    )
+                    "payments", "earnings" -> if (group == "agent") {
+                        AgentDashboardScreen(state = state)
+                    } else {
+                        FeesScreen(state = state, onPayInvoice = onPayInvoice)
+                    }
+                    "schools" -> SchoolsAdmissionsScreen(
+                        state = state,
+                        onUpdateAdmissionStatus = onUpdateAdmissionStatus,
+                    )
+                    "referrals" -> AgentDashboardScreen(state = state)
+                    "inbox" -> MessagingScreen(
+                        state = state,
+                        onPublish = onPublishAnnouncement,
+                    )
+                    "notifications" -> NotificationsScreen(
+                        state = state,
+                        onOpenNotification = { item ->
+                            onMarkNotificationRead(item)
+                            if (item.target_tab.isNotBlank() && item.target_tab != "notifications") {
+                                activeTab = item.target_tab
+                            }
+                        },
+                        onMarkAllRead = onMarkAllNotificationsRead,
+                    )
                     "profile" -> ProfileSettingsScreen(
-                        displayName = displayName,
-                        roleLabel = role.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                        state = state,
                         darkTheme = darkTheme,
                         onToggleTheme = onToggleTheme,
+                        onEstimatePricing = onEstimatePricing,
+                        onRefresh = onRefresh,
                         onSignOut = onSignOut,
                     )
-                    else -> when (role) {
-                        "parent" -> ParentDashboardScreen(onOpenInbox = { activeTab = "inbox" })
-                        "agent" -> AgentDashboardScreen()
-                        "super_admin" -> SuperAdminDashboardScreen()
-                        else -> StaffDashboardScreen(onOpenInbox = { activeTab = "inbox" })
+                    else -> when (group) {
+                        "parent", "student" -> ParentDashboardScreen(
+                            state = state,
+                            onPayInvoice = onPayInvoice,
+                            onNavigateTab = { activeTab = it },
+                        )
+                        "agent" -> AgentDashboardScreen(state = state)
+                        "super_admin" -> SuperAdminDashboardScreen(
+                            state = state,
+                            onNavigateTab = { activeTab = it },
+                        )
+                        else -> StaffDashboardScreen(
+                            state = state,
+                            onToggleClockIn = onToggleClockIn,
+                            onNavigateTab = { activeTab = it },
+                        )
                     }
                 }
             }

@@ -1,6 +1,9 @@
 package ng.educore.app.core.model
 
-data class LoginRequest(val email: String, val password: String)
+data class LoginRequest(
+    val email: String,
+    val password: String,
+)
 
 data class UserProfile(
     val id: Int,
@@ -16,10 +19,16 @@ data class LoginResponse(
     val token: String,
 )
 
+data class AuthMeResponse(
+    val user: UserProfile,
+    val tenant: TenantInfo,
+)
+
 data class TenantInfo(
     val id: Int,
     val name: String,
     val subdomain: String,
+    val address: String = "",
     val current_session: String,
     val current_term: String,
     val students_capacity: Int,
@@ -27,13 +36,18 @@ data class TenantInfo(
 )
 
 data class DashboardStats(
-    val activeStudents: Int,
-    val totalClasses: Int,
-    val totalCollected: Double,
-    val totalOutstanding: Double,
-    val collectionRate: Double,
-    val attendanceRate: Double,
-    val pendingAdmissions: Int,
+    val activeStudents: Int = 0,
+    val totalStaff: Int = 0,
+    val totalClasses: Int = 0,
+    val totalInvoiced: Double = 0.0,
+    val totalCollected: Double = 0.0,
+    val totalOutstanding: Double = 0.0,
+    val collectionRate: Double = 0.0,
+    val presentToday: Int = 0,
+    val lateToday: Int = 0,
+    val absentToday: Int = 0,
+    val attendanceRate: Double = 0.0,
+    val pendingAdmissions: Int = 0,
 )
 
 data class TimetableEntry(
@@ -54,6 +68,25 @@ data class AnnouncementItem(
     val date: String,
 )
 
+data class AnnouncementRequest(
+    val title: String,
+    val body: String,
+    val audience: String,
+)
+
+data class SubjectItem(
+    val id: Int,
+    val name: String,
+    val code: String,
+)
+
+data class MetaResponse(
+    val tenant: TenantInfo,
+    val tenants: List<TenantInfo> = emptyList(),
+    val classArms: List<String> = emptyList(),
+    val subjects: List<SubjectItem> = emptyList(),
+)
+
 data class DashboardResponse(
     val user: UserProfile,
     val tenant: TenantInfo,
@@ -63,13 +96,144 @@ data class DashboardResponse(
     val announcements: List<AnnouncementItem> = emptyList(),
 )
 
-data class AnnouncementRequest(
-    val title: String,
-    val body: String,
-    val audience: String,
+data class StudentRecord(
+    val id: Int,
+    val admission_no: String,
+    val first_name: String,
+    val last_name: String,
+    val gender: String,
+    val class_name: String,
+    val status: String,
+    val guardian: String = "",
+    val phone: String = "",
 )
 
-data class AgentTrendPoint(val label: String, val value: Int)
+data class CreateStudentRequest(
+    val first_name: String,
+    val last_name: String,
+    val gender: String,
+    val class_name: String,
+    val guardian: String,
+    val phone: String,
+)
+
+data class AttendanceStudentRow(
+    val id: Int,
+    val admission_no: String,
+    val first_name: String,
+    val last_name: String,
+    val class_name: String,
+    val status: String,
+)
+
+data class AttendanceResponse(
+    val date: String,
+    val data: List<AttendanceStudentRow> = emptyList(),
+    val stats: DashboardStats = DashboardStats(),
+)
+
+data class AttendanceMarkEntry(
+    val student_id: Int,
+    val status: String,
+)
+
+data class AttendanceSaveRequest(
+    val date: String,
+    val records: List<AttendanceMarkEntry>,
+)
+
+data class AttendanceSaveResponse(
+    val ok: Boolean,
+    val date: String,
+    val updated: Int,
+    val stats: DashboardStats,
+)
+
+data class WaecGrade(
+    val grade_letter: String,
+    val remark: String,
+    val is_pass_grade: Boolean,
+)
+
+data class ScoreRecord(
+    val id: Int,
+    val student_id: Int,
+    val student_name: String,
+    val class_name: String = "",
+    val subject: String,
+    val ca1: Int = 0,
+    val ca2: Int = 0,
+    val exam: Int = 0,
+    val total: Int,
+    val grade: WaecGrade,
+)
+
+data class ScoresResponse(
+    val data: List<ScoreRecord> = emptyList(),
+    val subjects: List<SubjectItem> = emptyList(),
+)
+
+data class CreateScoreRequest(
+    val student_id: Int,
+    val subject: String,
+    val ca1: Int,
+    val ca2: Int,
+    val exam: Int,
+)
+
+data class InvoiceRecord(
+    val id: Int,
+    val ref: String,
+    val student_id: Int = 0,
+    val student_name: String,
+    val class_name: String = "",
+    val term: String = "",
+    val total_amount: Double,
+    val amount_paid: Double,
+    val outstanding: Double,
+    val status: String,
+    val due_date: String = "",
+)
+
+data class FeesResponse(
+    val data: List<InvoiceRecord> = emptyList(),
+    val summary: DashboardStats = DashboardStats(),
+)
+
+data class PayInvoiceRequest(
+    val amount: Double,
+)
+
+data class PayInvoiceResponse(
+    val ok: Boolean,
+    val data: InvoiceRecord,
+    val summary: DashboardStats,
+)
+
+data class AdmissionRecord(
+    val id: Int,
+    val ref: String,
+    val applicant_name: String,
+    val target_class: String,
+    val guardian_name: String,
+    val phone: String = "",
+    val application_date: String = "",
+    val status: String,
+)
+
+data class AdmissionStatusRequest(
+    val status: String,
+)
+
+data class AdmissionStatusResponse(
+    val ok: Boolean,
+    val data: AdmissionRecord,
+)
+
+data class AgentTrendPoint(
+    val label: String,
+    val value: Int,
+)
 
 data class AgentTransaction(
     val id: String,
@@ -86,33 +250,53 @@ data class AgentSummaryResponse(
     val pendingCommission: Double,
     val activeSchools: Int,
     val conversionRate: Int,
-    val monthlyTrend: List<AgentTrendPoint>,
-    val transactions: List<AgentTransaction>,
+    val monthlyTrend: List<AgentTrendPoint> = emptyList(),
+    val transactions: List<AgentTransaction> = emptyList(),
 )
 
-data class ScoreRecord(
+data class PricingQuote(
+    val students: Int,
+    val termlyNgn: Double,
+    val annualNgn: Double,
+    val isFree: Boolean,
+)
+
+data class PricingResponse(
+    val freeThreshold: Int,
+    val ratePerStudentNgn: Double,
+    val quote: PricingQuote? = null,
+)
+
+data class NotificationItem(
     val id: Int,
-    val student_id: Int,
-    val student_name: String,
-    val subject: String,
-    val total: Int,
-    val grade: WaecGrade,
+    val title: String,
+    val body: String,
+    val channel: String = "notices",
+    val target_tab: String = "inbox",
+    val roles: List<String> = emptyList(),
+    val read: Boolean = false,
+    val created_at: String = "",
 )
 
-data class WaecGrade(
-    val grade_letter: String,
-    val remark: String,
-    val is_pass_grade: Boolean,
+data class NotificationsResponse(
+    val data: List<NotificationItem> = emptyList(),
+    val unreadCount: Int = 0,
 )
 
-data class InvoiceRecord(
-    val id: Int,
-    val ref: String,
-    val student_name: String,
-    val total_amount: Double,
-    val amount_paid: Double,
-    val outstanding: Double,
-    val status: String,
+data class NotificationReadResponse(
+    val ok: Boolean = true,
+    val data: NotificationItem? = null,
 )
 
-data class ListResponse<T>(val data: List<T>)
+data class OkResponse(
+    val ok: Boolean = true,
+)
+
+data class DeviceTokenRequest(
+    val token: String,
+    val platform: String = "android",
+)
+
+data class ListResponse<T>(val data: List<T> = emptyList())
+data class ItemResponse<T>(val data: T)
+

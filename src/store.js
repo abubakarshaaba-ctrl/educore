@@ -366,6 +366,51 @@ const announcements = [
 
 const inquiries = [];
 
+const notifications = [
+  {
+    id: 1,
+    title: '1st Term Mid-Term Break Notice',
+    body: 'Mid-term break runs from Thursday 23rd October to Friday 24th October 2025.',
+    channel: 'notices',
+    target_tab: 'inbox',
+    roles: ['all'],
+    read: false,
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 2,
+    title: 'CA 1 Score Entry Reminder',
+    body: 'Please finalize First Continuous Assessment scores before Friday 5:00 PM.',
+    channel: 'scores',
+    target_tab: 'scores',
+    roles: ['staff', 'super_admin'],
+    read: false,
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 3,
+    title: 'Fee Collection Summary Ready',
+    body: 'Termly collection progress has been updated on your dashboard.',
+    channel: 'fees',
+    target_tab: 'payments',
+    roles: ['staff', 'parent', 'super_admin'],
+    read: false,
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 4,
+    title: 'Referral Payout Approved',
+    body: 'Commission payout for Victoria Island Model College has been credited.',
+    channel: 'agent_activity',
+    target_tab: 'earnings',
+    roles: ['agent', 'super_admin'],
+    read: false,
+    created_at: new Date().toISOString(),
+  },
+];
+
+const deviceTokens = new Map();
+
 export const db = {
   users: seedUsers,
   tenants,
@@ -379,6 +424,8 @@ export const db = {
   timetable,
   announcements,
   inquiries,
+  notifications,
+  deviceTokens,
   sessions: new Map(),
   nextIds: {
     student: students.length + 1,
@@ -386,9 +433,24 @@ export const db = {
     invoice: invoices.length + 1,
     admission: admissions.length + 1,
     announcement: announcements.length + 1,
+    notification: notifications.length + 1,
     inquiry: 1,
   },
   todayIso,
+  pushNotification({ title, body, channel = 'notices', target_tab = 'inbox', roles = ['all'] }) {
+    const item = {
+      id: this.nextIds.notification++,
+      title: String(title || '').slice(0, 120),
+      body: String(body || '').slice(0, 400),
+      channel,
+      target_tab,
+      roles,
+      read: false,
+      created_at: new Date().toISOString(),
+    };
+    this.notifications.unshift(item);
+    return item;
+  },
   getAllClassArms() {
     const arms = [];
     for (const level of this.classLevels) {

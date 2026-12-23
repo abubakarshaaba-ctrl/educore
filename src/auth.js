@@ -37,8 +37,18 @@ export function createSession(res, user) {
   return token;
 }
 
+function readToken(req) {
+  const cookieToken = req.cookies?.[SESSION_COOKIE];
+  if (cookieToken) return cookieToken;
+  const authHeader = String(req.headers?.authorization || '');
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  return null;
+}
+
 export function clearSession(req, res) {
-  const token = req.cookies?.[SESSION_COOKIE];
+  const token = readToken(req);
   if (token) {
     db.sessions.delete(token);
   }
@@ -46,7 +56,7 @@ export function clearSession(req, res) {
 }
 
 export function attachUser(req, res, next) {
-  const token = req.cookies?.[SESSION_COOKIE];
+  const token = readToken(req);
   const session = token ? db.sessions.get(token) : null;
   const user = session ? db.users.find((u) => u.id === session.userId) : null;
   req.user = user ? publicUser(user) : null;
