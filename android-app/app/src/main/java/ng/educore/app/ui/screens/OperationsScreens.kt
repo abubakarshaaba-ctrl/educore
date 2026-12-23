@@ -57,7 +57,9 @@ private fun formatCompNum(v: Double): String {
 fun AttendanceScreen(
     state: AppUiState,
     onMarkStatus: (studentId: Int, status: String) -> Unit,
+    onMarkSessionStatus: (studentId: Int, session: String, status: String) -> Unit = { id, _, s -> onMarkStatus(id, s) },
     onMarkAll: (status: String) -> Unit,
+    onMarkAllSession: (session: String, status: String) -> Unit = { _, s -> onMarkAll(s) },
     onLoadClassDate: (classArmId: Long, date: String) -> Unit,
     onLoadDate: (date: String) -> Unit,
     onSelectSession: (session: String) -> Unit = {},
@@ -66,10 +68,22 @@ fun AttendanceScreen(
     val context = LocalContext.current
     val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
     val activeDate = state.attendanceDate.ifBlank { todayIso }
-    val activeSession = if (state.attendanceSession.equals("afternoon", ignoreCase = true)) "afternoon" else "morning"
     var dateInput by remember(activeDate) { mutableStateOf(activeDate) }
-    val presentCount = state.attendanceRows.count { it.status != "absent" }
-    val absentCount = state.attendanceRows.count { it.status == "absent" }
+    val activeArmName = state.classArmOptions.find { it.id == state.activeClassArmId }?.name
+        ?: state.attendanceRows.firstOrNull()?.class_name
+        ?: "Class Register"
+
+    val displayDate = remember(dateInput) {
+        runCatching {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateInput)
+            if (d != null) SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(d) else dateInput
+        }.getOrDefault(dateInput)
+    }
+
+    val morningPresent = state.attendanceRows.count { it.morningStatus != "absent" }
+    val morningAbsent = state.attendanceRows.count { it.morningStatus == "absent" }
+    val afternoonPresent = state.attendanceRows.count { it.afternoonStatus != "absent" }
+    val afternoonAbsent = state.attendanceRows.count { it.afternoonStatus == "absent" }
 
     fun openDatePicker() {
         val cal = Calendar.getInstance()
@@ -81,7 +95,6 @@ fun AttendanceScreen(
             { _, year, month, dayOfMonth ->
                 val picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
                 dateInput = picked
-                onLoadDate(picked)
             },
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH),
@@ -94,28 +107,9 @@ fun AttendanceScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Attendance register", style = MaterialTheme.typography.titleLarge)
-            if (state.attendanceRows.isNotEmpty()) {
-                OutlinedButton(
-                    onClick = { onMarkAll("present") },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.height(34.dp),
-                ) {
-                    Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Mark all Present", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-
+        // Class arm selector chips
         if (state.classArmOptions.isNotEmpty()) {
             Row(
                 modifier = Modifier
@@ -127,9 +121,7 @@ fun AttendanceScreen(
                     val selected = state.activeClassArmId == arm.id
                     FilterChip(
                         selected = selected,
-                        onClick = {
-                            onLoadClassDate(arm.id, dateInput.ifBlank { todayIso })
-                        },
+                        onClick = { onLoadClassDate(arm.id, dateInput.ifBlank { todayIso }) },
                         label = {
                             Text(
                                 if (arm.studentsCount > 0) "${arm.name} (${arm.studentsCount})" else arm.name,
@@ -141,51 +133,75 @@ fun AttendanceScreen(
             }
         }
 
-        // Twice-daily roll call switcher (Morning & Afternoon)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf(
-                "morning" to "Morning session",
-                "afternoon" to "Afternoon session",
-            ).forEach { (key, label) ->
-                FilterChip(
-                    selected = activeSession == key,
-                    onClick = { onSelectSession(key) },
-                    label = {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (activeSession == key) FontWeight.SemiBold else FontWeight.Medium,
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
+        // Header summary card matching live web Attendance view
+        EduCoreCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    "$activeArmName — $displayDate",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                 )
+                Text(
+                    "${state.attendanceRows.size} students · Mark both sessions, then save once",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (state.attendanceRows.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { onMarkAll("present") },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.height(34.dp),
+                        ) {
+                            Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("All Present", style = MaterialTheme.typography.labelMedium)
+                        }
+                        OutlinedButton(
+                            onClick = { onMarkAllSession("morning", "present") },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.height(34.dp),
+                        ) {
+                            Text("Morning P", style = MaterialTheme.typography.labelMedium)
+                        }
+                        OutlinedButton(
+                            onClick = { onMarkAllSession("afternoon", "present") },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.height(34.dp),
+                        ) {
+                            Text("Afternoon P", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
             }
         }
 
-        EduCoreCard {
+        // Register date row with Open date button
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(
-                    onClick = {
-                        val prev = shiftIsoDate(dateInput.ifBlank { todayIso }, -1)
-                        dateInput = prev
-                        onLoadDate(prev)
-                    },
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day")
-                }
+                Text(
+                    "Register date",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .weight(1f)
@@ -194,105 +210,172 @@ fun AttendanceScreen(
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        Text(
+                            text = dateInput.ifBlank { todayIso },
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                        )
                         Icon(
                             Icons.Outlined.CalendarToday,
                             contentDescription = "Select date",
                             modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = dateInput.ifBlank { todayIso },
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 1,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                IconButton(
-                    onClick = {
-                        val next = shiftIsoDate(dateInput.ifBlank { todayIso }, 1)
-                        dateInput = next
-                        onLoadDate(next)
-                    },
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day")
-                }
-                TextButton(
+                OutlinedButton(
                     onClick = { onLoadDate(dateInput.ifBlank { todayIso }) },
-                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 ) {
-                    Text("Load", style = MaterialTheme.typography.labelMedium)
+                    Text("Open date", style = MaterialTheme.typography.labelMedium)
                 }
             }
+            Text(
+                "Save any changes before switching dates.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
+        // Session summary row
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             EduCoreCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Present", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(4.dp))
-                    Text("$presentCount", style = MaterialTheme.typography.headlineSmall, color = Emerald)
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Morning", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "$morningPresent Present · $morningAbsent Absent",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             EduCoreCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Absent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(4.dp))
-                    Text("$absentCount", style = MaterialTheme.typography.headlineSmall, color = SoftRed)
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Afternoon", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "$afternoonPresent Present · $afternoonAbsent Absent",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
 
+        // Dual-session Attendance Table
         EduCoreCard {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Student", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Attendance status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
             if (state.attendanceRows.isEmpty()) {
-                HairlineListRow("No students found", "Select a class arm or add students to begin marking attendance.", showDivider = false)
+                HairlineListRow(
+                    "No students found",
+                    "Select a class arm or add students to begin marking attendance.",
+                    showDivider = false,
+                )
             } else {
                 state.attendanceRows.forEachIndexed { idx, row ->
-                    val isAbsent = row.status == "absent"
+                    val morningAbsentSel = row.morningStatus == "absent"
+                    val afternoonAbsentSel = row.afternoonStatus == "absent"
                     Column {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("${row.first_name} ${row.last_name}", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "${row.class_name} · ${row.admission_no}",
+                                    "${idx + 1}. ${row.first_name} ${row.last_name}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    row.admission_no.ifBlank { row.class_name },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(
-                                    "present" to "Present",
-                                    "absent" to "Absent",
-                                ).forEach { (status, label) ->
-                                    val active = if (status == "absent") isAbsent else !isAbsent
-                                    val bg = when {
-                                        active && status == "present" -> Emerald
-                                        active && status == "absent" -> SoftRed
-                                        else -> MaterialTheme.colorScheme.surface
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalAlignment = Alignment.Start,
+                            ) {
+                                Text(
+                                    "Morning",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("present" to "Present", "absent" to "Absent").forEach { (status, label) ->
+                                        val active = if (status == "absent") morningAbsentSel else !morningAbsentSel
+                                        val bg = when {
+                                            active && status == "present" -> Emerald
+                                            active && status == "absent" -> SoftRed
+                                            else -> MaterialTheme.colorScheme.surface
+                                        }
+                                        val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = bg,
+                                            border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                            modifier = Modifier.clickable { onMarkSessionStatus(row.id, "morning", status) },
+                                        ) {
+                                            Text(
+                                                label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = fg,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            )
+                                        }
                                     }
-                                    val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = bg,
-                                        border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier.clickable { onMarkStatus(row.id, status) },
-                                    ) {
-                                        Text(
-                                            label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = fg,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        )
+                                }
+                                Text(
+                                    "Afternoon",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("present" to "Present", "absent" to "Absent").forEach { (status, label) ->
+                                        val active = if (status == "absent") afternoonAbsentSel else !afternoonAbsentSel
+                                        val bg = when {
+                                            active && status == "present" -> Emerald
+                                            active && status == "absent" -> SoftRed
+                                            else -> MaterialTheme.colorScheme.surface
+                                        }
+                                        val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = bg,
+                                            border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                            modifier = Modifier.clickable { onMarkSessionStatus(row.id, "afternoon", status) },
+                                        ) {
+                                            Text(
+                                                label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = fg,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -307,15 +390,25 @@ fun AttendanceScreen(
 
         Button(
             onClick = onSave,
-            enabled = state.attendanceRows.isNotEmpty(),
+            enabled = state.attendanceRows.isNotEmpty() && !state.isSavingAttendance,
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
-            Text(
-                "Save ${activeSession.replaceFirstChar { it.uppercase() }} roll call",
-                style = MaterialTheme.typography.labelLarge,
-            )
+            if (state.isSavingAttendance) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = PureWhite,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Saving both sessions…", style = MaterialTheme.typography.labelLarge)
+            } else {
+                Text(
+                    "Save Morning & Afternoon attendance",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
     }
 }
@@ -864,10 +957,18 @@ fun FeesScreen(
     onVerifyPendingFee: () -> Unit = {},
     onClearPendingFee: () -> Unit = {},
     onCheckFeeInvoiceStatus: (Int) -> Unit = {},
+    initialFilter: String = "all",
 ) {
     var selectedInvoice by remember { mutableStateOf<InvoiceRecord?>(null) }
+    var feeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     val roleGroup = state.user?.roleGroup()
     val isParentOrStudent = roleGroup == "parent" || roleGroup == "student"
+    val displayedFees = remember(state.fees, feeFilter) {
+        when (feeFilter) {
+            "debtors" -> state.fees.filter { it.outstanding > 0.0 }
+            else -> state.fees
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -876,7 +977,35 @@ fun FeesScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Fees & invoices", style = MaterialTheme.typography.titleLarge)
+        Text(
+            when (feeFilter) {
+                "debtors" -> "Fee debtors"
+                "payments" -> "Online payments"
+                else -> "Fees & invoices"
+            },
+            style = MaterialTheme.typography.titleLarge,
+        )
+
+        if (!isParentOrStudent) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "all" to "Invoices (${state.fees.size})",
+                    "debtors" to "Debtors (${state.fees.count { it.outstanding > 0.0 }})",
+                    "payments" to "Payments (${state.feeTransactions.size})",
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = feeFilter == key,
+                        onClick = { feeFilter = key },
+                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                    )
+                }
+            }
+        }
 
         state.pendingFeeCheckout?.let { pending ->
             EduCoreCard {
@@ -911,11 +1040,38 @@ fun FeesScreen(
             footerText = "Total invoiced: ${formatNaira(state.stats.totalInvoiced)}",
         )
 
-        EduCoreCard {
-            if (state.fees.isEmpty()) {
-                HairlineListRow("No invoices found", "Invoices will appear here once issued.", showDivider = false)
-            } else {
-                state.fees.forEachIndexed { idx, inv ->
+        if (feeFilter == "payments" && !isParentOrStudent) {
+            EduCoreCard {
+                if (state.feeTransactions.isEmpty()) {
+                    HairlineListRow("No payment transactions", "Confirmed student fee payments will appear here.", showDivider = false)
+                } else {
+                    state.feeTransactions.forEachIndexed { idx, tx ->
+                        val meta = listOfNotNull(
+                            tx.invoice_ref.takeIf { it.isNotBlank() },
+                            tx.gateway.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                            tx.reference.takeIf { it.isNotBlank() },
+                            tx.paid_at.take(16).takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        HairlineListRow(
+                            title = tx.student_name.ifBlank { tx.paid_by_name.ifBlank { "Fee payment" } },
+                            subtitle = meta,
+                            trailingText = formatNaira(tx.amount),
+                            trailingColor = Emerald,
+                            showDivider = idx != state.feeTransactions.lastIndex,
+                        )
+                    }
+                }
+            }
+        } else {
+            EduCoreCard {
+                if (displayedFees.isEmpty()) {
+                    HairlineListRow(
+                        if (feeFilter == "debtors") "No outstanding debtors" else "No invoices found",
+                        if (feeFilter == "debtors") "All student invoices are currently paid in full." else "Invoices will appear here once issued.",
+                        showDivider = false,
+                    )
+                } else {
+                    displayedFees.forEachIndexed { idx, inv ->
                     Column {
                         Row(
                             modifier = Modifier
@@ -947,15 +1103,16 @@ fun FeesScreen(
                                 )
                             }
                         }
-                        if (idx != state.fees.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                            if (idx != displayedFees.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                            }
                         }
                     }
                 }
             }
         }
 
-        if (state.feeTransactions.isNotEmpty()) {
+        if (feeFilter != "payments" && state.feeTransactions.isNotEmpty()) {
             SectionHeader("Payment history & receipts")
             EduCoreCard {
                 state.feeTransactions.forEachIndexed { idx, tx ->

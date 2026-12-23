@@ -1,28 +1,186 @@
 package ng.educore.app.ui.screens
 
 import android.content.Intent
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ng.educore.app.core.designsystem.components.*
+import ng.educore.app.core.designsystem.components.EduCoreCard
+import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
+import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.ui.AppUiState
-import ng.educore.app.ui.formatNaira
+import ng.educore.app.ui.formatNairaExact
+
+private val AccentBlue = Color(0xFF2563EB)
+private val AccentAmber = Color(0xFFD97706)
+
+@Composable
+private fun AgentKpiCard(
+    label: String,
+    value: String,
+    accent: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        modifier = modifier,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.5.dp)
+                    .background(accent),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 6.dp),
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = accent.copy(alpha = 0.12f),
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                icon,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+                Text(
+                    value,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InviteSchoolCard(
+    referralUrl: String,
+    onCopy: () -> Unit,
+    copied: Boolean,
+) {
+    val context = LocalContext.current
+    EduCoreCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Invite a school", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "Share your referral link so new schools can register under your account.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                "Referral link",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    referralUrl.ifBlank { "Referral link unavailable" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = onCopy,
+                    enabled = referralUrl.isNotBlank(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MidnightNavy,
+                        contentColor = PureWhite,
+                    ),
+                ) {
+                    Text(if (copied) "Copied!" else "Copy link", style = MaterialTheme.typography.labelLarge)
+                }
+                if (referralUrl.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "Join EduCoreNG School ERP for smarter attendance, term results, and fee tracking: $referralUrl",
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share EduCoreNG referral link"))
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Share", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun AgentDashboardScreen(
@@ -31,175 +189,130 @@ fun AgentDashboardScreen(
     onNavigateTab: ((String) -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     val summary = state.agentSummary
+    val referrals = summary?.referrals.orEmpty()
+    val schoolsCount = summary?.totalSchools ?: referrals.size
+    val approvedCount = summary?.approvedReferrals ?: summary?.activeSchools ?: 0
+    val refUrl = summary?.referralUrl.orEmpty()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val firstName = state.user?.name?.split(" ")?.firstOrNull().orEmpty().ifBlank { "there" }
-            Text("Good morning, $firstName", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "Partner Referral Agent · ${summary?.referralCode ?: state.user?.referral_code ?: ""}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text("Agent Dashboard", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+
+        // 2x2 KPI Grid matching the web Agent Dashboard
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AgentKpiCard(
+                label = "Schools referred",
+                value = schoolsCount.toString(),
+                accent = MaterialTheme.colorScheme.primary,
+                icon = Icons.Outlined.School,
+                modifier = Modifier.weight(1f),
+            )
+            AgentKpiCard(
+                label = "Approved referrals",
+                value = approvedCount.toString(),
+                accent = AccentBlue,
+                icon = Icons.Outlined.CheckCircleOutline,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AgentKpiCard(
+                label = "Commission earned",
+                value = formatNairaExact(summary?.availableCommission ?: 0.0),
+                accent = Emerald,
+                icon = Icons.Outlined.CreditCard,
+                modifier = Modifier.weight(1f),
+            )
+            AgentKpiCard(
+                label = "Unpaid balance",
+                value = formatNairaExact(summary?.pendingCommission ?: 0.0),
+                accent = AccentAmber,
+                icon = Icons.Outlined.AccountBalanceWallet,
+                modifier = Modifier.weight(1f),
             )
         }
 
-        HeroSummaryCard(
-            periodLabel = "Partner wallet",
-            badgeLabel = "${summary?.activeSchools ?: 0} active schools",
-            leftLabel = "Available",
-            leftValue = formatNaira(summary?.availableCommission ?: 0.0),
-            rightLabel = "Pending",
-            rightValue = formatNaira(summary?.pendingCommission ?: 0.0),
-            footerText = "Conversion rate: ${summary?.conversionRate ?: 0}% · Rate: ${summary?.commissionRate ?: "15%"}",
-            actionLabel = if (copied) "Copied" else "Copy link",
-            onActionClick = {
-                summary?.referralUrl?.let {
-                    clipboard.setText(AnnotatedString(it))
+        InviteSchoolCard(
+            referralUrl = refUrl,
+            copied = copied,
+            onCopy = {
+                if (refUrl.isNotBlank()) {
+                    clipboard.setText(AnnotatedString(refUrl))
                     copied = true
                 }
             },
         )
 
-        if (!summary?.referralUrl.isNullOrBlank()) {
-            EduCoreCard {
+        // Recent referrals card
+        EduCoreCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Recent referrals", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (onNavigateTab != null) {
+                    Text(
+                        "View all schools",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable { onNavigateTab("referrals") },
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            if (referrals.isEmpty()) {
                 HairlineListRow(
-                    title = "Share referral link",
-                    subtitle = summary?.referralUrl.orEmpty(),
-                    trailingText = "Share",
-                    trailingColor = ChampagneGold,
+                    title = "No schools referred yet",
+                    subtitle = "Share your referral link above to start earning commissions.",
                     showDivider = false,
-                    onClick = {
-                        val url = summary?.referralUrl.orEmpty()
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "Join EduCoreNG School ERP for smarter attendance, term results, and fee tracking: $url",
-                            )
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, "Share EduCoreNG referral link"))
-                    },
                 )
+            } else {
+                referrals.take(5).forEachIndexed { idx, ref ->
+                    val statusColor = when (ref.status.lowercase()) {
+                        "active", "approved", "paid" -> Emerald
+                        "rejected", "suspended" -> SoftRed
+                        else -> AccentAmber
+                    }
+                    val sub = listOfNotNull(
+                        ref.date.takeIf { it.isNotBlank() },
+                        if (ref.saleAmount > 0) "Sale ${formatNairaExact(ref.saleAmount)}" else null,
+                    ).joinToString(" · ")
+                    HairlineListRow(
+                        title = ref.schoolName,
+                        subtitle = sub.ifBlank { ref.plan.ifBlank { "Pending review" } },
+                        trailingText = ref.status.replaceFirstChar { it.uppercase() },
+                        trailingColor = statusColor,
+                        showDivider = idx != referrals.take(5).lastIndex,
+                    )
+                }
             }
         }
 
         if (onOpenChat != null) {
             EduCoreCard {
                 HairlineListRow(
-                    title = "Partner support chat",
+                    title = "Chats",
                     subtitle = if (state.chatUnreadCount > 0) {
-                        "${state.chatUnreadCount} unread message(s) from Onboarding Desk"
+                        "${state.chatUnreadCount} unread message(s) from Superadmin team"
                     } else {
-                        "Message EduCoreNG Operations in real time"
+                        "Private support & partner group chat"
                     },
                     trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} new" else "Open",
                     trailingColor = if (state.chatUnreadCount > 0) ChampagneGold else Emerald,
                     showDivider = false,
                     onClick = onOpenChat,
                 )
-            }
-        }
-
-        val trend = summary?.monthlyTrend.orEmpty()
-        if (trend.isNotEmpty()) {
-            EduCoreCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Referral performance", style = MaterialTheme.typography.titleSmall)
-                        Text("Monthly trend", style = MaterialTheme.typography.labelMedium, color = Emerald)
-                    }
-                    val maxVal = (trend.maxOfOrNull { it.value } ?: 1).coerceAtLeast(1)
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(104.dp),
-                    ) {
-                        val gap = 14.dp.toPx()
-                        val barW = ((size.width - gap * (trend.size - 1)) / trend.size).coerceAtLeast(10f)
-                        trend.forEachIndexed { idx, pt ->
-                            val ratio = pt.value.toFloat() / maxVal.toFloat()
-                            val h = (size.height * ratio).coerceAtLeast(6f)
-                            drawRoundRect(
-                                color = if (idx == trend.lastIndex) ChampagneGold else MidnightNavy,
-                                topLeft = Offset(x = idx * (barW + gap), y = size.height - h),
-                                size = Size(width = barW, height = h),
-                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-                            )
-                        }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        trend.forEach { pt ->
-                            Text(
-                                pt.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader(
-                title = "Referred schools",
-                actionLabel = if (onNavigateTab != null) "View all" else null,
-                onActionClick = onNavigateTab?.let { nav -> { nav("referrals") } },
-            )
-            EduCoreCard {
-                val preview = state.tenants.take(3)
-                if (preview.isEmpty()) {
-                    HairlineListRow("No referred schools yet", "Share your partner referral link to onboard schools.", showDivider = false)
-                } else {
-                    preview.forEachIndexed { idx, t ->
-                        HairlineListRow(
-                            title = t.name,
-                            subtitle = buildString {
-                                if (t.subdomain.isNotBlank()) append(t.subdomain)
-                                if (t.address.isNotBlank()) {
-                                    if (isNotEmpty()) append(" · ")
-                                    append(t.address)
-                                }
-                            }.ifBlank { "EduCoreNG School" },
-                            trailingText = t.status.replaceFirstChar { it.uppercase() },
-                            trailingColor = if (t.status.equals("active", true) || t.status.equals("approved", true)) Emerald else ChampagneGold,
-                            showDivider = idx != preview.lastIndex,
-                        )
-                    }
-                }
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader(
-                title = "Recent transactions",
-                actionLabel = if (onNavigateTab != null) "All earnings" else null,
-                onActionClick = onNavigateTab?.let { nav -> { nav("earnings") } },
-            )
-            EduCoreCard {
-                val txns = summary?.transactions.orEmpty().take(4)
-                if (txns.isEmpty()) {
-                    HairlineListRow("No transactions yet", "Commission payouts will appear here.", showDivider = false)
-                } else {
-                    txns.forEachIndexed { idx, tx ->
-                        HairlineListRow(
-                            title = tx.school,
-                            subtitle = "${tx.id} · ${tx.date}",
-                            trailingText = formatNaira(tx.amount),
-                            trailingColor = if (tx.status == "paid") Emerald else ChampagneGold,
-                            showDivider = idx != txns.lastIndex,
-                        )
-                    }
-                }
             }
         }
     }
@@ -209,14 +322,13 @@ fun AgentDashboardScreen(
 fun AgentReferralsScreen(
     state: AppUiState,
     onOpenChat: (() -> Unit)? = null,
+    onNavigateTab: ((String) -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
     val summary = state.agentSummary
-    val schools = state.tenants
-    val activeCount = schools.count { it.status.equals("active", true) || it.status.equals("approved", true) }
-    val pendingCount = (schools.size - activeCount).coerceAtLeast(0)
+    val referrals = summary?.referrals.orEmpty()
+    val refUrl = summary?.referralUrl.orEmpty()
 
     Column(
         modifier = Modifier
@@ -225,97 +337,105 @@ fun AgentReferralsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("School referrals", style = MaterialTheme.typography.titleLarge)
+        Text("Referred Schools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        HeroSummaryCard(
-            periodLabel = "Partner pipeline",
-            badgeLabel = summary?.referralCode?.ifBlank { "Partner" } ?: "Partner",
-            leftLabel = "Referred schools",
-            leftValue = (summary?.activeSchools ?: schools.size).toString(),
-            rightLabel = "Conversion",
-            rightValue = "${summary?.conversionRate ?: 0}%",
-            footerText = "$activeCount active · $pendingCount pending review",
-            actionLabel = if (copied) "Copied" else "Copy link",
-            onActionClick = {
-                summary?.referralUrl?.let {
-                    clipboard.setText(AnnotatedString(it))
-                    copied = true
-                }
-            },
-        )
-
-        if (!summary?.referralUrl.isNullOrBlank()) {
-            EduCoreCard {
-                HairlineListRow(
-                    title = "Invite a school",
-                    subtitle = summary?.referralUrl.orEmpty(),
-                    trailingText = "Share",
-                    trailingColor = ChampagneGold,
-                    showDivider = onOpenChat != null,
-                    onClick = {
-                        val url = summary?.referralUrl.orEmpty()
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "Onboard your school on EduCoreNG using my partner link: $url",
-                            )
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, "Share EduCoreNG referral link"))
-                    },
+        EduCoreCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "School referrals (${referrals.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                 )
-                if (onOpenChat != null) {
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            if (referrals.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "No schools referred yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                referrals.forEachIndexed { idx, ref ->
+                    val statusLower = ref.status.lowercase()
+                    val statusColor = when (statusLower) {
+                        "active", "approved", "paid" -> Emerald
+                        "rejected", "suspended" -> SoftRed
+                        else -> AccentAmber
+                    }
+                    val sub = buildString {
+                        if (ref.date.isNotBlank()) append(ref.date)
+                        if (ref.plan.isNotBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append(ref.plan)
+                        }
+                        if (ref.saleAmount > 0) {
+                            if (isNotEmpty()) append("\n")
+                            append("Sale amount: ${formatNairaExact(ref.saleAmount)}")
+                        }
+                    }.ifBlank { "Pending details" }
                     HairlineListRow(
-                        title = "Need onboarding help?",
-                        subtitle = "Chat directly with the EduCoreNG Partner Desk",
-                        trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} new" else "Chat",
-                        trailingColor = Emerald,
-                        showDivider = false,
-                        onClick = onOpenChat,
+                        title = ref.schoolName,
+                        subtitle = sub,
+                        trailingText = ref.status.replaceFirstChar { it.uppercase() },
+                        trailingColor = statusColor,
+                        showDivider = idx != referrals.lastIndex,
                     )
                 }
             }
         }
 
-        SectionHeader("Referred schools (${schools.size})")
-        EduCoreCard {
-            if (schools.isEmpty()) {
-                HairlineListRow("No referred schools yet", "Schools registered through your link will appear here.", showDivider = false)
-            } else {
-                schools.forEachIndexed { idx, t ->
-                    val statusLower = t.status.lowercase()
-                    val statusColor = when {
-                        statusLower in listOf("active", "approved", "paid") -> Emerald
-                        statusLower in listOf("rejected", "suspended") -> SoftRed
-                        else -> ChampagneGold
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (copied) "Referral link copied!" else "Get your referral link",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier.clickable {
+                    if (refUrl.isNotBlank()) {
+                        clipboard.setText(AnnotatedString(refUrl))
+                        copied = true
+                    } else {
+                        onNavigateTab?.invoke("home")
                     }
-                    HairlineListRow(
-                        title = t.name,
-                        subtitle = buildString {
-                            if (t.subdomain.isNotBlank()) append(t.subdomain)
-                            if (t.address.isNotBlank()) {
-                                if (isNotEmpty()) append(" · ")
-                                append(t.address)
-                            }
-                            if (t.students_capacity > 0) {
-                                if (isNotEmpty()) append("\n")
-                                append("Capacity: ${t.students_capacity} students")
-                            }
-                        }.ifBlank { "Pending school details" },
-                        trailingText = t.status.replaceFirstChar { it.uppercase() },
-                        trailingColor = statusColor,
-                        showDivider = idx != schools.lastIndex,
-                    )
-                }
+                },
+            )
+            if (onOpenChat != null) {
+                Text(
+                    if (state.chatUnreadCount > 0) "Need help? (${state.chatUnreadCount})" else "Need onboarding help?",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Emerald,
+                    modifier = Modifier.clickable(onClick = onOpenChat),
+                )
             }
         }
     }
 }
 
 @Composable
-fun AgentEarningsScreen(state: AppUiState) {
+fun AgentEarningsScreen(
+    state: AppUiState,
+    onNavigateTab: ((String) -> Unit)? = null,
+) {
     val summary = state.agentSummary
-    val txns = summary?.transactions.orEmpty()
+    val commissions = summary?.transactions.orEmpty()
+    val payouts = summary?.payouts.orEmpty()
 
     Column(
         modifier = Modifier
@@ -324,53 +444,129 @@ fun AgentEarningsScreen(state: AppUiState) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Earnings & payouts", style = MaterialTheme.typography.titleLarge)
+        Text("Earnings & Payouts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        HeroSummaryCard(
-            periodLabel = "Commission summary",
-            badgeLabel = "${summary?.commissionRate ?: "15%"} rate",
-            leftLabel = "Available",
-            leftValue = formatNaira(summary?.availableCommission ?: 0.0),
-            rightLabel = "Pending",
-            rightValue = formatNaira(summary?.pendingCommission ?: 0.0),
-            footerText = "${txns.size} commission record(s) · ${summary?.activeSchools ?: 0} active schools",
-        )
+        // 2x2 KPI Grid matching the web Earnings & Payouts page
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AgentKpiCard(
+                label = "Commission earned",
+                value = formatNairaExact(summary?.availableCommission ?: 0.0),
+                accent = MaterialTheme.colorScheme.primary,
+                icon = Icons.Outlined.CreditCard,
+                modifier = Modifier.weight(1f),
+            )
+            AgentKpiCard(
+                label = "Paid out",
+                value = formatNairaExact(summary?.paidOut ?: 0.0),
+                accent = AccentBlue,
+                icon = Icons.Outlined.Payments,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AgentKpiCard(
+                label = "Unpaid balance",
+                value = formatNairaExact(summary?.pendingCommission ?: 0.0),
+                accent = Emerald,
+                icon = Icons.Outlined.AccountBalanceWallet,
+                modifier = Modifier.weight(1f),
+            )
+            AgentKpiCard(
+                label = "Recorded payouts",
+                value = (summary?.recordedPayouts ?: payouts.size).toString(),
+                accent = AccentAmber,
+                icon = Icons.Outlined.CheckCircleOutline,
+                modifier = Modifier.weight(1f),
+            )
+        }
 
-        SectionHeader("Payout bank account")
+        // Commission history card
         EduCoreCard {
-            val hasBank = !summary?.bankName.isNullOrBlank() || !summary?.accountNumber.isNullOrBlank()
-            if (!hasBank) {
-                HairlineListRow(
-                    title = "Bank account not configured",
-                    subtitle = "Contact Partner Support via chat to update your payout account details.",
-                    showDivider = false,
-                )
+            Text(
+                "Commission history",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            if (commissions.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 26.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "No commissions earned yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
-                HairlineListRow(
-                    title = summary?.bankName?.ifBlank { "Settlement Bank" } ?: "Settlement Bank",
-                    subtitle = listOfNotNull(
-                        summary?.accountNumber?.takeIf { it.isNotBlank() },
-                        summary?.accountName?.takeIf { it.isNotBlank() },
-                    ).joinToString(" · "),
-                    trailingText = summary?.commissionRate ?: "15%",
-                    trailingColor = Emerald,
-                    showDivider = false,
-                )
+                commissions.forEachIndexed { idx, tx ->
+                    val sub = listOfNotNull(
+                        tx.date.takeIf { it.isNotBlank() },
+                        if (tx.saleAmount > 0) "Sale ${formatNairaExact(tx.saleAmount)}" else null,
+                        tx.status.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                    ).joinToString(" · ")
+                    HairlineListRow(
+                        title = tx.school,
+                        subtitle = sub,
+                        trailingText = formatNairaExact(tx.amount),
+                        trailingColor = if (tx.status.equals("paid", true) || tx.status.equals("approved", true)) Emerald else AccentAmber,
+                        showDivider = idx != commissions.lastIndex,
+                    )
+                }
             }
         }
 
-        SectionHeader("Commission ledger")
+        // Payout history card with Manage payout bank details link
         EduCoreCard {
-            if (txns.isEmpty()) {
-                HairlineListRow("No payouts or commissions yet", "Earned referral commissions appear here once settled.", showDivider = false)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Payout history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (onNavigateTab != null) {
+                    Text(
+                        "Manage payout bank details",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable { onNavigateTab("profile") },
+                    )
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+            if (payouts.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 26.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "No payouts recorded yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
-                txns.forEachIndexed { idx, tx ->
+                payouts.forEachIndexed { idx, p ->
+                    val sub = listOfNotNull(
+                        p.date.takeIf { it.isNotBlank() },
+                        p.bank.takeIf { it.isNotBlank() },
+                        p.status.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                    ).joinToString(" · ")
                     HairlineListRow(
-                        title = tx.school,
-                        subtitle = "${tx.id} · ${tx.status.replaceFirstChar { it.uppercase() }} · ${tx.date}",
-                        trailingText = formatNaira(tx.amount),
-                        trailingColor = if (tx.status.equals("paid", true) || tx.status.equals("approved", true)) Emerald else ChampagneGold,
-                        showDivider = idx != txns.lastIndex,
+                        title = if (p.id.isNotBlank()) p.id else "Payout",
+                        subtitle = sub,
+                        trailingText = formatNairaExact(p.amount),
+                        trailingColor = if (p.status.equals("paid", true)) Emerald else AccentAmber,
+                        showDivider = idx != payouts.lastIndex,
                     )
                 }
             }

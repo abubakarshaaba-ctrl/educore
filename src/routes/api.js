@@ -858,6 +858,46 @@ router.delete('/notifications/token', requireAuthApi, (req, res) => {
   return res.json({ ok: true });
 });
 
+router.get(['/notifications/config', '/v1/notifications/config'], requireAuthApi, (req, res) => {
+  const apiKey = String(process.env.FCM_WEB_API_KEY || '').trim();
+  const appId = String(process.env.FCM_WEB_APP_ID || '').trim();
+  const senderId = String(process.env.FCM_WEB_SENDER_ID || '').trim();
+  const projectId = String(process.env.FCM_PROJECT_ID || '').trim();
+  const vapidPublicKey = String(process.env.FCM_WEB_VAPID_PUBLIC_KEY || '').trim();
+  const hasServiceCreds = Boolean(
+    String(process.env.FCM_CREDENTIALS_JSON || '').trim() ||
+      String(process.env.FCM_CREDENTIALS_PATH || '').trim()
+  );
+  const configured = Boolean(apiKey && appId && senderId && projectId && vapidPublicKey && hasServiceCreds);
+  return res.json({
+    configured,
+    provider: 'fcm',
+    message: configured
+      ? 'Browser notifications are configured on the server.'
+      : 'Browser notifications are not configured on the server. Set FCM_PROJECT_ID, FCM_WEB_API_KEY, FCM_WEB_APP_ID, FCM_WEB_SENDER_ID, FCM_WEB_VAPID_PUBLIC_KEY, and FCM_CREDENTIALS_JSON or FCM_CREDENTIALS_PATH.',
+    webConfig: configured
+      ? { apiKey, appId, messagingSenderId: senderId, projectId, vapidPublicKey }
+      : null,
+  });
+});
+
+router.post(['/messages/:id/reply', '/v1/messages/:id/reply'], requireAuthApi, (req, res) => {
+  const id = Number(req.params.id);
+  const body = String(req.body?.body || req.body?.message || '').trim();
+  if (!body) return res.status(422).json({ error: 'Reply body is required' });
+  const reply = {
+    id: Date.now(),
+    message_id: id,
+    sender_id: req.user.id,
+    sender_name: req.user.name,
+    sender_role: req.user.role,
+    body,
+    created_at: new Date().toISOString(),
+    is_mine: true,
+  };
+  return res.status(201).json({ ok: true, reply });
+});
+
 // ── Real-Time Agent & Support Chat (SSE + REST) ──────────────────────
 const chatClients = new Set();
 

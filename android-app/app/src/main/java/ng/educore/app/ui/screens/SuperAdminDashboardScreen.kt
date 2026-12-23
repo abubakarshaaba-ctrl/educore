@@ -1,17 +1,34 @@
 package ng.educore.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ng.educore.app.core.designsystem.components.*
-import ng.educore.app.core.designsystem.theme.ChampagneGold
-import ng.educore.app.core.designsystem.theme.Emerald
+import ng.educore.app.core.designsystem.components.EduCoreCard
+import ng.educore.app.core.designsystem.components.HairlineListRow
+import ng.educore.app.core.designsystem.components.SectionHeader
+import ng.educore.app.core.designsystem.theme.*
+import ng.educore.app.core.model.PlatformMetrics
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 
@@ -20,170 +37,822 @@ fun SuperAdminDashboardScreen(
     state: AppUiState,
     onNavigateTab: (String) -> Unit,
 ) {
+    val isDark = MaterialTheme.colorScheme.background == NightCanvas
+    val pm = state.platformMetrics ?: PlatformMetrics(
+        totalRevenue = state.platformBillingOverview?.totalRevenue ?: state.stats.totalCollected,
+        activeSchools = state.tenants.count { it.status.equals("active", true) },
+        totalSchools = state.tenants.size,
+        pendingSetup = state.tenants.count {
+            it.status.equals("pending", true) || it.status.equals("pending_setup", true)
+        },
+        totalStudents = state.stats.activeStudents,
+        staffAccounts = state.stats.totalStaff,
+        suspendedSchools = state.tenants.count { it.status.equals("suspended", true) },
+        expiredSubscriptions = state.tenants.count { it.status.equals("expired", true) },
+    )
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Platform Overview", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "EduCoreNG Multi-Tenant Operations",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Dark Navy Hero Card with Champagne Gold bottom accent & CTA (matches live Platform Dashboard)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = MidnightNavy,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(MidnightNavy, MidnightNavyElevated),
+                            ),
+                        )
+                        .padding(horizontal = 20.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "Platform overview",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = PureWhite,
+                    )
+                    Text(
+                        "Monitor schools, subscriptions and platform activity.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFCBD5E1),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Button(
+                        onClick = { onNavigateTab("provision") },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ChampagneGold,
+                            contentColor = MidnightNavy,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Provision school", fontWeight = FontWeight.Bold)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .background(ChampagneGold),
+                )
+            }
+        }
+
+        // 2x2 Gold-Top-Accent KPI Grid (Total Revenue, Active Schools, Total Students, Expired subscriptions)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PlatformKpiCard(
+                title = "Total Revenue",
+                value = formatNaira(pm.totalRevenue),
+                subtitle = "${formatNaira(pm.monthlyRevenue)} this month",
+                valueColor = if (isDark) NightText else MidnightNavy,
+                isDark = isDark,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onNavigateTab("billing") },
+            )
+            PlatformKpiCard(
+                title = "Active Schools",
+                value = pm.activeSchools.toString(),
+                subtitle = "${pm.totalSchools} total · ${pm.pendingSetup} pending setup",
+                valueColor = Emerald,
+                isDark = isDark,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onNavigateTab("schools") },
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PlatformKpiCard(
+                title = "Total Students",
+                value = pm.totalStudents.toString(),
+                subtitle = "${pm.staffAccounts} staff accounts",
+                valueColor = if (isDark) NightText else MidnightNavy,
+                isDark = isDark,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onNavigateTab("platform_analytics") },
+            )
+            PlatformKpiCard(
+                title = "Expired subscriptions",
+                value = pm.expiredSubscriptions.toString(),
+                subtitle = "${pm.suspendedSchools} suspended · ${pm.expiringSoon} expiring soon",
+                valueColor = SoftRed,
+                isDark = isDark,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onNavigateTab("billing") },
             )
         }
 
-        HeroSummaryCard(
-            periodLabel = "Revenue & subscriptions",
-            badgeLabel = "${state.tenants.size} schools",
-            leftLabel = "Collected",
-            leftValue = formatNaira(state.stats.totalCollected),
-            rightLabel = "Collection rate",
-            rightValue = "${state.stats.collectionRate}%",
-            footerText = "${state.stats.activeStudents} active students in tenant",
-            actionLabel = "Schools",
-            onActionClick = { onNavigateTab("schools") },
-        )
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            EduCoreCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Pending admissions", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(4.dp))
-                    Text("${state.stats.pendingAdmissions}", style = MaterialTheme.typography.headlineSmall)
-                }
-            }
-            EduCoreCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Attendance today", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(4.dp))
-                    Text("${state.stats.attendanceRate}%", style = MaterialTheme.typography.headlineSmall, color = Emerald)
-                }
-            }
+        // 2x2 Action Tiles (Manage Schools, Send Broadcast, Support Inbox, Platform Analytics)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PlatformActionCard(
+                title = "Manage Schools",
+                subtitle = "Tenants, status and access",
+                icon = Icons.Outlined.School,
+                iconTint = Color(0xFFB45309),
+                iconBg = if (isDark) NightSurfaceAlt else Color(0xFFFEF3C7),
+                onClick = { onNavigateTab("schools") },
+                modifier = Modifier.weight(1f),
+            )
+            PlatformActionCard(
+                title = "Send Broadcast",
+                subtitle = "Platform communication",
+                icon = Icons.Outlined.Campaign,
+                iconTint = SoftRed,
+                iconBg = if (isDark) NightSurfaceAlt else Color(0xFFFEE2E2),
+                onClick = { onNavigateTab("broadcasts") },
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PlatformActionCard(
+                title = "Support Inbox",
+                subtitle = "School support",
+                icon = Icons.Outlined.ChatBubbleOutline,
+                iconTint = if (isDark) ChampagneGold else MidnightNavy,
+                iconBg = if (isDark) NightSurfaceAlt else Color(0xFFEFF6FF),
+                onClick = { onNavigateTab("inbox") },
+                modifier = Modifier.weight(1f),
+            )
+            PlatformActionCard(
+                title = "Platform Analytics",
+                subtitle = "Usage and performance",
+                icon = Icons.Outlined.ShowChart,
+                iconTint = Emerald,
+                iconBg = if (isDark) NightSurfaceAlt else Color(0xFFDCFCE7),
+                onClick = { onNavigateTab("platform_analytics") },
+                modifier = Modifier.weight(1f),
+            )
         }
 
-        EduCoreCard {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Fee collection progress", style = MaterialTheme.typography.titleSmall)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Collected", style = MaterialTheme.typography.bodySmall)
-                        Text(formatNaira(state.stats.totalCollected), style = MaterialTheme.typography.labelMedium)
-                    }
-                    LinearProgressIndicator(
-                        progress = { (state.stats.collectionRate / 100.0).toFloat().coerceIn(0f, 1f) },
-                        color = Emerald,
-                        modifier = Modifier.fillMaxWidth().height(7.dp),
+        // Registered Schools Preview
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHeader(
+                title = "Registered schools (${state.tenants.size})",
+                actionLabel = "All schools",
+                onActionClick = { onNavigateTab("schools") },
+            )
+            EduCoreCard {
+                if (state.tenants.isEmpty()) {
+                    HairlineListRow(
+                        title = "No schools loaded",
+                        subtitle = "Pull down or tap refresh to load registered tenants.",
+                        showDivider = false,
                     )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Outstanding", style = MaterialTheme.typography.bodySmall)
-                        Text(formatNaira(state.stats.totalOutstanding), style = MaterialTheme.typography.labelMedium)
-                    }
-                    val outRatio = if (state.stats.totalInvoiced > 0) {
-                        (state.stats.totalOutstanding / state.stats.totalInvoiced).toFloat().coerceIn(0f, 1f)
-                    } else 0f
-                    LinearProgressIndicator(
-                        progress = { outRatio },
-                        color = ChampagneGold,
-                        modifier = Modifier.fillMaxWidth().height(7.dp),
-                    )
-                }
-            }
-        }
-
-        EduCoreCard {
-            val pb = state.platformBillingOverview
-            HairlineListRow(
-                title = "Platform Subscription Billing",
-                subtitle = if (pb != null) {
-                    "${pb.confirmedPayments} confirmed · ${pb.pendingTransfers} pending transfer(s)"
                 } else {
-                    "Review tenant invoices, renewals & transfers"
-                },
-                trailingText = if (pb != null) formatNaira(pb.totalRevenue) else "Open",
-                trailingColor = Emerald,
-                showDivider = false,
-                onClick = { onNavigateTab("billing") },
-            )
+                    val preview = state.tenants.take(5)
+                    preview.forEachIndexed { idx, school ->
+                        val termLine = listOfNotNull(
+                            school.subdomain.takeIf { it.isNotBlank() }?.let { "$it.educoreng.online" },
+                            "Cap ${school.students_capacity}",
+                        ).joinToString(" · ")
+                        val statusColor = when {
+                            school.status.equals("active", true) -> Emerald
+                            school.status.equals("suspended", true) || school.status.equals("expired", true) -> SoftRed
+                            else -> ChampagneGold
+                        }
+                        HairlineListRow(
+                            title = school.name,
+                            subtitle = termLine,
+                            trailingText = school.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = statusColor,
+                            showDivider = idx != preview.lastIndex,
+                            onClick = { onNavigateTab("schools") },
+                        )
+                    }
+                }
+            }
         }
 
+        // Partner Agents Snapshot
         EduCoreCard {
             val activeAgents = state.platformAgents.count { it.active }
             val totalReferrals = state.platformAgents.sumOf { it.referrals }
             HairlineListRow(
                 title = "Partner agents",
-                subtitle = "$activeAgents active agent(s) · $totalReferrals referral(s)",
-                trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} unread" else "Chat",
+                subtitle = "$activeAgents active · $totalReferrals total referral(s)",
+                trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} unread" else "Open",
                 trailingColor = if (state.chatUnreadCount > 0) ChampagneGold else Emerald,
                 showDivider = false,
-                onClick = { onNavigateTab("chat") },
+                onClick = { onNavigateTab("platform_agents") },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlatformKpiCard(
+    title: String,
+    value: String,
+    subtitle: String,
+    valueColor: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = if (isDark) NightSurface else PureWhite,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        shadowElevation = if (isDark) 0.dp else 1.dp,
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 20.dp, y = 20.dp)
+                    .clip(CircleShape)
+                    .background(if (isDark) NightSurfaceAlt else Color(0xFFF1F5F9)),
+            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.5.dp)
+                        .background(ChampagneGold),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        value,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = valueColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlatformActionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = MaterialTheme.colorScheme.background == NightCanvas
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = if (isDark) NightSurface else PureWhite,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(iconBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PlatformSchoolsScreen(
+    state: AppUiState,
+    onNavigateTab: (String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf("all") }
+
+    val filtered = remember(state.tenants, query, statusFilter) {
+        val q = query.trim().lowercase()
+        state.tenants.filter { t ->
+            val matchStatus = when (statusFilter) {
+                "all" -> true
+                "pending" -> t.status.equals("pending", true) || t.status.equals("pending_setup", true)
+                else -> t.status.equals(statusFilter, true)
+            }
+            val matchQ = q.isEmpty() ||
+                t.name.lowercase().contains(q) ||
+                t.subdomain.lowercase().contains(q) ||
+                t.address.lowercase().contains(q)
+            matchStatus && matchQ
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text("All Schools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "${filtered.size} of ${state.tenants.size} school tenant(s)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Button(
+                onClick = { onNavigateTab("provision") },
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = MidnightNavy),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Provision", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search school name, slug, or address") },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("all" to "All", "active" to "Active", "pending" to "Pending", "suspended" to "Suspended").forEach { (key, label) ->
+                FilterChip(
+                    selected = statusFilter == key,
+                    onClick = { statusFilter = key },
+                    label = { Text(label) },
+                )
+            }
+        }
+
+        EduCoreCard {
+            if (filtered.isEmpty()) {
+                HairlineListRow(
+                    title = "No matching schools",
+                    subtitle = if (state.tenants.isEmpty()) "Refresh to load registered tenants from the platform server." else "Try clearing your search or changing the status filter.",
+                    showDivider = false,
+                )
+            } else {
+                filtered.forEachIndexed { idx, school ->
+                    val statusColor = when {
+                        school.status.equals("active", true) -> Emerald
+                        school.status.equals("suspended", true) || school.status.equals("expired", true) -> SoftRed
+                        else -> ChampagneGold
+                    }
+                    val sub = buildString {
+                        if (school.subdomain.isNotBlank()) append("${school.subdomain}.educoreng.online")
+                        val sess = listOfNotNull(
+                            school.current_term.takeIf { it.isNotBlank() },
+                            school.current_session.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        if (sess.isNotBlank()) {
+                            if (isNotEmpty()) append("\n")
+                            append(sess)
+                        }
+                        if (school.students_capacity > 0) {
+                            if (isNotEmpty()) append(" · ")
+                            append("${school.students_capacity} students")
+                        }
+                        if (school.address.isNotBlank()) {
+                            if (isNotEmpty()) append("\n")
+                            append(school.address)
+                        }
+                    }
+                    HairlineListRow(
+                        title = school.name,
+                        subtitle = sub.ifBlank { "Registered tenant" },
+                        trailingText = school.status.replaceFirstChar { it.uppercase() },
+                        trailingColor = statusColor,
+                        showDivider = idx != filtered.lastIndex,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlatformAgentsScreen(
+    state: AppUiState,
+    onOpenAgentChat: (Int) -> Unit,
+    onOpenGroupChat: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(state.platformAgents, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) state.platformAgents
+        else state.platformAgents.filter {
+            it.name.lowercase().contains(q) ||
+                it.email.lowercase().contains(q) ||
+                it.phone.lowercase().contains(q)
+        }
+    }
+    val activeCount = state.platformAgents.count { it.active }
+    val totalReferrals = state.platformAgents.sumOf { it.referrals }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Partner Agents", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Active agents", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$activeCount", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Emerald)
+                }
+            }
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Total referrals", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("$totalReferrals", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ChampagneGold)
+                }
+            }
+        }
+
+        EduCoreCard {
+            HairlineListRow(
+                title = "Agent Community Group Chat",
+                subtitle = "Message all active partner agents at once",
+                trailingText = if (state.chatUnreadCount > 0) "${state.chatUnreadCount} unread" else "Open",
+                trailingColor = if (state.chatUnreadCount > 0) ChampagneGold else Emerald,
+                showDivider = false,
+                onClick = onOpenGroupChat,
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Registered schools", actionLabel = "Manage", onActionClick = { onNavigateTab("schools") })
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search agent name, email, or phone") },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        EduCoreCard {
+            if (filtered.isEmpty()) {
+                HairlineListRow(
+                    title = "No partner agents found",
+                    subtitle = "Registered partner agents returned by the platform API appear here.",
+                    showDivider = false,
+                )
+            } else {
+                filtered.forEachIndexed { idx, agent ->
+                    val contactLine = listOfNotNull(
+                        agent.email.takeIf { it.isNotBlank() },
+                        agent.phone.takeIf { it.isNotBlank() },
+                    ).joinToString(" · ")
+                    val subtitle = buildString {
+                        if (contactLine.isNotBlank()) append(contactLine)
+                        if (isNotEmpty()) append("\n")
+                        append("${agent.referrals} referral(s) · ")
+                        append(if (agent.active) "Active" else "Inactive")
+                    }
+                    HairlineListRow(
+                        title = agent.name.ifBlank { "Agent #${agent.id}" },
+                        subtitle = subtitle,
+                        trailingText = when {
+                            agent.unread > 0 -> "${agent.unread} unread"
+                            agent.active -> "Chat"
+                            else -> "Inactive"
+                        },
+                        trailingColor = when {
+                            agent.unread > 0 -> ChampagneGold
+                            agent.active -> Emerald
+                            else -> SoftRed
+                        },
+                        showDivider = idx != filtered.lastIndex,
+                        onClick = if (agent.active) { { onOpenAgentChat(agent.id) } } else null,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlatformAnalyticsScreen(
+    state: AppUiState,
+    onNavigateTab: (String) -> Unit,
+) {
+    val pm = state.platformMetrics
+    val pb = state.platformBillingOverview
+    val active = state.tenants.count { it.status.equals("active", true) }
+    val pending = state.tenants.count { it.status.equals("pending", true) || it.status.equals("pending_setup", true) }
+    val suspended = state.tenants.count { it.status.equals("suspended", true) || it.status.equals("expired", true) }
+    val topSchools = state.tenants.sortedByDescending { it.students_capacity }.take(8)
+    val topAgents = state.platformAgents.sortedByDescending { it.referrals }.take(5)
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Platform Analytics", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Total revenue", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatNaira(pm?.totalRevenue ?: pb?.totalRevenue ?: 0.0), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Emerald)
+                }
+            }
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Confirmed payments", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${pb?.confirmedPayments ?: 0}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Pending transfers", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${pb?.pendingTransfers ?: 0}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = ChampagneGold)
+                }
+            }
+            EduCoreCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Unpaid invoices", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${pb?.pendingInvoices ?: 0}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = SoftRed)
+                }
+            }
+        }
+
+        SectionHeader("Tenant status breakdown")
+        EduCoreCard {
+            val total = state.tenants.size.coerceAtLeast(1)
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatusBarRow("Active", active, total, Emerald)
+                StatusBarRow("Pending setup", pending, total, ChampagneGold)
+                StatusBarRow("Suspended / Expired", suspended, total, SoftRed)
+            }
+        }
+
+        SectionHeader("Largest schools by student count", actionLabel = "All", onActionClick = { onNavigateTab("schools") })
+        EduCoreCard {
+            if (topSchools.isEmpty()) {
+                HairlineListRow("No school data", "Refresh to load tenant enrolment metrics.", showDivider = false)
+            } else {
+                topSchools.forEachIndexed { idx, s ->
+                    HairlineListRow(
+                        title = s.name,
+                        subtitle = "${s.subdomain}.educoreng.online",
+                        trailingText = "${s.students_capacity}",
+                        showDivider = idx != topSchools.lastIndex,
+                        onClick = { onNavigateTab("schools") },
+                    )
+                }
+            }
+        }
+
+        if (topAgents.isNotEmpty()) {
+            SectionHeader("Top partner agents", actionLabel = "Agents", onActionClick = { onNavigateTab("platform_agents") })
             EduCoreCard {
-                if (state.tenants.isEmpty()) {
-                    HairlineListRow("No schools loaded", "Pull or tap refresh to sync tenants.", showDivider = false)
-                } else {
-                    state.tenants.forEachIndexed { idx, school ->
-                        HairlineListRow(
-                            title = school.name,
-                            subtitle = "${school.subdomain}.educore.ng · Cap ${school.students_capacity}",
-                            trailingText = school.status.replaceFirstChar { it.uppercase() },
-                            trailingColor = Emerald,
-                            showDivider = idx != state.tenants.lastIndex,
-                        )
+                topAgents.forEachIndexed { idx, a ->
+                    HairlineListRow(
+                        title = a.name.ifBlank { "Agent #${a.id}" },
+                        subtitle = a.email.ifBlank { "Partner agent" },
+                        trailingText = "${a.referrals} ref",
+                        trailingColor = ChampagneGold,
+                        showDivider = idx != topAgents.lastIndex,
+                        onClick = { onNavigateTab("platform_agents") },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBarRow(label: String, count: Int, total: Int, color: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            Text("$count", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = color)
+        }
+        LinearProgressIndicator(
+            progress = { (count.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
+            color = color,
+            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+        )
+    }
+}
+
+@Composable
+fun PlatformPricingScreen(
+    state: AppUiState,
+    onEstimatePricing: (Int) -> Unit,
+    onNavigateTab: (String) -> Unit,
+) {
+    var studentCountInput by remember { mutableStateOf("100") }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Subscription Pricing", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        EduCoreCard {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Calculate termly and annual platform subscription rates using live billing rules.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = studentCountInput,
+                    onValueChange = { studentCountInput = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Number of students") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        val count = studentCountInput.toIntOrNull() ?: 0
+                        if (count > 0) onEstimatePricing(count)
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Estimate pricing")
+                }
+            }
+        }
+
+        state.pricingQuote?.let { q ->
+            EduCoreCard {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Quote for ${q.students} students", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (q.isFree) {
+                        Text("Free tier eligible", style = MaterialTheme.typography.bodyMedium, color = Emerald, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        HairlineListRow("Termly rate", "Per academic term", trailingText = formatNaira(q.termlyNgn), trailingColor = ChampagneGold, showDivider = true)
+                        HairlineListRow("Annual rate", "Full academic session", trailingText = formatNaira(q.annualNgn), trailingColor = Emerald, showDivider = false)
                     }
                 }
             }
         }
 
-        if (state.classSummary.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader("Class levels & arms", actionLabel = "Roster", onActionClick = { onNavigateTab("classes") })
-                EduCoreCard {
-                    state.classSummary.forEachIndexed { idx, lvl ->
-                        HairlineListRow(
-                            title = lvl.name,
-                            subtitle = "Arms: ${lvl.arms}",
-                            trailingText = "${lvl.count} students",
-                            showDivider = idx != state.classSummary.lastIndex,
-                        )
-                    }
+        OutlinedButton(
+            onClick = { onNavigateTab("billing") },
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Open Revenue & Payments")
+        }
+    }
+}
+
+@Composable
+fun PlatformSystemHealthScreen(
+    state: AppUiState,
+    onCheckHealth: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("System Health", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        EduCoreCard {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    state.healthStatus ?: "Tap Check Server Health to verify connectivity with educoreng.online.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Button(
+                    onClick = onCheckHealth,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Check Server Health")
                 }
             }
         }
+    }
+}
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Messages & notices", actionLabel = "Inbox", onActionClick = { onNavigateTab("inbox") })
-            EduCoreCard {
-                if (state.announcements.isEmpty() && state.messages.isEmpty()) {
-                    HairlineListRow("No notices or messages yet", "Platform broadcasts and inbox messages appear here.", showDivider = false)
-                } else {
-                    val itemsShown = mutableListOf<Triple<String, String, String>>()
-                    state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", if (!notice.isRead) "New" else "Notice"))
-                    }
-                    state.messages.take(2).forEach { msg ->
-                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Read"))
-                    }
-                    itemsShown.forEachIndexed { idx, (t, s, badge) ->
-                        HairlineListRow(
-                            title = t,
-                            subtitle = s,
-                            trailingText = badge,
-                            showDivider = idx != itemsShown.lastIndex,
-                            onClick = { onNavigateTab("inbox") },
-                        )
-                    }
-                }
-            }
+@Composable
+fun PlatformProvisionNoticeScreen(
+    onNavigateTab: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Provision School", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        EduCoreCard {
+            HairlineListRow(
+                title = "Web-only action (API endpoint pending)",
+                subtitle = "Creating a new school tenant is not yet exposed on the mobile API v1 endpoint. Please provision new schools from educoreng.online until POST api/v1/platform/tenants is enabled on the server.",
+                showDivider = false,
+            )
+        }
+        Button(
+            onClick = { onNavigateTab("schools") },
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("View All Schools")
         }
     }
 }

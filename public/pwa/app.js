@@ -417,6 +417,10 @@
       return;
     }
     try {
+      const cfg = await api('/api/notifications/config').catch(() => null);
+      if (cfg && cfg.configured === false) {
+        toast('Browser push is not configured on the server; using local alerts.');
+      }
       const result = await Notification.requestPermission();
       state.notifPermission = result;
       if (result === 'granted') {

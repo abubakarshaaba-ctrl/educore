@@ -5,6 +5,7 @@ import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
@@ -262,6 +263,12 @@ interface EduCoreApi {
     @POST("api/v1/messages/{id}/read")
     suspend fun markMessageRead(@Path("id") id: Int): Response<ResponseBody>
 
+    @POST("api/v1/messages/{id}/reply")
+    suspend fun replyMessage(
+        @Path("id") id: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
     @POST("api/v1/messages/read-all")
     suspend fun markAllMessagesRead(): Response<ResponseBody>
 
@@ -307,6 +314,14 @@ interface EduCoreApi {
     @GET("agent/portal/profile")
     suspend fun agentProfile(): Response<ResponseBody>
 
+    @FormUrlEncoded
+    @POST("agent/portal/profile")
+    suspend fun updateAgentProfile(@FieldMap fields: Map<String, String>): Response<ResponseBody>
+
+    @FormUrlEncoded
+    @POST("agent/portal/password")
+    suspend fun updateAgentPassword(@FieldMap fields: Map<String, String>): Response<ResponseBody>
+
     @GET("agent/portal/chat/group")
     suspend fun agentChatGroup(): Response<ResponseBody>
 
@@ -317,6 +332,14 @@ interface EduCoreApi {
         @Field("client_message_id") clientMessageId: String? = null,
     ): Response<ResponseBody>
 
+    @Multipart
+    @POST("agent/portal/chat/group")
+    suspend fun sendAgentChatGroupAttachment(
+        @Part("body") body: RequestBody,
+        @Part("client_message_id") clientMessageId: RequestBody,
+        @Part attachment: MultipartBody.Part,
+    ): Response<ResponseBody>
+
     @GET("agent/portal/chat/private")
     suspend fun agentChatPrivate(): Response<ResponseBody>
 
@@ -325,6 +348,14 @@ interface EduCoreApi {
     suspend fun sendAgentChatPrivate(
         @Field("body") body: String,
         @Field("client_message_id") clientMessageId: String? = null,
+    ): Response<ResponseBody>
+
+    @Multipart
+    @POST("agent/portal/chat/private")
+    suspend fun sendAgentChatPrivateAttachment(
+        @Part("body") body: RequestBody,
+        @Part("client_message_id") clientMessageId: RequestBody,
+        @Part attachment: MultipartBody.Part,
     ): Response<ResponseBody>
 
     @FormUrlEncoded

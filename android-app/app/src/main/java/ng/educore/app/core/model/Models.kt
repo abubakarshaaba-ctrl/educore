@@ -70,6 +70,7 @@ data class TimetableEntry(
     val subject: String,
     val teacher: String,
     val room: String,
+    val source: String = "class",
 )
 
 data class AnnouncementItem(
@@ -112,6 +113,7 @@ data class ClassArmOption(
     val id: Long,
     val name: String,
     val studentsCount: Int = 0,
+    val isFormTutor: Boolean = false,
 )
 
 data class ClassSummaryItem(
@@ -153,6 +155,8 @@ data class AttendanceStudentRow(
     val last_name: String,
     val class_name: String,
     val status: String,
+    val morningStatus: String = status,
+    val afternoonStatus: String = status,
 )
 
 data class WaecGrade(
@@ -221,6 +225,26 @@ data class AgentTransaction(
     val amount: Double,
     val status: String,
     val date: String,
+    val saleAmount: Double = 0.0,
+    val plan: String = "",
+    val bank: String = "",
+)
+
+data class AgentReferralItem(
+    val id: Int = 0,
+    val schoolName: String,
+    val date: String = "",
+    val plan: String = "",
+    val saleAmount: Double = 0.0,
+    val status: String = "pending",
+)
+
+data class AgentPayoutItem(
+    val id: String = "",
+    val date: String = "",
+    val amount: Double = 0.0,
+    val bank: String = "",
+    val status: String = "paid",
 )
 
 data class AgentSummaryResponse(
@@ -230,13 +254,20 @@ data class AgentSummaryResponse(
     val pendingCommission: Double,
     val activeSchools: Int,
     val conversionRate: Int,
+    val totalSchools: Int = 0,
+    val approvedReferrals: Int = 0,
+    val paidOut: Double = 0.0,
+    val recordedPayouts: Int = 0,
     val phone: String = "",
+    val stateLocation: String = "",
     val bankName: String = "",
     val accountNumber: String = "",
     val accountName: String = "",
     val commissionRate: String = "15%",
     val monthlyTrend: List<AgentTrendPoint> = emptyList(),
     val transactions: List<AgentTransaction> = emptyList(),
+    val referrals: List<AgentReferralItem> = emptyList(),
+    val payouts: List<AgentPayoutItem> = emptyList(),
 )
 
 data class PricingQuote(
@@ -279,6 +310,9 @@ data class ChatMessage(
     val created_at: String = "",
     val is_mine: Boolean = false,
     val status: String = "",
+    val attachmentUrl: String = "",
+    val attachmentName: String = "",
+    val attachmentType: String = "",
 )
 
 data class PaymentTransactionRecord(
@@ -350,6 +384,28 @@ data class PlatformBillingOverview(
     val pendingInvoices: Int = 0,
 )
 
+data class PlatformMetrics(
+    val totalRevenue: Double = 0.0,
+    val monthlyRevenue: Double = 0.0,
+    val activeSchools: Int = 0,
+    val totalSchools: Int = 0,
+    val pendingSetup: Int = 0,
+    val totalStudents: Int = 0,
+    val staffAccounts: Int = 0,
+    val expiredSubscriptions: Int = 0,
+    val suspendedSchools: Int = 0,
+    val expiringSoon: Int = 0,
+)
+
+data class MessageReplyItem(
+    val id: Int = 0,
+    val senderName: String = "",
+    val senderRole: String = "",
+    val body: String = "",
+    val date: String = "",
+    val isMine: Boolean = false,
+)
+
 data class MessageItem(
     val id: Int,
     val subject: String,
@@ -358,6 +414,9 @@ data class MessageItem(
     val senderRole: String = "",
     val date: String = "",
     val isRead: Boolean = false,
+    val status: String = "Open",
+    val context: String = "",
+    val replies: List<MessageReplyItem> = emptyList(),
 )
 
 data class StaffAttendanceRecord(
@@ -409,5 +468,16 @@ data class PlatformAgentItem(
     val referrals: Int = 0,
     val active: Boolean = true,
     val unread: Int = 0,
+)
+
+data class StaffDirectoryItem(
+    val id: Int = 0,
+    val name: String,
+    val staffId: String = "",
+    val role: String = "",
+    val department: String = "",
+    val email: String = "",
+    val phone: String = "",
+    val status: String = "active",
 )
 

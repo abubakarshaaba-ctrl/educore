@@ -124,7 +124,9 @@ class MainActivity : ComponentActivity() {
                         onClockOutStaff = vm::clockOutStaff,
                         onLoadStaffAttendance = vm::loadStaffAttendance,
                         onMarkAttendance = vm::setAttendanceMark,
+                        onMarkAttendanceSession = vm::setAttendanceSessionMark,
                         onMarkAllAttendance = vm::markAllAttendance,
+                        onMarkAllAttendanceSession = vm::markAllAttendanceSession,
                         onLoadAttendanceClassDate = vm::loadAttendanceForClassAndDate,
                         onLoadAttendanceDate = vm::loadAttendanceForDate,
                         onSelectAttendanceSession = vm::selectAttendanceSession,
@@ -146,6 +148,7 @@ class MainActivity : ComponentActivity() {
                         onMarkAllNoticesRead = vm::markAllNoticesRead,
                         onMarkMessageRead = vm::markMessageRead,
                         onMarkAllMessagesRead = vm::markAllMessagesRead,
+                        onReplyMessage = vm::replyToMessage,
                         onEstimatePricing = vm::estimatePricing,
                         onMarkNotificationRead = vm::markNotificationRead,
                         onMarkAllNotificationsRead = vm::markAllNotificationsRead,
@@ -168,6 +171,9 @@ class MainActivity : ComponentActivity() {
                         onCheckFeeInvoiceStatus = vm::checkFeeInvoiceStatus,
                         onCheckSubscriptionInvoiceStatus = vm::checkSubscriptionInvoiceStatus,
                         onCreateCalendarEvent = vm::createCalendarEvent,
+                        onUpdateAgentProfile = vm::updateAgentProfile,
+                        onUpdateAgentPassword = vm::updateAgentPassword,
+                        onSendAgentChatAttachment = vm::sendAgentChatAttachment,
                     )
                 }
             }

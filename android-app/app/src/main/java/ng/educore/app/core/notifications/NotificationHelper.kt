@@ -82,7 +82,8 @@ object NotificationHelper {
 
     fun channelsForRole(portalRole: String): List<NotificationChannelSpec> {
         val allowedIds = when (portalRole.lowercase()) {
-            "teacher" -> setOf(CHANNEL_NOTICES, CHANNEL_ATTENDANCE, CHANNEL_SCORES)
+            "teacher", "form_teacher", "subject_teacher", "form_subject_teacher" -> setOf(CHANNEL_NOTICES, CHANNEL_ATTENDANCE, CHANNEL_SCORES)
+            "health_officer", "health", "nurse", "clinic" -> setOf(CHANNEL_NOTICES, CHANNEL_ATTENDANCE)
             "admin", "principal", "head_teacher" -> setOf(
                 CHANNEL_NOTICES,
                 CHANNEL_ATTENDANCE,

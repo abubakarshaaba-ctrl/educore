@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +20,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ng.educore.app.core.designsystem.components.EduCoreCard
@@ -39,6 +46,8 @@ fun ProfileSettingsScreen(
     onSignOut: () -> Unit,
     onNavigateTab: (String) -> Unit = {},
     onCheckHealth: () -> Unit = {},
+    onUpdateAgentProfile: (phone: String, stateLocation: String, bankName: String, accountNumber: String, accountName: String) -> Unit = { _, _, _, _, _ -> },
+    onUpdateAgentPassword: (currentPassword: String, newPassword: String, confirmPassword: String) -> Unit = { _, _, _ -> },
 ) {
     var showIdCard by remember { mutableStateOf(false) }
     var showEstimator by remember { mutableStateOf(false) }
@@ -82,24 +91,155 @@ fun ProfileSettingsScreen(
 
         if (portalRole == "agent") {
             val agent = state.agentSummary
+            var phoneInput by remember(agent?.phone) { mutableStateOf(agent?.phone ?: user?.phone.orEmpty()) }
+            var stateInput by remember(agent?.stateLocation) { mutableStateOf(agent?.stateLocation.orEmpty()) }
+            var bankNameInput by remember(agent?.bankName) { mutableStateOf(agent?.bankName.orEmpty()) }
+            var accountNoInput by remember(agent?.accountNumber) { mutableStateOf(agent?.accountNumber.orEmpty()) }
+            var accountHolderInput by remember(agent?.accountName) { mutableStateOf(agent?.accountName.orEmpty()) }
+
+            var currentPwd by remember { mutableStateOf("") }
+            var newPwd by remember { mutableStateOf("") }
+            var confirmPwd by remember { mutableStateOf("") }
+            var showPwd by remember { mutableStateOf(false) }
+
+            Text("Profile & Bank Details", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+
             EduCoreCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Partner Agent Profile", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Referral Code: ${agent?.referralCode ?: user?.referral_code.orEmpty()}",
-                        style = MaterialTheme.typography.bodySmall,
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Contact details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Full name", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(user?.name.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Email", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(user?.email.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    OutlinedTextField(
+                        value = phoneInput,
+                        onValueChange = { phoneInput = it },
+                        label = { Text("Phone") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    Text(
-                        "Commission Rate: ${agent?.commissionRate ?: "15%"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    OutlinedTextField(
+                        value = stateInput,
+                        onValueChange = { stateInput = it },
+                        label = { Text("State / location") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    if (!agent?.bankName.isNullOrBlank() || !agent?.accountNumber.isNullOrBlank()) {
-                        Text(
-                            "Payout Account: ${listOfNotNull(agent?.bankName?.takeIf { it.isNotBlank() }, agent?.accountNumber?.takeIf { it.isNotBlank() }, agent?.accountName?.takeIf { it.isNotBlank() }).joinToString(" · ")}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                    Text("Bank details for payouts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = bankNameInput,
+                        onValueChange = { bankNameInput = it },
+                        label = { Text("Bank name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = accountNoInput,
+                        onValueChange = { accountNoInput = it.filter(Char::isDigit).take(20) },
+                        label = { Text("Account number") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = accountHolderInput,
+                        onValueChange = { accountHolderInput = it },
+                        label = { Text("Account holder") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            onUpdateAgentProfile(
+                                phoneInput,
+                                stateInput,
+                                bankNameInput,
+                                accountNoInput,
+                                accountHolderInput,
+                            )
+                        },
+                        enabled = !state.isSavingAgentProfile,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MidnightNavy,
+                            contentColor = PureWhite,
+                        ),
+                    ) {
+                        Text(if (state.isSavingAgentProfile) "Saving..." else "Save details", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+
+            EduCoreCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Change password", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    val vis = if (showPwd) VisualTransformation.None else PasswordVisualTransformation()
+                    val trailIcon: @Composable () -> Unit = {
+                        IconButton(onClick = { showPwd = !showPwd }) {
+                            Icon(
+                                if (showPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = if (showPwd) "Hide password" else "Show password",
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = currentPwd,
+                        onValueChange = { currentPwd = it },
+                        label = { Text("Current password") },
+                        singleLine = true,
+                        visualTransformation = vis,
+                        trailingIcon = trailIcon,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = newPwd,
+                        onValueChange = { newPwd = it },
+                        label = { Text("New password") },
+                        singleLine = true,
+                        visualTransformation = vis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = confirmPwd,
+                        onValueChange = { confirmPwd = it },
+                        label = { Text("Confirm new password") },
+                        singleLine = true,
+                        visualTransformation = vis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = {
+                            onUpdateAgentPassword(currentPwd, newPwd, confirmPwd)
+                            if (newPwd.length >= 8 && newPwd == confirmPwd) {
+                                currentPwd = ""
+                                newPwd = ""
+                                confirmPwd = ""
+                            }
+                        },
+                        enabled = !state.isUpdatingAgentPassword && currentPwd.isNotBlank() && newPwd.isNotBlank(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MidnightNavy,
+                            contentColor = PureWhite,
+                        ),
+                    ) {
+                        Text(if (state.isUpdatingAgentPassword) "Updating..." else "Update password", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

@@ -1,5 +1,11 @@
 package ng.educore.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,22 +18,38 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
-import ng.educore.app.core.designsystem.theme.ChampagneGold
-import ng.educore.app.core.designsystem.theme.MidnightNavy
-import ng.educore.app.core.designsystem.theme.PureWhite
+import ng.educore.app.core.designsystem.theme.*
+import ng.educore.app.core.model.ChatThread
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.portalRole
 
-private fun shortChatTime(iso: String): String {
-    if (iso.length >= 16) return iso.substring(11, 16)
-    return ""
+private val ReadTickBlue = Color(0xFF1D72E8)
+private val OutgoingBubbleLight = Color(0xFFE6EEF8)
+
+private fun formatChatTime(raw: String): String {
+    val t = raw.trim()
+    if (t.isEmpty()) return ""
+    // Preserve already formatted server times like "10:00 am", "2:08 pm", "20 Dec 2026, 12:02pm"
+    if (t.contains("am", ignoreCase = true) || t.contains("pm", ignoreCase = true)) {
+        return t.substringAfterLast(", ").ifBlank { t }
+    }
+    // Extract HH:mm from ISO timestamps like "2026-12-23T14:08:00Z"
+    if (t.length >= 16 && (t[10] == 'T' || t[10] == ' ')) {
+        return t.substring(11, 16)
+    }
+    return t
 }
 
 @Composable
@@ -37,172 +59,45 @@ fun AgentChatScreen(
     onCloseThread: () -> Unit,
     onCreateThread: (title: String, message: String) -> Unit,
     onSendMessage: (threadId: Int, body: String) -> Unit,
+    onSendAttachment: (threadId: Int, body: String, uri: Uri) -> Unit = { _, _, _ -> },
 ) {
-    val activeThreadId = state.activeChatThreadId
-    val activeThread = state.chatThreads.find { it.id == activeThreadId }
+    val portalRole = state.user?.portalRole().orEmpty()
+    val isAgent = portalRole == "agent"
+    val darkTheme = MaterialTheme.colorScheme.primary == ChampagneGold
     var showNewDialog by remember { mutableStateOf(false) }
 
-    if (activeThread != null) {
-        var draft by remember { mutableStateOf("") }
-        val listState = rememberLazyListState()
-
-        LaunchedEffect(state.chatMessages.size) {
-            if (state.chatMessages.isNotEmpty()) {
-                listState.animateScrollToItem(state.chatMessages.lastIndex)
-            }
+    // For agents, auto-open Private Chat (-1) or Group Chat (-2) right away matching the web switcher!
+    LaunchedEffect(isAgent, state.chatThreads.size) {
+        if (isAgent && state.activeChatThreadId == null && state.chatThreads.isNotEmpty()) {
+            val initial = state.chatThreads.find { it.id == -1 } ?: state.chatThreads.first()
+            onOpenThread(initial.id)
         }
+    }
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 1.dp,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onCloseThread) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to chats")
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(activeThread.title, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            activeThread.subtitle.ifBlank { "Live partner support" },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+    val activeThread = state.chatThreads.find { it.id == state.activeChatThreadId }
+        ?: if (isAgent) state.chatThreads.find { it.id == -1 } ?: state.chatThreads.firstOrNull() else null
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (state.chatMessages.isEmpty()) {
-                    item {
-                        Text(
-                            "No messages yet. Start the conversation below.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                } else {
-                    items(state.chatMessages, key = { it.id }) { msg ->
-                        val isMine = msg.is_mine || (state.user?.id != null && msg.sender_id == state.user.id)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(
-                                    topStart = 14.dp,
-                                    topEnd = 14.dp,
-                                    bottomStart = if (isMine) 14.dp else 4.dp,
-                                    bottomEnd = if (isMine) 4.dp else 14.dp,
-                                ),
-                                color = if (isMine) MidnightNavy else MaterialTheme.colorScheme.surface,
-                                tonalElevation = if (isMine) 0.dp else 1.dp,
-                                border = if (isMine) null else androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                                ),
-                                modifier = Modifier.widthIn(max = 290.dp),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    if (!isMine) {
-                                        Text(
-                                            msg.sender_name,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = ChampagneGold,
-                                        )
-                                    }
-                                    Text(
-                                        msg.body,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = if (isMine) PureWhite else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    val receiptLabel = if (isMine && msg.status.isNotBlank()) {
-                                        when (msg.status.lowercase()) {
-                                            "read", "seen" -> "Read"
-                                            "delivered" -> "Delivered"
-                                            else -> "Sent"
-                                        }
-                                    } else ""
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        val timeText = shortChatTime(msg.created_at)
-                                        if (timeText.isNotBlank()) {
-                                            Text(
-                                                timeText,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isMine) PureWhite.copy(alpha = 0.72f)
-                                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        if (receiptLabel.isNotBlank()) {
-                                            Text(
-                                                receiptLabel,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (receiptLabel == "Read") ChampagneGold else PureWhite.copy(alpha = 0.72f),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = { Text("Write a message…") },
-                    singleLine = false,
-                    maxLines = 3,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f),
-                )
-                FilledIconButton(
-                    onClick = {
-                        val text = draft.trim()
-                        if (text.isNotEmpty()) {
-                            onSendMessage(activeThread.id, text)
-                            draft = ""
-                        }
-                    },
-                    enabled = draft.isNotBlank(),
-                ) {
-                    Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send message")
-                }
-            }
-        }
+    if (isAgent || activeThread != null) {
+        val currentThread = activeThread ?: ChatThread(
+            id = -1,
+            title = "Superadmin team",
+            subtitle = "Private conversation",
+            remotePath = "agent/portal/chat/private",
+        )
+        ChatConversationPane(
+            state = state,
+            thread = currentThread,
+            isAgent = isAgent,
+            darkTheme = darkTheme,
+            onSwitchThread = onOpenThread,
+            onBack = onCloseThread,
+            onSendMessage = onSendMessage,
+            onSendAttachment = onSendAttachment,
+        )
         return
     }
 
+    // Superadmin thread directory
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -215,10 +110,10 @@ fun AgentChatScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text("Partner chat", style = MaterialTheme.typography.titleLarge)
+                Text("Partner chats", style = MaterialTheme.typography.titleLarge)
                 Text(
                     if (state.chatUnreadCount > 0) "${state.chatUnreadCount} unread message(s)"
-                    else "Direct support with EduCoreNG",
+                    else "Agent community & private threads",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -244,7 +139,7 @@ fun AgentChatScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "No conversations yet. Tap New to message the Onboarding Desk.",
+                        "No partner conversations yet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -262,7 +157,7 @@ fun AgentChatScreen(
                                 .fillMaxWidth()
                                 .background(
                                     if (thread.unread_count > 0) MaterialTheme.colorScheme.primary.copy(alpha = 0.05f)
-                                    else MaterialTheme.colorScheme.surface
+                                    else MaterialTheme.colorScheme.surface,
                                 )
                                 .clickable { onOpenThread(thread.id) }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -275,8 +170,8 @@ fun AgentChatScreen(
                                     .clip(CircleShape)
                                     .background(
                                         if (thread.unread_count > 0) ChampagneGold
-                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
-                                    )
+                                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                    ),
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -288,7 +183,7 @@ fun AgentChatScreen(
                                 ) {
                                     Text(thread.title, style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        shortChatTime(thread.last_message_at),
+                                        formatChatTime(thread.last_message_at),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -301,9 +196,7 @@ fun AgentChatScreen(
                                 )
                             }
                             if (thread.unread_count > 0) {
-                                Badge {
-                                    Text(thread.unread_count.toString())
-                                }
+                                Badge { Text(thread.unread_count.toString()) }
                             }
                         }
                     }
@@ -348,5 +241,382 @@ fun AgentChatScreen(
                 TextButton(onClick = { showNewDialog = false }) { Text("Cancel") }
             },
         )
+    }
+}
+
+@Composable
+private fun ChatConversationPane(
+    state: AppUiState,
+    thread: ChatThread,
+    isAgent: Boolean,
+    darkTheme: Boolean,
+    onSwitchThread: (Int) -> Unit,
+    onBack: () -> Unit,
+    onSendMessage: (Int, String) -> Unit,
+    onSendAttachment: (Int, String, Uri) -> Unit,
+) {
+    val context = LocalContext.current
+    var draft by remember(thread.id) { mutableStateOf("") }
+    var pendingUri by remember(thread.id) { mutableStateOf<Uri?>(null) }
+    var pendingName by remember(thread.id) { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val isGroup = thread.id == -2 || thread.remotePath.contains("group")
+
+    val filePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            pendingUri = uri
+            var name = "Selected attachment"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) name = c.getString(idx)?.takeIf { it.isNotBlank() } ?: name
+                }
+            }
+            pendingName = name
+        }
+    }
+
+    LaunchedEffect(state.chatMessages.size, thread.id) {
+        if (state.chatMessages.isNotEmpty()) {
+            listState.animateScrollToItem(state.chatMessages.lastIndex)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Segmented Private Chat / Group Chat switcher for Agents (matches web Screenshot 6!)
+        if (isAgent) {
+            val privateUnread = state.chatThreads.find { it.id == -1 }?.unread_count ?: 0
+            val groupUnread = state.chatThreads.find { it.id == -2 }?.unread_count ?: 0
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(
+                        Triple(-1, "Private Chat", privateUnread),
+                        Triple(-2, "Group Chat", groupUnread),
+                    ).forEach { (id, label, unread) ->
+                        val selected = thread.id == id
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (selected) MidnightNavy else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onSwitchThread(id) },
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (unread > 0) "$label ($unread)" else label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) PureWhite else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Dark Navy Header Banner matching web Screenshot 6
+        Surface(
+            color = MidnightNavy,
+            shape = if (isAgent) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else RoundedCornerShape(0.dp),
+            modifier = if (isAgent) Modifier.fillMaxWidth().padding(horizontal = 14.dp) else Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!isAgent) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back to chats",
+                            tint = PureWhite,
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ChampagneGold.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (isGroup) Icons.Outlined.Groups else Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = ChampagneGold,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        if (isAgent && !isGroup) "Superadmin team"
+                        else if (isAgent && isGroup) "Agent Community"
+                        else thread.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = PureWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (isGroup) "Group conversation" else "Private conversation",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PureWhite.copy(alpha = 0.72f),
+                    )
+                }
+            }
+        }
+
+        // Message list
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .background(
+                    if (isAgent) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+                    else Color.Transparent,
+                )
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (state.chatMessages.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "No messages yet. Start the conversation below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                items(state.chatMessages, key = { it.id }) { msg ->
+                    val isMine = msg.is_mine || (state.user?.id != null && msg.sender_id == state.user.id)
+                    val bubbleBg = if (isMine) {
+                        if (darkTheme) MidnightNavy else OutgoingBubbleLight
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
+                    val bubbleFg = if (isMine && darkTheme) PureWhite else MaterialTheme.colorScheme.onSurface
+                    val metaFg = if (isMine && darkTheme) PureWhite.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(
+                                topStart = 14.dp,
+                                topEnd = 14.dp,
+                                bottomStart = if (isMine) 14.dp else 4.dp,
+                                bottomEnd = if (isMine) 4.dp else 14.dp,
+                            ),
+                            color = bubbleBg,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isMine) {
+                                    if (darkTheme) ChampagneGold.copy(alpha = 0.25f) else MidnightNavy.copy(alpha = 0.14f)
+                                } else {
+                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+                                },
+                            ),
+                            modifier = Modifier.widthIn(max = 285.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (!isMine && isGroup) {
+                                    Text(
+                                        msg.sender_name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ChampagneGold,
+                                    )
+                                }
+                                if (msg.attachmentUrl.isNotBlank()) {
+                                    val isAudio = msg.attachmentType.startsWith("audio/") ||
+                                        msg.attachmentName.lowercase().endsWith(".ogg") ||
+                                        msg.attachmentName.lowercase().endsWith(".mp3") ||
+                                        msg.attachmentName.lowercase().endsWith(".m4a") ||
+                                        msg.attachmentName.lowercase().endsWith(".webm")
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                        modifier = Modifier.clickable {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(msg.attachmentUrl)))
+                                            }
+                                        },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                if (isAudio) Icons.Outlined.GraphicEq else Icons.Outlined.AttachFile,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = if (darkTheme && isMine) ChampagneGold else MidnightNavy,
+                                            )
+                                            Text(
+                                                if (isAudio) "Voice note" else msg.attachmentName.ifBlank { "Open attachment" },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = bubbleFg,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (msg.body.isNotBlank()) {
+                                    Text(
+                                        msg.body,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = bubbleFg,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.align(Alignment.End),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val timeText = formatChatTime(msg.created_at)
+                                    if (timeText.isNotBlank()) {
+                                        Text(
+                                            timeText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = metaFg,
+                                        )
+                                    }
+                                    if (isMine && msg.status.isNotBlank()) {
+                                        val statusLow = msg.status.lowercase()
+                                        val isRead = statusLow == "read" || statusLow == "seen"
+                                        val isDelivered = statusLow == "delivered"
+                                        Icon(
+                                            imageVector = if (isRead || isDelivered) Icons.Outlined.DoneAll else Icons.Outlined.Done,
+                                            contentDescription = msg.status,
+                                            tint = if (isRead) ReadTickBlue else metaFg,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pending attachment preview chip
+        if (pendingUri != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(pendingName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(
+                        onClick = {
+                            pendingUri = null
+                            pendingName = ""
+                        },
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Remove attachment", modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (isAgent) {
+                IconButton(
+                    onClick = { filePicker.launch(arrayOf("image/*", "application/pdf", "audio/*")) },
+                ) {
+                    Icon(Icons.Outlined.AttachFile, contentDescription = "Attach file")
+                }
+            }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = { Text("Write a message...") },
+                singleLine = false,
+                maxLines = 3,
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.weight(1f),
+            )
+            FilledIconButton(
+                onClick = {
+                    val text = draft.trim()
+                    val attach = pendingUri
+                    if (attach != null) {
+                        onSendAttachment(thread.id, text, attach)
+                        pendingUri = null
+                        pendingName = ""
+                        draft = ""
+                    } else if (text.isNotEmpty()) {
+                        onSendMessage(thread.id, text)
+                        draft = ""
+                    }
+                },
+                enabled = draft.isNotBlank() || pendingUri != null,
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = MidnightNavy,
+                    contentColor = PureWhite,
+                ),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send message")
+            }
+        }
     }
 }
