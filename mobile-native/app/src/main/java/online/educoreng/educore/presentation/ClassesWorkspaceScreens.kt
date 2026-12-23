@@ -843,7 +843,7 @@ private fun Bitmap.toAttendancePhotoDataUrl(): String {
 }
 
 @SuppressLint("MissingPermission")
-private fun currentLocation(
+internal fun currentLocation(
     client: com.google.android.gms.location.FusedLocationProviderClient,
     result: (Double?, Double?, String?) -> Unit,
 ) {

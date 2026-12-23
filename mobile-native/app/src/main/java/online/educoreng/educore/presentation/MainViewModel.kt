@@ -121,6 +121,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun openWebModule(path: String) {
+        if (_uiState.value.session?.let(ShellNavigationPolicy::isParent) == true) return
         if (_uiState.value.isBusy) return
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, message = null) }

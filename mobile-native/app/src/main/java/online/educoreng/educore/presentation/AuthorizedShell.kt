@@ -123,6 +123,10 @@ internal fun AuthorizedShell(
         currentRoute == NativeRoute.CHILD_OVERVIEW -> "Child overview"
         currentRoute == NativeRoute.SCHOOL_CALENDAR -> "School calendar"
         currentRoute.startsWith(NativeRoute.PARENT_FEES) -> "Fees & receipts"
+        currentRoute == NativeRoute.SKILLS -> "Skills rating"
+        currentRoute == NativeRoute.STAFF_HISTORY -> "My attendance"
+        currentRoute == NativeRoute.STAFF_LEAVE -> "Leave requests"
+        currentRoute == NativeRoute.EXAM_DUTIES -> "Exam supervision"
         currentRoute == NativeRoute.ADMIN_STAFF_ATTENDANCE -> "Staff attendance"
         currentRoute == NativeRoute.PAYSLIPS -> "My payslips"
         currentRoute == NativeRoute.CLASSES -> "Classes"
@@ -231,7 +235,7 @@ internal fun AuthorizedShell(
                 val module = ShellNavigationPolicy.visibleModules(session).firstOrNull {
                     it.key == "exam-timetable" || it.key.contains("exam-dut") || it.key.contains("supervision")
                 }
-                if (module != null) onOpenWebModule(module.path)
+                if (module != null && !isParentPortal) navController.navigate(NativeRoute.EXAM_DUTIES)
                 module != null
             }
             "calendar_event" -> moduleKeys.any { it in NativeRoute.CALENDAR_MODULES }.also { allowed ->
@@ -271,10 +275,10 @@ internal fun AuthorizedShell(
                                                     navController.navigate(NativeRoute.PORTAL_ATTENDANCE) { launchSingleTop = true }
                                                 }
                                                 ShellNavigationPolicy.adminAttendanceKey -> navController.navigate(NativeRoute.ADMIN_STAFF_ATTENDANCE) { launchSingleTop = true }
-                                                "staff-attendance", "staff-attendance.self" -> {
-                                                    classesViewModel.loadStaffAttendance()
-                                                    navigate(tabs.first())
-                                                }
+                                                "skills" -> navController.navigate(NativeRoute.SKILLS) { launchSingleTop = true }
+                                                "staff-attendance", "staff-attendance.self" -> navController.navigate(NativeRoute.STAFF_HISTORY) { launchSingleTop = true }
+                                                "staff-leave.self" -> navController.navigate(NativeRoute.STAFF_LEAVE) { launchSingleTop = true }
+                                                "exam-duties" -> navController.navigate(NativeRoute.EXAM_DUTIES) { launchSingleTop = true }
                                                 "scores", "scores.entry" -> {
                                                     if (session.can("scores") || session.can("scores.entry")) {
                                                         scoresViewModel.loadAssignments()
@@ -320,7 +324,7 @@ internal fun AuthorizedShell(
                                                     operationsViewModel.load(module.key)
                                                     navController.navigate("native/operations/${module.key}") { launchSingleTop = true }
                                                 }
-                                                else -> onOpenWebModule(module.path)
+                                                else -> if (!isParentPortal) onOpenWebModule(module.path)
                                             }
                                         }
     val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
@@ -541,12 +545,23 @@ internal fun AuthorizedShell(
                             }
                         }
 
+                        composable(NativeRoute.SKILLS) {
+                            if ("skills" in visibleKeys) NativeSkillsScreen(navController::popBackStack, online)
+                        }
+                        composable(NativeRoute.STAFF_HISTORY) {
+                            if (visibleKeys.any(ShellNavigationPolicy.staffAttendanceKeys::contains)) StaffHistoryScreen(navController::popBackStack)
+                        }
+                        composable(NativeRoute.STAFF_LEAVE) {
+                            if ("staff-leave.self" in visibleKeys) StaffLeaveScreen(navController::popBackStack, online)
+                        }
+                        composable(NativeRoute.EXAM_DUTIES) {
+                            if (!isParentPortal && ("exam-duties" in visibleKeys || "timetable" in visibleKeys)) StaffExamDutiesScreen(navController::popBackStack)
+                        }
                         composable(NativeRoute.ADMIN_STAFF_ATTENDANCE) {
                             if (ShellNavigationPolicy.canManageStaffAttendance(session)) {
                                 AdminStaffAttendanceScreen(
                                     accountKey = accountKey,
                                     online = online,
-                                    onProxyEvidence = { onOpenWebModule("/staff-attendance/proxy-review") },
                                 )
                             }
                         }
@@ -634,9 +649,8 @@ internal fun AuthorizedShell(
                                 onCalendar = if (visibleKeys.any(NativeRoute.CALENDAR_MODULES::contains)) {
                                     { navController.navigate(NativeRoute.SCHOOL_CALENDAR) }
                                 } else null,
-                                onPortal = { onOpenWebModule("/parent/dashboard") },
                                 onReports = if ("parent.results" in visibleKeys) {
-                                    { id -> onOpenWebModule("/parent/results?student_id=$id") }
+                                    { id -> scoresViewModel.loadResults(id); navController.navigate(NativeRoute.RESULTS) }
                                 } else null,
                                 onFees = if ("parent.fees" in visibleKeys) {
                                     { id -> navController.navigate("native/parent-fees?child=$id") }
@@ -653,7 +667,6 @@ internal fun AuthorizedShell(
                             if ("parent.fees" in visibleKeys) FeesReceiptsScreen(
                                 onBack = navController::popBackStack,
                                 initialChild = entry.arguments?.getLong("child")?.takeIf { it > 0 },
-                                onCheckout = { id -> onOpenWebModule("/parent/fees?student_id=$id") },
                             )
                         }
                         composable(NativeRoute.PAYSLIPS) {
@@ -721,7 +734,7 @@ internal fun AuthorizedShell(
                                 parentMode = isParentPortal,
                                 state = scoresState,
                                 onBack = navController::popBackStack,
-                                onRetry = { scoresViewModel.loadResults() },
+                                onRetry = { scoresViewModel.retryResults() },
                                 onChild = scoresViewModel::loadResults,
                             )
                         }
@@ -977,6 +990,10 @@ internal object NativeRoute {
     const val CHILD_OVERVIEW = "native/child-overview"
     const val SCHOOL_CALENDAR = "native/school-calendar"
     const val PARENT_FEES = "native/parent-fees"
+    const val SKILLS = "native/skills"
+    const val STAFF_HISTORY = "native/staff-history"
+    const val STAFF_LEAVE = "native/staff-leave"
+    const val EXAM_DUTIES = "native/exam-duties"
     const val ADMIN_STAFF_ATTENDANCE = "native/admin-staff-attendance"
     const val PAYSLIPS = "native/payslips"
     const val CLASSES = "native/classes"

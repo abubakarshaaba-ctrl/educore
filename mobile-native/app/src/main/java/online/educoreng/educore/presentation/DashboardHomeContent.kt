@@ -219,9 +219,36 @@ internal fun LazyGridScope.dashboardHomeContent(
         val scheduleModule = visibleModules.firstOrNull { it.key == "timetable" }
         val classesModule = visibleModules.firstOrNull { it.key == "classes" }
         val announcementModule = visibleModules.firstOrNull { it.key in NativeRoute.NOTIFICATION_MODULES }
-        val dayName = java.text.SimpleDateFormat("EEEE", java.util.Locale.US).format(Date())
+        val dayName = java.text.SimpleDateFormat("EEEE", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Lagos") }.format(Date())
         val periods = homeSchedule.workspace?.week.orEmpty()
             .firstOrNull { it.day.equals(dayName, ignoreCase = true) }?.periods.orEmpty()
+        val now = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("Africa/Lagos") }.format(Date())
+        val nextPeriod = periods.filter { period ->
+            val start = period.startTime.orEmpty().take(5)
+            val end = period.endTime.orEmpty().take(5)
+            Regex("[0-9]{2}:[0-9]{2}").matches(start) && Regex("[0-9]{2}:[0-9]{2}").matches(end) && end > now
+        }.minByOrNull { it.startTime.orEmpty() }
+        if (online && nextPeriod != null && scheduleModule != null) {
+            item(key = "staff-next-lesson", span = { GridItemSpan(maxLineSpan) }) {
+                StaffHomeSection("today", listOf(DashboardItem(
+                    id = nextPeriod.id.toString(), title = if (nextPeriod.startTime.orEmpty().take(5) <= now) "Lesson in progress: ${nextPeriod.subject}" else "Next lesson: ${nextPeriod.subject}",
+                    subtitle = nextPeriod.className, supportingText = listOfNotNull(nextPeriod.startTime, nextPeriod.endTime, nextPeriod.venue).joinToString(" · "),
+                    status = null, timestamp = null, moduleKey = "timetable"
+                )), onOpen = { onModuleClick(scheduleModule) })
+            }
+        }
+        val attendanceModule = visibleModules.firstOrNull { it.key == "attendance" }
+        val scoresModule = visibleModules.firstOrNull { it.key in setOf("scores", "scores.entry") && (session.can("scores") || session.can("scores.entry")) }
+        item(key = "staff-workday-tasks", span = { GridItemSpan(maxLineSpan) }) {
+            StaffWorkdayTasks(session, online, attendanceModule?.let { { onModuleClick(it) } }, scoresModule?.let { { onModuleClick(it) } })
+        }
+        val shortcuts = visibleModules.filter { it.key in setOf("skills", "staff-attendance.self", "staff-leave.self", "exam-duties", "payslip", "payslips") }
+        if (shortcuts.isNotEmpty()) {
+            item(key = "staff-shortcuts-heading", span = { GridItemSpan(maxLineSpan) }) { Text("My tools", style = MaterialTheme.typography.titleMedium) }
+            shortcuts.forEach { module ->
+                item(key = "staff-shortcut-${module.key}") { ParentActionCard(module.title, moduleIconForDashboard(module)) { onModuleClick(module) } }
+            }
+        }
         val schedule = staffSections.firstOrNull { it.key == "today" }?.items.orEmpty().ifEmpty {
             periods.map { period ->
                 DashboardItem(

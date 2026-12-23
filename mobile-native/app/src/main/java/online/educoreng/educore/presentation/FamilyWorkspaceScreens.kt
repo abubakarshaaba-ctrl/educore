@@ -2,6 +2,8 @@ package online.educoreng.educore.presentation
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +54,11 @@ import online.educoreng.educore.core.designsystem.layout.eduCoreScreenPadding
 import online.educoreng.educore.core.model.SchoolEvent
 import online.educoreng.educore.core.network.EduCoreApi
 import org.json.JSONObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import java.text.NumberFormat
 import java.util.Currency
 
@@ -66,6 +73,38 @@ class FamilyScreensViewModel @Inject constructor(
 
     suspend fun fees(child: Long?) = withContext(Dispatchers.IO) {
         api.parentFeesRaw(child).use { JSONObject(it.string()) }
+    }
+
+    suspend fun invoice(id: Long) = withContext(Dispatchers.IO) {
+        api.parentFeeInvoiceRaw(id).use { JSONObject(it.string()) }
+    }
+
+    suspend fun verify(reference: String) = withContext(Dispatchers.IO) {
+        api.verifyParentFeeRaw(JSONObject().put("reference", reference).toString().toRequestBody("application/json".toMediaType())).use { JSONObject(it.string()) }
+    }
+
+    suspend fun saveReportPdf(child: Long, result: Long, parallel: Boolean, context: android.content.Context, uri: android.net.Uri) = withContext(Dispatchers.IO) {
+        val temp = java.io.File.createTempFile("report-", ".pdf", context.cacheDir)
+        try {
+            api.parentReportPdf(result, child, parallel).use { body ->
+                body.byteStream().use { input ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var total = 0L
+                        while (true) {
+                            val size = input.read(buffer)
+                            if (size < 0) break
+                            total += size
+                            check(total <= 30L * 1024 * 1024) { "Report too large" }
+                            output.write(buffer, 0, size)
+                        }
+                    }
+                }
+                check(body.contentLength() < 0 || temp.length() == body.contentLength()) { "Incomplete report" }
+            }
+            check(temp.length() > 5 && temp.inputStream().use { ByteArray(5).let { bytes -> if (it.read(bytes) == 5) bytes.decodeToString() else "" } } == "%PDF-") { "Invalid report" }
+            (context.contentResolver.openOutputStream(uri) ?: error("Unavailable")).use { out -> temp.inputStream().use { it.copyTo(out) } }
+        } finally { temp.delete() }
     }
 
     suspend fun events(): List<SchoolEvent> = when (val result = communication.events()) {
@@ -91,7 +130,6 @@ internal fun ChildOverviewScreen(
     onCalendar: (() -> Unit)?,
     onFees: ((Long) -> Unit)?,
     onReports: ((Long) -> Unit)?,
-    onPortal: () -> Unit,
     vm: FamilyScreensViewModel = hiltViewModel(),
 ) {
     var child by remember { mutableStateOf<Long?>(null) }
@@ -146,7 +184,6 @@ internal fun ChildOverviewScreen(
                 upcoming.forEach { SummaryCard(it.title, it.startDate.take(10), "") }
             }
             onCalendar?.let { EduCoreSecondaryButton("School calendar", it, Modifier.fillMaxWidth()) }
-            EduCoreSecondaryButton("Open full parent portal", onPortal, Modifier.fillMaxWidth())
         }
     }
 }
@@ -166,20 +203,38 @@ internal fun SchoolCalendarScreen(onBack: () -> Unit, vm: FamilyScreensViewModel
 }
 
 @Composable
-internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, onCheckout: (Long) -> Unit, vm: FamilyScreensViewModel = hiltViewModel()) {
+internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, vm: FamilyScreensViewModel = hiltViewModel()) {
     var child by remember { mutableStateOf(initialChild) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<List<String>>(emptyList()) }
     var feedback by remember { mutableStateOf<String?>(null) }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+    var revision by remember { mutableIntStateOf(0) }
+    var invoiceDetail by remember(child) { mutableStateOf<JSONObject?>(null) }
+    var referenceInput by remember(child) { mutableStateOf("") }
+    var busy by remember(child) { mutableStateOf(false) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val lines = pending
         pending = emptyList()
         if (uri != null && lines.isNotEmpty()) scope.launch {
             feedback = try {
                 withContext(Dispatchers.IO) {
-                    val output = context.contentResolver.openOutputStream(uri) ?: error("Unavailable")
-                    output.bufferedWriter().use { it.write(lines.joinToString("\n")) }
+                    val pdf = android.graphics.pdf.PdfDocument()
+                    try {
+                        val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create())
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 14f; color = android.graphics.Color.BLACK }
+                        var y = 60f
+                        lines.forEach { line ->
+                            val layout = android.text.StaticLayout.Builder.obtain(line, 0, line.length, android.text.TextPaint(paint), 495).build()
+                            page.canvas.save()
+                            page.canvas.translate(50f, y)
+                            layout.draw(page.canvas)
+                            page.canvas.restore()
+                            y += layout.height + 14f
+                        }
+                        pdf.finishPage(page)
+                        (context.contentResolver.openOutputStream(uri) ?: error("Unavailable")).use { pdf.writeTo(it) }
+                    } finally { pdf.close() }
                 }
                 "Payment confirmation saved."
             } catch (e: CancellationException) {
@@ -189,27 +244,58 @@ internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, onCheck
             }
         }
     }
-    FamilyWorkspace(onBack, child, vm::fees) { data ->
+    FamilyWorkspace(onBack, child to revision, { (id, _) -> vm.fees(id) }) { data ->
         val selected = data.optLong("selected_child_id")
         val children = data.rows("children")
         val selectedName = children.firstOrNull { it.optLong("id") == selected }?.label("name").orEmpty()
-        ChildChoices(children, selected) { child = it; feedback = null }
+        ChildChoices(children, selected) { if (!busy) { child = it; feedback = null } }
         val invoices = data.rows("invoices")
         if (invoices.isEmpty()) EduCoreEmptyState("No invoices", "There are no invoices for this child.")
         else {
             BalanceCard(amount(invoices.sumOf { it.optDouble("balance", 0.0) }), "Outstanding balance")
             Text("Invoices", style = MaterialTheme.typography.titleMedium)
             if (selected > 0 && invoices.any { it.optDouble("balance", 0.0) > 0 }) {
-                EduCoreSecondaryButton("Review & pay fees online", { onCheckout(selected) }, Modifier.fillMaxWidth())
+                Text("Contact the school for payment instructions. You can verify an existing online payment below without leaving the app.", style = MaterialTheme.typography.bodySmall)
             }
             invoices.forEach { invoice ->
                 val due = invoice.label("due_date")
-                SummaryCard(
-                    invoice.label("number"),
-                    listOf(invoice.label("term"), invoice.label("status").replaceFirstChar { it.uppercase() }).filter(String::isNotBlank).joinToString(" · "),
-                    "Balance ${amount(invoice.optDouble("balance", 0.0))}" + if (due.isBlank()) "" else " · Due $due",
-                )
+                EduCoreDashboardCard(Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(invoice.label("number"), style = MaterialTheme.typography.titleMedium)
+                        Text(listOf(invoice.label("session"), invoice.label("term"), invoice.label("status")).filter(String::isNotBlank).joinToString(" · "))
+                        Text("Total ${amount(invoice.optDouble("total_amount", 0.0))} · Paid ${amount(invoice.optDouble("amount_paid", 0.0))}")
+                        Text("Balance ${amount(invoice.optDouble("balance", 0.0))}" + if (due.isBlank()) "" else " · Due $due")
+                        TextButton(enabled = !busy, onClick = {
+                            val id = invoice.optLong("id")
+                            if (id > 0) {
+                                busy = true
+                                scope.launch {
+                                    try { invoiceDetail = vm.invoice(id) }
+                                    catch (e: CancellationException) { throw e }
+                                    catch (_: Exception) { feedback = "Unable to load invoice details." }
+                                    finally { busy = false }
+                                }
+                            }
+                        }) { Text("View invoice details") }
+                    }
+                }
             }
+        }
+        if (selected > 0) {
+            Text("Verify online payment", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(referenceInput, { referenceInput = it }, label = { Text("Payment reference") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            TextButton(enabled = !busy && referenceInput.isNotBlank() && referenceInput.length <= 120, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val result = vm.verify(referenceInput.trim())
+                        feedback = result.label("message").ifBlank { "Verification response received. Check the updated payment history for status." }
+                        revision++
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { feedback = "Payment could not be verified. Check the reference or contact your school." }
+                    finally { busy = false }
+                }
+            }) { Text(if (busy) "Please wait…" else "Verify reference") }
         }
         Text("Payment history", style = MaterialTheme.typography.titleLarge)
         feedback?.let { Text(it) }
@@ -227,13 +313,29 @@ internal fun FeesReceiptsScreen(onBack: () -> Unit, initialChild: Long?, onCheck
                     Text(listOf(status, date, reference).filter(String::isNotBlank).joinToString(" · "))
                     if (date.isNotBlank() && status.lowercase() in setOf("success", "successful", "paid", "completed", "verified")) {
                         EduCoreSecondaryButton("Download payment confirmation", {
-                            pending = listOf("EduCore payment confirmation", "Student: $selectedName", "Amount: $total", "Date: $date", "Reference: $reference")
-                            save.launch("EduCore-Payment-${payment.optLong("id")}.txt")
+                            pending = listOf("EduCoreNG — recorded payment confirmation", "Student: $selectedName", "Amount: $total", "Date: $date", "Reference: $reference", "Status: $status", "This is a record of the payment, not an official school receipt.")
+                            save.launch("EduCoreNG-Payment-${payment.optLong("id")}.pdf")
                         }, Modifier.fillMaxWidth())
                     }
                 }
             }
         }
+    }
+    invoiceDetail?.let { response ->
+        val row = response.optJSONObject("invoice") ?: response
+        AlertDialog(onDismissRequest = { invoiceDetail = null }, title = { Text(row.label("number").ifBlank { "Invoice details" }) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Total: ${amount(row.optDouble("total_amount", 0.0))}")
+                Text("Paid: ${amount(row.optDouble("amount_paid", 0.0))}")
+                Text("Balance: ${amount(row.optDouble("balance", 0.0))}")
+                Text("Status: ${row.label("status")}")
+                row.rows("items").forEach { item -> Text("${item.label("description").ifBlank { item.label("name") }} — ${amount(item.optDouble("amount", 0.0))}") }
+                if (row.rows("installments").isNotEmpty()) Text("Payment plan", style = MaterialTheme.typography.titleMedium)
+                row.rows("installments").forEach { item ->
+                    Text("Installment ${item.label("number")} · Due ${item.label("due_date")} · ${item.label("status")}")
+                    Text("Due ${amount(item.optDouble("amount_due", 0.0))} · Paid ${amount(item.optDouble("amount_paid", 0.0))} · Balance ${amount(item.optDouble("balance", 0.0))}")
+                }
+            } }, confirmButton = { TextButton(onClick = { invoiceDetail = null }) { Text("Close") } })
     }
 }
 

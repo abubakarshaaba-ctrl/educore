@@ -171,7 +171,7 @@ interface EduCoreApi {
     ): SaveAttendanceResponseDto
 
     @GET("staff-attendance")
-    suspend fun staffAttendance(): StaffAttendanceResponseDto
+    suspend fun staffAttendance(@Query("month") month: Int? = null, @Query("year") year: Int? = null): StaffAttendanceResponseDto
 
     @POST("staff-attendance/clock-in")
     suspend fun clockIn(@Body request: ClockInRequestDto): MessageDto
@@ -727,6 +727,9 @@ interface EduCoreApi {
     @GET("admin/staff-attendance/proxy-reviews")
     suspend fun adminProxyAttendanceReviews(): ResponseBody
 
+    @GET("admin/staff-attendance/proxy-reviews/{record}/photo/{kind}")
+    suspend fun adminProxyPhoto(@Path("record") record: Long, @Path("kind") kind: String): ResponseBody
+
     @POST("admin/staff-attendance/proxy-reviews/{record}")
     suspend fun decideAdminProxyAttendance(
         @Path("record") recordId: Long,
@@ -1181,6 +1184,22 @@ interface EduCoreApi {
 
     @GET("parent/dashboard")
     suspend fun parentDashboardRaw(@Query("child_id") childId: Long? = null): ResponseBody
+
+    @Streaming
+    @GET("parent/results/{result}/pdf")
+    suspend fun parentReportPdf(@Path("result") resultId: Long, @Query("child_id") childId: Long, @Query("parallel") parallel: Boolean): ResponseBody
+
+    @GET("staff/leave")
+    suspend fun personalLeave(): ResponseBody
+
+    @POST("staff/leave")
+    suspend fun requestPersonalLeave(@Body payload: RequestBody): ResponseBody
+
+    @POST("staff/leave/{leave}/cancel")
+    suspend fun cancelPersonalLeave(@Path("leave") id: Long): ResponseBody
+
+    @GET("staff/tasks")
+    suspend fun personalTasks(): ResponseBody
 
     @GET("parent/invoices")
     suspend fun parentInvoicesRaw(): ResponseBody

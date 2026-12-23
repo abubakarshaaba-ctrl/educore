@@ -32,6 +32,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Alignment
@@ -225,6 +235,32 @@ internal fun PublishedResultsScreen(
         Modifier.fillMaxSize(),
         onRetry = onRetry,
     )
+    val vm: FamilyScreensViewModel = hiltViewModel()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var target by remember { mutableStateOf<Triple<Long,Long,Boolean>?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val selected = target
+        target = null
+        if (uri != null && selected != null) {
+            downloading = true
+            scope.launch {
+                try {
+                    vm.saveReportPdf(selected.first, selected.second, selected.third, context, uri)
+                    feedback = "Report card PDF saved."
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { feedback = "Report download failed. Check that the updated school server is available." }
+                finally { downloading = false }
+            }
+        }
+    }
+    fun download(result: PublishedResult, parallel: Boolean) {
+        val child = results.studentId ?: return
+        target = Triple(child, result.id, parallel)
+        save.launch("EduCoreNG-Report-$child-${result.id}.pdf")
+    }
     LazyColumn(
         Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(eduCoreScreenPadding()),
@@ -272,6 +308,7 @@ internal fun PublishedResultsScreen(
             }
         }
         state.errorMessage?.let { item { EduCoreErrorBanner(it) } }
+        feedback?.let { item { Text(it) } }
 
         if (results.results.isEmpty() && results.parallelResults.isEmpty()) {
             item {
@@ -291,7 +328,7 @@ internal fun PublishedResultsScreen(
                 )
             }
             items(results.results, key = { "conventional:${it.id}" }) { result ->
-                PublishedResultCard(result, parallel = false, parentMode = parentMode)
+                PublishedResultCard(result, parallel = false, parentMode = parentMode, download = if (parentMode && !downloading && target == null) ({ download(result, false) }) else null)
             }
         }
 
@@ -304,14 +341,14 @@ internal fun PublishedResultsScreen(
                 )
             }
             items(results.parallelResults, key = { "parallel:${it.id}" }) { result ->
-                PublishedResultCard(result, parallel = true, parentMode = parentMode)
+                PublishedResultCard(result, parallel = true, parentMode = parentMode, download = if (parentMode && !downloading && target == null) ({ download(result, true) }) else null)
             }
         }
     }
 }
 
 @Composable
-private fun PublishedResultCard(result: PublishedResult, parallel: Boolean, parentMode: Boolean) {
+private fun PublishedResultCard(result: PublishedResult, parallel: Boolean, parentMode: Boolean, download: (() -> Unit)? = null) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, if (parentMode) MaterialTheme.colorScheme.outlineVariant else EduCoreColors.Line200),
@@ -345,6 +382,8 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean, pare
                     if (parallel) EduCoreTone.Info else EduCoreTone.Success,
                 )
             }
+
+            download?.let { EduCoreSecondaryButton("Download report PDF", it, Modifier.fillMaxWidth()) }
 
             val summary = buildList {
                 add("Position ${result.position ?: "—"} of ${result.classSize ?: "—"}")
@@ -383,7 +422,7 @@ private fun PublishedResultCard(result: PublishedResult, parallel: Boolean, pare
                             }
                             Text(subject.total.formatScore())
                         }
-                        if (parallel && subject.assessments.isNotEmpty()) {
+                        if (subject.assessments.isNotEmpty()) {
                             Text(
                                 subject.assessments.joinToString(" · ") { assessment ->
                                     "${assessment.name}: ${assessment.score?.formatScore() ?: "—"}/${assessment.maximum.formatScore()}"

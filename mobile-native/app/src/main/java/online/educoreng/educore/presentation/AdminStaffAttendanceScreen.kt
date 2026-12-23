@@ -1,6 +1,12 @@
 package online.educoreng.educore.presentation
 
 import android.app.DatePickerDialog
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -46,6 +52,31 @@ class AdminStaffAttendanceViewModel @Inject constructor(private val api: EduCore
     suspend fun report(month: Int, year: Int) = decode(api.adminStaffAttendanceReport(month, year))
     suspend fun offline() = decode(api.adminOfflineAttendance())
     suspend fun proxy() = decode(api.adminProxyAttendanceReviews())
+    suspend fun proxyPhoto(id: Long, kind: String): Bitmap = withContext(Dispatchers.IO) {
+        api.adminProxyPhoto(id, kind).use { body ->
+            val length = body.contentLength()
+            check(length < 0 || length in 1..5L * 1024 * 1024)
+            val bytes = body.byteStream().use { input ->
+                val buffer = ByteArray(8192)
+                val output = java.io.ByteArrayOutputStream()
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    check(output.size() + count <= 5 * 1024 * 1024)
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            check(length < 0 || bytes.size.toLong() == length)
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            check(bounds.outWidth > 0 && bounds.outHeight > 0)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: error("Invalid photo")
+        }
+    }
+    suspend fun reviewProxy(id: Long, action: String) = decode(api.decideAdminProxyAttendance(id, JSONObject().put("action", action).body()))
     suspend fun qr() = decode(api.adminStaffAttendanceQr())
     suspend fun saveRecord(payload: JSONObject) = decode(api.adminStaffAttendanceManual(payload.body()))
     suspend fun reviewOffline(id: Long, payload: JSONObject) = decode(api.processAdminOfflineAttendance(id, payload.body()))
@@ -91,7 +122,6 @@ private fun failureMessage(error: Throwable): String = when (error) {
 internal fun AdminStaffAttendanceScreen(
     accountKey: String,
     online: Boolean,
-    onProxyEvidence: () -> Unit,
     vm: AdminStaffAttendanceViewModel = hiltViewModel(key = "$accountKey:adminStaffAttendance"),
 ) {
     val scope = rememberCoroutineScope()
@@ -108,6 +138,7 @@ internal fun AdminStaffAttendanceScreen(
     var edit by remember(accountKey, tab, date, revision) { mutableStateOf<ManualTarget?>(null) }
     var review by remember(accountKey, tab, revision) { mutableStateOf<OfflineDecision?>(null) }
     var reset by remember(accountKey, tab, revision) { mutableStateOf(false) }
+    var proxyEvidence by remember(accountKey, tab, revision) { mutableStateOf<JSONObject?>(null) }
 
     LaunchedEffect(accountKey, tab, date, reportDate, revision, online) {
         if (!online) { error = "Connect to the internet to retrieve protected attendance records."; return@LaunchedEffect }
@@ -273,9 +304,9 @@ internal fun AdminStaffAttendanceScreen(
                                 Text(if (verified) "QR proof recognized" else record.str("verification_issue").ifBlank { "Verification unavailable" })
                                 Text("Location evidence: " + if (!record.isNull("lat") && !record.isNull("lng")) "recorded; server checks apply" else "not recorded", style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    TextButton(enabled = !busy, onClick = {
-                                        review = OfflineDecision(record.getLong("id"), record.display("staff"), if (verified) "approve" else "approve_manual")
-                                    }) { Text(if (verified) "Approve" else "Manual approval") }
+                                    TextButton(enabled = !busy && verified, onClick = {
+                                        review = OfflineDecision(record.getLong("id"), record.display("staff"), "approve")
+                                    }) { Text("Approve") }
                                     TextButton(enabled = !busy, onClick = { review = OfflineDecision(record.getLong("id"), record.display("staff"), "reject") }) { Text("Reject") }
                                 }
                             }
@@ -284,8 +315,7 @@ internal fun AdminStaffAttendanceScreen(
                     AttendanceAdminTab.PROXY -> {
                         val rows = result.rows("records")
                         Text("${rows.size} pending proxy reviews")
-                        Text("Compare the proxy photo with the staff profile on the secure school portal before deciding. The mobile review API does not expose the photos.")
-                        Button(onClick = onProxyEvidence, enabled = !busy) { Text("Review photo evidence in school portal") }
+                        Text("Compare the captured photo with the staff profile before deciding.")
                         if (rows.isEmpty()) Text("No pending proxy reviews.")
                         rows.forEach { record ->
                             AttendanceCard {
@@ -293,6 +323,7 @@ internal fun AdminStaffAttendanceScreen(
                                 Text("${record.display("staff_id")} · ${record.display("attendance_date")} · ${record.display("clock_in")}")
                                 Text("Clocked in by ${record.display("clocked_in_by")}")
                                 Text("Proxy photo: ${if (record.optBoolean("has_proxy_photo")) "available" else "missing"} · Profile photo: ${if (record.optBoolean("has_profile_photo")) "available" else "missing"}")
+                                TextButton(enabled = !busy, onClick = { proxyEvidence = record }) { Text("Review evidence") }
                             }
                         }
                     }
@@ -303,6 +334,43 @@ internal fun AdminStaffAttendanceScreen(
                 Spacer(Modifier.height(12.dp))
             }
         }
+    }
+    proxyEvidence?.let { record ->
+        val id = record.getLong("id")
+        var captured by remember(id) { mutableStateOf<Bitmap?>(null) }
+        var profile by remember(id) { mutableStateOf<Bitmap?>(null) }
+        var loading by remember(id) { mutableStateOf(true) }
+        var decision by remember(id) { mutableStateOf<String?>(null) }
+        LaunchedEffect(id) {
+            try {
+                captured = try { vm.proxyPhoto(id, "proxy") } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                profile = try { vm.proxyPhoto(id, "profile") } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            } finally { loading = false }
+        }
+        AlertDialog(onDismissRequest = { proxyEvidence = null }, title = { Text(record.display("staff")) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (loading) CircularProgressIndicator() else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Captured photo")
+                            captured?.let { Image(it.asImageBitmap(), "Captured proxy evidence", Modifier.fillMaxWidth().aspectRatio(0.8f)) } ?: Text("Unavailable")
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Staff profile")
+                            profile?.let { Image(it.asImageBitmap(), "Staff profile photo", Modifier.fillMaxWidth().aspectRatio(0.8f)) } ?: Text("Unavailable")
+                        }
+                    }
+                    if (captured == null || profile == null) Text("Both photos are required for approval. If evidence is missing, reject or investigate.")
+                    decision?.let { Text(if (it == "approve") "Confirm approval?" else "Confirm rejection?") }
+                }
+            } },
+            confirmButton = {
+                if (decision != null) TextButton(onClick = { val action = decision!!; proxyEvidence = null; mutate { vm.reviewProxy(id, action) } }) { Text("Confirm") }
+                else TextButton(enabled = !loading && captured != null && profile != null, onClick = { decision = "approve" }) { Text("Approve") }
+            }, dismissButton = {
+                if (decision == null && !loading) TextButton(onClick = { decision = "reject" }) { Text("Reject") }
+                else TextButton(onClick = { proxyEvidence = null }) { Text("Close") }
+            })
     }
     roster?.let { members ->
         val records = data?.rows("records").orEmpty()
@@ -424,13 +492,12 @@ private fun ManualAttendanceDialog(target: ManualTarget, date: String, onDismiss
 @Composable
 private fun OfflineReviewDialog(decision: OfflineDecision, onDismiss: () -> Unit, onSave: (JSONObject) -> Unit) {
     var reason by remember { mutableStateOf("") }
-    val manual = decision.action == "approve_manual"
     val rejected = decision.action == "reject"
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (rejected) "Reject submission?" else if (manual) "Approve without verified QR?" else "Approve submission?") },
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(if (rejected) "Reject submission?" else "Approve submission?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(decision.name)
-                Text(if (rejected) "The pending submission will be rejected." else "Approval may update an existing attendance record. The server may classify the approval as manual if QR or location verification fails. Approve only after checking the evidence.")
+                Text(if (rejected) "The pending submission will be rejected." else "Approval may update an existing attendance record. The server will reject invalid QR or required location evidence. Approve only after checking the evidence.")
                 OutlinedTextField(reason, { reason = it }, label = { Text("Reason (required)") })
             }
         }, confirmButton = { Button(enabled = reason.isNotBlank() && reason.length <= 1000, onClick = {
@@ -458,6 +525,26 @@ private fun AdminAttendanceSettings(data: JSONObject, busy: Boolean, onSave: (JS
     var lng by remember(data) { mutableStateOf(settings.str("geo_lng")) }
     var radius by remember(data) { mutableStateOf(settings.str("geo_radius_meters")) }
     var confirm by remember { mutableStateOf(false) }
+    var locating by remember { mutableStateOf(false) }
+    var locationMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val locationClient = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
+    fun captureLocation() {
+        locating = true
+        locationMessage = "Getting a fresh GPS reading…"
+        currentLocation(locationClient) { latitude, longitude, error ->
+            locating = false
+            if (latitude != null && longitude != null && error == null) {
+                lat = String.format(Locale.US, "%.6f", latitude)
+                lng = String.format(Locale.US, "%.6f", longitude)
+                locationMessage = "Location captured. Confirm you are at the school, then save settings."
+            } else locationMessage = error ?: "Location unavailable."
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true) captureLocation()
+        else locationMessage = "Precise location permission is required to capture the school coordinates."
+    }
     fun change(index: Int, value: Workday) { days = days.toMutableList().apply { set(index, value) } }
     Text("Conventional programme working days", style = MaterialTheme.typography.titleMedium)
     days.forEachIndexed { index, day ->
@@ -480,6 +567,12 @@ private fun AdminAttendanceSettings(data: JSONObject, busy: Boolean, onSave: (JS
             Text("Location verification", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Switch(geo, { geo = it }, enabled = !busy)
         }
+        Text("At the school's attendance point, capture your current location or enter verified school coordinates.", style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(enabled = !busy && !locating, onClick = {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) captureLocation()
+            else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }, modifier = Modifier.fillMaxWidth()) { Text(if (locating) "Capturing location…" else "Use my current location") }
+        locationMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         OutlinedTextField(lat, { lat = it }, label = { Text("Latitude") }, singleLine = true)
         OutlinedTextField(lng, { lng = it }, label = { Text("Longitude") }, singleLine = true)
         OutlinedTextField(radius, { radius = it }, label = { Text("Radius (metres, 10–2000)") }, singleLine = true)
@@ -491,7 +584,7 @@ private fun AdminAttendanceSettings(data: JSONObject, busy: Boolean, onSave: (JS
         (lng.isBlank() || lng.toDoubleOrNull()?.let { it in -180.0..180.0 } == true) &&
         (radius.isBlank() || radius.toIntOrNull()?.let { it in 10..2000 } == true) &&
         (!geo || (lat.isNotBlank() && lng.isNotBlank() && radius.isNotBlank()))
-    Button(onClick = { confirm = true }, enabled = valid && !busy, modifier = Modifier.fillMaxWidth()) { Text("Save attendance settings") }
+    Button(onClick = { confirm = true }, enabled = valid && !busy && !locating, modifier = Modifier.fillMaxWidth()) { Text("Save attendance settings") }
     if (!valid) Text("Check working hours, grace minutes and location values.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Update school attendance settings?") },
         text = { Text("These settings affect the school's attendance schedules and verification. Parallel programme settings are unchanged.") },

@@ -88,7 +88,8 @@ object ShellNavigationPolicy {
             !isRemovedFromMobile(key) && when {
                 key == adminAttendanceKey -> canManageStaffAttendance(session)
                 isParent(session) -> key in parentKeys
-                portal == "admin" || role in FINANCE_ROLES -> key in PERSONAL_KEYS
+                portal == "admin" -> key in PERSONAL_KEYS || key == "skills"
+                role in FINANCE_ROLES -> key in PERSONAL_KEYS && key != "exam-duties"
                 isStaffPortal(session) -> key in PERSONAL_KEYS || key in TEACHING_KEYS
                 else -> false
             }
@@ -108,7 +109,7 @@ object ShellNavigationPolicy {
             session.user.roleKey.lowercase() !in (FINANCE_ROLES + setOf("parent", "student", "agent", "super_admin")) &&
             session.hasModule(adminAttendanceKey)
 
-    private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
+    private val PERSONAL_KEYS = setOf("staff-attendance.self", "staff-attendance", "staff-leave.self", "exam-duties", "staff-id", "staff.id", "payslips", "payslip", "profile", "settings", "help", "messages", "notifications.view", "announcements", "calendar.view")
 
     private val familyKeys = setOf("parent.dashboard", "parent.fees")
     private val academicKeys = setOf("parent.results", "parent.attendance", "parent.timetable")

@@ -251,10 +251,7 @@ private fun LoginForm(state: AppUiState, onLogin: (String, String, Boolean) -> U
         EduCoreTextButton("Forgot password?", onForgotPassword, enabled = !state.isBusy)
     }
     if (schoolPortal == "Parent") {
-        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-        EduCoreTextButton("Use a separate parent portal account", {
-            runCatching { uriHandler.openUri("https://educoreng.online/portal/login") }
-        }, enabled = !state.isBusy)
+        Text("Use the parent login issued by your school. Contact the school if your children are not linked.", style = MaterialTheme.typography.bodySmall)
     }
     androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

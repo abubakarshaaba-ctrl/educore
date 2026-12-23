@@ -7,6 +7,9 @@ import androidx.room.Query
 
 @Dao
 interface SyncOperationDao {
+    @Query("SELECT COUNT(*) FROM pending_sync_operations WHERE tenant_key=:tenantKey AND user_id=:userId AND state IN ('pending','syncing','failed')")
+    fun pendingCount(tenantKey: String, userId: Long): kotlinx.coroutines.flow.Flow<Int>
+
     @Query("SELECT * FROM pending_sync_operations WHERE tenant_key=:tenantKey AND user_id=:userId AND operation_key=:key LIMIT 1")
     suspend fun get(tenantKey: String, userId: Long, key: String): SyncOperationEntity?
 

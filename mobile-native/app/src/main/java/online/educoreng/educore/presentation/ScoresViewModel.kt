@@ -38,6 +38,8 @@ class ScoresViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ScoresUiState())
     val uiState: StateFlow<ScoresUiState> = _uiState.asStateFlow()
     private var draftJob: Job? = null
+    private var resultsJob: Job? = null
+    private var requestedChild: Long? = null
 
     fun loadAssignments() = viewModelScope.launch {
         _uiState.update { it.copy(isLoading = true, errorMessage = null, sheet = null) }
@@ -98,11 +100,17 @@ class ScoresViewModel @Inject constructor(
         }
     }
 
-    fun loadResults(childId: Long? = null) = viewModelScope.launch {
+    fun retryResults() = loadResults(requestedChild)
+
+    fun loadResults(childId: Long? = null) {
+        requestedChild = childId
+        resultsJob?.cancel()
         _uiState.update { it.copy(isLoading = true, errorMessage = null, publishedResults = null) }
+        resultsJob = viewModelScope.launch {
         when (val result = repository.loadPublishedResults(childId)) {
             is AppResult.Success -> _uiState.update { it.copy(publishedResults = result.value, isLoading = false) }
             is AppResult.Failure -> _uiState.update { it.copy(isLoading = false, errorMessage = result.error.userMessage) }
+        }
         }
     }
 
