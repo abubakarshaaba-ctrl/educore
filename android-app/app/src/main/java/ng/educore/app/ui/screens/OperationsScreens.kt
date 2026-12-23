@@ -1,5 +1,6 @@
 package ng.educore.app.ui.screens
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -10,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DoneAll
@@ -18,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -32,6 +35,7 @@ import ng.educore.app.ui.portalRole
 import ng.educore.app.ui.roleGroup
 import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -58,11 +62,30 @@ fun AttendanceScreen(
     onLoadDate: (date: String) -> Unit,
     onSave: () -> Unit,
 ) {
-    val presentCount = state.attendanceRows.count { it.status == "present" }
-    val lateCount = state.attendanceRows.count { it.status == "late" }
+    val context = LocalContext.current
+    val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val activeDate = state.attendanceDate.ifBlank { todayIso }
+    var dateInput by remember(activeDate) { mutableStateOf(activeDate) }
+    val presentCount = state.attendanceRows.count { it.status != "absent" }
     val absentCount = state.attendanceRows.count { it.status == "absent" }
-    val excusedCount = state.attendanceRows.count { it.status == "excused" }
-    var dateInput by remember(state.attendanceDate) { mutableStateOf(state.attendanceDate) }
+
+    fun openDatePicker() {
+        val cal = Calendar.getInstance()
+        runCatching {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateInput)?.let { cal.time = it }
+        }
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
+                dateInput = picked
+                onLoadDate(picked)
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH),
+        ).show()
+    }
 
     Column(
         modifier = Modifier
@@ -86,7 +109,7 @@ fun AttendanceScreen(
                 ) {
                     Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Mark all P", style = MaterialTheme.typography.labelMedium)
+                    Text("Mark all Present", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -103,7 +126,7 @@ fun AttendanceScreen(
                     FilterChip(
                         selected = selected,
                         onClick = {
-                            onLoadClassDate(arm.id, dateInput.ifBlank { state.attendanceDate })
+                            onLoadClassDate(arm.id, dateInput.ifBlank { todayIso })
                         },
                         label = {
                             Text(
@@ -120,46 +143,59 @@ fun AttendanceScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 IconButton(
                     onClick = {
-                        val base = dateInput.ifBlank { state.attendanceDate }
-                        if (base.isNotBlank()) {
-                            val prev = shiftIsoDate(base, -1)
-                            dateInput = prev
-                            onLoadDate(prev)
-                        }
+                        val prev = shiftIsoDate(dateInput.ifBlank { todayIso }, -1)
+                        dateInput = prev
+                        onLoadDate(prev)
                     },
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day")
                 }
-                OutlinedTextField(
-                    value = dateInput,
-                    onValueChange = { dateInput = it },
-                    label = { Text("Date (YYYY-MM-DD)") },
-                    singleLine = true,
+                Surface(
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f),
-                )
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { openDatePicker() },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.CalendarToday,
+                            contentDescription = "Select date",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = dateInput.ifBlank { todayIso },
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 IconButton(
                     onClick = {
-                        val base = dateInput.ifBlank { state.attendanceDate }
-                        if (base.isNotBlank()) {
-                            val next = shiftIsoDate(base, 1)
-                            dateInput = next
-                            onLoadDate(next)
-                        }
+                        val next = shiftIsoDate(dateInput.ifBlank { todayIso }, 1)
+                        dateInput = next
+                        onLoadDate(next)
                     },
                     modifier = Modifier.size(36.dp),
                 ) {
                     Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day")
                 }
                 TextButton(
-                    onClick = { onLoadDate(dateInput) },
+                    onClick = { onLoadDate(dateInput.ifBlank { todayIso }) },
                     contentPadding = PaddingValues(horizontal = 8.dp),
                 ) {
                     Text("Load", style = MaterialTheme.typography.labelMedium)
@@ -170,16 +206,16 @@ fun AttendanceScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             EduCoreCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Present / Late", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Present", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text("$presentCount / $lateCount", style = MaterialTheme.typography.headlineSmall, color = Emerald)
+                    Text("$presentCount", style = MaterialTheme.typography.headlineSmall, color = Emerald)
                 }
             }
             EduCoreCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Absent / Excused", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Absent", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text("$absentCount / $excusedCount", style = MaterialTheme.typography.headlineSmall, color = SoftRed)
+                    Text("$absentCount", style = MaterialTheme.typography.headlineSmall, color = SoftRed)
                 }
             }
         }
@@ -189,6 +225,7 @@ fun AttendanceScreen(
                 HairlineListRow("No students found", "Select a class arm or add students to begin marking attendance.", showDivider = false)
             } else {
                 state.attendanceRows.forEachIndexed { idx, row ->
+                    val isAbsent = row.status == "absent"
                     Column {
                         Row(
                             modifier = Modifier
@@ -205,42 +242,31 @@ fun AttendanceScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(
-                                    "present" to "P",
-                                    "late" to "L",
-                                    "absent" to "A",
-                                    "excused" to "E",
-                                ).forEach { (status, short) ->
-                                    val active = row.status == status
+                                    "present" to "Present",
+                                    "absent" to "Absent",
+                                ).forEach { (status, label) ->
+                                    val active = if (status == "absent") isAbsent else !isAbsent
                                     val bg = when {
                                         active && status == "present" -> Emerald
-                                        active && status == "late" -> ChampagneGold
                                         active && status == "absent" -> SoftRed
-                                        active && status == "excused" -> MidnightNavy
                                         else -> MaterialTheme.colorScheme.surface
                                     }
-                                    val fg = when {
-                                        active && status == "late" -> MidnightNavy
-                                        active -> PureWhite
-                                        else -> MaterialTheme.colorScheme.onSurface
-                                    }
+                                    val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = bg,
                                         border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier
-                                            .size(width = 33.dp, height = 34.dp)
-                                            .clickable { onMarkStatus(row.id, status) },
+                                        modifier = Modifier.clickable { onMarkStatus(row.id, status) },
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                short,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = fg,
-                                            )
-                                        }
+                                        Text(
+                                            label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = fg,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        )
                                     }
                                 }
                             }
@@ -253,14 +279,9 @@ fun AttendanceScreen(
             }
         }
 
-        Text(
-            "P = Present · L = Late · A = Absent · E = Excused",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
         Button(
             onClick = onSave,
+            enabled = state.attendanceRows.isNotEmpty(),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
             modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -730,35 +751,76 @@ fun ScoresScreen(
 
                     state.scoreAssessments.forEach { meta ->
                         val currentText = inputValues[meta.id].orEmpty()
+                        val parsedVal = currentText.toDoubleOrNull()
+                        val exceedsMax = parsedVal != null && parsedVal > meta.max
                         OutlinedTextField(
                             value = currentText,
                             onValueChange = { raw ->
                                 val filtered = raw.filter { it.isDigit() || it == '.' }
                                 inputValues[meta.id] = filtered
                             },
+                            isError = exceedsMax,
                             label = { Text("${meta.name} (Max ${formatCompNum(meta.max)})") },
+                            supportingText = if (exceedsMax) {
+                                { Text("Cannot exceed ${formatCompNum(meta.max)}") }
+                            } else null,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
-                    Text(
-                        "Preview: ${formatCompNum(rawSum)} / ${formatCompNum(maxSum)} ($previewPercent%)${previewGrade?.let { " · ${it.grade_letter} (${it.remark})" }.orEmpty()}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (previewGrade?.is_pass_grade != false) Emerald else SoftRed,
-                    )
+                    val hasInvalidInput = state.scoreAssessments.any { meta ->
+                        val v = inputValues[meta.id]?.toDoubleOrNull()
+                        v != null && (v < 0.0 || v > meta.max)
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Total: ${formatCompNum(rawSum)} / ${formatCompNum(maxSum)} ($previewPercent%)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (previewGrade?.is_pass_grade != false) Emerald else SoftRed,
+                            )
+                            previewGrade?.let {
+                                Text(
+                                    "WAEC Grade: ${it.grade_letter} · ${it.remark}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    if (hasInvalidInput) {
+                        Text(
+                            "Please enter valid scores within each component's maximum limit.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SoftRed,
+                        )
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val payload = state.scoreAssessments.associate { meta ->
-                        val v = (inputValues[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
-                        meta.id to v
-                    }
-                    onRecordScore(selectedStudentId, payload)
-                    showAddDialog = false
-                }) { Text("Save") }
+                val hasInvalidInput = state.scoreAssessments.any { meta ->
+                    val v = inputValues[meta.id]?.toDoubleOrNull()
+                    v != null && (v < 0.0 || v > meta.max)
+                }
+                TextButton(
+                    enabled = !hasInvalidInput,
+                    onClick = {
+                        val payload = state.scoreAssessments.associate { meta ->
+                            val v = (inputValues[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
+                            meta.id to v
+                        }
+                        onRecordScore(selectedStudentId, payload)
+                        showAddDialog = false
+                    },
+                ) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }

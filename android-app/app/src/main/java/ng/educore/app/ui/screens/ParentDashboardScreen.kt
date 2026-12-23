@@ -154,6 +154,32 @@ fun ParentDashboardScreen(
                 }
             }
         }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionHeader("Messages & notices", actionLabel = "View all", onActionClick = { onNavigateTab("inbox") })
+            EduCoreCard {
+                if (state.announcements.isEmpty() && state.messages.isEmpty()) {
+                    HairlineListRow("No messages or notices yet", "School updates and direct messages appear here.", showDivider = false)
+                } else {
+                    val itemsShown = mutableListOf<Triple<String, String, String>>()
+                    state.announcements.take(2).forEach { notice ->
+                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", "Notice"))
+                    }
+                    state.messages.take(2).forEach { msg ->
+                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Message"))
+                    }
+                    itemsShown.forEachIndexed { idx, (t, s, badge) ->
+                        HairlineListRow(
+                            title = t,
+                            subtitle = s,
+                            trailingText = badge,
+                            showDivider = idx != itemsShown.lastIndex,
+                            onClick = { onNavigateTab("inbox") },
+                        )
+                    }
+                }
+            }
+        }
     }
 
     if (showPayDialog && childInvoice != null) {

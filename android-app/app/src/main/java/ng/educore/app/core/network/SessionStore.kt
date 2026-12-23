@@ -61,6 +61,14 @@ class SessionStore(context: Context) {
             }.apply()
         }
 
+    var lastPortalRole: String?
+        get() = prefs.getString(KEY_LAST_PORTAL_ROLE, null)
+        set(value) {
+            prefs.edit().apply {
+                if (value.isNullOrBlank()) remove(KEY_LAST_PORTAL_ROLE) else putString(KEY_LAST_PORTAL_ROLE, value)
+            }.apply()
+        }
+
     var pendingFeeReference: String?
         get() = prefs.getString(KEY_PENDING_FEE_REF, null)
         set(value) {
@@ -108,6 +116,7 @@ class SessionStore(context: Context) {
             .remove(KEY_AUTH_MODE)
             .remove(KEY_AGENT_CSRF)
             .remove(KEY_AGENT_EMAIL)
+            .remove(KEY_LAST_PORTAL_ROLE)
             .remove(KEY_PENDING_FEE_REF)
             .remove(KEY_PENDING_FEE_INV_ID)
             .remove(KEY_PENDING_SUB_REF)
@@ -124,6 +133,7 @@ class SessionStore(context: Context) {
         private const val KEY_AUTH_MODE = "auth_mode"
         private const val KEY_AGENT_CSRF = "agent_csrf"
         private const val KEY_AGENT_EMAIL = "agent_email"
+        private const val KEY_LAST_PORTAL_ROLE = "last_portal_role"
         private const val KEY_DARK = "dark_theme"
         private const val KEY_CLOCK_IN = "clocked_in_at"
         private const val KEY_FCM_TOKEN = "fcm_token"

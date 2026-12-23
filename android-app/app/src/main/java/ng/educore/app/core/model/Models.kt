@@ -14,6 +14,14 @@ data class UserProfile(
     val role_key: String = "",
     val portal: String = "",
     val staff_id: String? = null,
+    val admission_number: String? = null,
+    val department: String? = null,
+    val phone: String? = null,
+    val photo_url: String? = null,
+    val qr_code: String? = null,
+    val status: String = "active",
+    val school_code: String? = null,
+    val employment_type: String? = null,
     val title: String? = null,
     val referral_code: String? = null,
     val roles: List<String> = emptyList(),
@@ -339,3 +347,25 @@ data class PlatformBillingOverview(
     val pendingTransfers: Int = 0,
     val pendingInvoices: Int = 0,
 )
+
+data class MessageItem(
+    val id: Int,
+    val subject: String,
+    val body: String,
+    val senderName: String = "",
+    val senderRole: String = "",
+    val date: String = "",
+    val isRead: Boolean = false,
+)
+
+data class StaffAttendanceRecord(
+    val id: Int = 0,
+    val date: String = "",
+    val staffName: String = "",
+    val staffId: String = "",
+    val clockInTime: String = "",
+    val clockOutTime: String = "",
+    val status: String = "present",
+    val method: String = "",
+)
+

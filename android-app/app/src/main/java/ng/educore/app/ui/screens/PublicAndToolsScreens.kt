@@ -1,5 +1,7 @@
 package ng.educore.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +13,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -21,6 +26,7 @@ import ng.educore.app.core.designsystem.theme.MidnightNavy
 import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.portalRole
 
 @Composable
 private fun SubScreenHeader(title: String, subtitle: String? = null, onBack: (() -> Unit)? = null) {
@@ -206,12 +212,18 @@ fun ContactInquiryScreen(
     onSubmit: (name: String, email: String, message: String) -> Unit,
     onClearFeedback: () -> Unit,
     onBack: () -> Unit,
+    onOpenChat: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) { onClearFeedback() }
 
-    var name by remember { mutableStateOf(state.user?.name.orEmpty()) }
-    var email by remember { mutableStateOf(state.user?.email.orEmpty()) }
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val portalRole = state.user?.portalRole().orEmpty()
+    var name by remember(state.user?.name) { mutableStateOf(state.user?.name.orEmpty()) }
+    var email by remember(state.user?.email) { mutableStateOf(state.user?.email.orEmpty()) }
     var message by remember { mutableStateOf("") }
+    var copiedNotice by remember { mutableStateOf(false) }
+    val supportEmail = "support@educoreng.online"
 
     Column(
         modifier = Modifier
@@ -231,7 +243,7 @@ fun ContactInquiryScreen(
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Inquiry logged", style = MaterialTheme.typography.titleMedium, color = Emerald)
                     Text(
-                        "Thank you. Your message has been sent to Greenfield Academy / EduCoreNG support.",
+                        "Thank you. Your message has been sent to EduCoreNG support.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -282,6 +294,62 @@ fun ContactInquiryScreen(
                         Text(if (state.publicSubmitting) "Sending..." else "Send inquiry", style = MaterialTheme.typography.labelLarge)
                     }
                 }
+            }
+        }
+
+        SectionHeader("Direct support channels")
+        EduCoreCard {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Need immediate help? Email EduCoreNG support directly with your message pre-filled.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = {
+                            val schoolSuffix = state.tenant?.name?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                            val subject = Uri.encode("EduCoreNG Support Request$schoolSuffix")
+                            val bodyText = buildString {
+                                if (message.isNotBlank()) append(message.trim())
+                                append("\n\n---\nName: ${name.ifBlank { state.user?.name.orEmpty() }}")
+                                if (email.isNotBlank()) append("\nReply-to: $email")
+                                state.user?.portalRole()?.takeIf { it.isNotBlank() }?.let { append("\nRole: $it") }
+                            }
+                            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:$supportEmail?subject=$subject&body=${Uri.encode(bodyText)}")
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Send via Email", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(supportEmail))
+                            copiedNotice = true
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(if (copiedNotice) "Copied" else "Copy email", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (onOpenChat != null && portalRole in listOf("agent", "super_admin")) {
+                    OutlinedButton(
+                        onClick = onOpenChat,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Open Partner Support Chat", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Text(
+                    supportEmail,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
         }
     }

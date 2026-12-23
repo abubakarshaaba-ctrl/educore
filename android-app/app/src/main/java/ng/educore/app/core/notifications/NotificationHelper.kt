@@ -80,6 +80,37 @@ object NotificationHelper {
         ),
     )
 
+    fun channelsForRole(portalRole: String): List<NotificationChannelSpec> {
+        val allowedIds = when (portalRole.lowercase()) {
+            "teacher" -> setOf(CHANNEL_NOTICES, CHANNEL_ATTENDANCE, CHANNEL_SCORES)
+            "admin", "principal", "head_teacher" -> setOf(
+                CHANNEL_NOTICES,
+                CHANNEL_ATTENDANCE,
+                CHANNEL_SCORES,
+                CHANNEL_FEES,
+                CHANNEL_ADMISSIONS,
+            )
+            "super_admin" -> setOf(
+                CHANNEL_NOTICES,
+                CHANNEL_FEES,
+                CHANNEL_ADMISSIONS,
+                CHANNEL_AGENT,
+                CHANNEL_AGENT_CHAT,
+            )
+            "accountant", "bursar" -> setOf(CHANNEL_NOTICES, CHANNEL_FEES)
+            "admission_officer", "admissions" -> setOf(CHANNEL_NOTICES, CHANNEL_ADMISSIONS)
+            "parent", "student" -> setOf(CHANNEL_NOTICES, CHANNEL_ATTENDANCE, CHANNEL_SCORES, CHANNEL_FEES)
+            "agent" -> setOf(CHANNEL_NOTICES, CHANNEL_AGENT, CHANNEL_AGENT_CHAT)
+            else -> setOf(CHANNEL_NOTICES)
+        }
+        return allChannels.filter { it.id in allowedIds }
+    }
+
+    fun isChannelAllowedForRole(portalRole: String, channelId: String): Boolean {
+        if (portalRole.isBlank()) return true
+        return channelsForRole(portalRole).any { it.id == channelId }
+    }
+
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

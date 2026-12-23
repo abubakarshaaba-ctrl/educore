@@ -226,7 +226,7 @@ router.get('/attendance', requireAuthApi, (req, res) => {
 
 router.post('/attendance', requireAuthApi, (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body?.date || '')) ? String(req.body.date) : db.todayIso();
-  const allowed = new Set(['present', 'late', 'absent', 'excused']);
+  const allowed = new Set(['present', 'absent']);
   let updated = 0;
 
   if (Array.isArray(req.body?.records)) {
@@ -1041,6 +1041,26 @@ router.get('/agent/summary', requireAuthApi, (req, res) => {
       date: String(r.created_at || '').slice(0, 10),
     })),
   });
+});
+
+// Authenticated Support Inquiries
+router.post('/v1/support/inquiries', requireAuthApi, (req, res) => {
+  const name = String(req.body?.name || req.user?.name || '').trim().slice(0, 120);
+  const email = String(req.body?.email || req.user?.email || '').trim().slice(0, 180);
+  const message = String(req.body?.message || '').trim().slice(0, 2000);
+  if (!name || !email || !message) {
+    return res.status(422).json({ message: 'Name, email, and message are required.' });
+  }
+  const inquiry = {
+    id: db.nextIds.inquiry++,
+    name,
+    email,
+    message,
+    role: req.user?.role || 'user',
+    createdAt: new Date().toISOString(),
+  };
+  db.inquiries.unshift(inquiry);
+  return res.status(201).json({ status: 'ok', message: 'Support inquiry received.', data: inquiry });
 });
 
 // Stub remaining Laravel API routes cleanly with HTTP 501

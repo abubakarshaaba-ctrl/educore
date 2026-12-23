@@ -330,7 +330,7 @@ router.get('/attendance', requireAuth, (req, res) => {
 
 router.post('/attendance', requireAuth, (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(req.body.date || '')) ? String(req.body.date) : db.todayIso();
-  const allowed = new Set(['present', 'late', 'absent', 'excused']);
+  const allowed = new Set(['present', 'absent']);
   for (const s of db.students) {
     const mark = String(req.body[`status_${s.id}`] || '').toLowerCase();
     if (allowed.has(mark)) {

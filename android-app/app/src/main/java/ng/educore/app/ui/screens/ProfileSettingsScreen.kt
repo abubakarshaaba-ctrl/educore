@@ -1,16 +1,23 @@
 package ng.educore.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
@@ -39,9 +46,10 @@ fun ProfileSettingsScreen(
     val portalRole = user?.portalRole().orEmpty()
     val context = LocalContext.current
     val permissionGranted = remember { NotificationHelper.hasNotificationPermission(context) }
-    val channelStates = remember {
+    val roleChannels = remember(portalRole) { NotificationHelper.channelsForRole(portalRole) }
+    val channelStates = remember(portalRole) {
         mutableStateMapOf<String, Boolean>().apply {
-            NotificationHelper.allChannels.forEach { spec ->
+            roleChannels.forEach { spec ->
                 put(spec.id, NotificationHelper.isChannelEnabled(context, spec.id))
             }
         }
@@ -274,7 +282,7 @@ fun ProfileSettingsScreen(
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
             }
-            NotificationHelper.allChannels.forEachIndexed { idx, spec ->
+            roleChannels.forEachIndexed { idx, spec ->
                 if (idx > 0) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                 }
@@ -318,18 +326,218 @@ fun ProfileSettingsScreen(
     }
 
     if (showIdCard && user != null) {
+        val idLabel = when (portalRole) {
+            "student" -> "Admission No."
+            "agent" -> "Referral Code"
+            "parent" -> "Guardian ID"
+            else -> "Staff ID"
+        }
+        val realIdValue = when (portalRole) {
+            "student" -> user.admission_number?.takeIf { it.isNotBlank() }
+                ?: user.staff_id?.takeIf { it.isNotBlank() }
+                ?: "Not assigned"
+            "agent" -> state.agentSummary?.referralCode?.takeIf { it.isNotBlank() }
+                ?: user.referral_code?.takeIf { it.isNotBlank() }
+                ?: "Not assigned"
+            else -> user.staff_id?.takeIf { it.isNotBlank() }
+                ?: user.admission_number?.takeIf { it.isNotBlank() }
+                ?: "Not assigned"
+        }
+        val initials = user.name
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .take(2)
+            .joinToString("") { it.first().uppercaseChar().toString() }
+            .ifBlank { "EC" }
+        val verifyToken = user.qr_code?.takeIf { it.isNotBlank() }
+            ?: realIdValue.takeIf { it != "Not assigned" }
+            ?: "PENDING"
+        val periodText = listOfNotNull(
+            state.tenant?.current_term?.takeIf { it.isNotBlank() },
+            state.tenant?.current_session?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        val statusLabel = user.status.replace('_', ' ').replaceFirstChar { it.uppercase() }.ifBlank { "Active" }
+
         AlertDialog(
             onDismissRequest = { showIdCard = false },
             title = { Text("Digital Identity Card", style = MaterialTheme.typography.titleMedium) },
             text = {
-                Surface(shape = RoundedCornerShape(16.dp), color = MidnightNavy, contentColor = PureWhite) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(user.name, style = MaterialTheme.typography.titleMedium, color = PureWhite)
-                        Text(user.title ?: user.role, style = MaterialTheme.typography.bodySmall, color = ChampagneGold)
-                        HorizontalDivider(color = PureWhite.copy(alpha = 0.16f))
-                        Text("School: ${state.tenant?.name ?: "EduCoreNG Platform"}", style = MaterialTheme.typography.bodySmall)
-                        Text("ID: EDU-${user.id.toString().padStart(4, '0')}", style = MaterialTheme.typography.bodySmall)
-                        Text("Status: Verified active", style = MaterialTheme.typography.labelMedium, color = Emerald)
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MidnightNavy,
+                    contentColor = PureWhite,
+                    border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    state.tenant?.name?.ifBlank { "EduCoreNG Platform" } ?: "EduCoreNG Platform",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = ChampagneGold,
+                                )
+                                if (periodText.isNotBlank()) {
+                                    Text(
+                                        periodText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = PureWhite.copy(alpha = 0.7f),
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Emerald.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, Emerald.copy(alpha = 0.6f)),
+                            ) {
+                                Text(
+                                    statusLabel.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Emerald,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = PureWhite.copy(alpha = 0.14f))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(ChampagneGold.copy(alpha = 0.2f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    initials,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ChampagneGold,
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(user.name, style = MaterialTheme.typography.titleMedium, color = PureWhite)
+                                Text(
+                                    user.title?.takeIf { it.isNotBlank() } ?: user.role.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = PureWhite.copy(alpha = 0.8f),
+                                )
+                                if (!user.department.isNullOrBlank()) {
+                                    Text(
+                                        user.department,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ChampagneGold.copy(alpha = 0.9f),
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = PureWhite.copy(alpha = 0.08f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(idLabel, style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
+                                    Text(
+                                        realIdValue,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = ChampagneGold,
+                                    )
+                                }
+                                if (!user.employment_type.isNullOrBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Type", style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
+                                        Text(
+                                            user.employment_type.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = PureWhite,
+                                        )
+                                    }
+                                }
+                                if (!user.phone.isNullOrBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Phone", style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
+                                        Text(user.phone, style = MaterialTheme.typography.labelSmall, color = PureWhite)
+                                    }
+                                }
+                                if (user.email.isNotBlank()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Email", style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
+                                        Text(user.email, style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.9f))
+                                    }
+                                }
+                            }
+                        }
+
+                        // Compact white verification strip showing barcode bars + server token
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = PureWhite,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(26.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    val seed = verifyToken.hashCode()
+                                    for (i in 0 until 28) {
+                                        val thick = (((seed ushr (i % 16)) xor (i * 7)) and 1) == 0
+                                        Box(
+                                            modifier = Modifier
+                                                .width(if (thick) 3.dp else 1.5.dp)
+                                                .fillMaxHeight()
+                                                .background(MidnightNavy),
+                                        )
+                                    }
+                                }
+                                Text(
+                                    verifyToken,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MidnightNavy,
+                                )
+                            }
+                        }
                     }
                 }
             },

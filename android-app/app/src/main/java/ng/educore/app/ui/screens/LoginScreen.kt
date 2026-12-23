@@ -53,23 +53,34 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()),
+            .background(MaterialTheme.colorScheme.background),
     ) {
-        // Curved Midnight Navy Executive Hero Header
+        // Keep status bar area solidly framed so scrolled content never collides with system icons
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(MidnightNavy, MidnightNavyElevated),
-                    )
-                )
-                .statusBarsPadding()
-                .padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 48.dp),
+                .background(MidnightNavy)
+                .statusBarsPadding(),
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            // Curved Midnight Navy Executive Hero Header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(MidnightNavy, MidnightNavyElevated),
+                        )
+                    )
+                    .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 48.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -339,29 +350,8 @@ fun LoginScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                TextButton(onClick = { onOpenPublicScreen("apply") }) {
-                    Text("Admissions", style = MaterialTheme.typography.labelMedium)
-                }
-                TextButton(onClick = { onOpenPublicScreen("contact") }) {
-                    Text("Contact", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                TextButton(onClick = { onOpenPublicScreen("privacy") }) {
-                    Text("Privacy", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = { onOpenPublicScreen("terms") }) {
-                    Text("Terms", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(24.dp))
+        }
         }
     }
 

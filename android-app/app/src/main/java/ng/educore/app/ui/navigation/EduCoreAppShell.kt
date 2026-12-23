@@ -31,6 +31,9 @@ fun EduCoreAppShell(
     onToggleTheme: () -> Unit,
     onRefresh: () -> Unit,
     onToggleClockIn: () -> Unit,
+    onClockInStaff: (String) -> Unit,
+    onClockOutStaff: () -> Unit,
+    onLoadStaffAttendance: () -> Unit,
     onMarkAttendance: (Int, String) -> Unit,
     onMarkAllAttendance: (String) -> Unit,
     onLoadAttendanceClassDate: (Long, String) -> Unit,
@@ -145,19 +148,23 @@ fun EduCoreAppShell(
                 NavTab("scores", "Scorebook & WAEC", Icons.Outlined.Grading),
             )
             "admin" -> listOf(
+                NavTab("staff_attendance", "Staff attendance", Icons.Outlined.Badge),
                 NavTab("scores", "Scorebook & WAEC", Icons.Outlined.Grading),
                 NavTab("payments", "Fees & Invoices", Icons.Outlined.AccountBalanceWallet),
                 NavTab("schools", "Admissions", Icons.Outlined.School),
                 NavTab("billing", "Subscription & Billing", Icons.Outlined.ReceiptLong),
             )
             "accountant" -> listOf(
+                NavTab("staff_attendance", "My attendance", Icons.Outlined.Badge),
                 NavTab("classes", "Student Ledger", Icons.Outlined.PeopleOutline),
             )
             "admission_officer" -> listOf(
+                NavTab("staff_attendance", "My attendance", Icons.Outlined.Badge),
                 NavTab("apply", "Online Apply Form", Icons.Outlined.Assignment),
             )
             "teacher" -> listOf(
-                NavTab("inbox", "Inbox & notices", Icons.Outlined.MailOutline),
+                NavTab("staff_attendance", "Staff attendance", Icons.Outlined.Badge),
+                NavTab("inbox", "Messages & notices", Icons.Outlined.MailOutline),
             )
             "parent" -> listOf(
                 NavTab("classes", "Class & Timetable", Icons.Outlined.Schedule),
@@ -479,11 +486,20 @@ fun EduCoreAppShell(
                         onClearFeedback = onClearPublicFeedback,
                         onBack = { activeTab = "home" },
                     )
+                    "staff_attendance" -> StaffAttendanceScreen(
+                        state = state,
+                        onClockInWithToken = onClockInStaff,
+                        onClockOut = onClockOutStaff,
+                        onRefresh = onLoadStaffAttendance,
+                    )
                     "contact" -> ContactInquiryScreen(
                         state = state,
                         onSubmit = onSubmitPublicContact,
                         onClearFeedback = onClearPublicFeedback,
                         onBack = { activeTab = "home" },
+                        onOpenChat = if (group == "agent" || group == "super_admin") {
+                            { activeTab = "chat" }
+                        } else null,
                     )
                     "privacy" -> LegalInfoScreen(isTerms = false, onBack = { activeTab = "profile" })
                     "terms" -> LegalInfoScreen(isTerms = true, onBack = { activeTab = "profile" })

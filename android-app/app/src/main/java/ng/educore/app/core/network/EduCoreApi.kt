@@ -324,6 +324,9 @@ interface EduCoreApi {
     ): Response<ResponseBody>
 
     // ── Legacy / Fallback Public Routes ──────────────────────────────────
+    @POST("api/v1/support/inquiries")
+    suspend fun submitSupportInquiry(@Body body: RequestBody): Response<ResponseBody>
+
     @POST("api/public/apply")
     suspend fun publicApply(@Body body: RequestBody): Response<ResponseBody>
 

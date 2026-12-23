@@ -6,7 +6,6 @@
 
 <section class="ec-stat-grid">
   <div class="ec-stat-card"><div class="ec-stat-label">Present Today</div><div class="ec-stat-value"><%= stats.presentToday %></div></div>
-  <div class="ec-stat-card"><div class="ec-stat-label">Late Today</div><div class="ec-stat-value"><%= stats.lateToday %></div></div>
   <div class="ec-stat-card"><div class="ec-stat-label">Absent Today</div><div class="ec-stat-value"><%= stats.absentToday %></div></div>
   <div class="ec-stat-card"><div class="ec-stat-label">Attendance Rate</div><div class="ec-stat-value"><%= stats.attendanceRate %>%</div></div>
 </section>
@@ -34,9 +33,7 @@
               <td>
                 <select name="status_<%= row.id %>">
                   <option value="present" <%= row.mark === 'present' ? 'selected' : '' %>>Present</option>
-                  <option value="late" <%= row.mark === 'late' ? 'selected' : '' %>>Late</option>
                   <option value="absent" <%= row.mark === 'absent' ? 'selected' : '' %>>Absent</option>
-                  <option value="excused" <%= row.mark === 'excused' ? 'selected' : '' %>>Excused</option>
                 </select>
               </td>
             </tr>

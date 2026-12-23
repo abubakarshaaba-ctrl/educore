@@ -51,6 +51,10 @@ class EduCoreFirebaseMessagingService : FirebaseMessagingService() {
             ?: "You have a new school update."
         val channelId = message.data["channel"] ?: NotificationHelper.CHANNEL_NOTICES
         val targetTab = message.data["target_tab"] ?: "notifications"
+        val role = SessionStore(applicationContext).lastPortalRole.orEmpty()
+        if (role.isNotBlank() && !NotificationHelper.isChannelAllowedForRole(role, channelId)) {
+            return
+        }
 
         NotificationHelper.showNotification(
             context = applicationContext,

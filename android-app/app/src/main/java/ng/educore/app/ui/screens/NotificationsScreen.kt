@@ -17,6 +17,7 @@ import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.model.NotificationItem
 import ng.educore.app.core.notifications.NotificationHelper
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.portalRole
 
 private fun channelLabel(channelId: String): String = when (channelId) {
     NotificationHelper.CHANNEL_ATTENDANCE -> "Attendance"
@@ -41,6 +42,12 @@ fun NotificationsScreen(
     onOpenNotification: (NotificationItem) -> Unit,
     onMarkAllRead: () -> Unit,
 ) {
+    val activeRole = state.user?.portalRole().orEmpty()
+    val visibleNotifications = state.notifications.filter {
+        NotificationHelper.isChannelAllowedForRole(activeRole, it.channel)
+    }
+    val visibleUnread = visibleNotifications.count { !it.read }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -55,19 +62,19 @@ fun NotificationsScreen(
             Column {
                 Text("Notifications", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    if (state.unreadCount > 0) "${state.unreadCount} unread update(s)" else "All caught up",
+                    if (visibleUnread > 0) "$visibleUnread unread update(s)" else "All caught up",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (state.unreadCount > 0) {
+            if (visibleUnread > 0) {
                 TextButton(onClick = onMarkAllRead) {
                     Text("Mark all read", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
 
-        if (state.notifications.isEmpty()) {
+        if (visibleNotifications.isEmpty()) {
             EduCoreCard {
                 Box(
                     modifier = Modifier
@@ -76,7 +83,7 @@ fun NotificationsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "No notifications yet. School updates will appear here.",
+                        "No notifications for your account yet. Relevant updates will appear here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -87,7 +94,7 @@ fun NotificationsScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    itemsIndexed(state.notifications, key = { _, item -> item.id }) { index, item ->
+                    itemsIndexed(visibleNotifications, key = { _, item -> item.id }) { index, item ->
                         if (index > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                         }

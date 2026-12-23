@@ -591,7 +591,7 @@
 
   function openDigitalIdSheet() {
     const avatar = getAvatarForUser(state.user) || '/icons/pwa-192x192.png';
-    const idCode = `EDU-${String(state.user.id).padStart(4, '0')}`;
+    const idCode = state.user.staff_id || state.user.admission_number || state.user.referral_code || 'Not assigned';
     openSheet(
       'Digital Identity Card',
       `<div class="id-card">
@@ -1450,8 +1450,7 @@
   }
 
   function renderAttendanceTab() {
-    const presentCount = state.attendance.filter((r) => r.status === 'present').length;
-    const lateCount = state.attendance.filter((r) => r.status === 'late').length;
+    const presentCount = state.attendance.filter((r) => r.status !== 'absent').length;
     const absentCount = state.attendance.filter((r) => r.status === 'absent').length;
     return `
       <div class="section-head">
@@ -1459,7 +1458,7 @@
         <span class="status-text muted tnum">${esc(state.attendanceDate)}</span>
       </div>
       <div class="kpi-2">
-        <div class="kpi-tile"><label>Present / Late</label><strong style="color:var(--emerald);">${presentCount} / ${lateCount}</strong></div>
+        <div class="kpi-tile"><label>Present</label><strong style="color:var(--emerald);">${presentCount}</strong></div>
         <div class="kpi-tile"><label>Absent</label><strong style="color:var(--red);">${absentCount}</strong></div>
       </div>
       <div class="card">
@@ -1471,9 +1470,8 @@
                 <div class="row-sub">${esc(r.class_name)} · ${esc(r.admission_no)}</div>
               </div>
               <div class="mark-group" role="group" aria-label="Attendance for ${esc(r.first_name)}">
-                <button type="button" class="mark-btn present ${r.status === 'present' ? 'active' : ''}" data-att-id="${r.id}" data-att-status="present">P</button>
-                <button type="button" class="mark-btn late ${r.status === 'late' ? 'active' : ''}" data-att-id="${r.id}" data-att-status="late">L</button>
-                <button type="button" class="mark-btn absent ${r.status === 'absent' ? 'active' : ''}" data-att-id="${r.id}" data-att-status="absent">A</button>
+                <button type="button" class="mark-btn present ${r.status !== 'absent' ? 'active' : ''}" data-att-id="${r.id}" data-att-status="present">Present</button>
+                <button type="button" class="mark-btn absent ${r.status === 'absent' ? 'active' : ''}" data-att-id="${r.id}" data-att-status="absent">Absent</button>
               </div>
             </div>`
           )
