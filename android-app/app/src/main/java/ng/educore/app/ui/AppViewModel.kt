@@ -478,7 +478,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val bankName = profileJson?.optCleanString("bank_name").orEmpty()
         val accountNumber = profileJson?.optCleanString("account_number").orEmpty()
         val accountName = profileJson?.optCleanString("account_name").orEmpty()
-        val commissionRate = profileJson?.optCleanString("commission_rate", "15%").ifBlank { "15%" }
+        val commissionRate = profileJson?.optCleanString("commission_rate", "15%").orEmpty().ifBlank { "15%" }
         val referralUrl = dash.optCleanString("referral")
         val referralCode = profileJson?.optCleanString("referral_code").orEmpty()
             .ifBlank { referralUrl.substringAfterLast("/").substringAfterLast("=") }
@@ -1473,8 +1473,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (resJson == null) return emptyList()
         val stObj = resJson.optJSONObject("student")
         val stId = stObj?.optInt("id", 0) ?: 0
-        val stName = stObj?.optCleanString("name")
-        val clsName = stObj?.optJSONObject("class")?.optCleanString("name")
+        val stName = stObj?.optCleanString("name").orEmpty()
+        val clsName = stObj?.optJSONObject("class")?.optCleanString("name").orEmpty()
         val out = mutableListOf<ScoreRecord>()
         var rowId = 1
         val resultsArr = resJson.optJSONArray("results") ?: JSONArray()
@@ -1533,8 +1533,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun parseScoreSheetRecords(sheetJson: JSONObject, assessments: List<ScoreAssessmentMeta>): List<ScoreRecord> {
-        val className = sheetJson.optJSONObject("class")?.optCleanString("name")
-        val subjectName = sheetJson.optJSONObject("subject")?.optCleanString("name")
+        val className = sheetJson.optJSONObject("class")?.optCleanString("name").orEmpty()
+        val subjectName = sheetJson.optJSONObject("subject")?.optCleanString("name").orEmpty()
         val stArr = sheetJson.optJSONArray("students") ?: JSONArray()
         val out = mutableListOf<ScoreRecord>()
         for (i in 0 until stArr.length()) {
