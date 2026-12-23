@@ -1,13 +1,17 @@
 package ng.educore.app.core.notifications
 
+import android.provider.Settings
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import ng.educore.app.core.model.DeviceTokenRequest
 import ng.educore.app.core.network.EduCoreApiClient
 import ng.educore.app.core.network.SessionStore
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.util.UUID
 
 class EduCoreFirebaseMessagingService : FirebaseMessagingService() {
 
@@ -18,9 +22,20 @@ class EduCoreFirebaseMessagingService : FirebaseMessagingService() {
         if (!store.token.isNullOrBlank()) {
             CoroutineScope(Dispatchers.IO).launch {
                 runCatching {
-                    EduCoreApiClient.create(store).registerPushToken(
-                        DeviceTokenRequest(token = token, platform = "android")
-                    )
+                    val api = EduCoreApiClient.create(store)
+                    if (store.authMode == SessionStore.MODE_AGENT) {
+                        val rawId = runCatching {
+                            Settings.Secure.getString(applicationContext.contentResolver, Settings.Secure.ANDROID_ID)
+                        }.getOrNull().orEmpty()
+                        val nativeKey = rawId.ifBlank { "android-${UUID.nameUUIDFromBytes(packageName.toByteArray())}" }
+                        api.registerAgentChatPush(token = token, nativeKey = nativeKey)
+                    } else {
+                        val body = JSONObject().apply {
+                            put("token", token)
+                            put("platform", "android")
+                        }.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                        api.registerPushToken(body)
+                    }
                 }
             }
         }
