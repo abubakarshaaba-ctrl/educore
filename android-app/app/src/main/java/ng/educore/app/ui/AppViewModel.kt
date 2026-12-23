@@ -332,9 +332,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val reader = BufferedReader(InputStreamReader(resp.body?.byteStream() ?: return@use))
                         var eventName = ""
-                        var line: String?
-                        while (isActive && reader.readLine().also { line = it } != null) {
-                            val current = line.orEmpty()
+                        while (isActive) {
+                            val current = reader.readLine() ?: break
                             when {
                                 current.startsWith("event:") -> eventName = current.removePrefix("event:").trim()
                                 current.startsWith("data:") -> {
