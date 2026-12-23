@@ -4,7 +4,7 @@
 workflows:
   educore-alpha37-debug:
     name: EduCoreNG Alpha37 — Debug APK
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     max_build_duration: 30
     working_directory: android-app
     environment:
@@ -36,6 +36,8 @@ workflows:
             echo "sdk.dir=$ANDROID_HOME" > local.properties
           elif [ -n "${ANDROID_SDK_ROOT:-}" ]; then
             echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          elif [ -d "$HOME/Library/Android/sdk" ]; then
+            echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
           fi
       - name: Ensure Gradle wrapper is available
         script: |
@@ -69,7 +71,7 @@ workflows:
 
   educore-alpha37-release:
     name: EduCoreNG Alpha37 — Release APK & AAB
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     max_build_duration: 30
     working_directory: android-app
     environment:
@@ -87,6 +89,8 @@ workflows:
             echo "sdk.dir=$ANDROID_HOME" > local.properties
           elif [ -n "${ANDROID_SDK_ROOT:-}" ]; then
             echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          elif [ -d "$HOME/Library/Android/sdk" ]; then
+            echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
           fi
       - name: Ensure Gradle wrapper is available
         script: |
