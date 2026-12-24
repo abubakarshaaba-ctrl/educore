@@ -1,0 +1,1532 @@
+package ng.educore.app.ui.screens
+
+import android.app.DatePickerDialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ng.educore.app.core.designsystem.components.*
+import ng.educore.app.core.designsystem.theme.*
+import ng.educore.app.core.model.InvoiceRecord
+import ng.educore.app.core.model.ScoreRecord
+import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.formatNaira
+import ng.educore.app.ui.portalRole
+import ng.educore.app.ui.roleGroup
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private fun shiftIsoDate(isoDate: String, daysDelta: Int): String {
+    return runCatching {
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val cal = Calendar.getInstance()
+        fmt.parse(isoDate)?.let { cal.time = it }
+        cal.add(Calendar.DAY_OF_MONTH, daysDelta)
+        fmt.format(cal.time)
+    }.getOrDefault(isoDate)
+}
+
+private fun formatCompNum(v: Double): String {
+    return if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
+}
+
+private fun abbreviateCompName(raw: String): String {
+    val clean = raw.trim()
+    return when {
+        clean.equals("Test 1", true) || clean.equals("Test1", true) -> "T1"
+        clean.equals("Test 2", true) || clean.equals("Test2", true) -> "T2"
+        clean.equals("Test 3", true) || clean.equals("Test3", true) -> "T3"
+        clean.equals("Exam", true) || clean.equals("Examination", true) -> "Exam"
+        clean.length > 8 -> clean.take(7) + "…"
+        else -> clean
+    }
+}
+
+@Composable
+fun AttendanceScreen(
+    state: AppUiState,
+    onMarkStatus: (studentId: Int, status: String) -> Unit,
+    onMarkSessionStatus: (studentId: Int, session: String, status: String) -> Unit = { id, _, s -> onMarkStatus(id, s) },
+    onMarkAll: (status: String) -> Unit,
+    onMarkAllSession: (session: String, status: String) -> Unit = { _, s -> onMarkAll(s) },
+    onLoadClassDate: (classArmId: Long, date: String) -> Unit,
+    onLoadDate: (date: String) -> Unit,
+    onSelectSession: (session: String) -> Unit = {},
+    onSave: () -> Unit,
+) {
+    val context = LocalContext.current
+    val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val activeDate = state.attendanceDate.ifBlank { todayIso }
+    var dateInput by remember(activeDate) { mutableStateOf(activeDate) }
+    val activeArmName = state.classArmOptions.find { it.id == state.activeClassArmId }?.name
+        ?: state.attendanceRows.firstOrNull()?.class_name
+        ?: "Class Register"
+
+    val displayDate = remember(dateInput) {
+        runCatching {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateInput)
+            if (d != null) SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(d) else dateInput
+        }.getOrDefault(dateInput)
+    }
+
+    val morningPresent = state.attendanceRows.count { it.morningStatus != "absent" }
+    val morningAbsent = state.attendanceRows.count { it.morningStatus == "absent" }
+    val afternoonPresent = state.attendanceRows.count { it.afternoonStatus != "absent" }
+    val afternoonAbsent = state.attendanceRows.count { it.afternoonStatus == "absent" }
+
+    fun openDatePicker() {
+        val cal = Calendar.getInstance()
+        runCatching {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateInput)?.let { cal.time = it }
+        }
+        DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
+                dateInput = picked
+                onLoadDate(picked)
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH),
+        ).show()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (state.classArmOptions.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.classArmOptions.forEach { arm ->
+                    val selected = state.activeClassArmId == arm.id
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) MidnightNavy else MaterialTheme.colorScheme.surface,
+                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { onLoadClassDate(arm.id, dateInput.ifBlank { todayIso }) },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (arm.studentsCount > 0) "${arm.name} (${arm.studentsCount})" else arm.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) PureWhite else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        EduCoreCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            activeArmName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "${state.attendanceRows.size} students enrolled",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (state.attendanceRows.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = Emerald.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, Emerald.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { onMarkAll("present") }
+                                .testTag("attendance_all_present_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(Icons.Outlined.DoneAll, contentDescription = null, tint = Emerald, modifier = Modifier.size(16.dp))
+                                Text(
+                                    "All Present",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Emerald,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val prev = shiftIsoDate(dateInput.ifBlank { todayIso }, -1)
+                                dateInput = prev
+                                onLoadDate(prev)
+                            },
+                        ) {
+                            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day")
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clickable { openDatePicker() }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.CalendarToday,
+                                contentDescription = null,
+                                tint = ChampagneGold,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                displayDate,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val next = shiftIsoDate(dateInput.ifBlank { todayIso }, 1)
+                                dateInput = next
+                                onLoadDate(next)
+                            },
+                        ) {
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day")
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Emerald.copy(alpha = 0.08f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { onMarkAllSession("morning", "present") },
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Morning · Tap all P", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Emerald)
+                            Text(
+                                "$morningPresent P · $morningAbsent A",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = ChampagneGold.copy(alpha = 0.12f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { onMarkAllSession("afternoon", "present") },
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Afternoon · Tap all P", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = ChampagneGold)
+                            Text(
+                                "$afternoonPresent P · $afternoonAbsent A",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionHeader("Student register")
+
+        EduCoreCard {
+            if (state.attendanceRows.isEmpty()) {
+                HairlineListRow(
+                    "No students found",
+                    "Select a class arm or add students to begin marking attendance.",
+                    showDivider = false,
+                )
+            } else {
+                state.attendanceRows.forEachIndexed { idx, row ->
+                    val morningAbsentSel = row.morningStatus == "absent"
+                    val afternoonAbsentSel = row.afternoonStatus == "absent"
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MidnightNavy.copy(alpha = 0.08f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "${idx + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MidnightNavy,
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${row.first_name} ${row.last_name}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    row.admission_no.ifBlank { row.class_name },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalAlignment = Alignment.End,
+                            ) {
+                                SessionToggleRow(
+                                    prefix = "AM",
+                                    isAbsent = morningAbsentSel,
+                                    onSelect = { onMarkSessionStatus(row.id, "morning", it) },
+                                )
+                                SessionToggleRow(
+                                    prefix = "PM",
+                                    isAbsent = afternoonAbsentSel,
+                                    onSelect = { onMarkSessionStatus(row.id, "afternoon", it) },
+                                )
+                            }
+                        }
+                        if (idx != state.attendanceRows.lastIndex) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                        }
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = onSave,
+            enabled = state.attendanceRows.isNotEmpty() && !state.isSavingAttendance,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("attendance_save_button"),
+        ) {
+            if (state.isSavingAttendance) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = PureWhite,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Saving both sessions…", style = MaterialTheme.typography.labelLarge)
+            } else {
+                Text(
+                    "Save Morning & Afternoon attendance",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionToggleRow(
+    prefix: String,
+    isAbsent: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(
+            prefix,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        listOf("present" to "P", "absent" to "A").forEach { (status, label) ->
+            val active = if (status == "absent") isAbsent else !isAbsent
+            val bg = when {
+                active && status == "present" -> Emerald
+                active && status == "absent" -> SoftRed
+                else -> MaterialTheme.colorScheme.surface
+            }
+            val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
+            Surface(
+                shape = RoundedCornerShape(7.dp),
+                color = bg,
+                border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .defaultMinSize(minWidth = 36.dp, minHeight = 36.dp)
+                    .clickable { onSelect(status) },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = fg,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ClassesRosterScreen(
+    state: AppUiState,
+    onEnrollStudent: (first: String, last: String, gender: String, className: String, guardian: String, phone: String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var selectedArm by remember { mutableStateOf("All") }
+    var showEnrollDialog by remember { mutableStateOf(false) }
+    val portalRole = state.user?.portalRole()
+    val canEnroll = portalRole in listOf("super_admin", "admin", "admission_officer")
+
+    val availableArms = remember(state.classArms, state.students) {
+        if (state.classArms.isNotEmpty()) state.classArms
+        else state.students.map { it.class_name }.distinct().sorted()
+    }
+
+    val filtered = remember(state.students, query, selectedArm) {
+        val q = query.trim().lowercase()
+        state.students.filter { st ->
+            val matchesArm = selectedArm == "All" || st.class_name == selectedArm
+            val matchesQuery = q.isEmpty() ||
+                "${st.first_name} ${st.last_name} ${st.class_name} ${st.admission_no} ${st.guardian} ${st.phone}".lowercase().contains(q)
+            matchesArm && matchesQuery
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (portalRole == "parent") "My children" else "Classes & roster",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            if (canEnroll) {
+                Button(
+                    onClick = { showEnrollDialog = true },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("enroll_student_button"),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Enroll", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search name, class, guardian, or ID…") },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("roster_search_input"),
+        )
+
+        if (availableArms.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("All").plus(availableArms).forEach { arm ->
+                    FilterChip(
+                        selected = selectedArm == arm,
+                        onClick = { selectedArm = arm },
+                        label = { Text(arm, style = MaterialTheme.typography.labelMedium) },
+                    )
+                }
+            }
+        }
+
+        EduCoreCard {
+            if (filtered.isEmpty()) {
+                HairlineListRow("No matching students", "Try a different search term or class filter.", showDivider = false)
+            } else {
+                filtered.forEachIndexed { idx, s ->
+                    val guardianLine = buildString {
+                        if (s.guardian.isNotBlank()) append("Guardian: ${s.guardian}")
+                        if (s.phone.isNotBlank()) {
+                            if (isNotEmpty()) append(" · ")
+                            append(s.phone)
+                        }
+                    }
+                    HairlineListRow(
+                        title = "${s.first_name} ${s.last_name}",
+                        subtitle = if (guardianLine.isNotEmpty()) {
+                            "${s.class_name} · ${s.admission_no}\n$guardianLine"
+                        } else {
+                            "${s.class_name} · ${s.admission_no}"
+                        },
+                        trailingText = s.status.replaceFirstChar { it.uppercase() },
+                        trailingColor = Emerald,
+                        showDivider = idx != filtered.lastIndex,
+                    )
+                }
+            }
+        }
+
+        SectionHeader("Weekly timetable")
+        EduCoreCard {
+            if (state.timetable.isEmpty()) {
+                HairlineListRow("No timetable entries", "Schedule updates appear here.", showDivider = false)
+            } else {
+                state.timetable.forEachIndexed { idx, entry ->
+                    HairlineListRow(
+                        title = entry.subject,
+                        subtitle = "${entry.period} · ${entry.class_name} · ${entry.room}",
+                        leadingText = entry.day.take(3),
+                        showDivider = idx != state.timetable.lastIndex,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showEnrollDialog) {
+        val arms = availableArms.ifEmpty { listOf("JSS 1 A", "JSS 1 B", "JSS 2 A", "JSS 3 A", "SSS 1 A", "SSS 2 A", "SSS 3 A") }
+        var first by remember { mutableStateOf("") }
+        var last by remember { mutableStateOf("") }
+        var gender by remember { mutableStateOf("Female") }
+        var genderExpanded by remember { mutableStateOf(false) }
+        var className by remember { mutableStateOf(arms.first()) }
+        var classExpanded by remember { mutableStateOf(false) }
+        var guardian by remember { mutableStateOf("") }
+        var phone by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { showEnrollDialog = false },
+            title = { Text("Enroll new student", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(value = first, onValueChange = { first = it }, label = { Text("First name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = last, onValueChange = { last = it }, label = { Text("Last name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                    ExposedDropdownMenuBox(
+                        expanded = classExpanded,
+                        onExpandedChange = { classExpanded = !classExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = className,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Class arm") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = classExpanded,
+                            onDismissRequest = { classExpanded = false },
+                        ) {
+                            arms.forEach { arm ->
+                                DropdownMenuItem(
+                                    text = { Text(arm) },
+                                    onClick = {
+                                        className = arm
+                                        classExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    ExposedDropdownMenuBox(
+                        expanded = genderExpanded,
+                        onExpandedChange = { genderExpanded = !genderExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = gender,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Gender") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = genderExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = genderExpanded,
+                            onDismissRequest = { genderExpanded = false },
+                        ) {
+                            listOf("Female", "Male").forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        gender = option
+                                        genderExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(value = guardian, onValueChange = { guardian = it }, label = { Text("Guardian name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text(
+                        "An initial termly invoice is generated automatically on enrollment.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (first.isNotBlank() && last.isNotBlank()) {
+                        onEnrollStudent(first, last, gender, className, guardian, phone)
+                        showEnrollDialog = false
+                    }
+                }) { Text("Enroll") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEnrollDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScoresScreen(
+    state: AppUiState,
+    onSelectAssignment: (classId: Long, subjectId: Long) -> Unit,
+    onRecordScore: (studentId: Int, componentScores: Map<Long, Double>) -> Unit,
+) {
+    var showAddDialog by remember { mutableStateOf(false) }
+    var editingStudentId by remember { mutableStateOf<Int?>(null) }
+    val portalRole = state.user?.portalRole()
+    val canEdit = portalRole in listOf("super_admin", "admin", "teacher")
+    val scale = state.waecScale
+    val activeAssignment = state.scoreAssignments.find {
+        it.classId == state.activeScoreClassId && it.subjectId == state.activeScoreSubjectId
+    } ?: state.scoreAssignments.firstOrNull()
+
+    val entryStudents = remember(state.scores, state.students, activeAssignment) {
+        val fromScores = state.scores.map { it.student_id to it.student_name }.distinctBy { it.first }
+        val classRoster = state.students
+            .filter { activeAssignment == null || it.class_name.equals(activeAssignment.className, ignoreCase = true) }
+            .map { it.id to "${it.first_name} ${it.last_name}" }
+        (fromScores + classRoster).distinctBy { it.first }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    if (canEdit) "Scorebook & Assessment" else "Published Results",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                activeAssignment?.let {
+                    Text(
+                        "${it.className} · ${it.subjectName}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (canEdit && state.scoreAssessments.isNotEmpty() && entryStudents.isNotEmpty()) {
+                Button(
+                    onClick = {
+                        editingStudentId = entryStudents.first().first
+                        showAddDialog = true
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("record_score_button"),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Record", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        if (canEdit && state.scoreAssignments.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.scoreAssignments.forEach { assign ->
+                    val selected = assign.classId == state.activeScoreClassId && assign.subjectId == state.activeScoreSubjectId
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectAssignment(assign.classId, assign.subjectId) },
+                        label = { Text("${assign.className} · ${assign.subjectName}", style = MaterialTheme.typography.labelMedium) },
+                    )
+                }
+            }
+        }
+
+        if (canEdit && state.scoreAssessments.isNotEmpty()) {
+            val totalMax = state.scoreAssessments.sumOf { it.max }
+            EduCoreCard {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            state.scoreTemplateName.takeIf { it.isNotBlank() } ?: "Assessment Template",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        CompactMetricPill(
+                            text = "Max ${formatCompNum(totalMax)}",
+                            containerColor = MidnightNavy.copy(alpha = 0.08f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        state.scoreAssessments.forEach { comp ->
+                            CompactMetricPill(text = "${abbreviateCompName(comp.name)} (${formatCompNum(comp.max)})")
+                        }
+                    }
+                }
+            }
+        }
+
+        EduCoreCard {
+            if (state.scores.isEmpty()) {
+                HairlineListRow(
+                    title = if (canEdit) "No scores recorded yet" else "No published results yet",
+                    subtitle = if (canEdit && state.scoreAssessments.isEmpty()) {
+                        "Select an assigned class & subject with an assessment template."
+                    } else if (canEdit) {
+                        "Tap Record to enter scores against the school's assessment template."
+                    } else {
+                        "Published term results will appear here."
+                    },
+                    showDivider = false,
+                )
+            } else {
+                state.scores.forEachIndexed { idx, sc ->
+                    val gradeBadge = sc.grade.grade_letter.takeIf { it.isNotBlank() }
+                    val scoreBadgeText = if (gradeBadge != null) "${sc.total} · $gradeBadge" else "${sc.total}"
+                    val badgeColor = if (sc.grade.is_pass_grade) Emerald else SoftRed
+                    val chips = if (sc.breakdown.isNotEmpty()) {
+                        sc.breakdown.map { "${abbreviateCompName(it.name)} ${formatCompNum(it.score)}/${formatCompNum(it.max)}" }
+                    } else {
+                        listOf("CA1 ${sc.ca1}", "CA2 ${sc.ca2}", "Exam ${sc.exam}")
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (canEdit && state.scoreAssessments.isNotEmpty()) {
+                                    Modifier.clickable {
+                                        editingStudentId = sc.student_id
+                                        showAddDialog = true
+                                    }
+                                } else Modifier
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = if (canEdit) sc.student_name else sc.subject,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(if (canEdit) "${sc.subject} · ${sc.class_name}" else "${sc.student_name} · ${sc.class_name}")
+                                        sc.grade.remark.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            StatusChipBadge(text = scoreBadgeText, color = badgeColor)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            chips.forEach { chip ->
+                                CompactMetricPill(text = chip)
+                            }
+                        }
+                    }
+                    if (idx != state.scores.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                    }
+                }
+            }
+        }
+
+        if (scale.isNotEmpty()) {
+            SectionHeader("School Grading Scale")
+            EduCoreCard {
+                scale.forEachIndexed { idx, g ->
+                    HairlineListRow(
+                        title = "${g.grade_letter} · ${g.remark}",
+                        subtitle = "${g.min_score} – ${g.max_score}%",
+                        leadingText = if (g.grade_point > 0) "P${g.grade_point}" else null,
+                        trailingText = if (g.is_pass_grade) "Pass" else "Fail",
+                        trailingColor = if (g.is_pass_grade) Emerald else SoftRed,
+                        showDivider = idx != scale.lastIndex,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showAddDialog && state.scoreAssessments.isNotEmpty() && entryStudents.isNotEmpty()) {
+        var selectedStudentId by remember(editingStudentId) {
+            mutableStateOf(editingStudentId ?: entryStudents.first().first)
+        }
+        var studentExpanded by remember { mutableStateOf(false) }
+        val existingRecord: ScoreRecord? = state.scores.find { it.student_id == selectedStudentId }
+        val inputValues = remember(selectedStudentId, state.activeScoreClassId, state.activeScoreSubjectId) {
+            mutableStateMapOf<Long, String>().apply {
+                state.scoreAssessments.forEach { meta ->
+                    val existingComp = existingRecord?.breakdown?.find { it.assessmentId == meta.id }?.score
+                    put(meta.id, existingComp?.let { formatCompNum(it) } ?: "")
+                }
+            }
+        }
+
+        val selectedStudentName = entryStudents.find { it.first == selectedStudentId }?.second ?: "Student"
+        val rawSum = state.scoreAssessments.sumOf { meta ->
+            (inputValues[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
+        }
+        val maxSum = state.scoreAssessments.sumOf { it.max }.coerceAtLeast(1.0)
+        val previewPercent = ((rawSum / maxSum) * 100.0).roundToInt().coerceIn(0, 100)
+        val previewGrade = scale.find { previewPercent in it.min_score..it.max_score }
+
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = {
+                Text(
+                    activeAssignment?.let { "${it.subjectName} · ${it.className}" } ?: "Record Assessment Score",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExposedDropdownMenuBox(
+                        expanded = studentExpanded,
+                        onExpandedChange = { studentExpanded = !studentExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value = selectedStudentName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Student") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = studentExpanded) },
+                            modifier = Modifier
+                                .menuAnchor()
+                                .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = studentExpanded,
+                            onDismissRequest = { studentExpanded = false },
+                        ) {
+                            entryStudents.forEach { (id, fullName) ->
+                                DropdownMenuItem(
+                                    text = { Text(fullName) },
+                                    onClick = {
+                                        selectedStudentId = id
+                                        studentExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    state.scoreAssessments.forEach { meta ->
+                        val currentText = inputValues[meta.id].orEmpty()
+                        val parsedVal = currentText.toDoubleOrNull()
+                        val exceedsMax = parsedVal != null && parsedVal > meta.max
+                        OutlinedTextField(
+                            value = currentText,
+                            onValueChange = { raw ->
+                                val filtered = raw.filter { it.isDigit() || it == '.' }
+                                inputValues[meta.id] = filtered
+                            },
+                            isError = exceedsMax,
+                            label = { Text("${meta.name} (Max ${formatCompNum(meta.max)})") },
+                            supportingText = if (exceedsMax) {
+                                { Text("Cannot exceed ${formatCompNum(meta.max)}") }
+                            } else null,
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    val hasInvalidInput = state.scoreAssessments.any { meta ->
+                        val v = inputValues[meta.id]?.toDoubleOrNull()
+                        v != null && (v < 0.0 || v > meta.max)
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "Total: ${formatCompNum(rawSum)} / ${formatCompNum(maxSum)} ($previewPercent%)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (previewGrade?.is_pass_grade != false) Emerald else SoftRed,
+                            )
+                            previewGrade?.let {
+                                Text(
+                                    "Grade: ${it.grade_letter}${if (it.remark.isNotBlank()) " · ${it.remark}" else ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    if (hasInvalidInput) {
+                        Text(
+                            "Please enter valid scores within each component's maximum limit.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SoftRed,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                val hasInvalidInput = state.scoreAssessments.any { meta ->
+                    val v = inputValues[meta.id]?.toDoubleOrNull()
+                    v != null && (v < 0.0 || v > meta.max)
+                }
+                TextButton(
+                    enabled = !hasInvalidInput,
+                    onClick = {
+                        val payload = state.scoreAssessments.associate { meta ->
+                            val v = (inputValues[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
+                            meta.id to v
+                        }
+                        onRecordScore(selectedStudentId, payload)
+                        showAddDialog = false
+                    },
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+fun FeesScreen(
+    state: AppUiState,
+    onPayInvoice: (invoiceId: Int, amount: Double, gateway: String, paidByName: String, paidByPhone: String) -> Unit,
+    onVerifyPendingFee: () -> Unit = {},
+    onClearPendingFee: () -> Unit = {},
+    onCheckFeeInvoiceStatus: (Int) -> Unit = {},
+    initialFilter: String = "all",
+) {
+    var selectedInvoice by remember { mutableStateOf<InvoiceRecord?>(null) }
+    var feeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
+    val roleGroup = state.user?.roleGroup()
+    val isParentOrStudent = roleGroup == "parent" || roleGroup == "student"
+    val displayedFees = remember(state.fees, feeFilter) {
+        when (feeFilter) {
+            "debtors" -> state.fees.filter { it.outstanding > 0.0 }
+            else -> state.fees
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            when (feeFilter) {
+                "debtors" -> "Fee debtors"
+                "payments" -> "Online payments"
+                else -> "Fees & invoices"
+            },
+            style = MaterialTheme.typography.titleLarge,
+        )
+
+        if (!isParentOrStudent) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "all" to "Invoices (${state.fees.size})",
+                    "debtors" to "Debtors (${state.fees.count { it.outstanding > 0.0 }})",
+                    "payments" to "Payments (${state.feeTransactions.size})",
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = feeFilter == key,
+                        onClick = { feeFilter = key },
+                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                        modifier = Modifier.testTag("fee_filter_$key"),
+                    )
+                }
+            }
+        }
+
+        state.pendingFeeCheckout?.let { pending ->
+            EduCoreCard {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Pending online payment verification", style = MaterialTheme.typography.titleSmall, color = ChampagneGold)
+                    Text(
+                        "Reference: ${pending.reference}${if (pending.amount > 0) " · ${formatNaira(pending.amount)}" else ""}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onVerifyPendingFee,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text("Verify now", style = MaterialTheme.typography.labelMedium)
+                        }
+                        TextButton(onClick = onClearPendingFee) {
+                            Text("Dismiss")
+                        }
+                    }
+                }
+            }
+        }
+
+        HeroSummaryCard(
+            periodLabel = "Termly collection summary",
+            badgeLabel = "${state.stats.collectionRate.toInt()}%",
+            leftLabel = "Collected",
+            leftValue = formatNaira(state.stats.totalCollected),
+            rightLabel = "Outstanding",
+            rightValue = formatNaira(state.stats.totalOutstanding),
+            footerText = "Total invoiced: ${formatNaira(state.stats.totalInvoiced)}",
+        )
+
+        if (feeFilter == "payments" && !isParentOrStudent) {
+            EduCoreCard {
+                if (state.feeTransactions.isEmpty()) {
+                    HairlineListRow("No payment transactions", "Confirmed student fee payments will appear here.", showDivider = false)
+                } else {
+                    state.feeTransactions.forEachIndexed { idx, tx ->
+                        val meta = listOfNotNull(
+                            tx.invoice_ref.takeIf { it.isNotBlank() },
+                            tx.gateway.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                            tx.reference.takeIf { it.isNotBlank() },
+                            tx.paid_at.takeIf { it.isNotBlank() }?.let { formatHumanDateTime(it) },
+                        ).joinToString(" · ")
+                        HairlineListRow(
+                            title = tx.student_name.ifBlank { tx.paid_by_name.ifBlank { "Fee payment" } },
+                            subtitle = meta,
+                            trailingText = formatNaira(tx.amount),
+                            trailingColor = Emerald,
+                            showDivider = idx != state.feeTransactions.lastIndex,
+                        )
+                    }
+                }
+            }
+        } else {
+            EduCoreCard {
+                if (displayedFees.isEmpty()) {
+                    HairlineListRow(
+                        if (feeFilter == "debtors") "No outstanding debtors" else "No invoices found",
+                        if (feeFilter == "debtors") "All student invoices are currently paid in full." else "Invoices will appear here once issued.",
+                        showDivider = false,
+                    )
+                } else {
+                    displayedFees.forEachIndexed { idx, inv ->
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = inv.outstanding > 0) { selectedInvoice = inv }
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(inv.student_name, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "${inv.ref} · ${inv.class_name}${if (inv.due_date.isNotBlank()) " · Due ${inv.due_date}" else ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                StatusChipBadge(
+                                    text = if (inv.outstanding > 0) formatNaira(inv.outstanding) else "Paid",
+                                    color = if (inv.outstanding > 0) SoftRed else Emerald,
+                                )
+                                Text(
+                                    if (inv.outstanding > 0) {
+                                        if (isParentOrStudent) "Pay online" else "Record / Pay"
+                                    } else "Cleared",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                            if (idx != displayedFees.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (feeFilter != "payments" && state.feeTransactions.isNotEmpty()) {
+            SectionHeader("Payment history & receipts")
+            EduCoreCard {
+                state.feeTransactions.forEachIndexed { idx, tx ->
+                    HairlineListRow(
+                        title = "${tx.reference.ifBlank { tx.invoice_ref }} · ${tx.gateway.ifBlank { tx.channel }.replace('_', ' ').uppercase()}",
+                        subtitle = buildString {
+                            if (tx.student_name.isNotBlank()) append(tx.student_name)
+                            if (tx.paid_by_name.isNotBlank()) {
+                                if (isNotEmpty()) append(" · ")
+                                append("By ${tx.paid_by_name}")
+                            }
+                            if (tx.paid_at.isNotBlank()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(formatHumanDateTime(tx.paid_at, includeTime = false))
+                            }
+                        },
+                        trailingText = formatNaira(tx.amount),
+                        trailingColor = Emerald,
+                        showDivider = idx != state.feeTransactions.lastIndex,
+                    )
+                }
+            }
+        }
+    }
+
+    selectedInvoice?.let { inv ->
+        if (isParentOrStudent) {
+            var gateway by remember(inv.id) { mutableStateOf("paystack") }
+            AlertDialog(
+                onDismissRequest = { selectedInvoice = null },
+                title = { Text("Pay ${inv.ref}", style = MaterialTheme.typography.titleMedium) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "${inv.student_name} · Total due: ${formatNaira(inv.outstanding)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text("Select payment gateway", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                "paystack" to "Paystack",
+                                "monnify" to "Monnify",
+                                "flutterwave" to "Flutterwave",
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = gateway == key,
+                                    onClick = { gateway = key },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        Text(
+                            "Hosted checkout charges the full invoice balance and returns automatically to confirm settlement.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !state.isSubmittingPayment,
+                        onClick = {
+                            onPayInvoice(inv.id, inv.outstanding, gateway, "", "")
+                            selectedInvoice = null
+                        },
+                    ) { Text("Launch online checkout") }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { onCheckFeeInvoiceStatus(inv.id) }) { Text("Check status") }
+                        TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                    }
+                },
+            )
+        } else {
+            var amountInput by remember(inv.id) { mutableStateOf(inv.outstanding.toInt().toString()) }
+            var method by remember(inv.id) { mutableStateOf("cash") }
+            var payerName by remember(inv.id) { mutableStateOf("") }
+            var payerPhone by remember(inv.id) { mutableStateOf("") }
+            var errorText by remember(inv.id) { mutableStateOf<String?>(null) }
+
+            AlertDialog(
+                onDismissRequest = { selectedInvoice = null },
+                title = { Text("Record ${inv.ref}", style = MaterialTheme.typography.titleMedium) },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text("${inv.student_name} · Balance: ${formatNaira(inv.outstanding)}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(
+                            value = amountInput,
+                            onValueChange = {
+                                amountInput = it.filter(Char::isDigit)
+                                errorText = null
+                            },
+                            label = { Text("Amount (₦)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text("Payment channel", style = MaterialTheme.typography.labelMedium)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(
+                                "cash" to "Cash",
+                                "bank_transfer" to "Bank transfer",
+                                "paystack" to "Paystack",
+                                "monnify" to "Monnify",
+                            ).forEach { (key, label) ->
+                                FilterChip(
+                                    selected = method == key,
+                                    onClick = { method = key },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = payerName,
+                            onValueChange = { payerName = it },
+                            label = { Text("Paid by (guardian / payer name)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = payerPhone,
+                            onValueChange = { payerPhone = it },
+                            label = { Text("Payer phone (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        errorText?.let {
+                            Text(it, style = MaterialTheme.typography.labelMedium, color = SoftRed)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !state.isSubmittingPayment,
+                        onClick = {
+                            val amt = amountInput.toDoubleOrNull() ?: 0.0
+                            when {
+                                amt <= 0 -> errorText = "Enter a valid amount greater than 0."
+                                amt > inv.outstanding + 0.01 -> errorText = "Amount cannot exceed outstanding balance."
+                                else -> {
+                                    onPayInvoice(inv.id, amt, method, payerName, payerPhone)
+                                    selectedInvoice = null
+                                }
+                            }
+                        },
+                    ) { Text("Record payment") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+fun SchoolsAdmissionsScreen(
+    state: AppUiState,
+    onUpdateAdmissionStatus: (id: Int, status: String) -> Unit,
+    onOpenAgentChat: (Int) -> Unit = {},
+) {
+    val isSuperAdmin = state.user?.portalRole() == "super_admin"
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (isSuperAdmin) {
+            SectionHeader("Registered schools")
+            EduCoreCard {
+                if (state.tenants.isEmpty()) {
+                    HairlineListRow("No schools loaded", "Refresh to load tenant records.", showDivider = false)
+                } else {
+                    state.tenants.forEachIndexed { idx, t ->
+                        HairlineListRow(
+                            title = t.name,
+                            subtitle = "${t.address}\n${t.current_term} ${t.current_session} · Cap ${t.students_capacity}",
+                            trailingText = t.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = Emerald,
+                            showDivider = idx != state.tenants.lastIndex,
+                        )
+                    }
+                }
+            }
+            SectionHeader("Partner agents")
+            EduCoreCard {
+                if (state.platformAgents.isEmpty()) {
+                    HairlineListRow("No partner agents found", "Registered partner agents appear here.", showDivider = false)
+                } else {
+                    state.platformAgents.forEachIndexed { idx, agent ->
+                        val contactLine = listOfNotNull(
+                            agent.email.takeIf { it.isNotBlank() },
+                            agent.phone.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        val meta = buildString {
+                            if (contactLine.isNotBlank()) append(contactLine)
+                            if (isNotEmpty()) append("\n")
+                            append("${agent.referrals} referral(s) · ")
+                            append(if (agent.active) "Active" else "Inactive")
+                        }
+                        HairlineListRow(
+                            title = agent.name.ifBlank { "Agent #${agent.id}" },
+                            subtitle = meta,
+                            trailingText = when {
+                                agent.unread > 0 -> "${agent.unread} unread"
+                                agent.active -> "Chat"
+                                else -> "Inactive"
+                            },
+                            trailingColor = when {
+                                agent.unread > 0 -> ChampagneGold
+                                agent.active -> Emerald
+                                else -> SoftRed
+                            },
+                            showDivider = idx != state.platformAgents.lastIndex,
+                            onClick = if (agent.active) {
+                                { onOpenAgentChat(agent.id) }
+                            } else null,
+                        )
+                    }
+                }
+            }
+        }
+
+        SectionHeader("Admissions queue")
+        EduCoreCard {
+            if (state.admissions.isEmpty()) {
+                HairlineListRow("No applications", "Incoming admissions appear here.", showDivider = false)
+            } else {
+                state.admissions.forEachIndexed { idx, adm ->
+                    val feeLabel = adm.fee_status
+                        .replace('_', ' ')
+                        .replaceFirstChar { it.uppercase() }
+                        .ifBlank { "Awaiting verification" }
+                    val metaLine = buildString {
+                        append(adm.guardian_name)
+                        if (adm.phone.isNotBlank()) append(" · ${adm.phone}")
+                        if (adm.application_date.isNotBlank()) append(" · ${adm.application_date}")
+                    }
+                    Column {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(adm.applicant_name, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "${adm.ref} · ${adm.target_class}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        metaLine,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        "Fee status: $feeLabel",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (adm.fee_status == "verified" || adm.fee_status == "paid") Emerald else ChampagneGold,
+                                    )
+                                }
+                                Text(
+                                    adm.status.replaceFirstChar { it.uppercase() },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = when (adm.status) {
+                                        "admitted" -> Emerald
+                                        "rejected" -> SoftRed
+                                        else -> ChampagneGold
+                                    },
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                listOf("pending", "shortlisted", "admitted", "rejected").forEach { st ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (adm.status == st) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        ),
+                                        color = if (adm.status == st) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .clickable { onUpdateAdmissionStatus(adm.id, st) },
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = st.replaceFirstChar { it.uppercase() },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (idx != state.admissions.lastIndex) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
