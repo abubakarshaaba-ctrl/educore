@@ -326,9 +326,6 @@ fun SchoolAdminDashboardScreen(
 }
 
 @Composable
-
-
-@Composable
 private fun EnrolmentTrendChart(
     points: List<AgentTrendPoint>,
     modifier: Modifier = Modifier,

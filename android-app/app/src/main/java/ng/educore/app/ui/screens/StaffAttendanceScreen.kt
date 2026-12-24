@@ -202,43 +202,6 @@ fun StaffAttendanceScreen(
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-
-                    Text(
-                        "Or enter token manually",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = tokenInput,
-                        onValueChange = { tokenInput = it },
-                        label = { Text("QR token or Staff ID code") },
-                        leadingIcon = { Icon(Icons.Outlined.Badge, contentDescription = null) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (defaultToken.isNotBlank() && tokenInput != defaultToken) {
-                        TextButton(
-                            onClick = { tokenInput = defaultToken },
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                        ) {
-                            Text("Use my ID ($defaultToken)", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { onClockInWithToken(tokenInput) },
-                        enabled = !state.isClockingInOut && tokenInput.isNotBlank(),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp),
-                    ) {
-                        Text(
-                            if (state.isClockingInOut) "Clocking in..." else "Clock in with code",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
                 } else {
                     Text(
                         "Tap Clock out when ending your duty for today.",
