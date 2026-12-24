@@ -30,6 +30,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
+import ng.educore.app.core.designsystem.components.ExecutiveIconBox
+import ng.educore.app.core.designsystem.components.SegmentedTabBar
+import ng.educore.app.core.designsystem.components.formatHumanDateTime
+import ng.educore.app.core.designsystem.components.stripMarkdownText
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.ChatThread
 import ng.educore.app.ui.AppUiState
@@ -41,15 +45,10 @@ private val OutgoingBubbleLight = Color(0xFFE6EEF8)
 private fun formatChatTime(raw: String): String {
     val t = raw.trim()
     if (t.isEmpty()) return ""
-    // Preserve already formatted server times like "10:00 am", "2:08 pm", "20 Dec 2026, 12:02pm"
     if (t.contains("am", ignoreCase = true) || t.contains("pm", ignoreCase = true)) {
         return t.substringAfterLast(", ").ifBlank { t }
     }
-    // Extract HH:mm from ISO timestamps like "2026-12-23T14:08:00Z"
-    if (t.length >= 16 && (t[10] == 'T' || t[10] == ' ')) {
-        return t.substring(11, 16)
-    }
-    return t
+    return formatHumanDateTime(t, includeTime = true)
 }
 
 @Composable
@@ -66,7 +65,6 @@ fun AgentChatScreen(
     val darkTheme = MaterialTheme.colorScheme.primary == ChampagneGold
     var showNewDialog by remember { mutableStateOf(false) }
 
-    // For agents, auto-open Private Chat (-1) or Group Chat (-2) right away matching the web switcher!
     LaunchedEffect(isAgent, state.chatThreads.size) {
         if (isAgent && state.activeChatThreadId == null && state.chatThreads.isNotEmpty()) {
             val initial = state.chatThreads.find { it.id == -1 } ?: state.chatThreads.first()
@@ -285,86 +283,56 @@ private fun ChatConversationPane(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Segmented Private Chat / Group Chat switcher for Agents (matches web Screenshot 6!)
         if (isAgent) {
             val privateUnread = state.chatThreads.find { it.id == -1 }?.unread_count ?: 0
             val groupUnread = state.chatThreads.find { it.id == -2 }?.unread_count ?: 0
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    listOf(
-                        Triple(-1, "Private Chat", privateUnread),
-                        Triple(-2, "Group Chat", groupUnread),
-                    ).forEach { (id, label, unread) ->
-                        val selected = thread.id == id
-                        Surface(
-                            shape = RoundedCornerShape(9.dp),
-                            color = if (selected) MidnightNavy else Color.Transparent,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onSwitchThread(id) },
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = if (unread > 0) "$label ($unread)" else label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) PureWhite else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
+                SegmentedTabBar(
+                    options = listOf(
+                        "-1" to if (privateUnread > 0) "Private Chat ($privateUnread)" else "Private Chat",
+                        "-2" to if (groupUnread > 0) "Group Chat ($groupUnread)" else "Group Chat",
+                    ),
+                    selectedKey = thread.id.toString(),
+                    onSelect = { key -> key.toIntOrNull()?.let(onSwitchThread) },
+                )
             }
         }
 
-        // Dark Navy Header Banner matching web Screenshot 6
+        // Clean native mobile thread bar
         Surface(
-            color = MidnightNavy,
-            shape = if (isAgent) RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp) else RoundedCornerShape(0.dp),
-            modifier = if (isAgent) Modifier.fillMaxWidth().padding(horizontal = 14.dp) else Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!isAgent) {
-                    IconButton(onClick = onBack, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back to chats",
-                            tint = PureWhite,
-                        )
-                    }
+                    ExecutiveIconBox(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back to chats",
+                        onClick = onBack,
+                    )
                 }
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = ChampagneGold.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
-                    modifier = Modifier.size(40.dp),
+                    color = MidnightNavy,
+                    modifier = Modifier.size(38.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             if (isGroup) Icons.Outlined.Groups else Icons.Outlined.Lock,
                             contentDescription = null,
                             tint = ChampagneGold,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
@@ -375,14 +343,13 @@ private fun ChatConversationPane(
                         else thread.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = PureWhite,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        if (isGroup) "Group conversation" else "Private conversation",
+                        if (isGroup) "Group conversation" else "Private support thread",
                         style = MaterialTheme.typography.labelSmall,
-                        color = PureWhite.copy(alpha = 0.72f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -394,12 +361,7 @@ private fun ChatConversationPane(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .background(
-                    if (isAgent) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
-                    else Color.Transparent,
-                )
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (state.chatMessages.isEmpty()) {
@@ -500,7 +462,7 @@ private fun ChatConversationPane(
                                 }
                                 if (msg.body.isNotBlank()) {
                                     Text(
-                                        msg.body,
+                                        stripMarkdownText(msg.body),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = bubbleFg,
                                     )

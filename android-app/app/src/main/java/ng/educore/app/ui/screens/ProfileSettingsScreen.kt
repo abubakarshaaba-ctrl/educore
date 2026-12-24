@@ -1,5 +1,12 @@
 package ng.educore.app.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,9 +39,11 @@ import ng.educore.app.core.designsystem.theme.MidnightNavy
 import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.core.notifications.NotificationHelper
+import ng.educore.app.core.security.BiometricCapability
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 import ng.educore.app.ui.portalRole
+import ng.educore.app.ui.roleGroup
 
 @Composable
 fun ProfileSettingsScreen(
@@ -48,13 +57,29 @@ fun ProfileSettingsScreen(
     onCheckHealth: () -> Unit = {},
     onUpdateAgentProfile: (phone: String, stateLocation: String, bankName: String, accountNumber: String, accountName: String) -> Unit = { _, _, _, _, _ -> },
     onUpdateAgentPassword: (currentPassword: String, newPassword: String, confirmPassword: String) -> Unit = { _, _, _ -> },
+    hasSessionBiometricCredentials: Boolean = false,
+    onEnrollBiometricFromSettings: () -> Unit = {},
+    onVerifyAndEnrollBiometric: (loginId: String, password: String, onVerified: () -> Unit) -> Unit = { _, _, _ -> },
+    onDisableBiometric: () -> Unit = {},
+    onClearBiometricPasswordError: () -> Unit = {},
 ) {
     var showIdCard by remember { mutableStateOf(false) }
     var showEstimator by remember { mutableStateOf(false) }
+    var showBiometricPasswordDialog by remember { mutableStateOf(false) }
     val user = state.user
     val portalRole = user?.portalRole().orEmpty()
+    val roleGroup = user?.roleGroup().orEmpty()
+    val isBiometricEligible = roleGroup == "staff" || roleGroup == "student"
     val context = LocalContext.current
-    val permissionGranted = remember { NotificationHelper.hasNotificationPermission(context) }
+    var permissionGranted by remember { mutableStateOf(NotificationHelper.hasNotificationPermission(context)) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        permissionGranted = granted
+        if (!granted) {
+            NotificationHelper.openNotificationSettings(context)
+        }
+    }
     val roleChannels = remember(portalRole) { NotificationHelper.channelsForRole(portalRole) }
     val channelStates = remember(portalRole) {
         mutableStateMapOf<String, Boolean>().apply {
@@ -263,6 +288,76 @@ fun ProfileSettingsScreen(
                 }
                 Switch(checked = darkTheme, onCheckedChange = { onToggleTheme() })
             }
+            if (isBiometricEligible) {
+                val enrolledForThisUser = state.biometricEnrollment.enabled &&
+                    state.biometricEnrollment.userId == user?.id
+                val biometricCap = state.biometricCapability
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = biometricCap == BiometricCapability.NOT_ENROLLED) {
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                Intent(Settings.ACTION_BIOMETRIC_ENROLL).apply {
+                                    putExtra(
+                                        Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                                        BiometricManager.Authenticators.BIOMETRIC_STRONG,
+                                    )
+                                }
+                            } else {
+                                Intent(Settings.ACTION_SECURITY_SETTINGS)
+                            }
+                            runCatching { context.startActivity(intent) }
+                                .onFailure {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+                                }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Fingerprint quick login", style = MaterialTheme.typography.titleSmall)
+                        val bioSubtitle = when {
+                            biometricCap == BiometricCapability.UNAVAILABLE ->
+                                "Biometric hardware unavailable on this device"
+                            biometricCap == BiometricCapability.NOT_ENROLLED ->
+                                "Tap to add a fingerprint in Android Settings"
+                            enrolledForThisUser ->
+                                "Enabled for ${state.biometricEnrollment.displayName}"
+                            state.biometricEnrollment.enabled ->
+                                "Linked to another account · turn on to switch"
+                            else ->
+                                if (roleGroup == "student") {
+                                    "Sign in quickly to student portal with your fingerprint"
+                                } else {
+                                    "Sign in quickly to staff portal with your fingerprint"
+                                }
+                        }
+                        Text(
+                            bioSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = enrolledForThisUser,
+                        enabled = biometricCap == BiometricCapability.AVAILABLE,
+                        onCheckedChange = { wantEnable ->
+                            if (wantEnable) {
+                                if (hasSessionBiometricCredentials) {
+                                    onEnrollBiometricFromSettings()
+                                } else {
+                                    onClearBiometricPasswordError()
+                                    showBiometricPasswordDialog = true
+                                }
+                            } else {
+                                onDisableBiometric()
+                            }
+                        },
+                    )
+                }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
             Row(
                 modifier = Modifier
@@ -405,22 +500,43 @@ fun ProfileSettingsScreen(
 
         EduCoreCard {
             if (!permissionGranted) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        "System notifications are turned off",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = SoftRed,
-                    )
-                    Text(
-                        "Enable notifications for EduCoreNG in Android Settings to receive alerts.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            "System notifications are turned off",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = SoftRed,
+                        )
+                        Text(
+                            "Enable device alerts to receive instant updates.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                NotificationHelper.openNotificationSettings(context)
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Text("Enable", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
             }
@@ -727,6 +843,97 @@ fun ProfileSettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showEstimator = false }) { Text("Done") }
+            },
+        )
+    }
+
+    if (showBiometricPasswordDialog && user != null) {
+        val defaultLoginId = remember(user.id) {
+            user.email.takeIf { it.isNotBlank() }
+                ?: user.staff_id?.takeIf { it.isNotBlank() }
+                ?: user.admission_number.orEmpty()
+        }
+        var loginIdInput by remember(user.id) { mutableStateOf(defaultLoginId) }
+        var passwordInput by remember { mutableStateOf("") }
+        var showConfirmPwd by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!state.isVerifyingBiometricPassword) {
+                    onClearBiometricPasswordError()
+                    showBiometricPasswordDialog = false
+                }
+            },
+            title = { Text("Confirm Your Password", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Verify your EduCoreNG password before enabling hardware-backed fingerprint login.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (!state.biometricPasswordError.isNullOrBlank()) {
+                        Text(
+                            state.biometricPasswordError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = loginIdInput,
+                        onValueChange = {
+                            loginIdInput = it
+                            if (state.biometricPasswordError != null) onClearBiometricPasswordError()
+                        },
+                        label = { Text("Email or Login ID") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = passwordInput,
+                        onValueChange = {
+                            passwordInput = it
+                            if (state.biometricPasswordError != null) onClearBiometricPasswordError()
+                        },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        visualTransformation = if (showConfirmPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showConfirmPwd = !showConfirmPwd }) {
+                                Icon(
+                                    if (showConfirmPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = if (showConfirmPwd) "Hide password" else "Show password",
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onVerifyAndEnrollBiometric(loginIdInput, passwordInput) {
+                            showBiometricPasswordDialog = false
+                            passwordInput = ""
+                        }
+                    },
+                    enabled = !state.isVerifyingBiometricPassword && loginIdInput.isNotBlank() && passwordInput.isNotBlank(),
+                ) {
+                    Text(if (state.isVerifyingBiometricPassword) "Verifying..." else "Continue")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        onClearBiometricPasswordError()
+                        showBiometricPasswordDialog = false
+                    },
+                    enabled = !state.isVerifyingBiometricPassword,
+                ) {
+                    Text("Cancel")
+                }
             },
         )
     }

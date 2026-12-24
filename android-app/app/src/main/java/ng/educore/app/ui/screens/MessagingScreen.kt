@@ -10,9 +10,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
+import ng.educore.app.core.designsystem.components.ExecutiveIconBox
 import ng.educore.app.core.designsystem.components.HairlineListRow
+import ng.educore.app.core.designsystem.components.SectionHeader
+import ng.educore.app.core.designsystem.components.SegmentedTabBar
+import ng.educore.app.core.designsystem.components.StatusChipBadge
+import ng.educore.app.core.designsystem.components.formatHumanDateTime
+import ng.educore.app.core.designsystem.components.stripMarkdownText
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
@@ -33,7 +40,7 @@ import ng.educore.app.core.model.MessageItem
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.portalRole
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessagingScreen(
     state: AppUiState,
@@ -64,25 +71,13 @@ fun MessagingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Announcements", style = MaterialTheme.typography.headlineSmall)
-                if (unreadNotices > 0) {
-                    TextButton(
-                        onClick = onMarkAllNoticesRead,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    ) {
-                        Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Mark all read", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
+            SectionHeader(
+                title = "Announcements",
+                actionLabel = if (unreadNotices > 0) "Mark all read" else null,
+                onActionClick = onMarkAllNoticesRead,
+            )
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -115,25 +110,22 @@ fun MessagingScreen(
                                     Text(
                                         notice.title,
                                         style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
                                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                                     )
                                     if (!notice.isRead) {
-                                        Text(
-                                            "New",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = ChampagneGold,
-                                        )
+                                        StatusChipBadge(text = "New", color = ChampagneGold)
                                     }
                                 }
                                 if (notice.date.isNotBlank()) {
                                     Text(
-                                        notice.date,
+                                        formatHumanDateTime(notice.date, includeTime = false),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Text(
-                                    notice.body,
+                                    stripMarkdownText(notice.body),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -154,141 +146,100 @@ fun MessagingScreen(
         return
     }
 
-    // Message thread detail view (matches live web Screenshot 3)
+    // Native mobile conversation detail view
     if (activeThread != null) {
         var replyText by remember(activeThread.id) { mutableStateOf("") }
-        fun appendSnippet(snippet: String) {
-            replyText = if (replyText.isBlank()) snippet else "$replyText $snippet"
-        }
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clickable { activeThreadId = null }
-                    .padding(vertical = 4.dp),
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Native mobile thread header bar
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Messages", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            }
-
-            EduCoreCard {
-                // Navy thread title header with gold bottom underline
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MidnightNavy)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExecutiveIconBox(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back to messages",
+                        onClick = { activeThreadId = null },
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             activeThread.subject,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = PureWhite,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            activeThread.status.ifBlank { "Open" },
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Emerald,
+                            activeThread.senderName.ifBlank { "School Office" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(ChampagneGold))
+                    StatusChipBadge(
+                        text = activeThread.status.ifBlank { "Open" },
+                        color = Emerald,
+                    )
                 }
+            }
 
-                // Opening message
+            // Conversation messages stream
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 ThreadMessageBubble(
                     senderName = activeThread.senderName.ifBlank { "School Office" },
                     date = activeThread.date,
-                    body = activeThread.body,
+                    body = stripMarkdownText(activeThread.body),
                     isMine = false,
                 )
 
-                // Replies
                 activeThread.replies.forEach { reply ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                     ThreadMessageBubble(
                         senderName = if (reply.isMine) "You" else reply.senderName.ifBlank { "Staff" },
                         date = reply.date,
-                        body = reply.body,
+                        body = stripMarkdownText(reply.body),
                         isMine = reply.isMine,
                     )
                 }
+            }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-                // Rich formatting toolbar & composer
-                Column(
+            // Native mobile reply composer bar
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    ) {
-                        FlowRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            listOf(
-                                "B" to "**bold**",
-                                "/" to "*italic*",
-                                "H1" to "\n# ",
-                                "H2" to "\n## ",
-                                "H3" to "\n### ",
-                                "• List" to "\n• ",
-                                "1. List" to "\n1. ",
-                                "Link" to "[text](https://)",
-                            ).forEach { (label, snippet) ->
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                    modifier = Modifier.clickable { appendSnippet(snippet) },
-                                ) {
-                                    Text(
-                                        label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (label == "B") FontWeight.Bold else FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Text(
-                        "Use H1/H2/H3 for section hierarchy. Formatting is preserved in EduCoreNG web and mobile messages.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
                     OutlinedTextField(
                         value = replyText,
                         onValueChange = { replyText = it },
-                        placeholder = { Text("Type your reply...") },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Write a reply...") },
+                        minLines = 1,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f),
                     )
-
-                    Button(
+                    FilledIconButton(
                         onClick = {
                             val clean = replyText.trim()
                             if (clean.isNotBlank()) {
@@ -297,18 +248,21 @@ fun MessagingScreen(
                             }
                         },
                         enabled = replyText.isNotBlank() && !state.isReplyingMessage,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ChampagneGold,
-                            contentColor = MidnightNavy,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MidnightNavy,
+                            contentColor = PureWhite,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        modifier = Modifier.size(46.dp),
                     ) {
-                        Text(
-                            if (state.isReplyingMessage) "Sending…" else "Send Reply",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        if (state.isReplyingMessage) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = PureWhite,
+                            )
+                        } else {
+                            Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send reply")
+                        }
                     }
                 }
             }
@@ -316,137 +270,81 @@ fun MessagingScreen(
         return
     }
 
-    // Messages Conversations + Notices list view (matches live web Screenshot 4)
+    // Native mobile Inbox (Messages & Notices)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("Messages", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MidnightNavy,
-                ) {
-                    Text(
-                        "${state.messages.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = PureWhite,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                    )
+            Column {
+                Text("Inbox", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                val summarySub = when {
+                    unreadMessages + unreadNotices > 0 -> "${unreadMessages + unreadNotices} unread update(s)"
+                    else -> "${state.messages.size} messages · ${state.announcements.size} notices"
                 }
+                Text(
+                    summarySub,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onOpenChat != null) {
-                    OutlinedButton(
+                    ExecutiveIconBox(
+                        icon = Icons.Outlined.ChatBubbleOutline,
+                        contentDescription = "Live chat",
+                        badgeCount = state.chatUnreadCount,
                         onClick = onOpenChat,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.height(36.dp),
-                    ) {
-                        Text(
-                            if (state.chatUnreadCount > 0) "Chat (${state.chatUnreadCount})" else "Live chat",
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
+                    )
                 }
                 if (canPublish) {
                     Button(
                         onClick = { showCompose = true },
                         shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MidnightNavy,
+                            contentColor = PureWhite,
+                        ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(36.dp),
+                        modifier = Modifier.height(38.dp),
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("New", style = MaterialTheme.typography.labelMedium)
+                        Text("New", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
-        // Segmented switcher between Messages (Conversations) and Notices (Announcements)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = activeSection == "messages",
-                onClick = { activeSection = "messages" },
-                label = {
-                    Text(
-                        if (unreadMessages > 0) "Messages ($unreadMessages new)" else "Messages (${state.messages.size})",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                },
-                modifier = Modifier.weight(1f),
-            )
-            FilterChip(
-                selected = activeSection == "notices",
-                onClick = { activeSection = "notices" },
-                label = {
-                    Text(
-                        if (unreadNotices > 0) "Notices ($unreadNotices new)" else "Notices (${state.announcements.size})",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
+        SegmentedTabBar(
+            options = listOf(
+                "messages" to if (unreadMessages > 0) "Messages ($unreadMessages)" else "Messages",
+                "notices" to if (unreadNotices > 0) "Notices ($unreadNotices)" else "Notices",
+            ),
+            selectedKey = activeSection,
+            onSelect = { activeSection = it },
+        )
 
-        if ((activeSection == "notices" && unreadNotices > 0) || (activeSection == "messages" && unreadMessages > 0)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(
-                    onClick = {
-                        if (activeSection == "notices") onMarkAllNoticesRead() else onMarkAllMessagesRead()
-                    },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        if (activeSection == "notices") "Mark all notices read" else "Mark all messages read",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
+        SectionHeader(
+            title = if (activeSection == "messages") "Conversations" else "School notices",
+            actionLabel = if ((activeSection == "notices" && unreadNotices > 0) || (activeSection == "messages" && unreadMessages > 0)) {
+                "Mark all read"
+            } else null,
+            onActionClick = {
+                if (activeSection == "notices") onMarkAllNoticesRead() else onMarkAllMessagesRead()
+            },
+        )
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             item {
                 EduCoreCard {
                     if (activeSection == "messages") {
-                        // Navy Conversations header with gold bottom underline
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(MidnightNavy)
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                            ) {
-                                Text(
-                                    "Conversations",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = PureWhite,
-                                )
-                            }
-                            Box(modifier = Modifier.fillMaxWidth().height(3.dp).background(ChampagneGold))
-                        }
-
                         if (state.messages.isEmpty()) {
                             HairlineListRow(
                                 "No conversations yet",
@@ -455,11 +353,11 @@ fun MessagingScreen(
                             )
                         } else {
                             state.messages.forEachIndexed { idx, msg ->
-                                val initial = msg.senderName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "S"
-                                val metaLine = listOfNotNull(
-                                    msg.context.takeIf { it.isNotBlank() },
-                                    msg.status.takeIf { it.isNotBlank() },
-                                ).joinToString(" · ")
+                                val cleanSubject = stripMarkdownText(msg.subject).ifBlank { "Message" }
+                                val cleanBody = stripMarkdownText(msg.body).ifBlank { "Tap to view message" }
+                                val senderDisplayName = msg.senderName.trim().ifBlank { "School Office" }
+                                val initial = senderDisplayName.firstOrNull()?.uppercaseChar()?.toString() ?: "S"
+                                val formattedDate = formatHumanDateTime(msg.date, includeTime = true)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -475,19 +373,19 @@ fun MessagingScreen(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(CircleShape)
-                                            .background(if (!msg.isRead) ChampagneGold else MidnightNavy),
+                                            .background(if (!msg.isRead) SoftBlue else MaterialTheme.colorScheme.surfaceVariant),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             initial,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (!msg.isRead) MidnightNavy else PureWhite,
+                                            color = MidnightNavy,
                                         )
                                     }
                                     Column(
                                         modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -495,9 +393,42 @@ fun MessagingScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Text(
-                                                msg.subject,
+                                                cleanSubject,
                                                 style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                            )
+                                            if (formattedDate.isNotBlank()) {
+                                                Text(
+                                                    formattedDate,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (!msg.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    fontWeight = if (!msg.isRead) FontWeight.SemiBold else FontWeight.Normal,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            cleanBody,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            val senderMeta = listOfNotNull(
+                                                senderDisplayName.takeIf { it.isNotBlank() },
+                                                msg.context.takeIf { it.isNotBlank() },
+                                            ).joinToString(" · ")
+                                            Text(
+                                                senderMeta.ifBlank { msg.status.ifBlank { "Open" } },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f),
@@ -511,28 +442,9 @@ fun MessagingScreen(
                                                 )
                                             }
                                         }
-                                        Text(
-                                            msg.body,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (metaLine.isNotBlank()) {
-                                            Text(
-                                                metaLine,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        if (msg.date.isNotBlank()) {
-                                            Text(
-                                                msg.date.take(16),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
                                     }
                                 }
+
                                 if (idx != state.messages.lastIndex) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                                 }
@@ -547,12 +459,13 @@ fun MessagingScreen(
                             )
                         } else {
                             state.announcements.forEachIndexed { idx, notice ->
-                                val preview = notice.body.take(110).let {
+                                val preview = stripMarkdownText(notice.body).take(110).let {
                                     if (notice.body.length > 110) "$it…" else it
                                 }
+                                val dateStr = formatHumanDateTime(notice.date, includeTime = false)
                                 HairlineListRow(
                                     title = notice.title,
-                                    subtitle = "$preview\n${notice.author} · ${notice.audience} · ${notice.date.take(10)}",
+                                    subtitle = "$preview\n${notice.author} · ${notice.audience}${if (dateStr.isNotBlank()) " · $dateStr" else ""}",
                                     trailingText = if (!notice.isRead) "New" else "Read",
                                     trailingColor = if (!notice.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                     showDivider = idx != state.announcements.lastIndex,
@@ -579,12 +492,12 @@ fun MessagingScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "${notice.author} · ${notice.audience} · ${notice.date.take(10)}",
+                        "${notice.author} · ${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                    Text(notice.body, style = MaterialTheme.typography.bodyMedium)
+                    Text(stripMarkdownText(notice.body), style = MaterialTheme.typography.bodyMedium)
                 }
             },
             confirmButton = {
@@ -691,42 +604,60 @@ private fun ThreadMessageBubble(
     isMine: Boolean,
 ) {
     val initial = senderName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "U"
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (isMine) SoftBlue.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val formattedDate = formatHumanDateTime(date)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = 16.dp,
+                topEnd = 16.dp,
+                bottomStart = if (isMine) 16.dp else 4.dp,
+                bottomEnd = if (isMine) 4.dp else 16.dp,
+            ),
+            color = if (isMine) SoftBlue.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
+            border = BorderStroke(
+                1.dp,
+                if (isMine) MidnightNavy.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+            ),
+            modifier = Modifier.widthIn(max = 310.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (isMine) MidnightNavy else ChampagneGold),
-                contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    initial,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isMine) PureWhite else MidnightNavy,
-                )
-            }
-            Column {
-                Text(senderName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                if (date.isNotBlank()) {
-                    Text(
-                        date.take(16),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(if (isMine) MidnightNavy else ChampagneGold),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            initial,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isMine) PureWhite else MidnightNavy,
+                        )
+                    }
+                    Column {
+                        Text(senderName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        if (formattedDate.isNotBlank()) {
+                            Text(
+                                formattedDate,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
+                Text(body, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Text(body, style = MaterialTheme.typography.bodyMedium)
     }
 }

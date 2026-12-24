@@ -141,7 +141,7 @@ fun SubscriptionBillingScreen(
                         subtitle = buildString {
                             append(att.status.uppercase())
                             if (att.transferReference.isNotBlank()) append(" · Ref ${att.transferReference}")
-                            if (att.createdAt.isNotBlank()) append(" · ${att.createdAt.take(10)}")
+                            if (att.createdAt.isNotBlank()) append(" · ${formatHumanDateTime(att.createdAt, includeTime = false)}")
                         },
                         trailingText = formatNaira(att.amountNgn),
                         trailingColor = if (att.status == "applied") Emerald else if (att.status == "failed" || att.status == "reversed") SoftRed else ChampagneGold,

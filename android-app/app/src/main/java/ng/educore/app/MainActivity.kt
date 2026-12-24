@@ -5,12 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,7 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,6 +112,10 @@ class MainActivity : ComponentActivity() {
                             onSignIn = vm::signIn,
                             onForgotPassword = vm::forgotPassword,
                             onOpenPublicScreen = { publicScreen = it },
+                            biometricCapability = state.biometricCapability,
+                            biometricEnrollment = state.biometricEnrollment,
+                            onBiometricSignIn = { vm.triggerBiometricLogin(this@MainActivity) },
+                            onClearBiometricAccount = vm::removeSavedBiometricAccount,
                         )
                     }
                     else -> EduCoreAppShell(
@@ -174,6 +178,15 @@ class MainActivity : ComponentActivity() {
                         onUpdateAgentProfile = vm::updateAgentProfile,
                         onUpdateAgentPassword = vm::updateAgentPassword,
                         onSendAgentChatAttachment = vm::sendAgentChatAttachment,
+                        hasSessionBiometricCredentials = vm.hasSessionBiometricCredentials(),
+                        onEnrollBiometricFromSettings = { vm.enrollBiometricWithSessionCredentials(this@MainActivity) },
+                        onVerifyAndEnrollBiometric = { loginId, password, onVerified ->
+                            vm.verifyPasswordAndEnrollBiometric(this@MainActivity, loginId, password, onVerified)
+                        },
+                        onDisableBiometric = vm::disableBiometricLogin,
+                        onClearBiometricPasswordError = vm::clearBiometricPasswordError,
+                        onConfirmBiometricPrompt = { vm.enrollBiometricWithSessionCredentials(this@MainActivity) },
+                        onDismissBiometricPrompt = vm::dismissBiometricEnrollPrompt,
                     )
                 }
             }
@@ -182,6 +195,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        vm.refreshBiometricStatus()
         vm.verifyPendingPaymentsOnResume()
     }
 

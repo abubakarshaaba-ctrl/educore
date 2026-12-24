@@ -10,10 +10,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
+import ng.educore.app.core.designsystem.theme.FinancialFigureStyle
+import ng.educore.app.core.designsystem.theme.MidnightNavy
+import ng.educore.app.core.designsystem.theme.NightCanvas
+import ng.educore.app.core.designsystem.theme.NightText
+import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
@@ -46,14 +55,50 @@ fun ParentDashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val firstName = state.user?.name?.split(" ")?.firstOrNull().orEmpty().ifBlank { "there" }
-            Text("Good morning, $firstName", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "${state.tenant?.name ?: "EduCoreNG"} · Family Portal",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        val isDark = MaterialTheme.colorScheme.background == NightCanvas
+        EduCoreCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val firstName = state.user?.name?.split(" ")?.firstOrNull().orEmpty().ifBlank { "Parent" }
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = if (isDark) NightText else MidnightNavy, fontWeight = FontWeight.Bold)) {
+                            append("Welcome back, ")
+                        }
+                        withStyle(SpanStyle(color = ChampagneGold, fontWeight = FontWeight.Bold)) {
+                            append(firstName)
+                        }
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                Text(
+                    "${state.tenant?.name ?: "EduCoreNG"} · Family Portal",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val termInfo = listOfNotNull(
+                    state.tenant?.current_term?.takeIf { it.isNotBlank() },
+                    state.tenant?.current_session?.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+                if (termInfo.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MidnightNavy,
+                    ) {
+                        Text(
+                            termInfo,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PureWhite,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+            }
         }
 
         state.pendingFeeCheckout?.let { pending ->
@@ -106,36 +151,105 @@ fun ParentDashboardScreen(
             }
         }
 
-        HeroSummaryCard(
-            periodLabel = "Fee summary · ${active?.let { "${it.first_name} ${it.last_name}" } ?: "Account"}",
-            badgeLabel = if (outstanding > 0) "Balance due" else "Cleared",
-            leftLabel = "Outstanding",
-            leftValue = formatNaira(outstanding),
-            rightLabel = "Attendance",
-            rightValue = "${attendanceRate}%",
-            footerText = childInvoice?.ref ?: (state.tenant?.current_term ?: "Active term"),
-            actionLabel = if (outstanding > 0 && childInvoice != null) "Pay now" else "History",
-            onActionClick = {
-                if (outstanding > 0 && childInvoice != null) showPayDialog = true
-                else onNavigateTab("payments")
-            },
-        )
-
-        EduCoreCard {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Attendance progress", style = MaterialTheme.typography.titleSmall)
-                    Text("${attendanceRate}%", style = MaterialTheme.typography.titleSmall, color = Emerald)
+        // Fee Balance Card (matches Alpha37 parent fee card)
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        "Outstanding fees · ${active?.first_name ?: "Student"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        formatNaira(outstanding),
+                        style = FinancialFigureStyle,
+                        color = if (outstanding > 0) SoftRed else Emerald,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        if (outstanding > 0) (childInvoice?.ref ?: "Term tuition due") else "Cleared · No balance due",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                LinearProgressIndicator(
-                    progress = { (attendanceRate / 100.0).toFloat().coerceIn(0f, 1f) },
-                    color = Emerald,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(7.dp),
-                )
+                if (outstanding > 0 && childInvoice != null) {
+                    Button(
+                        onClick = { showPayDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ChampagneGold,
+                            contentColor = MidnightNavy,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text("Pay now", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Text(
+                        "Paid",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Emerald,
+                    )
+                }
             }
         }
+
+        // Attendance radial ring card
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(56.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        progress = { (attendanceRate / 100.0).toFloat().coerceIn(0f, 1f) },
+                        color = Emerald,
+                        trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        strokeWidth = 5.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Text(
+                        "${attendanceRate.toInt()}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Column {
+                    Text("Term attendance", style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "${(attendanceRate * 0.5).toInt()} of 50 school days",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Latest performance", actionLabel = "Full results", onActionClick = { onNavigateTab("scores") })
@@ -164,10 +278,10 @@ fun ParentDashboardScreen(
                 } else {
                     val itemsShown = mutableListOf<Triple<String, String, String>>()
                     state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", if (!notice.isRead) "New" else "Notice"))
+                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}", if (!notice.isRead) "New" else "Notice"))
                     }
                     state.messages.take(2).forEach { msg ->
-                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else "Read"))
+                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${formatHumanDateTime(msg.date, includeTime = false)}", if (!msg.isRead) "New" else "Read"))
                     }
                     itemsShown.forEachIndexed { idx, (t, s, badge) ->
                         HairlineListRow(

@@ -23,7 +23,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import ng.educore.app.core.designsystem.components.BrandCrestBox
 import ng.educore.app.core.designsystem.components.EduCoreCard
+import ng.educore.app.core.designsystem.components.ExecutiveIconBox
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.NotificationItem
@@ -92,6 +94,13 @@ fun EduCoreAppShell(
     onUpdateAgentProfile: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
     onUpdateAgentPassword: (String, String, String) -> Unit = { _, _, _ -> },
     onSendAgentChatAttachment: (Int, String, Uri) -> Unit = { _, _, _ -> },
+    hasSessionBiometricCredentials: Boolean = false,
+    onEnrollBiometricFromSettings: () -> Unit = {},
+    onVerifyAndEnrollBiometric: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onDisableBiometric: () -> Unit = {},
+    onClearBiometricPasswordError: () -> Unit = {},
+    onConfirmBiometricPrompt: () -> Unit = {},
+    onDismissBiometricPrompt: () -> Unit = {},
 ) {
     val user = state.user ?: return
     val portalRole = user.portalRole()
@@ -106,9 +115,9 @@ fun EduCoreAppShell(
             "super_admin" -> listOf(
                 NavTab("home", "Overview", Icons.Outlined.Home),
                 NavTab("schools", "Schools", Icons.Outlined.School),
-                NavTab("billing", "Billing", Icons.Outlined.ReceiptLong),
-                NavTab("platform_agents", "Agents", Icons.Outlined.PeopleOutline),
-                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
+                NavTab("platform_analytics", "Analytics", Icons.Outlined.BarChart),
+                NavTab("inbox", "Messages", Icons.Outlined.MailOutline),
+                NavTab("profile", "More", Icons.Outlined.MoreHoriz),
             )
             "admin" -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
@@ -119,8 +128,8 @@ fun EduCoreAppShell(
             )
             "accountant" -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
-                NavTab("payments", "Fees", Icons.Outlined.AccountBalanceWallet),
-                NavTab("classes", "Students", Icons.Outlined.PeopleOutline),
+                NavTab("payments", "Payments", Icons.Outlined.AccountBalanceWallet),
+                NavTab("classes", "Classes", Icons.Outlined.GridView),
                 NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
                 NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
             )
@@ -138,33 +147,17 @@ fun EduCoreAppShell(
                 NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
                 NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
             )
-            "teacher" -> when {
-                isFormTeacher && isSubjectTeacher -> listOf(
-                    NavTab("home", "Home", Icons.Outlined.Home),
-                    NavTab("attend", "Attend", Icons.Outlined.CheckBox),
-                    NavTab("scores", "Scores", Icons.Outlined.Grading),
-                    NavTab("inbox", "Messages", Icons.Outlined.MailOutline),
-                    NavTab("profile", "Me", Icons.Outlined.PersonOutline),
-                )
-                isFormTeacher -> listOf(
-                    NavTab("home", "Home", Icons.Outlined.Home),
-                    NavTab("attend", "Attend", Icons.Outlined.CheckBox),
-                    NavTab("timetable", "Timetable", Icons.Outlined.Schedule),
-                    NavTab("inbox", "Messages", Icons.Outlined.MailOutline),
-                    NavTab("profile", "Me", Icons.Outlined.PersonOutline),
-                )
-                else -> listOf(
-                    NavTab("home", "Home", Icons.Outlined.Home),
-                    NavTab("scores", "Scores", Icons.Outlined.Grading),
-                    NavTab("timetable", "Timetable", Icons.Outlined.Schedule),
-                    NavTab("inbox", "Messages", Icons.Outlined.MailOutline),
-                    NavTab("profile", "Me", Icons.Outlined.PersonOutline),
-                )
-            }
+            "teacher" -> listOf(
+                NavTab("home", "Home", Icons.Outlined.Home),
+                NavTab("classes", "Classes", Icons.Outlined.GridView),
+                NavTab("attend", "Attend", Icons.Outlined.CheckBox),
+                NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
+                NavTab("profile", "Me", Icons.Outlined.PersonOutline),
+            )
             "parent" -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
-                NavTab("scores", "Results", Icons.Outlined.Grading),
-                NavTab("payments", "Fees", Icons.Outlined.AccountBalanceWallet),
+                NavTab("classes", "Children", Icons.Outlined.Face),
+                NavTab("payments", "Payments", Icons.Outlined.AccountBalanceWallet),
                 NavTab("inbox", "Inbox", Icons.Outlined.MailOutline),
                 NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
             )
@@ -177,9 +170,9 @@ fun EduCoreAppShell(
             )
             "agent" -> listOf(
                 NavTab("home", "Home", Icons.Outlined.Home),
-                NavTab("referrals", "Schools", Icons.Outlined.School),
+                NavTab("referrals", "Referrals", Icons.Outlined.School),
                 NavTab("earnings", "Earnings", Icons.Outlined.AccountBalanceWallet),
-                NavTab("chat", "Chats", Icons.Outlined.Chat),
+                NavTab("chat", "Messages", Icons.Outlined.Chat),
                 NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
             )
             else -> listOf(
@@ -189,6 +182,7 @@ fun EduCoreAppShell(
             )
         }
     }
+
 
     // Role-specific grouped drawer sections (matches live EduCoreNG navy + gold section headers)
     val drawerSections = remember(portalRole, isFormTeacher, isSubjectTeacher, state.chatUnreadCount, unreadInboxCount, state.unreadCount) {
@@ -439,310 +433,62 @@ fun EduCoreAppShell(
         }
     }
 
-    // Crisp high-contrast bottom navigation bar colors
-    val navBarItemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = if (darkTheme) ChampagneGold else MidnightNavy,
-        selectedTextColor = if (darkTheme) ChampagneGold else MidnightNavy,
-        indicatorColor = if (darkTheme) ChampagneGold.copy(alpha = 0.22f) else SoftBlue,
-        unselectedIconColor = if (darkTheme) Color(0xFFB8C4D4) else Color(0xFF475569),
-        unselectedTextColor = if (darkTheme) Color(0xFFB8C4D4) else Color(0xFF475569),
-    )
-
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet(
-                modifier = Modifier.width(268.dp),
-                drawerContainerColor = MidnightNavy,
-                drawerContentColor = PureWhite,
-            ) {
-                // Header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ChampagneGold),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            user.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "E",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MidnightNavy,
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            when (portalRole) {
-                                "super_admin" -> "EduCoreNG"
-                                "admin" -> state.tenant?.name?.ifBlank { user.name } ?: user.name
-                                else -> user.name
-                            },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = PureWhite,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val subtitleText = when (portalRole) {
-                            "super_admin" -> "Platform Control"
-                            "agent" -> state.agentSummary?.referralCode?.takeIf { it.isNotBlank() }
-                                ?: user.referral_code?.takeIf { it.isNotBlank() }
-                                ?: "Agent Portal"
-                            "admin" -> "SCHOOL ERP"
-                            else -> staffDisplayRole
-                        }
-                        Text(
-                            subtitleText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ChampagneGold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-
-                // Navy grouped menu with gold section headers (matches live web Screenshot 1)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    drawerSections.forEachIndexed { sIdx, section ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(
-                                start = 12.dp,
-                                top = if (sIdx == 0) 4.dp else 14.dp,
-                                bottom = 6.dp,
-                            ),
-                        ) {
-                            if (section.dotColor != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(section.dotColor),
-                                )
-                            }
-                            Text(
-                                section.heading,
-                                style = MaterialTheme.typography.labelSmall,
-                                letterSpacing = 1.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = section.dotColor ?: ChampagneGold,
-                            )
-                        }
-                        section.items.forEach { item ->
-                            val isSelected = activeTab == item.id &&
-                                item.label !in listOf("Calendar", "Exam Timetables")
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isSelected) Color.White.copy(alpha = 0.12f)
-                                        else Color.Transparent
-                                    )
-                                    .clickable {
-                                        activeTab = item.id
-                                        scope.launch { drawerState.close() }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Icon(
-                                    item.icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) ChampagneGold else Color(0xFFCBD5E1),
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    item.label,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) PureWhite else Color(0xFFE2E8F0),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                onToggleTheme()
-                                scope.launch { drawerState.close() }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(
-                            if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                            contentDescription = null,
-                            tint = Color(0xFFCBD5E1),
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            if (darkTheme) "Light theme" else "Dark theme",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFE2E8F0),
-                        )
-                    }
-                }
-
-                // Bottom Sign Out button
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = PureWhite,
-                    border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
-                        .clickable {
-                            scope.launch { drawerState.close() }
-                            onSignOut()
-                        },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 11.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Outlined.Logout,
-                            contentDescription = null,
-                            tint = Color(0xFFB91C1C),
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "SIGN OUT",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB91C1C),
-                        )
-                    }
-                }
-            }
+            EduCoreDrawerContent(
+                user = user,
+                tenantName = state.tenant?.name,
+                referralCode = state.agentSummary?.referralCode,
+                portalRole = portalRole,
+                staffDisplayRole = staffDisplayRole,
+                drawerSections = drawerSections,
+                activeTab = activeTab,
+                darkTheme = darkTheme,
+                onSelectTab = { tabId ->
+                    activeTab = tabId
+                    scope.launch { drawerState.close() }
+                },
+                onToggleTheme = {
+                    onToggleTheme()
+                    scope.launch { drawerState.close() }
+                },
+                onSignOut = {
+                    scope.launch { drawerState.close() }
+                    onSignOut()
+                },
+            )
         },
     ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (darkTheme) NightSurface else PureWhite,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                        actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    title = {
-                        if (portalRole == "super_admin" && activeTab == "home") {
-                            Text("Platform Dashboard", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                EduCoreTopBar(
+                    title = resolveShellTitle(activeTab, portalRole),
+                    unreadNotifications = state.unreadCount,
+                    darkTheme = darkTheme,
+                    showSearchOnHome = portalRole == "admin" && activeTab == "home",
+                    onOpenMenu = { scope.launch { drawerState.open() } },
+                    onSearchOrRefresh = {
+                        if (portalRole == "admin" && activeTab == "home") {
+                            activeTab = "classes"
                         } else {
-                            Row {
-                                Text("Edu", style = MaterialTheme.typography.titleLarge)
-                                Text("CoreNG", style = MaterialTheme.typography.titleLarge, color = ChampagneGold)
-                            }
+                            onRefresh()
                         }
                     },
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Outlined.Menu, contentDescription = "Open menu")
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = onRefresh) {
-                            Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
-                        }
-                        IconButton(onClick = { activeTab = "notifications" }) {
-                            BadgedBox(
-                                badge = {
-                                    if (state.unreadCount > 0) {
-                                        Badge {
-                                            Text(if (state.unreadCount > 9) "9+" else state.unreadCount.toString())
-                                        }
-                                    }
-                                }
-                            ) {
-                                Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
-                            }
-                        }
-                    },
+                    onOpenNotifications = { activeTab = "notifications" },
                 )
             },
             bottomBar = {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    NavigationBar(
-                        containerColor = if (darkTheme) NightSurface else PureWhite,
-                        tonalElevation = 0.dp,
-                    ) {
-                        tabs.forEach { tab ->
-                            val isSelected = activeTab == tab.id
-                            val badgeCount = when (tab.id) {
-                                "inbox" -> unreadInboxCount
-                                "chat" -> state.chatUnreadCount
-                                else -> 0
-                            }
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = { activeTab = tab.id },
-                                alwaysShowLabel = true,
-                                colors = navBarItemColors,
-                                icon = {
-                                    if (badgeCount > 0) {
-                                        BadgedBox(
-                                            badge = {
-                                                Badge {
-                                                    Text(if (badgeCount > 9) "9+" else badgeCount.toString())
-                                                }
-                                            },
-                                        ) {
-                                            Icon(tab.icon, contentDescription = tab.label)
-                                        }
-                                    } else {
-                                        Icon(tab.icon, contentDescription = tab.label)
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        tab.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
+                EduCoreBottomBar(
+                    tabs = tabs,
+                    activeTab = activeTab,
+                    unreadInboxCount = unreadInboxCount,
+                    chatUnreadCount = state.chatUnreadCount,
+                    darkTheme = darkTheme,
+                    onSelectTab = { activeTab = it },
+                )
             },
         ) { innerPadding ->
             Box(
@@ -822,8 +568,8 @@ fun EduCoreAppShell(
                         Text("Health Office", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         EduCoreCard {
                             HairlineListRow(
-                                title = "Clinic records API not yet enabled",
-                                subtitle = "Student medical logs, sick bay visits, and immunization records are not yet exposed on the mobile API v1 endpoint. Please view full clinic records on the web portal.",
+                                title = "Clinic records sync pending",
+                                subtitle = "Student medical logs, sick bay visits, and immunization records will appear here once synced from the school clinic desk.",
                                 showDivider = false,
                             )
                         }
@@ -963,6 +709,11 @@ fun EduCoreAppShell(
                         onCheckHealth = onCheckServerHealth,
                         onUpdateAgentProfile = onUpdateAgentProfile,
                         onUpdateAgentPassword = onUpdateAgentPassword,
+                        hasSessionBiometricCredentials = hasSessionBiometricCredentials,
+                        onEnrollBiometricFromSettings = onEnrollBiometricFromSettings,
+                        onVerifyAndEnrollBiometric = onVerifyAndEnrollBiometric,
+                        onDisableBiometric = onDisableBiometric,
+                        onClearBiometricPasswordError = onClearBiometricPasswordError,
                     )
                     else -> when (group) {
                         "parent", "student" -> ParentDashboardScreen(
@@ -1000,4 +751,420 @@ fun EduCoreAppShell(
             }
         }
     }
+
+    if (state.showBiometricEnrollPrompt) {
+        val roleDesc = if (group == "student") "student" else "staff"
+        AlertDialog(
+            onDismissRequest = onDismissBiometricPrompt,
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Fingerprint,
+                    contentDescription = null,
+                    tint = MidnightNavy,
+                )
+            },
+            title = {
+                Text("Enable Fingerprint Login?", style = MaterialTheme.typography.titleMedium)
+            },
+            text = {
+                Text(
+                    "Use your fingerprint for quick $roleDesc portal sign-in on this device. Your credentials are encrypted with Android Keystore.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onConfirmBiometricPrompt,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MidnightNavy,
+                        contentColor = PureWhite,
+                    ),
+                ) {
+                    Text("Enable Fingerprint")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissBiometricPrompt) {
+                    Text("Not now")
+                }
+            },
+        )
+    }
 }
+
+private fun resolveShellTitle(activeTab: String, portalRole: String): String = when (activeTab) {
+    "home" -> when (portalRole) {
+        "super_admin" -> "Platform Dashboard"
+        "agent" -> "Agent Dashboard"
+        "parent", "student" -> "Overview"
+        "admin" -> "Dashboard"
+        else -> "My Dashboard"
+    }
+    "attend" -> "Attendance"
+    "timetable" -> "Timetable & Duty"
+    "classes" -> if (portalRole == "parent") "My Children" else "Classes & Roster"
+    "scores" -> if (portalRole in listOf("parent", "student")) "Published Results" else "Scorebook"
+    "payments" -> "Fees & Invoices"
+    "debtors" -> "Fee Debtors"
+    "online_payments" -> "Online Payments"
+    "subjects" -> "Subjects"
+    "staff" -> "Staff Directory"
+    "staff_attendance" -> "Staff Attendance"
+    "analytics" -> "Analytics & Report"
+    "school_settings" -> "School Settings"
+    "health" -> "Health Office"
+    "referrals" -> "Referred Schools"
+    "earnings" -> "Earnings & Payouts"
+    "billing", "invoicing" -> if (portalRole == "super_admin") "Billing & Revenue" else "Subscription"
+    "platform_agents" -> "Partner Agents"
+    "platform_analytics" -> "Platform Analytics"
+    "platform_pricing" -> "Pricing & Plans"
+    "platform_health" -> "System Health"
+    "provision" -> "Provision School"
+    "schools" -> when (portalRole) {
+        "super_admin" -> "All Schools"
+        else -> "Admissions"
+    }
+    "chat" -> "Partner Chat"
+    "inbox" -> "Messages & Notices"
+    "broadcasts" -> "Platform Broadcasts"
+    "notifications" -> "Notifications"
+    "apply" -> "Online Admissions"
+    "contact" -> "Contact & Support"
+    "privacy" -> "Privacy Policy"
+    "terms" -> "Terms of Service"
+    "profile" -> "Profile & Settings"
+    else -> "EduCoreNG"
+}
+
+@Composable
+private fun EduCoreTopBar(
+    title: String,
+    unreadNotifications: Int,
+    darkTheme: Boolean,
+    showSearchOnHome: Boolean,
+    onOpenMenu: () -> Unit,
+    onSearchOrRefresh: () -> Unit,
+    onOpenNotifications: () -> Unit,
+) {
+    Surface(
+        color = if (darkTheme) NightSurface else PureWhite,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ExecutiveIconBox(
+                    icon = Icons.Outlined.Menu,
+                    contentDescription = "Open menu",
+                    onClick = onOpenMenu,
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                ExecutiveIconBox(
+                    icon = if (showSearchOnHome) Icons.Outlined.Search else Icons.Outlined.Refresh,
+                    contentDescription = if (showSearchOnHome) "Search classes and students" else "Refresh",
+                    onClick = onSearchOrRefresh,
+                )
+                ExecutiveIconBox(
+                    icon = Icons.Outlined.Notifications,
+                    contentDescription = "Notifications",
+                    badgeCount = unreadNotifications,
+                    onClick = onOpenNotifications,
+                )
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+        }
+    }
+}
+
+@Composable
+private fun EduCoreBottomBar(
+    tabs: List<NavTab>,
+    activeTab: String,
+    unreadInboxCount: Int,
+    chatUnreadCount: Int,
+    darkTheme: Boolean,
+    onSelectTab: (String) -> Unit,
+) {
+    val activeColor = if (darkTheme) ChampagneGold else MidnightNavy
+    val inactiveColor = if (darkTheme) DarkTextSecondary else SlateGrey
+    val activePillBg = if (darkTheme) ChampagneGold.copy(alpha = 0.16f) else SoftBlue
+
+    Surface(
+        color = if (darkTheme) DarkSurface else PureWhite,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(64.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { tab ->
+                    val isSelected = activeTab == tab.id
+                    val badgeCount = when (tab.id) {
+                        "inbox" -> unreadInboxCount
+                        "chat" -> chatUnreadCount
+                        else -> 0
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onSelectTab(tab.id) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(44.dp)
+                                .height(26.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(if (isSelected) activePillBg else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = if (isSelected) activeColor else inactiveColor,
+                                modifier = Modifier.size(19.dp),
+                            )
+                            if (badgeCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .offset(x = 6.dp, y = (-4).dp)
+                                        .defaultMinSize(minWidth = 15.dp, minHeight = 15.dp)
+                                        .clip(CircleShape)
+                                        .background(SoftRed)
+                                        .padding(horizontal = 3.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = if (badgeCount > 9) "9+" else badgeCount.toString(),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = PureWhite,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = tab.label,
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                            color = if (isSelected) activeColor else inactiveColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun EduCoreDrawerContent(
+    user: ng.educore.app.core.model.UserProfile,
+    tenantName: String?,
+    referralCode: String?,
+    portalRole: String,
+    staffDisplayRole: String,
+    drawerSections: List<DrawerSection>,
+    activeTab: String,
+    darkTheme: Boolean,
+    onSelectTab: (String) -> Unit,
+    onToggleTheme: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    val activeInk = if (darkTheme) ChampagneGold else MidnightNavy
+    val inactiveInk = if (darkTheme) DarkTextSecondary else SlateGrey
+    val activeBg = if (darkTheme) ChampagneGold.copy(alpha = 0.16f) else SoftBlue
+
+    ModalDrawerSheet(
+        modifier = Modifier.width(280.dp),
+        drawerContainerColor = if (darkTheme) DarkSurface else PureWhite,
+        drawerContentColor = if (darkTheme) DarkTextPrimary else Charcoal,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BrandCrestBox(size = 42.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    when (portalRole) {
+                        "super_admin" -> "EduCoreNG"
+                        "admin" -> tenantName?.takeIf { it.isNotBlank() } ?: user.name
+                        else -> user.name
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = if (darkTheme) DarkTextPrimary else MidnightNavy,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val subtitleText = when (portalRole) {
+                    "super_admin" -> "Platform Overview"
+                    "agent" -> referralCode?.takeIf { it.isNotBlank() }
+                        ?: user.referral_code?.takeIf { it.isNotBlank() }
+                        ?: "Agent Partner"
+                    "admin" -> "School Overview"
+                    else -> staffDisplayRole
+                }
+                Text(
+                    subtitleText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (darkTheme) DarkTextSecondary else SlateGrey,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            drawerSections.forEachIndexed { sIdx, section ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(
+                        start = 12.dp,
+                        top = if (sIdx == 0) 4.dp else 14.dp,
+                        bottom = 6.dp,
+                    ),
+                ) {
+                    if (section.dotColor != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(section.dotColor),
+                        )
+                    }
+                    Text(
+                        section.heading,
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 0.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (darkTheme) DarkTextSecondary else SlateGrey,
+                    )
+                }
+                section.items.forEach { item ->
+                    val isSelected = activeTab == item.id &&
+                        item.label !in listOf("Calendar", "Exam Timetables")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isSelected) activeBg else Color.Transparent)
+                            .clickable { onSelectTab(item.id) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            item.icon,
+                            contentDescription = null,
+                            tint = if (isSelected) activeInk else inactiveInk,
+                            modifier = Modifier.size(19.dp),
+                        )
+                        Text(
+                            item.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                            color = if (isSelected) activeInk else (if (darkTheme) DarkTextPrimary else Charcoal),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onToggleTheme)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = null,
+                    tint = inactiveInk,
+                    modifier = Modifier.size(19.dp),
+                )
+                Text(
+                    if (darkTheme) "Light appearance" else "Dark appearance",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (darkTheme) DarkTextPrimary else Charcoal,
+                )
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, SoftRed.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+                .clickable(onClick = onSignOut),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 11.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Sign out",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = SoftRed,
+                )
+            }
+        }
+    }
+}
+

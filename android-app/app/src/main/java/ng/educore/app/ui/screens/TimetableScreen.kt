@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,10 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.components.SectionHeader
+import ng.educore.app.core.designsystem.components.SegmentedTabBar
+import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
@@ -48,10 +50,10 @@ fun TimetableScreen(
 
     val tabs = remember(showDutyTab) {
         buildList {
-            add("class" to "Timetable")
+            add("class" to "Schedule")
             add("exam" to "Exams")
             if (showDutyTab) add("duty" to "Duty")
-            add("calendar" to "Calendar")
+            add("calendar" to "Events")
         }
     }
     var activeTab by remember { mutableStateOf("class") }
@@ -65,7 +67,6 @@ fun TimetableScreen(
         if (raw in daysOfWeek) raw else "Monday"
     }
     var selectedDay by remember { mutableStateOf(todayDayName) }
-    var dayDropdownExpanded by remember { mutableStateOf(false) }
     var showEventDialog by remember { mutableStateOf(false) }
 
     val filteredLessons = remember(state.timetable, scheduleMode, showDualSwitcher) {
@@ -107,196 +108,148 @@ fun TimetableScreen(
             )
         }
 
-        // Module tabs (Timetable, Exams, Duty, Calendar)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            tabs.forEach { (key, label) ->
-                val count = when (key) {
-                    "class" -> state.timetable.size
-                    "exam" -> state.examTimetable.size
-                    "duty" -> state.dutyTimetable.size
-                    else -> state.calendarEvents.size
-                }
-                FilterChip(
-                    selected = activeTab == key,
-                    onClick = { activeTab = key },
-                    label = {
-                        Text(
-                            if (count > 0) "$label ($count)" else label,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                )
-            }
-        }
+        // Native segmented switcher for Schedule / Exams / Duty / Events
+        SegmentedTabBar(
+            options = tabs,
+            selectedKey = activeTab,
+            onSelect = { activeTab = it },
+        )
 
         when (activeTab) {
             "class" -> {
-                // My Class Timetable / My Subject Schedule switcher (matches live web Screenshot 6)
                 if (showDualSwitcher) {
-                    EduCoreCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            listOf(
-                                "class" to "My Class Timetable",
-                                "subject" to "My Subject Schedule",
-                            ).forEach { (mode, label) ->
-                                val active = scheduleMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (active) ChampagneGold else Color.Transparent)
-                                        .clickable { scheduleMode = mode }
-                                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (active) MidnightNavy else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    SegmentedTabBar(
+                        options = listOf(
+                            "class" to "Class Timetable",
+                            "subject" to "Subject Schedule",
+                        ),
+                        selectedKey = scheduleMode,
+                        onSelect = { scheduleMode = it },
+                    )
                 }
 
-                // Active class / session summary card
+                // Native compact class & Day/Week header card
                 EduCoreCard {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text(
-                            if (scheduleMode == "subject" && showDualSwitcher) {
-                                "Subject Teaching Schedule — $sessionLabel"
-                            } else {
-                                "$activeClassName — $sessionLabel"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            if (filteredLessons.isEmpty()) "No school hours configured · 0 periods placed"
-                            else "${filteredLessons.size} periods placed",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                // Day / Week toggle buttons
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("day" to "Day", "week" to "Week").forEach { (mode, label) ->
-                        val active = viewMode == mode
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (active) MidnightNavy else MaterialTheme.colorScheme.surface,
-                            border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.clickable { viewMode = mode },
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (active) PureWhite else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                            )
-                        }
-                    }
-                }
-
-                if (viewMode == "day") {
-                    EduCoreCard {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    "Day of the week",
-                                    style = MaterialTheme.typography.titleSmall,
+                                    if (scheduleMode == "subject" && showDualSwitcher) {
+                                        "Teaching Schedule"
+                                    } else {
+                                        activeClassName
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                 )
-                                Box {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier.clickable { dayDropdownExpanded = true },
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                Text(
+                                    if (filteredLessons.isEmpty()) "$sessionLabel · No periods placed"
+                                    else "$sessionLabel · ${filteredLessons.size} periods",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            ) {
+                                Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    listOf("day" to "Day", "week" to "Week").forEach { (mode, label) ->
+                                        val active = viewMode == mode
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (active) MidnightNavy else Color.Transparent)
+                                                .clickable { viewMode = mode }
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
                                         ) {
-                                            Text(selectedDay, style = MaterialTheme.typography.bodyMedium)
-                                            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                    DropdownMenu(
-                                        expanded = dayDropdownExpanded,
-                                        onDismissRequest = { dayDropdownExpanded = false },
-                                    ) {
-                                        daysOfWeek.forEach { d ->
-                                            DropdownMenuItem(
-                                                text = { Text(d) },
-                                                onClick = {
-                                                    selectedDay = d
-                                                    dayDropdownExpanded = false
-                                                },
+                                            Text(
+                                                label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (active) PureWhite else MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
                                 }
                             }
+                        }
 
-                            val dayEntries = filteredLessons.filter {
-                                it.day.equals(selectedDay, ignoreCase = true) ||
-                                    it.day.startsWith(selectedDay.take(3), ignoreCase = true)
-                            }
-                            if (dayEntries.isEmpty()) {
-                                Text(
-                                    "No periods scheduled for $selectedDay.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            } else {
-                                dayEntries.forEachIndexed { idx, entry ->
-                                    val sub = listOfNotNull(
-                                        entry.class_name.takeIf { it.isNotBlank() },
-                                        entry.room.takeIf { it.isNotBlank() },
-                                        entry.teacher.takeIf { it.isNotBlank() },
-                                    ).joinToString(" · ")
-                                    HairlineListRow(
-                                        title = entry.subject.ifBlank { "Lesson" },
-                                        subtitle = sub,
-                                        leadingText = entry.period.ifBlank { "P${idx + 1}" },
-                                        showDivider = idx != dayEntries.lastIndex,
-                                    )
+                        if (viewMode == "day") {
+                            // Native Mon-Fri mobile pill strip
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                daysOfWeek.forEach { day ->
+                                    val selected = selectedDay == day
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selected) ChampagneGold else MaterialTheme.colorScheme.surface,
+                                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { selectedDay = day },
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                day.take(3),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (selected) MidnightNavy else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                }
+
+                if (viewMode == "day") {
+                    val dayEntries = filteredLessons.filter {
+                        it.day.equals(selectedDay, ignoreCase = true) ||
+                            it.day.startsWith(selectedDay.take(3), ignoreCase = true)
+                    }
+                    SectionHeader("$selectedDay periods")
+                    EduCoreCard {
+                        if (dayEntries.isEmpty()) {
+                            HairlineListRow(
+                                title = "No periods on $selectedDay",
+                                subtitle = "Lessons scheduled for $selectedDay will appear here.",
+                                showDivider = false,
+                            )
+                        } else {
+                            dayEntries.forEachIndexed { idx, entry ->
+                                val sub = listOfNotNull(
+                                    entry.class_name.takeIf { it.isNotBlank() },
+                                    entry.room.takeIf { it.isNotBlank() },
+                                    entry.teacher.takeIf { it.isNotBlank() },
+                                ).joinToString(" · ")
+                                HairlineListRow(
+                                    title = entry.subject.ifBlank { "Lesson" },
+                                    subtitle = sub,
+                                    leadingText = entry.period.ifBlank { "P${idx + 1}" },
+                                    showDivider = idx != dayEntries.lastIndex,
+                                )
+                            }
+                        }
+                    }
                 } else {
+                    SectionHeader("Weekly overview")
                     EduCoreCard {
                         if (filteredLessons.isEmpty()) {
                             HairlineListRow(
@@ -344,7 +297,7 @@ fun TimetableScreen(
                                 title = ex.subject.ifBlank { "Paper" },
                                 subtitle = meta,
                                 leadingText = ex.date.takeLast(5).ifBlank { "TBA" },
-                                trailingText = ex.date.take(10).takeIf { it.isNotBlank() },
+                                trailingText = ex.date.takeIf { it.isNotBlank() }?.let { formatHumanDateTime(it, includeTime = false) },
                                 trailingColor = ChampagneGold,
                                 showDivider = idx != state.examTimetable.lastIndex,
                             )
@@ -353,7 +306,7 @@ fun TimetableScreen(
                 }
             }
             "duty" -> {
-                SectionHeader("Duty timetable")
+                SectionHeader("Duty roster")
                 EduCoreCard {
                     if (state.dutyTimetable.isEmpty()) {
                         HairlineListRow(
@@ -367,7 +320,7 @@ fun TimetableScreen(
                                 d.staffName.takeIf { it.isNotBlank() },
                                 d.location.takeIf { it.isNotBlank() },
                                 d.shift.takeIf { it.isNotBlank() },
-                                d.date.take(10).takeIf { it.isNotBlank() },
+                                d.date.takeIf { it.isNotBlank() }?.let { formatHumanDateTime(it, includeTime = false) },
                             ).joinToString(" · ")
                             HairlineListRow(
                                 title = d.duty.ifBlank { "Duty assignment" },
@@ -390,6 +343,7 @@ fun TimetableScreen(
                         Button(
                             onClick = { showEventDialog = true },
                             shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = Modifier.height(34.dp),
                         ) {
@@ -408,10 +362,11 @@ fun TimetableScreen(
                         )
                     } else {
                         state.calendarEvents.forEachIndexed { idx, ev ->
-                            val dates = listOfNotNull(
-                                ev.startDate.take(10).takeIf { it.isNotBlank() },
-                                ev.endDate.take(10).takeIf { it.isNotBlank() && it != ev.startDate.take(10) },
-                            ).joinToString(" – ")
+                            val startFmt = ev.startDate.takeIf { it.isNotBlank() }?.let { formatHumanDateTime(it, includeTime = false) }
+                            val endFmt = ev.endDate.takeIf { it.isNotBlank() && it.take(10) != ev.startDate.take(10) }?.let {
+                                formatHumanDateTime(it, includeTime = false)
+                            }
+                            val dates = listOfNotNull(startFmt, endFmt).joinToString(" – ")
                             val sub = listOfNotNull(
                                 ev.description.takeIf { it.isNotBlank() },
                                 listOfNotNull(

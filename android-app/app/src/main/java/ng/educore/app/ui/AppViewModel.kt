@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.provider.Settings
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.FirebaseApp
@@ -24,6 +25,10 @@ import ng.educore.app.core.model.*
 import ng.educore.app.core.network.EduCoreApiClient
 import ng.educore.app.core.network.SessionStore
 import ng.educore.app.core.notifications.NotificationHelper
+import ng.educore.app.core.security.BiometricAuthManager
+import ng.educore.app.core.security.BiometricCapability
+import ng.educore.app.core.security.BiometricDecryptedCredential
+import ng.educore.app.core.security.BiometricEnrollmentMeta
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -124,6 +129,11 @@ data class AppUiState(
     val adminAttendanceRecordedToday: Boolean? = null,
     val adminEnrolmentTrend: List<AgentTrendPoint> = emptyList(),
     val staffDirectory: List<StaffDirectoryItem> = emptyList(),
+    val biometricCapability: BiometricCapability = BiometricCapability.UNAVAILABLE,
+    val biometricEnrollment: BiometricEnrollmentMeta = BiometricEnrollmentMeta(),
+    val showBiometricEnrollPrompt: Boolean = false,
+    val isVerifyingBiometricPassword: Boolean = false,
+    val biometricPasswordError: String? = null,
 )
 
 fun formatNaira(amount: Double): String {
@@ -244,7 +254,12 @@ private fun gradeFromScale(percent: Int, scale: List<WaecGradeScaleItem>): WaecG
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val sessionStore = SessionStore(application)
     private val api = EduCoreApiClient.create(sessionStore)
+    private val biometricManager = BiometricAuthManager(application)
     private var chatPollJob: Job? = null
+    private val seenNotificationIds = mutableSetOf<Int>()
+    private var notificationsSeeded = false
+    private var sessionLoginId: String? = null
+    private var sessionPassword: String? = null
 
     private val _uiState = MutableStateFlow(
         AppUiState(
@@ -258,6 +273,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             pendingSubscriptionCheckout = sessionStore.pendingSubReference?.let { ref ->
                 PendingCheckout(type = "subscription", invoiceId = sessionStore.pendingSubInvoiceId, reference = ref)
             },
+            biometricCapability = biometricManager.getCapability(),
+            biometricEnrollment = biometricManager.getEnrollmentMeta(),
         )
     )
     val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
@@ -342,14 +359,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun signIn(emailOrId: String, password: String, portalMode: String = "auto") {
+    fun signIn(
+        emailOrId: String,
+        password: String,
+        portalMode: String = "auto",
+        fromBiometric: Boolean = false,
+    ) {
         val cleanInput = emailOrId.trim()
         if (cleanInput.isEmpty() || password.isEmpty()) {
             _uiState.update { it.copy(authError = "Please enter your email or login ID and password.") }
             return
         }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, authError = null) }
+            _uiState.update { it.copy(isLoading = true, authError = null, authNotice = null) }
             try {
                 if (portalMode == "agent") {
                     val agentResult = signInAgentPortal(cleanInput, password, "Invalid partner agent email or password.")
@@ -384,16 +406,61 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
                     val user = parseApiUser(userObj)
                     val tenant = parseSchoolInfo(body.optJSONObject("school"))
-                    _uiState.update { it.copy(user = user, tenant = tenant) }
+                    val roleGroup = user.roleGroup()
+                    val capability = biometricManager.getCapability()
+                    val isEligible = biometricManager.isEligibleRoleGroup(roleGroup)
+                    if (isEligible) {
+                        sessionLoginId = cleanInput
+                        sessionPassword = password
+                    } else {
+                        sessionLoginId = null
+                        sessionPassword = null
+                    }
+                    val shouldOfferBiometricEnroll = !fromBiometric &&
+                        isEligible &&
+                        capability == BiometricCapability.AVAILABLE &&
+                        !biometricManager.isEnrolledForUser(user.id)
+
+                    _uiState.update {
+                        it.copy(
+                            user = user,
+                            tenant = tenant,
+                            biometricCapability = capability,
+                            biometricEnrollment = biometricManager.getEnrollmentMeta(),
+                        )
+                    }
 
                     loadWorkspaceData()
                     registerFcmTokenIfAvailable(getApplication())
-                    _uiState.update { it.copy(isLoading = false, toastMessage = "Welcome, ${user.name}") }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            showBiometricEnrollPrompt = shouldOfferBiometricEnroll,
+                            toastMessage = "Welcome, ${user.name}",
+                        )
+                    }
                     return@launch
                 }
 
                 val v1Code = v1Resp.code()
                 val v1Message = extractServerMessage(v1Resp, "Invalid login credentials.")
+
+                if (fromBiometric && (v1Code == 401 || v1Code == 403)) {
+                    biometricManager.clearEnrollment()
+                    val err = if (v1Code == 403) {
+                        v1Message
+                    } else {
+                        "Your saved credentials are no longer valid. Please sign in with your password and re-enable fingerprint login."
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            authError = err,
+                            biometricEnrollment = biometricManager.getEnrollmentMeta(),
+                        )
+                    }
+                    return@launch
+                }
 
                 // 403 means account exists but is deactivated / school suspended / employment ended
                 if (v1Code == 403) {
@@ -427,6 +494,173 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+        }
+    }
+
+    fun refreshBiometricStatus() {
+        _uiState.update {
+            it.copy(
+                biometricCapability = biometricManager.getCapability(),
+                biometricEnrollment = biometricManager.getEnrollmentMeta(),
+            )
+        }
+    }
+
+    fun hasSessionBiometricCredentials(): Boolean {
+        return !sessionLoginId.isNullOrBlank() && !sessionPassword.isNullOrBlank()
+    }
+
+    fun dismissBiometricEnrollPrompt() {
+        _uiState.update { it.copy(showBiometricEnrollPrompt = false) }
+    }
+
+    fun clearBiometricPasswordError() {
+        _uiState.update { it.copy(biometricPasswordError = null, isVerifyingBiometricPassword = false) }
+    }
+
+    fun enrollBiometricWithSessionCredentials(activity: FragmentActivity) {
+        val user = _uiState.value.user ?: return
+        val loginId = sessionLoginId
+        val password = sessionPassword
+        _uiState.update { it.copy(showBiometricEnrollPrompt = false) }
+        if (loginId.isNullOrBlank() || password.isNullOrBlank()) {
+            _uiState.update { it.copy(toastMessage = "Please confirm your password in Profile settings to enable fingerprint login.") }
+            return
+        }
+        val group = user.roleGroup()
+        val roleLabel = if (group == "student") "Student" else _uiState.value.staffRoleLabel()
+        biometricManager.promptForEnrollment(
+            activity = activity,
+            userId = user.id,
+            displayName = user.name,
+            roleGroup = group,
+            roleLabel = roleLabel,
+            loginId = loginId,
+            password = password,
+            onSuccess = { meta ->
+                _uiState.update {
+                    it.copy(
+                        biometricCapability = biometricManager.getCapability(),
+                        biometricEnrollment = meta,
+                        toastMessage = "Fingerprint quick login enabled",
+                    )
+                }
+            },
+            onError = { msg ->
+                _uiState.update { it.copy(toastMessage = msg) }
+            },
+        )
+    }
+
+    fun verifyPasswordAndEnrollBiometric(
+        activity: FragmentActivity,
+        loginIdInput: String,
+        passwordInput: String,
+        onVerified: () -> Unit,
+    ) {
+        val user = _uiState.value.user ?: return
+        val group = user.roleGroup()
+        if (!biometricManager.isEligibleRoleGroup(group)) {
+            _uiState.update { it.copy(biometricPasswordError = "Fingerprint login is available for staff and student accounts only.") }
+            return
+        }
+        val cleanLoginId = loginIdInput.trim()
+        if (cleanLoginId.isEmpty() || passwordInput.isEmpty()) {
+            _uiState.update { it.copy(biometricPasswordError = "Enter your login ID/email and password.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingBiometricPassword = true, biometricPasswordError = null) }
+            try {
+                val resp = api.loginV1(jsonBody {
+                    put("login_id", cleanLoginId)
+                    put("password", passwordInput)
+                    put("device", "Android")
+                })
+                if (!resp.isSuccessful) {
+                    val msg = extractServerMessage(resp, "Incorrect password. Please try again.")
+                    _uiState.update { it.copy(isVerifyingBiometricPassword = false, biometricPasswordError = msg) }
+                    return@launch
+                }
+                val body = parseJson(resp)
+                val token = body?.optString("token").orEmpty()
+                val verifiedUserId = body?.optJSONObject("user")?.optInt("id", 0) ?: 0
+                if (verifiedUserId != 0 && verifiedUserId != user.id) {
+                    _uiState.update {
+                        it.copy(
+                            isVerifyingBiometricPassword = false,
+                            biometricPasswordError = "Entered credentials belong to a different account.",
+                        )
+                    }
+                    return@launch
+                }
+                if (token.isNotBlank()) {
+                    sessionStore.token = token
+                }
+                sessionLoginId = cleanLoginId
+                sessionPassword = passwordInput
+                _uiState.update { it.copy(isVerifyingBiometricPassword = false, biometricPasswordError = null) }
+                onVerified()
+                enrollBiometricWithSessionCredentials(activity)
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingBiometricPassword = false,
+                        biometricPasswordError = "Could not verify password. Check your connection and try again.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun disableBiometricLogin() {
+        biometricManager.clearEnrollment()
+        _uiState.update {
+            it.copy(
+                biometricCapability = biometricManager.getCapability(),
+                biometricEnrollment = biometricManager.getEnrollmentMeta(),
+                showBiometricEnrollPrompt = false,
+                toastMessage = "Fingerprint quick login disabled",
+            )
+        }
+    }
+
+    fun triggerBiometricLogin(activity: FragmentActivity) {
+        _uiState.update { it.copy(authError = null, authNotice = null) }
+        biometricManager.promptForLogin(
+            activity = activity,
+            onSuccess = { cred: BiometricDecryptedCredential ->
+                signIn(
+                    emailOrId = cred.loginId,
+                    password = cred.password,
+                    portalMode = cred.portalMode,
+                    fromBiometric = true,
+                )
+            },
+            onKeyInvalidated = { msg ->
+                _uiState.update {
+                    it.copy(
+                        biometricCapability = biometricManager.getCapability(),
+                        biometricEnrollment = biometricManager.getEnrollmentMeta(),
+                        authError = msg,
+                    )
+                }
+            },
+            onError = { msg ->
+                _uiState.update { it.copy(authError = msg) }
+            },
+        )
+    }
+
+    fun removeSavedBiometricAccount() {
+        biometricManager.clearEnrollment()
+        _uiState.update {
+            it.copy(
+                biometricCapability = biometricManager.getCapability(),
+                biometricEnrollment = biometricManager.getEnrollmentMeta(),
+                authError = null,
+                authNotice = "Saved fingerprint login removed from this device.",
+            )
         }
     }
 
@@ -521,6 +755,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (mode == SessionStore.MODE_AGENT) api.agentLogout() else api.logoutV1()
             }
             sessionStore.clearAuth()
+            sessionLoginId = null
+            sessionPassword = null
+            seenNotificationIds.clear()
+            notificationsSeeded = false
             _uiState.update {
                 AppUiState(
                     showSplash = false,
@@ -528,6 +766,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     clockedInAt = null,
                     attendanceSession = defaultAttendanceSession(),
                     waecScale = emptyList(),
+                    biometricCapability = biometricManager.getCapability(),
+                    biometricEnrollment = biometricManager.getEnrollmentMeta(),
                 )
             }
         }
@@ -1041,6 +1281,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             val filteredNotifs = parsedNotifs.filter {
                 NotificationHelper.isChannelAllowedForRole(activePortalRole, it.channel)
+            }
+            if (!notificationsSeeded) {
+                seenNotificationIds.addAll(filteredNotifs.map { it.id })
+                notificationsSeeded = true
+            } else {
+                val newlyArrived = filteredNotifs.filter { !it.read && it.id !in seenNotificationIds }
+                newlyArrived.take(2).forEach { item ->
+                    notifyLocal(
+                        channelId = item.channel,
+                        title = item.title.ifBlank { "EduCoreNG" },
+                        body = item.body.ifBlank { "You have a new school update." },
+                        targetTab = item.target_tab.ifBlank { "notifications" },
+                    )
+                }
+                seenNotificationIds.addAll(filteredNotifs.map { it.id })
             }
             next = next.copy(
                 notifications = filteredNotifs,
@@ -3001,8 +3256,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun startChatPolling() {
         if (chatPollJob?.isActive == true) return
         chatPollJob = viewModelScope.launch(Dispatchers.IO) {
+            var pollTick = 0
             while (isActive && !sessionStore.token.isNullOrBlank()) {
                 delay(15_000)
+                pollTick++
                 val activeId = _uiState.value.activeChatThreadId
                 val activeThread = _uiState.value.chatThreads.find { it.id == activeId }
                 if (activeThread != null && activeThread.remotePath.isNotBlank()) {
@@ -3051,7 +3308,59 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                     }
+                } else if (pollTick % 3 == 0 && sessionStore.authMode == SessionStore.MODE_API_V1) {
+                    pollNotificationsQuietly()
                 }
+            }
+        }
+    }
+
+    private suspend fun pollNotificationsQuietly() {
+        val currentUser = _uiState.value.user ?: return
+        val activePortalRole = currentUser.portalRole()
+        val roleGroup = currentUser.roleGroup()
+        val notifJson = runCatching { parseJson(api.notifications()) }.getOrNull() ?: return
+        val arr = notifJson.optJSONArray("notifications") ?: notifJson.optJSONArray("data") ?: JSONArray()
+        val parsedNotifs = (0 until arr.length()).mapNotNull { idx ->
+            val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+            val deep = o.optJSONObject("deep_link")
+            val deepType = deep?.optCleanString("type").orEmpty()
+            val title = o.optCleanString("title")
+            val body = o.optCleanString("body")
+            val channel = o.optCleanString("channel").lowercase().ifBlank {
+                inferNotificationChannel(title, body, deepType)
+            }
+            NotificationItem(
+                id = o.optInt("id", idx + 1),
+                title = title,
+                body = body,
+                channel = channel,
+                target_tab = mapDeepLinkToTab(deepType.ifBlank { null }, roleGroup),
+                read = o.optBoolean("is_read", o.optBoolean("read", false)),
+                created_at = o.optCleanString("published_at").ifBlank { o.optCleanString("created_at") },
+            )
+        }.filter { NotificationHelper.isChannelAllowedForRole(activePortalRole, it.channel) }
+
+        if (!notificationsSeeded) {
+            seenNotificationIds.addAll(parsedNotifs.map { it.id })
+            notificationsSeeded = true
+        } else {
+            parsedNotifs.filter { !it.read && it.id !in seenNotificationIds }.take(2).forEach { item ->
+                notifyLocal(
+                    channelId = item.channel,
+                    title = item.title.ifBlank { "EduCoreNG" },
+                    body = item.body.ifBlank { "You have a new school update." },
+                    targetTab = item.target_tab.ifBlank { "notifications" },
+                )
+            }
+            seenNotificationIds.addAll(parsedNotifs.map { it.id })
+        }
+        if (parsedNotifs.isNotEmpty()) {
+            _uiState.update { st ->
+                st.copy(
+                    notifications = parsedNotifs,
+                    unreadCount = parsedNotifs.count { !it.read },
+                )
             }
         }
     }
@@ -3193,8 +3502,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             viewModelScope.launch { pushRegisterTokenToServer(existing) }
         }
         runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
             if (FirebaseApp.getApps(context).isNotEmpty()) {
-                FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                val messaging = FirebaseMessaging.getInstance()
+                messaging.isAutoInitEnabled = true
+                messaging.token.addOnSuccessListener { token ->
                     if (!token.isNullOrBlank()) {
                         sessionStore.fcmToken = token
                         viewModelScope.launch { pushRegisterTokenToServer(token) }

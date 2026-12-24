@@ -62,3 +62,15 @@ val EduCoreTypography = Typography(
         fontFeatureSettings = "tnum",
     ),
 )
+
+val EduCoreAlpha37Typography = EduCoreTypography
+
+// Use fontFeatureSettings = "tnum" on all financial figures (20.sp, FontWeight.Medium)
+val FinancialFigureStyle = TextStyle(
+    fontFamily = EduCoreFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 20.sp,
+    lineHeight = 26.sp,
+    fontFeatureSettings = "tnum",
+)
+

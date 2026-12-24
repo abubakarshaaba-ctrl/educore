@@ -1,10 +1,10 @@
 package ng.educore.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -26,11 +25,14 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ng.educore.app.R
+import ng.educore.app.core.designsystem.components.BrandCrestBox
 import ng.educore.app.core.designsystem.theme.ChampagneGold
+import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
 import ng.educore.app.core.designsystem.theme.MidnightNavyElevated
 import ng.educore.app.core.designsystem.theme.PureWhite
+import ng.educore.app.core.security.BiometricCapability
+import ng.educore.app.core.security.BiometricEnrollmentMeta
 
 @Composable
 fun LoginScreen(
@@ -43,6 +45,10 @@ fun LoginScreen(
     onSignIn: (email: String, password: String, portalMode: String) -> Unit,
     onForgotPassword: (email: String) -> Unit = {},
     onOpenPublicScreen: (String) -> Unit = {},
+    biometricCapability: BiometricCapability = BiometricCapability.UNAVAILABLE,
+    biometricEnrollment: BiometricEnrollmentMeta = BiometricEnrollmentMeta(),
+    onBiometricSignIn: () -> Unit = {},
+    onClearBiometricAccount: () -> Unit = {},
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -53,34 +59,23 @@ fun LoginScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState()),
     ) {
-        // Keep status bar area solidly framed so scrolled content never collides with system icons
+        // Curved Midnight Navy Executive Hero Header with explicit statusBarsPadding
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MidnightNavy)
-                .statusBarsPadding(),
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            // Curved Midnight Navy Executive Hero Header
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(MidnightNavy, MidnightNavyElevated),
-                        )
+                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(MidnightNavy, MidnightNavyElevated),
                     )
-                    .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 48.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                )
+                .statusBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 54.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -88,52 +83,47 @@ fun LoginScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = PureWhite.copy(alpha = 0.08f),
-                            border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.22f)),
-                            modifier = Modifier.size(42.dp),
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.mipmap.ic_launcher_round),
-                                contentDescription = "EduCoreNG logo",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(2.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
-                            )
-                        }
+                        BrandCrestBox(size = 42.dp)
                         Row {
                             Text(
                                 "Edu",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = PureWhite,
                             )
                             Text(
                                 "CoreNG",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = ChampagneGold,
                             )
                         }
                     }
-                    IconButton(onClick = onToggleTheme) {
-                        Icon(
-                            imageVector = if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                            contentDescription = "Toggle theme",
-                            tint = PureWhite,
-                        )
+                    Surface(
+                        onClick = onToggleTheme,
+                        shape = CircleShape,
+                        color = PureWhite.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.24f)),
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                contentDescription = "Toggle theme",
+                                tint = PureWhite,
+                                modifier = Modifier.size(19.dp),
+                            )
+                        }
                     }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = if (portalMode == "agent") "Partner Agent Portal" else "Welcome back",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
                         color = PureWhite,
                         letterSpacing = (-0.4).sp,
                     )
@@ -144,32 +134,33 @@ fun LoginScreen(
                             "Sign in with your school or partner agent account to access attendance, results, fees, and messages."
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = PureWhite.copy(alpha = 0.78f),
+                        color = PureWhite.copy(alpha = 0.80f),
                     )
                 }
             }
         }
 
-        // Elevated Card Overlapping Header
+        // Floating Pure-White Sign-In Card Overlapping Header
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .offset(y = (-26).dp)
-                .padding(horizontal = 18.dp),
+                .offset(y = (-28).dp)
+                .padding(horizontal = 18.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // Portal selector: School Portal vs Partner Agent Portal
+                    // Portal selector: School Portal vs Agent Portal
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
@@ -197,10 +188,86 @@ fun LoginScreen(
                                     Text(
                                         text = label,
                                         style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) PureWhite else MaterialTheme.colorScheme.onSurface,
                                         textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (portalMode == "auto" &&
+                        biometricEnrollment.enabled &&
+                        biometricCapability == BiometricCapability.AVAILABLE
+                    ) {
+                        val quickRoleText = biometricEnrollment.roleLabel.ifBlank {
+                            if (biometricEnrollment.roleGroup == "student") "Student" else "Staff"
+                        }
+                        Surface(
+                            onClick = { if (!isLoading) onBiometricSignIn() },
+                            enabled = !isLoading,
+                            shape = RoundedCornerShape(14.dp),
+                            color = MidnightNavy.copy(alpha = if (darkTheme) 0.35f else 0.05f),
+                            border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.55f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MidnightNavy,
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Fingerprint,
+                                            contentDescription = "Sign in with fingerprint",
+                                            tint = ChampagneGold,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "Quick Fingerprint Login",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "${biometricEnrollment.displayName} · $quickRoleText",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Emerald,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    if (biometricEnrollment.loginHint.isNotBlank()) {
+                                        Text(
+                                            text = biometricEnrollment.loginHint,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = onClearBiometricAccount,
+                                    enabled = !isLoading,
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = "Remove saved fingerprint login",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
@@ -302,13 +369,14 @@ fun LoginScreen(
                             Text(
                                 "Forgot password?",
                                 style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
 
+                    // Unified Midnight Navy primary action button
                     Button(
-                        onClick = { onSignIn(email, password, portalMode) },
+                        onClick = { if (!isLoading) onSignIn(email, password, portalMode) },
                         enabled = !isLoading,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -326,32 +394,45 @@ fun LoginScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("Signing in…", style = MaterialTheme.typography.labelLarge)
+                            Text("Signing in…", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                         } else {
                             Text(
                                 if (portalMode == "agent") "Sign in as Agent" else "Sign in",
                                 style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
+
                 }
             }
 
-            Text(
-                text = if (portalMode == "agent") {
-                    "New partner agent? Reach out to EduCoreNG onboarding support for account activation."
-                } else {
-                    "Need an account? Contact your school administrator for portal access."
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
-            )
-            Spacer(Modifier.height(24.dp))
-        }
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = if (portalMode == "agent") {
+                        "New partner agent? Reach out to EduCoreNG onboarding support for account activation."
+                    } else {
+                        "Need an account? Contact your school administrator for portal access."
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "EduCoreNG Multi-Tenant School ERP",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 

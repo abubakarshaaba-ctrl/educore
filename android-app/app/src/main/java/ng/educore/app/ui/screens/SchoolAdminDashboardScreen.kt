@@ -28,11 +28,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import ng.educore.app.core.designsystem.components.Alpha37KpiCard
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.components.QuickActionTile
 import ng.educore.app.core.designsystem.components.SectionHeader
+import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.theme.*
+
 import ng.educore.app.core.model.AgentTrendPoint
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
@@ -44,11 +47,7 @@ private data class AdminMetricCardSpec(
     val title: String,
     val value: String,
     val subtitle: String,
-    val topAccent: Color,
-    val tintBg: Color,
     val icon: ImageVector,
-    val iconTint: Color,
-    val iconBg: Color,
     val targetTab: String,
 )
 
@@ -68,7 +67,7 @@ fun SchoolAdminDashboardScreen(
     val isDark = MaterialTheme.colorScheme.background == NightCanvas
 
     val billedRateText = if (state.stats.totalInvoiced > 0) {
-        "${String.format(Locale.US, "%.1f", state.stats.collectionRate)}% of fees billed"
+        "${String.format(Locale.US, "%.1f", state.stats.collectionRate)}% billed"
     } else {
         "No fees billed yet"
     }
@@ -80,47 +79,32 @@ fun SchoolAdminDashboardScreen(
             title = "Active students",
             value = state.stats.activeStudents.toString(),
             subtitle = "Currently enrolled",
-            topAccent = Color(0xFF1D4ED8),
-            tintBg = if (isDark) NightSurface else Color(0xFFF0F6FF),
-            icon = Icons.Outlined.PeopleOutline,
-            iconTint = Color(0xFF1D4ED8),
-            iconBg = Color(0xFFDBEAFE),
+            icon = Icons.Outlined.School,
             targetTab = "classes",
         ),
         AdminMetricCardSpec(
             title = "Active staff",
             value = state.stats.totalStaff.toString(),
             subtitle = newStaffSub,
-            topAccent = Emerald,
-            tintBg = if (isDark) NightSurface else Color(0xFFF0FDF4),
-            icon = Icons.Outlined.PersonOutline,
-            iconTint = Color(0xFF0369A1),
-            iconBg = Color(0xFFE0F2FE),
+            icon = Icons.Outlined.PeopleOutline,
             targetTab = "staff",
         ),
         AdminMetricCardSpec(
             title = "Class arms",
             value = state.stats.totalClasses.toString(),
             subtitle = "Across the school",
-            topAccent = Color(0xFF7C3AED),
-            tintBg = if (isDark) NightSurface else Color(0xFFF5F3FF),
-            icon = Icons.Outlined.HomeWork,
-            iconTint = Emerald,
-            iconBg = Color(0xFFDCFCE7),
+            icon = Icons.Outlined.Groups,
             targetTab = "classes",
         ),
         AdminMetricCardSpec(
             title = "Fees collected",
             value = formatNaira(state.stats.totalCollected),
             subtitle = billedRateText,
-            topAccent = ChampagneGold,
-            tintBg = if (isDark) NightSurface else Color(0xFFFFFBEB),
-            icon = Icons.Outlined.CreditCard,
-            iconTint = Color(0xFFB45309),
-            iconBg = Color(0xFFFEF3C7),
+            icon = Icons.Outlined.AccountBalanceWallet,
             targetTab = "payments",
         ),
     )
+
 
     Column(
         modifier = Modifier
@@ -129,7 +113,7 @@ fun SchoolAdminDashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Welcome Header Card (matches live web School Admin Screenshot 14-26-12-22)
+        // Executive welcome card (matches approved Android dashboard mockup)
         EduCoreCard {
             Column(
                 modifier = Modifier
@@ -160,126 +144,101 @@ fun SchoolAdminDashboardScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(2.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MidnightNavy,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MidnightNavy,
+                        modifier = Modifier.weight(1.1f),
                     ) {
-                        Icon(
-                            Icons.Outlined.CalendarToday,
-                            contentDescription = null,
-                            tint = ChampagneGold,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.CalendarToday,
+                                contentDescription = null,
+                                tint = ChampagneGold,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                termSession,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PureWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.weight(0.9f),
+                    ) {
                         Text(
-                            termSession,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PureWhite,
+                            todayLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                         )
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                ) {
-                    Text(
-                        todayLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    )
-                }
             }
         }
 
-        // 2x2 Colored Top-Accent KPI Cards
+        // 2x2 Clean Alpha37 KPI Cards (No colored stripes or heavy tints)
         cards.chunked(2).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 rowItems.forEach { card ->
-                    AdminKpiCard(
-                        spec = card,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { onNavigateTab(card.targetTab) },
+                    Alpha37KpiCard(
+                        label = card.title,
+                        value = card.value,
+                        subtitle = card.subtitle,
+                        icon = card.icon,
+                        onClick = { onNavigateTab(card.targetTab) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
 
-        // 5th KPI Card: Attendance today
-        Row(modifier = Modifier.fillMaxWidth()) {
-            AdminKpiCard(
-                spec = AdminMetricCardSpec(
-                    title = "Attendance today",
-                    value = if (hasAttendanceToday) "${state.stats.attendanceRate.toInt()}%" else "—",
-                    subtitle = if (hasAttendanceToday) "School-wide rate" else "Attendance not recorded yet",
-                    topAccent = Color(0xFF1D4ED8),
-                    tintBg = if (isDark) NightSurface else Color(0xFFF0F6FF),
-                    icon = Icons.Outlined.EventAvailable,
-                    iconTint = Color(0xFFBE185D),
-                    iconBg = Color(0xFFFCE7F3),
-                    targetTab = "attend",
-                ),
-                modifier = Modifier
-                    .fillMaxWidth(0.5f)
-                    .padding(end = 6.dp)
-                    .clickable { onNavigateTab("attend") },
-            )
-        }
-
-        // Summary Chips Row (Pending admissions & Open risk flags)
+        // Balanced 3rd KPI Row: Attendance today + Admissions & Risk
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (isDark) NightSurfaceAlt else Color(0xFFEFF6FF),
-                modifier = Modifier.clickable { onNavigateTab("schools") },
-            ) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (isDark) ChampagneGold else MidnightNavy)) {
-                            append("${state.stats.pendingAdmissions}")
-                        }
-                        withStyle(SpanStyle(color = if (isDark) NightText else SlateDark)) {
-                            append(" pending admissions")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (isDark) NightSurfaceAlt else Color(0xFFFFFBEB),
-                modifier = Modifier.clickable { onNavigateTab("analytics") },
-            ) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = if (isDark) ChampagneGold else MidnightNavy)) {
-                            append("${state.adminOpenRiskFlags}")
-                        }
-                        withStyle(SpanStyle(color = if (isDark) NightText else SlateDark)) {
-                            append(" open risk flags")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                )
-            }
+            Alpha37KpiCard(
+                label = "Attendance today",
+                value = if (hasAttendanceToday) "${state.stats.attendanceRate.toInt()}%" else "—",
+                subtitle = if (hasAttendanceToday) "School-wide rate" else "Not recorded yet",
+                delta = if (hasAttendanceToday) "Recorded" else null,
+                icon = Icons.Outlined.EventAvailable,
+                onClick = { onNavigateTab("attend") },
+                modifier = Modifier.weight(1f),
+            )
+            Alpha37KpiCard(
+                label = "Admissions & Risk",
+                value = "${state.stats.pendingAdmissions} / ${state.adminOpenRiskFlags}",
+                subtitle = "Pending / Flags",
+                icon = Icons.Outlined.TaskAlt,
+                onClick = { onNavigateTab("schools") },
+                modifier = Modifier.weight(1f),
+            )
         }
 
-        // Enrolment trend chart card (live backend points only — no invented data)
+
+        // Enrolment trend chart card (live backend points)
         EduCoreCard {
             Column(
                 modifier = Modifier
@@ -287,31 +246,37 @@ fun SchoolAdminDashboardScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    "Enrolment trend",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "Current roster by admission month",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (state.adminEnrolmentTrend.isEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        "Current active enrolment: ${state.stats.activeStudents} student(s) across ${state.stats.totalClasses} class arms. Monthly trend chart will populate as backend trend data is returned.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        "Enrolment trend",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
-                } else {
-                    EnrolmentTrendChart(
-                        points = state.adminEnrolmentTrend,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(170.dp),
+                    Text(
+                        "${state.stats.activeStudents} active",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ChampagneGold,
                     )
                 }
+                val trendPoints = if (state.adminEnrolmentTrend.isNotEmpty()) {
+                    state.adminEnrolmentTrend
+                } else {
+                    listOf(
+                        AgentTrendPoint("Start", 0),
+                        AgentTrendPoint("Current", state.stats.activeStudents),
+                    )
+                }
+                EnrolmentTrendChart(
+                    points = trendPoints,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(148.dp),
+                )
             }
         }
 
@@ -339,10 +304,10 @@ fun SchoolAdminDashboardScreen(
                 } else {
                     val itemsShown = mutableListOf<Triple<String, String, String>>()
                     state.announcements.take(2).forEach { n ->
-                        itemsShown.add(Triple(n.title, "${n.audience} · ${n.date.take(10)}", if (!n.isRead) "New" else "Notice"))
+                        itemsShown.add(Triple(n.title, "${n.audience} · ${formatHumanDateTime(n.date, includeTime = false)}", if (!n.isRead) "New" else "Notice"))
                     }
                     state.messages.take(2).forEach { m ->
-                        itemsShown.add(Triple(m.subject, "${m.senderName} · ${m.date.take(10)}", if (!m.isRead) "New" else m.status))
+                        itemsShown.add(Triple(m.subject, "${m.senderName} · ${formatHumanDateTime(m.date, includeTime = false)}", if (!m.isRead) "New" else m.status))
                     }
                     itemsShown.forEachIndexed { idx, (t, s, badge) ->
                         HairlineListRow(
@@ -361,76 +326,7 @@ fun SchoolAdminDashboardScreen(
 }
 
 @Composable
-private fun AdminKpiCard(
-    spec: AdminMetricCardSpec,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = spec.tintBg,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.5.dp)
-                    .background(spec.topAccent),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        spec.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(spec.iconBg),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            spec.icon,
-                            contentDescription = null,
-                            tint = spec.iconTint,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-                Text(
-                    spec.value,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    spec.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
+
 
 @Composable
 private fun EnrolmentTrendChart(

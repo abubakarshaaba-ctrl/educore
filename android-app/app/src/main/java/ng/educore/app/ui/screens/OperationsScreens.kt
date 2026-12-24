@@ -2,10 +2,12 @@ package ng.educore.app.ui.screens
 
 import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -20,9 +22,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
@@ -51,6 +55,18 @@ private fun shiftIsoDate(isoDate: String, daysDelta: Int): String {
 
 private fun formatCompNum(v: Double): String {
     return if (v % 1.0 == 0.0) v.toInt().toString() else String.format(Locale.US, "%.1f", v)
+}
+
+private fun abbreviateCompName(raw: String): String {
+    val clean = raw.trim()
+    return when {
+        clean.equals("Test 1", true) || clean.equals("Test1", true) -> "T1"
+        clean.equals("Test 2", true) || clean.equals("Test2", true) -> "T2"
+        clean.equals("Test 3", true) || clean.equals("Test3", true) -> "T3"
+        clean.equals("Exam", true) || clean.equals("Examination", true) -> "Exam"
+        clean.length > 8 -> clean.take(7) + "…"
+        else -> clean
+    }
 }
 
 @Composable
@@ -95,6 +111,7 @@ fun AttendanceScreen(
             { _, year, month, dayOfMonth ->
                 val picked = String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, dayOfMonth)
                 dateInput = picked
+                onLoadDate(picked)
             },
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH),
@@ -109,7 +126,6 @@ fun AttendanceScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Class arm selector chips
         if (state.classArmOptions.isNotEmpty()) {
             Row(
                 modifier = Modifier
@@ -119,169 +135,170 @@ fun AttendanceScreen(
             ) {
                 state.classArmOptions.forEach { arm ->
                     val selected = state.activeClassArmId == arm.id
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onLoadClassDate(arm.id, dateInput.ifBlank { todayIso }) },
-                        label = {
-                            Text(
-                                if (arm.studentsCount > 0) "${arm.name} (${arm.studentsCount})" else arm.name,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        },
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) MidnightNavy else MaterialTheme.colorScheme.surface,
+                        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.clickable { onLoadClassDate(arm.id, dateInput.ifBlank { todayIso }) },
+                    ) {
+                        Text(
+                            text = if (arm.studentsCount > 0) "${arm.name} (${arm.studentsCount})" else arm.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) PureWhite else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
         }
 
-        // Header summary card matching live web Attendance view
+        // Native mobile date & summary register card
         EduCoreCard {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    "$activeArmName — $displayDate",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "${state.attendanceRows.size} students · Mark both sessions, then save once",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (state.attendanceRows.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = { onMarkAll("present") },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            activeArmName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "${state.attendanceRows.size} students enrolled",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (state.attendanceRows.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(9.dp),
+                            color = Emerald.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, Emerald.copy(alpha = 0.35f)),
+                            modifier = Modifier.clickable { onMarkAll("present") },
                         ) {
-                            Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("All Present", style = MaterialTheme.typography.labelMedium)
-                        }
-                        OutlinedButton(
-                            onClick = { onMarkAllSession("morning", "present") },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp),
-                        ) {
-                            Text("Morning P", style = MaterialTheme.typography.labelMedium)
-                        }
-                        OutlinedButton(
-                            onClick = { onMarkAllSession("afternoon", "present") },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp),
-                        ) {
-                            Text("Afternoon P", style = MaterialTheme.typography.labelMedium)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(Icons.Outlined.DoneAll, contentDescription = null, tint = Emerald, modifier = Modifier.size(15.dp))
+                                Text(
+                                    "All Present",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Emerald,
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        // Register date row with Open date button
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "Register date",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
+                // Inline date switcher pill bar
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { openDatePicker() },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(
-                            text = dateInput.ifBlank { todayIso },
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                        )
-                        Icon(
-                            Icons.Outlined.CalendarToday,
-                            contentDescription = "Select date",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        IconButton(
+                            onClick = {
+                                val prev = shiftIsoDate(dateInput.ifBlank { todayIso }, -1)
+                                dateInput = prev
+                                onLoadDate(prev)
+                            },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous day")
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { openDatePicker() }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.CalendarToday,
+                                contentDescription = null,
+                                tint = ChampagneGold,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                displayDate,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val next = shiftIsoDate(dateInput.ifBlank { todayIso }, 1)
+                                dateInput = next
+                                onLoadDate(next)
+                            },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = "Next day")
+                        }
                     }
                 }
-                OutlinedButton(
-                    onClick = { onLoadDate(dateInput.ifBlank { todayIso }) },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Text("Open date", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-            Text(
-                "Save any changes before switching dates.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
 
-        // Session summary row
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            EduCoreCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Morning", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "$morningPresent Present · $morningAbsent Absent",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            EduCoreCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Afternoon", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "$afternoonPresent Present · $afternoonAbsent Absent",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Emerald.copy(alpha = 0.08f),
+                        modifier = Modifier.weight(1f).clickable { onMarkAllSession("morning", "present") },
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Morning · Tap all P", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Emerald)
+                            Text(
+                                "$morningPresent P · $morningAbsent A",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = ChampagneGold.copy(alpha = 0.12f),
+                        modifier = Modifier.weight(1f).clickable { onMarkAllSession("afternoon", "present") },
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Afternoon · Tap all P", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = ChampagneGold)
+                            Text(
+                                "$afternoonPresent P · $afternoonAbsent A",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        // Dual-session Attendance Table
+        SectionHeader("Student register")
+
+        // Native mobile student roster list
         EduCoreCard {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Student", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Attendance status", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
             if (state.attendanceRows.isEmpty()) {
                 HairlineListRow(
                     "No students found",
@@ -300,84 +317,50 @@ fun AttendanceScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(MidnightNavy.copy(alpha = 0.08f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "${idx + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MidnightNavy,
+                                )
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "${idx + 1}. ${row.first_name} ${row.last_name}",
+                                    "${row.first_name} ${row.last_name}",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     row.admission_no.ifBlank { row.class_name },
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Column(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                                horizontalAlignment = Alignment.Start,
+                                horizontalAlignment = Alignment.End,
                             ) {
-                                Text(
-                                    "Morning",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                SessionToggleRow(
+                                    prefix = "AM",
+                                    isAbsent = morningAbsentSel,
+                                    onSelect = { onMarkSessionStatus(row.id, "morning", it) },
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("present" to "Present", "absent" to "Absent").forEach { (status, label) ->
-                                        val active = if (status == "absent") morningAbsentSel else !morningAbsentSel
-                                        val bg = when {
-                                            active && status == "present" -> Emerald
-                                            active && status == "absent" -> SoftRed
-                                            else -> MaterialTheme.colorScheme.surface
-                                        }
-                                        val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = bg,
-                                            border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                            modifier = Modifier.clickable { onMarkSessionStatus(row.id, "morning", status) },
-                                        ) {
-                                            Text(
-                                                label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = fg,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                                Text(
-                                    "Afternoon",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                SessionToggleRow(
+                                    prefix = "PM",
+                                    isAbsent = afternoonAbsentSel,
+                                    onSelect = { onMarkSessionStatus(row.id, "afternoon", it) },
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    listOf("present" to "Present", "absent" to "Absent").forEach { (status, label) ->
-                                        val active = if (status == "absent") afternoonAbsentSel else !afternoonAbsentSel
-                                        val bg = when {
-                                            active && status == "present" -> Emerald
-                                            active && status == "absent" -> SoftRed
-                                            else -> MaterialTheme.colorScheme.surface
-                                        }
-                                        val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = bg,
-                                            border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                            modifier = Modifier.clickable { onMarkSessionStatus(row.id, "afternoon", status) },
-                                        ) {
-                                            Text(
-                                                label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = fg,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            )
-                                        }
-                                    }
-                                }
                             }
                         }
                         if (idx != state.attendanceRows.lastIndex) {
@@ -407,6 +390,48 @@ fun AttendanceScreen(
                 Text(
                     "Save Morning & Afternoon attendance",
                     style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionToggleRow(
+    prefix: String,
+    isAbsent: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(
+            prefix,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        listOf("present" to "P", "absent" to "A").forEach { (status, label) ->
+            val active = if (status == "absent") isAbsent else !isAbsent
+            val bg = when {
+                active && status == "present" -> Emerald
+                active && status == "absent" -> SoftRed
+                else -> MaterialTheme.colorScheme.surface
+            }
+            val fg = if (active) PureWhite else MaterialTheme.colorScheme.onSurface
+            Surface(
+                shape = RoundedCornerShape(7.dp),
+                color = bg,
+                border = if (active) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.clickable { onSelect(status) },
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = fg,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                 )
             }
         }
@@ -727,19 +752,33 @@ fun ScoresScreen(
         if (canEdit && state.scoreAssessments.isNotEmpty()) {
             val totalMax = state.scoreAssessments.sumOf { it.max }
             EduCoreCard {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        state.scoreTemplateName.takeIf { it.isNotBlank() }?.let { "Assessment Template: $it" }
-                            ?: "Active Assessment Template",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        state.scoreAssessments.joinToString(" · ") {
-                            "${it.name} (${formatCompNum(it.max)})"
-                        } + " · Total ${formatCompNum(totalMax)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            state.scoreTemplateName.takeIf { it.isNotBlank() } ?: "Assessment Template",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        CompactMetricPill(
+                            text = "Max ${formatCompNum(totalMax)}",
+                            containerColor = MidnightNavy.copy(alpha = 0.08f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        state.scoreAssessments.forEach { comp ->
+                            CompactMetricPill(text = "${abbreviateCompName(comp.name)} (${formatCompNum(comp.max)})")
+                        }
+                    }
                 }
             }
         }
@@ -759,30 +798,64 @@ fun ScoresScreen(
                 )
             } else {
                 state.scores.forEachIndexed { idx, sc ->
-                    val breakdownText = if (sc.breakdown.isNotEmpty()) {
-                        sc.breakdown.joinToString(" · ") { "${it.name} ${formatCompNum(it.score)}/${formatCompNum(it.max)}" }
-                    } else {
-                        "CA1 ${sc.ca1} · CA2 ${sc.ca2} · Exam ${sc.exam}"
-                    }
                     val gradeBadge = sc.grade.grade_letter.takeIf { it.isNotBlank() }
-                    val remarkSuffix = sc.grade.remark.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-                    HairlineListRow(
-                        title = if (canEdit) sc.student_name else sc.subject,
-                        subtitle = if (canEdit) {
-                            "${sc.subject} · ${sc.class_name}\n$breakdownText$remarkSuffix"
-                        } else {
-                            "${sc.student_name} · ${sc.class_name}\n$breakdownText$remarkSuffix"
-                        },
-                        trailingText = if (gradeBadge != null) "${sc.total} · $gradeBadge" else "${sc.total}",
-                        trailingColor = if (sc.grade.is_pass_grade) Emerald else SoftRed,
-                        showDivider = idx != state.scores.lastIndex,
-                        onClick = if (canEdit && state.scoreAssessments.isNotEmpty()) {
-                            {
-                                editingStudentId = sc.student_id
-                                showAddDialog = true
+                    val scoreBadgeText = if (gradeBadge != null) "${sc.total} · $gradeBadge" else "${sc.total}"
+                    val badgeColor = if (sc.grade.is_pass_grade) Emerald else SoftRed
+                    val chips = if (sc.breakdown.isNotEmpty()) {
+                        sc.breakdown.map { "${abbreviateCompName(it.name)} ${formatCompNum(it.score)}/${formatCompNum(it.max)}" }
+                    } else {
+                        listOf("CA1 ${sc.ca1}", "CA2 ${sc.ca2}", "Exam ${sc.exam}")
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (canEdit && state.scoreAssessments.isNotEmpty()) {
+                                    Modifier.clickable {
+                                        editingStudentId = sc.student_id
+                                        showAddDialog = true
+                                    }
+                                } else Modifier
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text(
+                                    text = if (canEdit) sc.student_name else sc.subject,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(if (canEdit) "${sc.subject} · ${sc.class_name}" else "${sc.student_name} · ${sc.class_name}")
+                                        sc.grade.remark.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        } else null,
-                    )
+                            StatusChipBadge(text = scoreBadgeText, color = badgeColor)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            chips.forEach { chip ->
+                                CompactMetricPill(text = chip)
+                            }
+                        }
+                    }
+                    if (idx != state.scores.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                    }
                 }
             }
         }
@@ -1050,7 +1123,7 @@ fun FeesScreen(
                             tx.invoice_ref.takeIf { it.isNotBlank() },
                             tx.gateway.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
                             tx.reference.takeIf { it.isNotBlank() },
-                            tx.paid_at.take(16).takeIf { it.isNotBlank() },
+                            tx.paid_at.takeIf { it.isNotBlank() }?.let { formatHumanDateTime(it) },
                         ).joinToString(" · ")
                         HairlineListRow(
                             title = tx.student_name.ifBlank { tx.paid_by_name.ifBlank { "Fee payment" } },
@@ -1088,17 +1161,16 @@ fun FeesScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    if (inv.outstanding > 0) formatNaira(inv.outstanding) else "Paid",
-                                    style = MaterialTheme.typography.titleSmall,
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                StatusChipBadge(
+                                    text = if (inv.outstanding > 0) formatNaira(inv.outstanding) else "Paid",
                                     color = if (inv.outstanding > 0) SoftRed else Emerald,
                                 )
                                 Text(
                                     if (inv.outstanding > 0) {
                                         if (isParentOrStudent) "Pay online" else "Record / Pay"
                                     } else "Cleared",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -1126,7 +1198,7 @@ fun FeesScreen(
                             }
                             if (tx.paid_at.isNotBlank()) {
                                 if (isNotEmpty()) append(" · ")
-                                append(tx.paid_at.take(10))
+                                append(formatHumanDateTime(tx.paid_at, includeTime = false))
                             }
                         },
                         trailingText = formatNaira(tx.amount),

@@ -100,18 +100,12 @@ fun SuperAdminDashboardScreen(
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Provision school", fontWeight = FontWeight.Bold)
-                    }
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .background(ChampagneGold),
-                )
             }
         }
 
-        // 2x2 Gold-Top-Accent KPI Grid (Total Revenue, Active Schools, Total Students, Expired subscriptions)
+        // 2x2 Clean Alpha37 KPI Grid (Total Revenue, Active Schools, Total Students, Expired subscriptions)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -279,58 +273,40 @@ private fun PlatformKpiCard(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         color = if (isDark) NightSurface else PureWhite,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        shadowElevation = if (isDark) 0.dp else 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 20.dp, y = 20.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark) NightSurfaceAlt else Color(0xFFF1F5F9)),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.5.dp)
-                        .background(ChampagneGold),
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        value,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = valueColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
+
 
 @Composable
 private fun PlatformActionCard(
@@ -841,8 +817,8 @@ fun PlatformProvisionNoticeScreen(
         Text("Provision School", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         EduCoreCard {
             HairlineListRow(
-                title = "Web-only action (API endpoint pending)",
-                subtitle = "Creating a new school tenant is not yet exposed on the mobile API v1 endpoint. Please provision new schools from educoreng.online until POST api/v1/platform/tenants is enabled on the server.",
+                title = "School provisioning via admin desk",
+                subtitle = "New school tenant creation requires desktop platform provisioning at educoreng.online. Existing schools can be monitored directly below.",
                 showDivider = false,
             )
         }

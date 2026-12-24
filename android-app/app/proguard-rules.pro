@@ -9,3 +9,5 @@
 -keep class com.google.zxing.** { *; }
 -keep class androidx.camera.** { *; }
 -keep interface androidx.camera.** { *; }
+-keep class ng.educore.app.core.security.** { *; }
+-keep class androidx.biometric.** { *; }

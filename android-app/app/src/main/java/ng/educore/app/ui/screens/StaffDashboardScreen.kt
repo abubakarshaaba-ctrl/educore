@@ -3,8 +3,10 @@ package ng.educore.app.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,9 +31,7 @@ import ng.educore.app.ui.*
 private data class StaffKpiSpec(
     val label: String,
     val value: String,
-    val accent: Color,
     val icon: ImageVector,
-    val iconBg: Color,
     val targetTab: String? = null,
 )
 
@@ -58,56 +58,49 @@ fun StaffDashboardScreen(
 
     val kpis = when (portalRole) {
         "accountant" -> listOf(
-            StaffKpiSpec("COLLECTED", formatNaira(state.stats.totalCollected), Emerald, Icons.Outlined.AccountBalanceWallet, Emerald.copy(alpha = 0.14f), "payments"),
-            StaffKpiSpec("OUTSTANDING", formatNaira(state.stats.totalOutstanding), ChampagneGold, Icons.Outlined.PendingActions, ChampagneGold.copy(alpha = 0.18f), "payments"),
-            StaffKpiSpec("COLLECTION RATE", "${state.stats.collectionRate.toInt()}%", Color(0xFFEA580C), Icons.Outlined.TrendingUp, Color(0xFFEA580C).copy(alpha = 0.14f), "payments"),
-            StaffKpiSpec("NOTICES", "$noticesCount", Color(0xFF7C3AED), Icons.Outlined.Campaign, Color(0xFF7C3AED).copy(alpha = 0.14f), "inbox"),
+            StaffKpiSpec("Collected", formatNaira(state.stats.totalCollected), Icons.Outlined.AccountBalanceWallet, "payments"),
+            StaffKpiSpec("Outstanding", formatNaira(state.stats.totalOutstanding), Icons.Outlined.PendingActions, "payments"),
+            StaffKpiSpec("Collection rate", "${state.stats.collectionRate.toInt()}%", Icons.Outlined.TrendingUp, "payments"),
+            StaffKpiSpec("Notices", "$noticesCount", Icons.Outlined.Campaign, "inbox"),
         )
         "admission_officer" -> listOf(
-            StaffKpiSpec("PENDING ADM.", "${state.stats.pendingAdmissions}", ChampagneGold, Icons.Outlined.Assignment, ChampagneGold.copy(alpha = 0.18f), "schools"),
-            StaffKpiSpec("STUDENTS", "${state.stats.activeStudents}", Emerald, Icons.Outlined.PeopleOutline, Emerald.copy(alpha = 0.14f), "classes"),
-            StaffKpiSpec("CLASSES", "${state.stats.totalClasses}", Color(0xFFEA580C), Icons.Outlined.GridView, Color(0xFFEA580C).copy(alpha = 0.14f), "classes"),
-            StaffKpiSpec("NOTICES", "$noticesCount", Color(0xFF7C3AED), Icons.Outlined.Campaign, Color(0xFF7C3AED).copy(alpha = 0.14f), "inbox"),
+            StaffKpiSpec("Pending adm.", "${state.stats.pendingAdmissions}", Icons.Outlined.Assignment, "schools"),
+            StaffKpiSpec("Students", "${state.stats.activeStudents}", Icons.Outlined.PeopleOutline, "classes"),
+            StaffKpiSpec("Classes", "${state.stats.totalClasses}", Icons.Outlined.GridView, "classes"),
+            StaffKpiSpec("Notices", "$noticesCount", Icons.Outlined.Campaign, "inbox"),
         )
         "health_officer" -> listOf(
-            StaffKpiSpec("STUDENTS", "${state.stats.activeStudents}", Emerald, Icons.Outlined.PeopleOutline, Emerald.copy(alpha = 0.14f), "classes"),
-            StaffKpiSpec("ATTENDANCE", "${state.stats.attendanceRate.toInt()}%", ChampagneGold, Icons.Outlined.HealthAndSafety, ChampagneGold.copy(alpha = 0.18f), "staff_attendance"),
-            StaffKpiSpec("STAFF", "${state.stats.totalStaff}", Color(0xFFEA580C), Icons.Outlined.Badge, Color(0xFFEA580C).copy(alpha = 0.14f), "staff_attendance"),
-            StaffKpiSpec("NOTICES", "$noticesCount", Color(0xFF7C3AED), Icons.Outlined.Campaign, Color(0xFF7C3AED).copy(alpha = 0.14f), "inbox"),
+            StaffKpiSpec("Students", "${state.stats.activeStudents}", Icons.Outlined.PeopleOutline, "classes"),
+            StaffKpiSpec("Attendance", "${state.stats.attendanceRate.toInt()}%", Icons.Outlined.HealthAndSafety, "staff_attendance"),
+            StaffKpiSpec("Staff", "${state.stats.totalStaff}", Icons.Outlined.Badge, "staff_attendance"),
+            StaffKpiSpec("Notices", "$noticesCount", Icons.Outlined.Campaign, "inbox"),
         )
         else -> listOf(
             StaffKpiSpec(
-                label = "LAST NET PAY",
+                label = "Last net pay",
                 value = state.staffLastNetPay?.let { formatNaira(it) } ?: "—",
-                accent = Emerald,
-                icon = Icons.Outlined.Payments,
-                iconBg = Emerald.copy(alpha = 0.14f),
+                icon = Icons.Outlined.LocalOffer,
             ),
             StaffKpiSpec(
-                label = "PAYSLIPS AVAILABLE",
+                label = "Payslips available",
                 value = state.staffPayslipsAvailable?.toString() ?: "—",
-                accent = ChampagneGold,
                 icon = Icons.Outlined.ReceiptLong,
-                iconBg = SoftBlue,
             ),
             StaffKpiSpec(
-                label = "WEEKLY PERIODS",
+                label = "Weekly periods",
                 value = "$weeklyPeriods",
-                accent = Color(0xFFEA580C),
                 icon = Icons.Outlined.CalendarToday,
-                iconBg = Color(0xFFEA580C).copy(alpha = 0.14f),
                 targetTab = "timetable",
             ),
             StaffKpiSpec(
-                label = "NOTICES",
+                label = "Notices",
                 value = "$noticesCount",
-                accent = Color(0xFF7C3AED),
                 icon = Icons.Outlined.Campaign,
-                iconBg = Color(0xFF7C3AED).copy(alpha = 0.14f),
                 targetTab = "inbox",
             ),
         )
     }
+
 
     Column(
         modifier = Modifier
@@ -116,14 +109,14 @@ fun StaffDashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Blue-to-gold gradient hero card (matches live EduCoreNG Staff Dashboard)
+        // Blue-to-gold centered gradient hero card (matches approved Staff Portal mockup)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFF0B1F3A), Color(0xFF1D4E89), Color(0xFFB88A2D)),
+                        colors = listOf(MidnightNavy, MidnightNavyElevated, Color(0xFFB38424)),
                     )
                 )
                 .clickable { onNavigateTab("staff_attendance") },
@@ -134,72 +127,72 @@ fun StaffDashboardScreen(
                     radius = size.minDimension * 0.72f,
                     center = Offset(size.width * 0.92f, size.height * 0.25f),
                 )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.05f),
+                    radius = size.minDimension * 0.54f,
+                    center = Offset(size.width * 0.12f, size.height * 0.92f),
+                )
             }
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isClockedIn) Emerald.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.18f),
+                    modifier = Modifier.align(Alignment.TopEnd),
+                ) {
+                    Text(
+                        if (isClockedIn) "Clocked in" else "Clock in",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
                         "WELCOME BACK",
                         style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.2.sp,
-                        color = Color.White.copy(alpha = 0.85f),
+                        letterSpacing = 1.4.sp,
+                        color = Color.White.copy(alpha = 0.88f),
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isClockedIn) Emerald.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.18f),
-                    ) {
-                        Text(
-                            if (isClockedIn) "Clocked in" else "Clock in",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+                    Text(
+                        user?.name ?: "Staff Member",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "$roleLabel · $termLabel",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.92f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    HorizontalDivider(
+                        color = Color.White.copy(alpha = 0.24f),
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                    Text(
+                        "Staff ID $staffIdLabel · ${tenant?.name ?: "EduCoreNG"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.90f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Text(
-                    user?.name ?: "Staff Member",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "$roleLabel · $termLabel",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.92f),
-                )
-                HorizontalDivider(
-                    color = Color.White.copy(alpha = 0.22f),
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-                Text(
-                    "Staff ID",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.78f),
-                )
-                Text(
-                    staffIdLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
-                    color = Color.White,
-                )
-                Text(
-                    tenant?.name ?: "EduCoreNG",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.88f),
-                )
             }
         }
 
@@ -220,6 +213,90 @@ fun StaffDashboardScreen(
                                     else Modifier
                                 ),
                         )
+                    }
+                }
+            }
+        }
+
+        // Scorebook & Assessment preview directly under KPI grid (matches approved Staff Portal mockup)
+        if (isSubjectTeacher && state.scores.isNotEmpty()) {
+            val activeAssign = state.scoreAssignments.find {
+                it.classId == state.activeScoreClassId && it.subjectId == state.activeScoreSubjectId
+            } ?: state.scoreAssignments.firstOrNull()
+            EduCoreCard(modifier = Modifier.clickable { onNavigateTab("scores") }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Scorebook & Assessment",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                activeAssign?.let { "${it.className} · ${it.subjectName}" } ?: "Active class assessment",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = { onNavigateTab("scores") }) {
+                            Text("Open", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    state.scores.take(3).forEachIndexed { idx, sc ->
+                        if (idx > 0) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                sc.student_name.ifBlank { sc.subject },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (sc.breakdown.isNotEmpty()) {
+                                    sc.breakdown.take(3).forEach { comp ->
+                                        CompactMetricPill(text = "${comp.name.take(4)} ${comp.score.toInt()}/${comp.max.toInt()}")
+                                    }
+                                } else {
+                                    CompactMetricPill(text = "CA ${sc.ca1 + sc.ca2}")
+                                    CompactMetricPill(text = "Exam ${sc.exam}")
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (sc.grade.is_pass_grade) Emerald else SoftRed,
+                                ) {
+                                    Text(
+                                        text = "${sc.total} · ${sc.grade.grade_letter}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PureWhite,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -325,10 +402,10 @@ fun StaffDashboardScreen(
                 } else {
                     val itemsShown = mutableListOf<Triple<String, String, String>>()
                     state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${notice.date.take(10)}", if (!notice.isRead) "New" else "Notice"))
+                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}", if (!notice.isRead) "New" else "Notice"))
                     }
                     state.messages.take(2).forEach { msg ->
-                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${msg.date.take(10)}", if (!msg.isRead) "New" else msg.status))
+                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${formatHumanDateTime(msg.date, includeTime = false)}", if (!msg.isRead) "New" else msg.status))
                     }
                     itemsShown.forEachIndexed { idx, (t, s, badge) ->
                         HairlineListRow(
@@ -351,55 +428,12 @@ private fun StaffKpiTile(
     spec: StaffKpiSpec,
     modifier: Modifier = Modifier,
 ) {
-    EduCoreCard(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(spec.iconBg),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        spec.icon,
-                        contentDescription = null,
-                        tint = spec.accent,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-                Text(
-                    spec.value,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    spec.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    letterSpacing = 0.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(spec.accent),
-            )
-        }
-    }
+    Alpha37KpiCard(
+        label = spec.label,
+        value = spec.value,
+        subtitle = "",
+        icon = spec.icon,
+        modifier = modifier,
+    )
 }
+

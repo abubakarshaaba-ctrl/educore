@@ -19,90 +19,90 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
+import ng.educore.app.core.designsystem.components.SectionHeader
+import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
+import ng.educore.app.core.designsystem.theme.NightCanvas
+import ng.educore.app.core.designsystem.theme.NightSurface
+import ng.educore.app.core.designsystem.theme.NightText
 import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNairaExact
 
-private val AccentBlue = Color(0xFF2563EB)
+private val AccentBlue = Color(0xFF1D4ED8)
 private val AccentAmber = Color(0xFFD97706)
 
 @Composable
 private fun AgentKpiCard(
     label: String,
     value: String,
-    accent: Color,
     icon: ImageVector,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.5.dp)
-                    .background(accent),
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 6.dp),
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = accent.copy(alpha = 0.12f),
-                        modifier = Modifier.size(30.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                icon,
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
                 Text(
-                    value,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 4.dp),
                 )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = SoftBlue,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            icon,
+                            contentDescription = null,
+                            tint = MidnightNavy,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                }
             }
+            Text(
+                value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
+
 
 @Composable
 private fun InviteSchoolCard(
@@ -196,6 +196,9 @@ fun AgentDashboardScreen(
     val approvedCount = summary?.approvedReferrals ?: summary?.activeSchools ?: 0
     val refUrl = summary?.referralUrl.orEmpty()
 
+    val isDark = MaterialTheme.colorScheme.background == NightCanvas
+    val firstName = state.user?.name?.split(" ")?.firstOrNull().orEmpty().ifBlank { "Partner" }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -203,41 +206,81 @@ fun AgentDashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Agent Dashboard", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        EduCoreCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = if (isDark) NightText else MidnightNavy, fontWeight = FontWeight.Bold)) {
+                                append("Welcome back, ")
+                            }
+                            withStyle(SpanStyle(color = ChampagneGold, fontWeight = FontWeight.Bold)) {
+                                append(firstName)
+                            }
+                        },
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text(
+                        "Partner referral overview",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                val refCode = summary?.referralCode?.takeIf { it.isNotBlank() }
+                    ?: state.user?.referral_code?.takeIf { it.isNotBlank() }
+                if (refCode != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MidnightNavy,
+                    ) {
+                        Text(
+                            refCode,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = ChampagneGold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
 
-        // 2x2 KPI Grid matching the web Agent Dashboard
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 2x2 Partner KPI Grid
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AgentKpiCard(
                 label = "Schools referred",
                 value = schoolsCount.toString(),
-                accent = MaterialTheme.colorScheme.primary,
                 icon = Icons.Outlined.School,
                 modifier = Modifier.weight(1f),
             )
             AgentKpiCard(
                 label = "Approved referrals",
                 value = approvedCount.toString(),
-                accent = AccentBlue,
                 icon = Icons.Outlined.CheckCircleOutline,
                 modifier = Modifier.weight(1f),
             )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AgentKpiCard(
                 label = "Commission earned",
                 value = formatNairaExact(summary?.availableCommission ?: 0.0),
-                accent = Emerald,
                 icon = Icons.Outlined.CreditCard,
                 modifier = Modifier.weight(1f),
             )
             AgentKpiCard(
                 label = "Unpaid balance",
                 value = formatNairaExact(summary?.pendingCommission ?: 0.0),
-                accent = AccentAmber,
                 icon = Icons.Outlined.AccountBalanceWallet,
                 modifier = Modifier.weight(1f),
             )
         }
+
 
         InviteSchoolCard(
             referralUrl = refUrl,
@@ -446,39 +489,36 @@ fun AgentEarningsScreen(
     ) {
         Text("Earnings & Payouts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        // 2x2 KPI Grid matching the web Earnings & Payouts page
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 2x2 Earnings & Payouts KPI Grid
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AgentKpiCard(
                 label = "Commission earned",
                 value = formatNairaExact(summary?.availableCommission ?: 0.0),
-                accent = MaterialTheme.colorScheme.primary,
                 icon = Icons.Outlined.CreditCard,
                 modifier = Modifier.weight(1f),
             )
             AgentKpiCard(
                 label = "Paid out",
                 value = formatNairaExact(summary?.paidOut ?: 0.0),
-                accent = AccentBlue,
                 icon = Icons.Outlined.Payments,
                 modifier = Modifier.weight(1f),
             )
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AgentKpiCard(
                 label = "Unpaid balance",
                 value = formatNairaExact(summary?.pendingCommission ?: 0.0),
-                accent = Emerald,
                 icon = Icons.Outlined.AccountBalanceWallet,
                 modifier = Modifier.weight(1f),
             )
             AgentKpiCard(
                 label = "Recorded payouts",
                 value = (summary?.recordedPayouts ?: payouts.size).toString(),
-                accent = AccentAmber,
                 icon = Icons.Outlined.CheckCircleOutline,
                 modifier = Modifier.weight(1f),
             )
         }
+
 
         // Commission history card
         EduCoreCard {
