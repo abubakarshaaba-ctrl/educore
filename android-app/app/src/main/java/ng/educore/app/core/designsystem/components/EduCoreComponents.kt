@@ -298,7 +298,12 @@ fun HeroSummaryCard(
                             Text(actionLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         }
                     }
-
+                        }
+                    }
+                }
+            }
+        }
+    }
 
 @Composable
 fun Alpha37KpiCard(

@@ -97,9 +97,8 @@ fun SuperAdminDashboardScreen(
                         ),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
                         Text("Provision school", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
