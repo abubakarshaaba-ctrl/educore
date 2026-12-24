@@ -21,9 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.camera.core.ExperimentalGetImage
 import androidx.compose.material.icons.outlined.FlashOff
 import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
@@ -76,7 +76,7 @@ fun StaffAttendanceScreen(
 
     val context = LocalContext.current
     val portalRole = state.user?.portalRole().orEmpty()
-    val isAdmin = portalRole in listOf("admin", "super_admin")
+    val isAdmin = portalRole in listOf("admin", "super_admin", "staff")
     val today = state.staffAttendanceToday
     val activeClockIn = state.clockedInAt?.takeIf { it.isNotBlank() }
         ?: today?.takeIf { it.clockInTime.isNotBlank() && it.clockOutTime.isBlank() }?.clockInTime
@@ -86,6 +86,8 @@ fun StaffAttendanceScreen(
         .orEmpty()
     var tokenInput by remember(defaultToken) { mutableStateOf(defaultToken) }
     var showScanner by remember { mutableStateOf(false) }
+    var showFriendDialog by remember { mutableStateOf(false) }
+    var friendTokenInput by remember { mutableStateOf("") }
     var cameraPermissionDenied by remember { mutableStateOf(false) }
     val dateLabel = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
 
@@ -229,6 +231,21 @@ fun StaffAttendanceScreen(
                         )
                     }
                 }
+
+                // Clock in for a friend feature button for staff and school admin
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 4.dp))
+                OutlinedButton(
+                    onClick = { showFriendDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("staff_clock_in_friend_trigger"),
+                ) {
+                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Clock in for a friend", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
 
@@ -302,6 +319,54 @@ fun StaffAttendanceScreen(
                 if (trimmed.isNotEmpty()) {
                     tokenInput = trimmed
                     onClockInWithToken(trimmed)
+                }
+            },
+        )
+    }
+
+    if (showFriendDialog) {
+        AlertDialog(
+            onDismissRequest = { showFriendDialog = false },
+            title = { Text("Clock in for a colleague", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Enter your colleague's Staff ID or attendance token to clock them in for today.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedTextField(
+                        value = friendTokenInput,
+                        onValueChange = { friendTokenInput = it },
+                        label = { Text("Colleague Staff ID / Token") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("staff_friend_token_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val token = friendTokenInput.trim()
+                        if (token.isNotBlank()) {
+                            showFriendDialog = false
+                            friendTokenInput = ""
+                            onClockInWithToken(token)
+                        }
+                    },
+                    enabled = friendTokenInput.isNotBlank() && !state.isClockingInOut,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.testTag("staff_friend_submit_button"),
+                ) {
+                    Text("Clock in colleague")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFriendDialog = false }) {
+                    Text("Cancel")
                 }
             },
         )
