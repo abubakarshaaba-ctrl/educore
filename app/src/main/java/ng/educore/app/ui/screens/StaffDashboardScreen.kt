@@ -1,5 +1,6 @@
 package ng.educore.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -108,90 +109,98 @@ fun StaffDashboardScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Blue-to-gold centered gradient hero card
-        Box(
+        // Pure navy blue centered hero card for Staff Portal with high-contrast text
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MidnightNavy,
+            border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.32f)),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(MidnightNavy, MidnightNavyElevated, Color(0xFFB38424)),
-                    )
-                )
                 .clickable { onNavigateTab("staff_attendance") }
                 .testTag("staff_hero_clock_card"),
         ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.08f),
-                    radius = size.minDimension * 0.72f,
-                    center = Offset(size.width * 0.92f, size.height * 0.25f),
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.05f),
-                    radius = size.minDimension * 0.54f,
-                    center = Offset(size.width * 0.12f, size.height * 0.92f),
-                )
-            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(MidnightNavy, MidnightNavyElevated),
+                        )
+                    ),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (isClockedIn) Emerald.copy(alpha = 0.9f) else Color.White.copy(alpha = 0.18f),
-                    modifier = Modifier.align(Alignment.TopEnd),
-                ) {
-                    Text(
-                        if (isClockedIn) "Clocked in" else "Clock in",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawCircle(
+                        color = ChampagneGold.copy(alpha = 0.09f),
+                        radius = size.minDimension * 0.72f,
+                        center = Offset(size.width * 0.92f, size.height * 0.25f),
+                    )
+                    drawCircle(
+                        color = PureWhite.copy(alpha = 0.05f),
+                        radius = size.minDimension * 0.54f,
+                        center = Offset(size.width * 0.12f, size.height * 0.92f),
                     )
                 }
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
                 ) {
-                    Text(
-                        "WELCOME BACK",
-                        style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 1.4.sp,
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        user?.name ?: "Staff Member",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "$roleLabel · $termLabel",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.92f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    HorizontalDivider(
-                        color = Color.White.copy(alpha = 0.24f),
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                    Text(
-                        "Staff ID $staffIdLabel · ${tenant?.name ?: "EduCoreNG"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.90f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isClockedIn) Emerald else ChampagneGold,
+                        modifier = Modifier.align(Alignment.TopEnd),
+                    ) {
+                        Text(
+                            if (isClockedIn) "Clocked in" else "Clock in",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isClockedIn) PureWhite else MidnightNavy,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            "WELCOME BACK",
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 1.6.sp,
+                            color = ChampagneGold,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            user?.name ?: "Staff Member",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = PureWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "$roleLabel · $termLabel",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFFE2E8F0),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        HorizontalDivider(
+                            color = ChampagneGold.copy(alpha = 0.45f),
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        )
+                        Text(
+                            "Staff ID $staffIdLabel · ${tenant?.name ?: "EduCoreNG"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PureWhite.copy(alpha = 0.96f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

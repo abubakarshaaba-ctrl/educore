@@ -1,5 +1,9 @@
 package ng.educore.app.ui.screens
 
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,7 +19,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -29,6 +36,7 @@ import ng.educore.app.core.designsystem.components.BrandCrestBox
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
+import ng.educore.app.core.designsystem.theme.MidnightNavyElevated
 import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.security.BiometricCapability
 import ng.educore.app.core.security.BiometricEnrollmentMeta
@@ -49,119 +57,125 @@ fun LoginScreen(
     onBiometricSignIn: () -> Unit = {},
     onClearBiometricAccount: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var portalMode by remember { mutableStateOf("auto") }
     var showPassword by remember { mutableStateOf(false) }
     var showForgotDialog by remember { mutableStateOf(false) }
+    var showBiometricInfoDialog by remember { mutableStateOf(false) }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
-        contentAlignment = Alignment.Center,
     ) {
-        Column(
+        // Gorgeous top gradient banner with EduCoreNG icon branding
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 440.dp)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(MidnightNavy, MidnightNavyElevated),
+                    )
+                )
+                .statusBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 48.dp),
         ) {
-            // Top App Bar with Theme Toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    BrandCrestBox(size = 38.dp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Edu",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            "CoreNG",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ChampagneGold,
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = onToggleTheme,
-                    modifier = Modifier.testTag("theme_toggle_button"),
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.size(38.dp),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                contentDescription = "Toggle theme",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp),
+                        BrandCrestBox(size = 46.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Edu",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PureWhite,
+                            )
+                            Text(
+                                "CoreNG",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ChampagneGold,
                             )
                         }
                     }
+                    IconButton(
+                        onClick = onToggleTheme,
+                        modifier = Modifier.testTag("theme_toggle_button"),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = PureWhite.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, PureWhite.copy(alpha = 0.24f)),
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                    contentDescription = "Toggle theme",
+                                    tint = PureWhite,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = if (portalMode == "agent") "Welcome back, Partner" else "Welcome back",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PureWhite,
+                        letterSpacing = (-0.4).sp,
+                    )
+                    Text(
+                        text = if (portalMode == "agent") {
+                            "Manage your referred schools, track commissions and payouts, and connect with partner onboarding support."
+                        } else {
+                            "Access your school workspace for attendance, timetables, results, fees, and campus updates."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PureWhite.copy(alpha = 0.88f),
+                    )
                 }
             }
+        }
 
-            // Centered Branding Header
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                BrandCrestBox(size = 64.dp)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (portalMode == "agent") "Partner Agent Portal" else "Welcome to EduCoreNG",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = if (portalMode == "agent") {
-                        "Sign in to manage school referrals & commissions"
-                    } else {
-                        "Sign in to your school portal account"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            // Sign-In Form Card
+        // Form Card overlapping the banner
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset(y = (-24).dp)
+                .padding(horizontal = 18.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // Portal Selector Tabs
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -183,7 +197,7 @@ fun LoginScreen(
                                     color = if (selected) MidnightNavy else Color.Transparent,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 46.dp)
+                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("portal_${mode}_tab"),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -196,77 +210,6 @@ fun LoginScreen(
                                             modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
                                         )
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    if (portalMode == "auto" &&
-                        biometricEnrollment.enabled &&
-                        biometricCapability == BiometricCapability.AVAILABLE
-                    ) {
-                        val quickRoleText = biometricEnrollment.roleLabel.ifBlank {
-                            if (biometricEnrollment.roleGroup == "student") "Student" else "Staff"
-                        }
-                        Surface(
-                            onClick = { if (!isLoading) onBiometricSignIn() },
-                            enabled = !isLoading,
-                            shape = RoundedCornerShape(14.dp),
-                            color = MidnightNavy.copy(alpha = if (darkTheme) 0.35f else 0.05f),
-                            border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("biometric_login_button"),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MidnightNavy,
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Fingerprint,
-                                            contentDescription = "Sign in with fingerprint",
-                                            tint = ChampagneGold,
-                                            modifier = Modifier.size(22.dp),
-                                        )
-                                    }
-                                }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = "Quick Fingerprint Login",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = "${biometricEnrollment.displayName} · $quickRoleText",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Emerald,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = onClearBiometricAccount,
-                                    enabled = !isLoading,
-                                    modifier = Modifier.testTag("biometric_clear_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Remove saved fingerprint login",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp),
-                                    )
                                 }
                             }
                         }
@@ -308,7 +251,7 @@ fun LoginScreen(
                             email = it
                             if (errorMessage != null) onClearError()
                         },
-                        label = { Text(if (portalMode == "agent") "Agent email address" else "Email address or Staff ID") },
+                        label = { Text(if (portalMode == "agent") "Agent email address" else "Email address or ID") },
                         placeholder = { Text(if (portalMode == "agent") "partner@educoreng.online" else "you@educoreng.online") },
                         leadingIcon = {
                             Icon(Icons.Outlined.MailOutline, contentDescription = null)
@@ -380,7 +323,7 @@ fun LoginScreen(
                         }
                     }
 
-                    // Gold sign-in button with black text
+                    // Gold button with black text ("Sign in")
                     Button(
                         onClick = { if (!isLoading) onSignIn(email, password, portalMode) },
                         enabled = !isLoading,
@@ -391,7 +334,7 @@ fun LoginScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(48.dp)
                             .testTag("login_submit_button"),
                     ) {
                         if (isLoading) {
@@ -404,24 +347,100 @@ fun LoginScreen(
                             Text("Signing in…", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.Black)
                         } else {
                             Text(
-                                if (portalMode == "agent") "Sign in" else "Sign in",
+                                "Sign in",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.Black,
                             )
                         }
                     }
+
+                    if (portalMode == "auto") {
+                        val isEnrolledReady = biometricEnrollment.enabled &&
+                            biometricCapability == BiometricCapability.AVAILABLE
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            HorizontalDivider(
+                                modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                            Text(
+                                text = "OR",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            HorizontalDivider(
+                                modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (isEnrolledReady) {
+                                    onBiometricSignIn()
+                                } else {
+                                    showBiometricInfoDialog = true
+                                }
+                            },
+                            enabled = !isLoading,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (darkTheme) ChampagneGold.copy(alpha = 0.55f) else MidnightNavy.copy(alpha = 0.35f),
+                            ),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = if (darkTheme) ChampagneGold else MidnightNavy,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag(if (isEnrolledReady) "biometric_login_button" else "biometric_setup_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Fingerprint,
+                                contentDescription = "Biometric Sign In",
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Biometric Sign In",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
             }
 
-            // Footer info
-            Text(
-                text = "EduCoreNG Multi-Tenant School ERP",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                textAlign = TextAlign.Center,
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = if (portalMode == "agent") {
+                        "New partner agent? Reach out to EduCoreNG onboarding support for account activation."
+                    } else {
+                        "Need an account? Contact your school administrator for portal access."
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "EduCoreNG Multi-Tenant School ERP",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 
@@ -467,6 +486,80 @@ fun LoginScreen(
                     Text("Cancel")
                 }
             },
+        )
+    }
+
+    if (showBiometricInfoDialog) {
+        val titleText = when (biometricCapability) {
+            BiometricCapability.NOT_ENROLLED -> "Set up Biometrics"
+            BiometricCapability.UNAVAILABLE -> "Biometrics Unavailable"
+            BiometricCapability.AVAILABLE -> "Enable Biometric Sign In"
+        }
+        val bodyText = when (biometricCapability) {
+            BiometricCapability.NOT_ENROLLED ->
+                "Add a fingerprint or strong biometric in your Android Security Settings first. After signing in once with your password, you can enable Biometric Sign In for instant access."
+            BiometricCapability.UNAVAILABLE ->
+                "This device does not currently have compatible biometric hardware available. Please sign in with your email address or ID and password."
+            BiometricCapability.AVAILABLE ->
+                "Sign in once with your email address or ID and password to link this account. You will be prompted right after sign-in, or you can enable it anytime in Profile & Settings."
+        }
+        AlertDialog(
+            onDismissRequest = { showBiometricInfoDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Fingerprint,
+                    contentDescription = null,
+                    tint = if (darkTheme) ChampagneGold else MidnightNavy,
+                )
+            },
+            title = { Text(titleText, style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Text(
+                    bodyText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                if (biometricCapability == BiometricCapability.NOT_ENROLLED) {
+                    TextButton(
+                        onClick = {
+                            showBiometricInfoDialog = false
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                Intent(Settings.ACTION_BIOMETRIC_ENROLL).apply {
+                                    putExtra(
+                                        Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                                        BiometricManager.Authenticators.BIOMETRIC_STRONG,
+                                    )
+                                }
+                            } else {
+                                Intent(Settings.ACTION_SECURITY_SETTINGS)
+                            }
+                            runCatching { context.startActivity(intent) }
+                                .onFailure {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+                                }
+                        },
+                        modifier = Modifier.testTag("biometric_open_settings_button"),
+                    ) {
+                        Text("Open Settings")
+                    }
+                } else {
+                    TextButton(
+                        onClick = { showBiometricInfoDialog = false },
+                        modifier = Modifier.testTag("biometric_info_ok_button"),
+                    ) {
+                        Text("Got it")
+                    }
+                }
+            },
+            dismissButton = if (biometricCapability == BiometricCapability.NOT_ENROLLED) {
+                {
+                    TextButton(onClick = { showBiometricInfoDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            } else null,
         )
     }
 }

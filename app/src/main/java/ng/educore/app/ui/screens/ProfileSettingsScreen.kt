@@ -70,7 +70,7 @@ fun ProfileSettingsScreen(
     val user = state.user
     val portalRole = user?.portalRole().orEmpty()
     val roleGroup = user?.roleGroup().orEmpty()
-    val isBiometricEligible = roleGroup == "staff" || roleGroup == "student"
+    val isBiometricEligible = roleGroup in setOf("staff", "student", "parent", "super_admin")
     val context = LocalContext.current
     var permissionGranted by remember { mutableStateOf(NotificationHelper.hasNotificationPermission(context)) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -326,22 +326,18 @@ fun ProfileSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text("Fingerprint quick login", style = MaterialTheme.typography.titleSmall)
+                        Text("Biometric quick sign-in", style = MaterialTheme.typography.titleSmall)
                         val bioSubtitle = when {
                             biometricCap == BiometricCapability.UNAVAILABLE ->
                                 "Biometric hardware unavailable on this device"
                             biometricCap == BiometricCapability.NOT_ENROLLED ->
-                                "Tap to add a fingerprint in Android Settings"
+                                "Tap to add biometrics in Android Settings"
                             enrolledForThisUser ->
                                 "Enabled for ${state.biometricEnrollment.displayName}"
                             state.biometricEnrollment.enabled ->
                                 "Linked to another account · turn on to switch"
                             else ->
-                                if (roleGroup == "student") {
-                                    "Sign in quickly to student portal with your fingerprint"
-                                } else {
-                                    "Sign in quickly to staff portal with your fingerprint"
-                                }
+                                "Sign in quickly to the school portal using your biometrics"
                         }
                         Text(
                             bioSubtitle,
@@ -387,7 +383,7 @@ fun ProfileSettingsScreen(
                 }
                 Text("View", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
-            if (portalRole in listOf("super_admin", "admin", "accountant")) {
+            if (portalRole in listOf("admin", "accountant")) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                 Row(
                     modifier = Modifier
@@ -429,43 +425,42 @@ fun ProfileSettingsScreen(
                     Text("Manage", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onRefresh)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text("Sync workspace data", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "Fetch latest records from EduCoreNG",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        }
+
+        if (portalRole == "super_admin") {
+            Text("Platform management", style = MaterialTheme.typography.titleMedium)
+
+            EduCoreCard {
+                val platformLinks = listOf(
+                    Triple("All Schools", "Browse, inspect, and manage onboarded schools", "schools"),
+                    Triple("Provision School", "School onboarding & setup guide", "provision"),
+                    Triple("Platform Analytics", "Revenue trends, enrolment & growth metrics", "platform_analytics"),
+                    Triple("Pricing & Plans", "Configure tenant pricing & live estimator", "platform_pricing"),
+                    Triple("Revenue & Payments", "Subscription billing, invoices & settlements", "billing"),
+                    Triple("Partner Agents", "Monitor partner agent network & performance", "platform_agents"),
+                    Triple("Partner Support Chat", "Direct & group chat with partner agents", "chat"),
+                    Triple("Platform Broadcasts", "Publish announcements across schools", "broadcasts"),
+                )
+                platformLinks.forEachIndexed { idx, (label, desc, route) ->
+                    if (idx > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onNavigateTab(route) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .testTag("super_admin_more_$route"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(label, style = MaterialTheme.typography.titleSmall)
+                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
-                Text("Sync", style = MaterialTheme.typography.labelMedium, color = Emerald)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onCheckHealth)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text("Server status check", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        state.healthStatus ?: "Verify live API connectivity",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text("Check", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
 
@@ -473,10 +468,10 @@ fun ProfileSettingsScreen(
 
         EduCoreCard {
             val links = buildList {
-                if (portalRole in listOf("super_admin", "admin", "admission_officer")) {
+                if (portalRole in listOf("admin", "admission_officer")) {
                     add(Triple("Online Admissions Form", "Submit a new applicant request", "apply"))
                 }
-                if (portalRole in listOf("agent", "super_admin")) {
+                if (portalRole == "agent") {
                     add(Triple("Partner Support Chat", "Live onboarding & partner desk", "chat"))
                 }
                 if (portalRole == "admin") {
@@ -880,7 +875,7 @@ fun ProfileSettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Verify your EduCoreNG password before enabling hardware-backed fingerprint login.",
+                        "Verify your EduCoreNG password before enabling hardware-backed biometric sign-in.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

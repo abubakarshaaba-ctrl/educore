@@ -2,39 +2,50 @@ package ng.educore.app.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.util.Base64
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -57,18 +68,27 @@ import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
 import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftRed
+import ng.educore.app.core.model.StaffDirectoryItem
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.portalRole
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+private enum class FriendClockInStep {
+    PICK_FRIEND,
+    CAPTURE_PHOTO,
+    SCAN_QR,
+}
+
 @Composable
 fun StaffAttendanceScreen(
     state: AppUiState,
     onClockInWithToken: (token: String) -> Unit,
+    onClockInForFriend: (friend: StaffDirectoryItem, photoBase64: String, qrToken: String) -> Unit = { _, _, qr -> onClockInWithToken(qr) },
     onClockOut: () -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -81,36 +101,64 @@ fun StaffAttendanceScreen(
     val activeClockIn = state.clockedInAt?.takeIf { it.isNotBlank() }
         ?: today?.takeIf { it.clockInTime.isNotBlank() && it.clockOutTime.isBlank() }?.clockInTime
     val isClockedIn = !activeClockIn.isNullOrBlank()
-    val defaultToken = state.user?.qr_code?.takeIf { it.isNotBlank() }
-        ?: state.user?.staff_id?.takeIf { it.isNotBlank() }
-        .orEmpty()
-    var tokenInput by remember(defaultToken) { mutableStateOf(defaultToken) }
     var showScanner by remember { mutableStateOf(false) }
-    var showFriendDialog by remember { mutableStateOf(false) }
-    var friendTokenInput by remember { mutableStateOf("") }
+    var showFriendWizard by remember { mutableStateOf(false) }
+    var pendingFriendCameraLaunch by remember { mutableStateOf(false) }
     var cameraPermissionDenied by remember { mutableStateOf(false) }
     val dateLabel = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+
+    val colleagueList = remember(state.staffDirectory, state.staffAttendanceOverview, state.user?.id) {
+        val merged = linkedMapOf<String, StaffDirectoryItem>()
+        state.staffDirectory.forEach { st ->
+            if (st.name.isNotBlank()) {
+                val key = st.staffId.ifBlank { st.name.lowercase() }
+                merged[key] = st
+            }
+        }
+        state.staffAttendanceOverview.forEach { rec ->
+            if (rec.staffName.isNotBlank()) {
+                val key = rec.staffId.ifBlank { rec.staffName.lowercase() }
+                if (key !in merged) {
+                    merged[key] = StaffDirectoryItem(
+                        id = rec.id,
+                        name = rec.staffName,
+                        staffId = rec.staffId,
+                        role = "Staff",
+                        status = rec.status,
+                    )
+                }
+            }
+        }
+        merged.values.sortedBy { it.name.lowercase() }
+    }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
             cameraPermissionDenied = false
-            showScanner = true
+            if (pendingFriendCameraLaunch) {
+                pendingFriendCameraLaunch = false
+                showFriendWizard = true
+            } else {
+                showScanner = true
+            }
         } else {
+            pendingFriendCameraLaunch = false
             cameraPermissionDenied = true
         }
     }
 
-    fun launchQrScanner() {
+    fun ensureCameraThen(forFriend: Boolean) {
         val granted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.CAMERA,
         ) == PackageManager.PERMISSION_GRANTED
         if (granted) {
             cameraPermissionDenied = false
-            showScanner = true
+            if (forFriend) showFriendWizard = true else showScanner = true
         } else {
+            pendingFriendCameraLaunch = forFriend
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
@@ -122,25 +170,13 @@ fun StaffAttendanceScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Staff attendance", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    dateLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(
-                onClick = onRefresh,
-                modifier = Modifier.testTag("staff_attendance_refresh_button"),
-            ) {
-                Icon(Icons.Outlined.Refresh, contentDescription = "Refresh staff attendance")
-            }
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text("Staff attendance", style = MaterialTheme.typography.titleLarge)
+            Text(
+                dateLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         HeroSummaryCard(
@@ -155,7 +191,7 @@ fun StaffAttendanceScreen(
             rightLabel = "Clock out",
             rightValue = today?.clockOutTime?.take(16)?.ifBlank { "—" } ?: "—",
             footerText = state.user?.staff_id?.takeIf { it.isNotBlank() }?.let { "Staff ID: $it" }
-                ?: "Scan the school display QR code or enter your Staff ID token.",
+                ?: "Scan the school display QR code to clock in.",
         )
 
         EduCoreCard {
@@ -174,7 +210,7 @@ fun StaffAttendanceScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
-                        onClick = { launchQrScanner() },
+                        onClick = { ensureCameraThen(forFriend = false) },
                         enabled = !state.isClockingInOut,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
@@ -194,21 +230,6 @@ fun StaffAttendanceScreen(
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
-                    if (cameraPermissionDenied) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = SoftRed.copy(alpha = 0.1f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                "Camera permission is required to scan QR codes. Enable Camera in Android App Settings, or enter the code manually below.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SoftRed,
-                                modifier = Modifier.padding(10.dp),
-                            )
-                        }
-                    }
-
                 } else {
                     Text(
                         "Tap Clock out when ending your duty for today.",
@@ -232,10 +253,31 @@ fun StaffAttendanceScreen(
                     }
                 }
 
-                // Clock in for a friend feature button for staff and school admin
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 4.dp))
+                if (cameraPermissionDenied) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = SoftRed.copy(alpha = 0.1f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            "Camera permission is required to capture your colleague's photo and scan the school QR code.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SoftRed,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
                 OutlinedButton(
-                    onClick = { showFriendDialog = true },
+                    onClick = {
+                        onRefresh()
+                        ensureCameraThen(forFriend = true)
+                    },
+                    enabled = !state.isClockingInOut,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -312,69 +354,593 @@ fun StaffAttendanceScreen(
 
     if (showScanner) {
         QrScannerDialog(
+            title = "Scan attendance QR",
+            helperText = "Align the school attendance QR code inside the frame. It will clock you in automatically.",
             onDismiss = { showScanner = false },
             onQrDetected = { rawCode ->
                 showScanner = false
                 val trimmed = rawCode.trim()
                 if (trimmed.isNotEmpty()) {
-                    tokenInput = trimmed
                     onClockInWithToken(trimmed)
                 }
             },
         )
     }
 
-    if (showFriendDialog) {
-        AlertDialog(
-            onDismissRequest = { showFriendDialog = false },
-            title = { Text("Clock in for a colleague", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Enter your colleague's Staff ID or attendance token to clock them in for today.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    OutlinedTextField(
-                        value = friendTokenInput,
-                        onValueChange = { friendTokenInput = it },
-                        label = { Text("Colleague Staff ID / Token") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("staff_friend_token_input"),
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val token = friendTokenInput.trim()
-                        if (token.isNotBlank()) {
-                            showFriendDialog = false
-                            friendTokenInput = ""
-                            onClockInWithToken(token)
-                        }
-                    },
-                    enabled = friendTokenInput.isNotBlank() && !state.isClockingInOut,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
-                    modifier = Modifier.testTag("staff_friend_submit_button"),
-                ) {
-                    Text("Clock in colleague")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFriendDialog = false }) {
-                    Text("Cancel")
-                }
+    if (showFriendWizard) {
+        ClockInForFriendDialog(
+            colleagues = colleagueList,
+            onDismiss = { showFriendWizard = false },
+            onComplete = { colleague, photoBase64, qrCode ->
+                showFriendWizard = false
+                onClockInForFriend(colleague, photoBase64, qrCode.trim())
             },
         )
     }
 }
 
 @Composable
+private fun ClockInForFriendDialog(
+    colleagues: List<StaffDirectoryItem>,
+    onDismiss: () -> Unit,
+    onComplete: (friend: StaffDirectoryItem, photoBase64: String, qrCode: String) -> Unit,
+) {
+    var step by remember { mutableStateOf(FriendClockInStep.PICK_FRIEND) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedFriend by remember { mutableStateOf<StaffDirectoryItem?>(null) }
+    var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var capturedBase64 by remember { mutableStateOf("") }
+
+    val filtered = remember(colleagues, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isEmpty()) colleagues
+        else colleagues.filter {
+            it.name.lowercase().contains(q) ||
+                it.role.lowercase().contains(q) ||
+                it.department.lowercase().contains(q)
+        }
+    }
+
+    when (step) {
+        FriendClockInStep.PICK_FRIEND -> {
+            Dialog(
+                onDismissRequest = onDismiss,
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.88f)
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Step 1 of 3 · Find colleague",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ChampagneGold,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    "Clock in for a friend",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.testTag("friend_wizard_close_button"),
+                            ) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Close")
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Search friend's name in staff directory") },
+                            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("staff_friend_search_input"),
+                        )
+
+                        if (filtered.isEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (colleagues.isEmpty()) {
+                                        "No staff directory entries loaded yet. Make sure your school directory is available and try again."
+                                    } else {
+                                        "No colleague matches \"$searchQuery\"."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                )
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(filtered, key = { "${it.id}_${it.name}" }) { item ->
+                                    val isSelected = selectedFriend?.name == item.name && selectedFriend?.id == item.id
+                                    val initial = item.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "S"
+                                    val subtitle = listOfNotNull(
+                                        item.role.takeIf { it.isNotBlank() },
+                                        item.department.takeIf { it.isNotBlank() },
+                                    ).joinToString(" · ").ifBlank { "School staff member" }
+                                    Surface(
+                                        onClick = { selectedFriend = item },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isSelected) MidnightNavy.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                        border = BorderStroke(
+                                            if (isSelected) 1.5.dp else 1.dp,
+                                            if (isSelected) ChampagneGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("friend_directory_row_${item.id}"),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (isSelected) MidnightNavy else ChampagneGold.copy(alpha = 0.25f)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    initial,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSelected) ChampagneGold else MidnightNavy,
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    item.name,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    subtitle,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            if (isSelected) {
+                                                Icon(
+                                                    Icons.Outlined.CheckCircle,
+                                                    contentDescription = "Selected",
+                                                    tint = Emerald,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = { step = FriendClockInStep.CAPTURE_PHOTO },
+                            enabled = selectedFriend != null,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MidnightNavy,
+                                contentColor = PureWhite,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("friend_next_capture_photo_button"),
+                        ) {
+                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Next: Snap friend's photo", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        }
+
+        FriendClockInStep.CAPTURE_PHOTO -> {
+            val friend = selectedFriend ?: return
+            FriendPhotoCaptureDialog(
+                friendName = friend.name,
+                previewBitmap = capturedBitmap,
+                onBack = { step = FriendClockInStep.PICK_FRIEND },
+                onDismiss = onDismiss,
+                onCaptured = { bmp, b64 ->
+                    capturedBitmap = bmp
+                    capturedBase64 = b64
+                },
+                onRetake = {
+                    capturedBitmap = null
+                    capturedBase64 = ""
+                },
+                onConfirmPhoto = {
+                    step = FriendClockInStep.SCAN_QR
+                },
+            )
+        }
+
+        FriendClockInStep.SCAN_QR -> {
+            val friend = selectedFriend ?: return
+            QrScannerDialog(
+                title = "Step 3 of 3 · Scan school QR",
+                helperText = "Scan the school attendance QR code to complete clock-in for ${friend.name}.",
+                overlayBadge = {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.Black.copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.7f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            capturedBitmap?.let { bmp ->
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = friend.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape),
+                                )
+                            }
+                            Text(
+                                text = "Verifying ${friend.name}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = PureWhite,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                },
+                onDismiss = { step = FriendClockInStep.CAPTURE_PHOTO },
+                onQrDetected = { rawCode ->
+                    val trimmed = rawCode.trim()
+                    if (trimmed.isNotEmpty()) {
+                        onComplete(friend, capturedBase64, trimmed)
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FriendPhotoCaptureDialog(
+    friendName: String,
+    previewBitmap: Bitmap?,
+    onBack: () -> Unit,
+    onDismiss: () -> Unit,
+    onCaptured: (Bitmap, String) -> Unit,
+    onRetake: () -> Unit,
+    onConfirmPhoto: () -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var useFrontCamera by remember { mutableStateOf(false) }
+    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var isCapturing by remember { mutableStateOf(false) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            if (previewBitmap != null) {
+                Image(
+                    bitmap = previewBitmap.asImageBitmap(),
+                    contentDescription = "Captured photo of $friendName",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (errorText == null) {
+                key(useFrontCamera) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            val previewView = PreviewView(ctx).apply {
+                                scaleType = PreviewView.ScaleType.FILL_CENTER
+                                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                            }
+                            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                            cameraProviderFuture.addListener(
+                                {
+                                    runCatching {
+                                        val cameraProvider = cameraProviderFuture.get()
+                                        val preview = Preview.Builder().build().also {
+                                            it.setSurfaceProvider(previewView.surfaceProvider)
+                                        }
+                                        val capture = ImageCapture.Builder()
+                                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                                            .build()
+                                        val selector = if (useFrontCamera) {
+                                            CameraSelector.DEFAULT_FRONT_CAMERA
+                                        } else {
+                                            CameraSelector.DEFAULT_BACK_CAMERA
+                                        }
+                                        cameraProvider.unbindAll()
+                                        cameraProvider.bindToLifecycle(
+                                            lifecycleOwner,
+                                            selector,
+                                            preview,
+                                            capture,
+                                        )
+                                        imageCapture = capture
+                                    }.onFailure { err ->
+                                        errorText = err.localizedMessage ?: "Unable to start camera."
+                                    }
+                                },
+                                ContextCompat.getMainExecutor(ctx),
+                            )
+                            previewView
+                        },
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .testTag("friend_photo_back_button"),
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = PureWhite)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.Black.copy(alpha = 0.65f),
+                    ) {
+                        Text(
+                            text = "Step 2 of 3 · Snap $friendName",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = PureWhite,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                    if (previewBitmap == null) {
+                        IconButton(
+                            onClick = { useFrontCamera = !useFrontCamera },
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.Black.copy(alpha = 0.55f))
+                                .testTag("friend_photo_flip_camera"),
+                        ) {
+                            Icon(Icons.Outlined.Cameraswitch, contentDescription = "Switch camera", tint = ChampagneGold)
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.Black.copy(alpha = 0.55f)),
+                        ) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Close", tint = PureWhite)
+                        }
+                    }
+                }
+
+                if (errorText != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.Black.copy(alpha = 0.78f),
+                    ) {
+                        Text(
+                            errorText.orEmpty(),
+                            color = SoftRed,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+
+                if (previewBitmap != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onRetake,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, PureWhite),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.Black.copy(alpha = 0.55f),
+                                contentColor = PureWhite,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("friend_photo_retake_button"),
+                        ) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Retake")
+                        }
+                        Button(
+                            onClick = onConfirmPhoto,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ChampagneGold,
+                                contentColor = MidnightNavy,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("friend_photo_use_button"),
+                        ) {
+                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Next: Scan QR", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color.Black.copy(alpha = 0.65f),
+                        ) {
+                            Text(
+                                "Take a clear photo of $friendName before scanning the school QR code.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PureWhite,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                val capture = imageCapture ?: return@Surface
+                                if (isCapturing) return@Surface
+                                isCapturing = true
+                                capture.takePicture(
+                                    ContextCompat.getMainExecutor(context),
+                                    object : ImageCapture.OnImageCapturedCallback() {
+                                        override fun onCaptureSuccess(image: ImageProxy) {
+                                            val result = runCatching {
+                                                val buffer = image.planes[0].buffer
+                                                val bytes = ByteArray(buffer.remaining())
+                                                buffer.get(bytes)
+                                                val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                                val rotation = image.imageInfo.rotationDegrees.toFloat()
+                                                val rotated = if (rotation != 0f || useFrontCamera) {
+                                                    val m = Matrix().apply {
+                                                        if (rotation != 0f) postRotate(rotation)
+                                                        if (useFrontCamera) postScale(-1f, 1f)
+                                                    }
+                                                    Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
+                                                } else raw
+                                                val maxDim = 640f
+                                                val ratio = minOf(maxDim / rotated.width, maxDim / rotated.height, 1f)
+                                                val scaled = if (ratio < 1f) {
+                                                    Bitmap.createScaledBitmap(
+                                                        rotated,
+                                                        (rotated.width * ratio).toInt().coerceAtLeast(1),
+                                                        (rotated.height * ratio).toInt().coerceAtLeast(1),
+                                                        true,
+                                                    )
+                                                } else rotated
+                                                val out = ByteArrayOutputStream()
+                                                scaled.compress(Bitmap.CompressFormat.JPEG, 72, out)
+                                                val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                                                scaled to b64
+                                            }.getOrNull()
+                                            image.close()
+                                            isCapturing = false
+                                            if (result != null) {
+                                                onCaptured(result.first, result.second)
+                                            } else {
+                                                errorText = "Could not process captured photo. Please try again."
+                                            }
+                                        }
+
+                                        override fun onError(exception: ImageCaptureException) {
+                                            isCapturing = false
+                                            errorText = exception.localizedMessage ?: "Photo capture failed."
+                                        }
+                                    },
+                                )
+                            },
+                            shape = CircleShape,
+                            color = PureWhite,
+                            border = BorderStroke(4.dp, ChampagneGold),
+                            modifier = Modifier
+                                .size(74.dp)
+                                .testTag("friend_photo_shutter_button"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (isCapturing) {
+                                    CircularProgressIndicator(
+                                        color = MidnightNavy,
+                                        strokeWidth = 3.dp,
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Outlined.PhotoCamera,
+                                        contentDescription = "Capture photo",
+                                        tint = MidnightNavy,
+                                        modifier = Modifier.size(28.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun QrScannerDialog(
+    title: String,
+    helperText: String,
+    overlayBadge: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
     onQrDetected: (String) -> Unit,
 ) {
@@ -473,46 +1039,52 @@ private fun QrScannerDialog(
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        "Scan attendance QR",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = PureWhite,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (cameraRef?.cameraInfo?.hasFlashUnit() == true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = PureWhite,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (cameraRef?.cameraInfo?.hasFlashUnit() == true) {
+                                IconButton(
+                                    onClick = {
+                                        val next = !torchEnabled
+                                        torchEnabled = next
+                                        runCatching { cameraRef?.cameraControl?.enableTorch(next) }
+                                    },
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color.White.copy(alpha = 0.16f))
+                                        .testTag("staff_scanner_torch_button"),
+                                ) {
+                                    Icon(
+                                        if (torchEnabled) Icons.Outlined.FlashOff else Icons.Outlined.FlashOn,
+                                        contentDescription = "Toggle flash",
+                                        tint = ChampagneGold,
+                                    )
+                                }
+                            }
                             IconButton(
-                                onClick = {
-                                    val next = !torchEnabled
-                                    torchEnabled = next
-                                    runCatching { cameraRef?.cameraControl?.enableTorch(next) }
-                                },
+                                onClick = onDismiss,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(Color.White.copy(alpha = 0.16f))
-                                    .testTag("staff_scanner_torch_button"),
+                                    .testTag("staff_scanner_close_button"),
                             ) {
-                                Icon(
-                                    if (torchEnabled) Icons.Outlined.FlashOff else Icons.Outlined.FlashOn,
-                                    contentDescription = "Toggle flash",
-                                    tint = ChampagneGold,
-                                )
+                                Icon(Icons.Outlined.Close, contentDescription = "Close scanner", tint = PureWhite)
                             }
                         }
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color.White.copy(alpha = 0.16f))
-                                .testTag("staff_scanner_close_button"),
-                        ) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Close scanner", tint = PureWhite)
-                        }
                     }
+                    overlayBadge?.invoke()
                 }
 
                 Box(
@@ -529,8 +1101,7 @@ private fun QrScannerDialog(
                     color = Color.Black.copy(alpha = 0.65f),
                 ) {
                     Text(
-                        text = errorText
-                            ?: "Align the school attendance QR code inside the frame. It will clock you in automatically.",
+                        text = errorText ?: helperText,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (errorText != null) SoftRed else PureWhite,
                         textAlign = TextAlign.Center,

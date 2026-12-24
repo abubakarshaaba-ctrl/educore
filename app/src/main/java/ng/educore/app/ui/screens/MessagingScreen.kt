@@ -328,6 +328,56 @@ fun MessagingScreen(
             }
         }
 
+        val isSchoolStaff = portalRole in listOf("admin", "teacher", "accountant", "admission_officer", "health_officer", "staff")
+        if (isSchoolStaff && onOpenChat != null) {
+            Surface(
+                onClick = onOpenChat,
+                shape = RoundedCornerShape(14.dp),
+                color = MidnightNavy,
+                border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("inbox_staff_chat_room_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(ChampagneGold),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = MidnightNavy, modifier = Modifier.size(20.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "School Staff Chat Room",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = PureWhite,
+                        )
+                        Text(
+                            "Real-time group room with replies & reactions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PureWhite.copy(alpha = 0.80f),
+                        )
+                    }
+                    Icon(
+                        Icons.Outlined.Add,
+                        contentDescription = "Open room",
+                        tint = ChampagneGold,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+
         SegmentedTabBar(
             options = listOf(
                 "messages" to if (unreadMessages > 0) "Messages ($unreadMessages)" else "Messages",

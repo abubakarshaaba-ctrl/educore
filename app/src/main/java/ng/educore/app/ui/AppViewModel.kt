@@ -47,6 +47,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val api = EduCoreApiClient.create(sessionStore)
     private val biometricManager = BiometricAuthManager(application)
     private var chatPollJob: Job? = null
+    @Volatile
+    private var isAppInForeground: Boolean = true
+    @Volatile
+    private var isQuietSyncRunning: Boolean = false
     private val seenNotificationIds = mutableSetOf<Int>()
     private var notificationsSeeded = false
     private var sessionLoginId: String? = null
@@ -237,11 +241,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val v1Message = extractServerMessage(v1Resp, "Invalid login credentials.")
 
                 if (fromBiometric && (v1Code == 401 || v1Code == 403)) {
-                    biometricManager.clearEnrollment()
                     val err = if (v1Code == 403) {
                         v1Message
                     } else {
-                        "Your saved credentials are no longer valid. Please sign in with your password and re-enable fingerprint login."
+                        "Your password may have changed. Sign in with your password once to update your saved biometric login."
                     }
                     _uiState.update {
                         it.copy(
@@ -315,11 +318,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val password = sessionPassword
         _uiState.update { it.copy(showBiometricEnrollPrompt = false) }
         if (loginId.isNullOrBlank() || password.isNullOrBlank()) {
-            _uiState.update { it.copy(toastMessage = "Please confirm your password in Profile settings to enable fingerprint login.") }
+            _uiState.update { it.copy(toastMessage = "Please confirm your password in Profile settings to enable biometric sign-in.") }
             return
         }
         val group = user.roleGroup()
-        val roleLabel = if (group == "student") "Student" else _uiState.value.staffRoleLabel()
+        val roleLabel = when (group) {
+            "student" -> "Student"
+            "parent" -> "Parent"
+            else -> _uiState.value.staffRoleLabel()
+        }
         biometricManager.promptForEnrollment(
             activity = activity,
             userId = user.id,
@@ -333,7 +340,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         biometricCapability = biometricManager.getCapability(),
                         biometricEnrollment = meta,
-                        toastMessage = "Fingerprint quick login enabled",
+                        toastMessage = "Biometric sign-in enabled",
                     )
                 }
             },
@@ -352,7 +359,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val user = _uiState.value.user ?: return
         val group = user.roleGroup()
         if (!biometricManager.isEligibleRoleGroup(group)) {
-            _uiState.update { it.copy(biometricPasswordError = "Fingerprint login is available for staff and student accounts only.") }
+            _uiState.update { it.copy(biometricPasswordError = "Biometric sign-in is available for school portal accounts only.") }
             return
         }
         val cleanLoginId = loginIdInput.trim()
@@ -411,7 +418,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 biometricCapability = biometricManager.getCapability(),
                 biometricEnrollment = biometricManager.getEnrollmentMeta(),
                 showBiometricEnrollPrompt = false,
-                toastMessage = "Fingerprint quick login disabled",
+                toastMessage = "Biometric sign-in disabled",
             )
         }
     }
@@ -450,7 +457,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 biometricCapability = biometricManager.getCapability(),
                 biometricEnrollment = biometricManager.getEnrollmentMeta(),
                 authError = null,
-                authNotice = "Saved fingerprint login removed from this device.",
+                authNotice = "Saved biometric sign-in removed from this device.",
             )
         }
     }
@@ -573,6 +580,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(toastMessage = "Could not refresh right now") }
             } finally {
                 _uiState.update { it.copy(isRefreshing = false) }
+            }
+        }
+    }
+
+    fun setAppInForeground(inForeground: Boolean) {
+        isAppInForeground = inForeground
+    }
+
+    fun refreshQuietly() {
+        if (sessionStore.token.isNullOrBlank() || isQuietSyncRunning) return
+        viewModelScope.launch(Dispatchers.IO) {
+            isQuietSyncRunning = true
+            try {
+                runCatching { loadWorkspaceData() }
+            } finally {
+                isQuietSyncRunning = false
             }
         }
     }
@@ -1546,6 +1569,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val aMgmt = runCatching { parseJson(api.adminManagement()) }.getOrNull()
         if (aMgmt != null) {
             next = parseAdminManagementIntoState(next, aMgmt)
+        }
+
+        val aStaff = runCatching { parseJson(api.adminStaff()) }.getOrNull()
+        if (aStaff != null) {
+            val parsedStaff = parseStaffDirectoryPayload(aStaff)
+            if (parsedStaff.isNotEmpty()) {
+                next = next.copy(staffDirectory = parsedStaff)
+            }
         }
 
         val aAcad = runCatching { parseJson(api.adminAcademics()) }.getOrNull()
@@ -3088,8 +3119,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                     }
-                } else if (pollTick % 3 == 0 && sessionStore.authMode == SessionStore.MODE_API_V1) {
+                } else if (pollTick % 2 == 0 && sessionStore.authMode == SessionStore.MODE_API_V1 && isAppInForeground) {
                     pollNotificationsQuietly()
+                    if (!isQuietSyncRunning) {
+                        isQuietSyncRunning = true
+                        try {
+                            runCatching { loadWorkspaceData() }
+                        } finally {
+                            isQuietSyncRunning = false
+                        }
+                    }
                 }
             }
         }
@@ -3356,6 +3395,33 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+            runCatching { parseJson(api.adminStaff()) }.getOrNull()?.let { staffJson ->
+                val dir = parseStaffDirectoryPayload(staffJson)
+                if (dir.isNotEmpty()) {
+                    _uiState.update { it.copy(staffDirectory = dir) }
+                }
+            }
+        }
+    }
+
+    private fun parseStaffDirectoryPayload(obj: JSONObject): List<StaffDirectoryItem> {
+        val arr = obj.optJSONArray("staff")
+            ?: obj.optJSONArray("data")
+            ?: obj.optJSONArray("users")
+            ?: obj.optJSONArray("teachers")
+            ?: JSONArray()
+        return (0 until arr.length()).mapNotNull { idx ->
+            val stf = arr.optJSONObject(idx) ?: return@mapNotNull null
+            StaffDirectoryItem(
+                id = stf.optInt("id", idx + 1),
+                name = stf.optCleanString("name", "Staff Member"),
+                staffId = stf.optCleanString("staff_id").ifBlank { stf.optCleanString("employee_id") },
+                role = stf.optCleanString("role").ifBlank { stf.optCleanString("designation") },
+                department = stf.optCleanString("department"),
+                email = stf.optCleanString("email"),
+                phone = stf.optCleanString("phone"),
+                status = stf.optCleanString("status", "active"),
+            )
         }
     }
 
@@ -3388,6 +3454,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 loadStaffAttendance()
+                refreshQuietly()
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
@@ -3396,6 +3463,211 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+        }
+    }
+
+    fun clockInForFriend(friend: StaffDirectoryItem, photoBase64: String, qrToken: String) {
+        val cleanToken = qrToken.trim()
+        if (cleanToken.isBlank()) {
+            _uiState.update { it.copy(toastMessage = "Please scan the school display QR code first.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isClockingInOut = true) }
+            try {
+                val resp = api.clockIn(
+                    jsonBody {
+                        put("token", cleanToken)
+                        put("proxy", true)
+                        if (friend.id > 0) put("colleague_user_id", friend.id)
+                        if (friend.staffId.isNotBlank()) put("staff_id", friend.staffId)
+                        put("friend_name", friend.name)
+                        if (photoBase64.isNotBlank()) {
+                            put("photo_base64", photoBase64)
+                            put("verification_photo", photoBase64)
+                        }
+                    }
+                )
+                if (!resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isClockingInOut = false,
+                            toastMessage = extractServerMessage(
+                                resp,
+                                "Could not submit friend clock-in. Verify the school QR code and connection.",
+                            ),
+                        )
+                    }
+                    return@launch
+                }
+                val stamp = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                _uiState.update {
+                    it.copy(
+                        isClockingInOut = false,
+                        toastMessage = "Clocked in ${friend.name} at $stamp with photo verification",
+                    )
+                }
+                loadStaffAttendance()
+                refreshQuietly()
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isClockingInOut = false,
+                        toastMessage = "Could not clock in ${friend.name} right now. Check your connection.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun createAdminStaff(name: String, email: String, role: String, department: String, phone: String) {
+        val cleanName = name.trim()
+        val cleanEmail = email.trim()
+        if (cleanName.isBlank() || cleanEmail.isBlank()) {
+            _uiState.update { it.copy(toastMessage = "Name and email are required.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val parts = cleanName.splitFullName()
+                val resp = api.createAdminStaff(
+                    jsonBody {
+                        put("name", cleanName)
+                        put("first_name", parts.first)
+                        put("last_name", parts.second)
+                        put("email", cleanEmail)
+                        put("role", role.trim().ifBlank { "teacher" })
+                        if (department.isNotBlank()) put("department", department.trim())
+                        if (phone.isNotBlank()) put("phone", phone.trim())
+                    }
+                )
+                if (!resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            toastMessage = extractServerMessage(resp, "Could not add staff member."),
+                        )
+                    }
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        toastMessage = "Staff member $cleanName added and synced",
+                    )
+                }
+                refreshQuietly()
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        toastMessage = "Could not add staff member right now.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun createAdminSubject(name: String, code: String) {
+        val cleanName = name.trim()
+        if (cleanName.isBlank()) {
+            _uiState.update { it.copy(toastMessage = "Subject name is required.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val resp = api.createAdminSubject(
+                    jsonBody {
+                        put("name", cleanName)
+                        if (code.isNotBlank()) put("code", code.trim().uppercase())
+                    }
+                )
+                if (!resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            toastMessage = extractServerMessage(resp, "Could not create subject."),
+                        )
+                    }
+                    return@launch
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        toastMessage = "Subject \"$cleanName\" added and synced",
+                    )
+                }
+                refreshQuietly()
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        toastMessage = "Could not create subject right now.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun createAdminClass(levelName: String, armName: String) {
+        val cleanLevel = levelName.trim()
+        if (cleanLevel.isBlank()) {
+            _uiState.update { it.copy(toastMessage = "Class level name is required.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            try {
+                val resp = api.createAdminClass(
+                    jsonBody {
+                        put("name", cleanLevel)
+                        put("level", cleanLevel)
+                        if (armName.isNotBlank()) {
+                            put("arm", armName.trim())
+                            put("arm_name", armName.trim())
+                        }
+                    }
+                )
+                if (!resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            toastMessage = extractServerMessage(resp, "Could not create class."),
+                        )
+                    }
+                    return@launch
+                }
+                val label = if (armName.isNotBlank()) "$cleanLevel ${armName.trim()}" else cleanLevel
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        toastMessage = "Class \"$label\" created and synced",
+                    )
+                }
+                refreshQuietly()
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        toastMessage = "Could not create class right now.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendStaffChatMessage(threadId: Int?, body: String, quotePrefix: String?) {
+        val cleanBody = body.trim()
+        if (cleanBody.isBlank()) return
+        val fullBody = if (!quotePrefix.isNullOrBlank()) "$quotePrefix\n$cleanBody" else cleanBody
+        if (threadId != null) {
+            replyToMessage(threadId, fullBody)
+            refreshQuietly()
+        } else {
+            publishAnnouncement("Staff Room", fullBody, "Academic Staff")
+            refreshQuietly()
         }
     }
 

@@ -9,7 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -278,6 +278,12 @@ fun SchoolAdminDashboardScreen(
                 QuickActionTile("Fees", Icons.Outlined.AccountBalanceWallet, onClick = { onNavigateTab("payments") }, modifier = Modifier.weight(1f).testTag("admin_quick_action_fees"))
                 QuickActionTile("Admit", Icons.Outlined.School, onClick = { onNavigateTab("schools") }, modifier = Modifier.weight(1f).testTag("admin_quick_action_admit"))
             }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                QuickActionTile("Staff", Icons.Outlined.Badge, onClick = { onNavigateTab("staff") }, modifier = Modifier.weight(1f).testTag("admin_quick_action_staff"))
+                QuickActionTile("Staff Chat", Icons.Outlined.Groups, onClick = { onNavigateTab("staff_chat") }, modifier = Modifier.weight(1f).testTag("admin_quick_action_staff_chat"))
+                QuickActionTile("Subjects", Icons.Outlined.MenuBook, onClick = { onNavigateTab("subjects") }, modifier = Modifier.weight(1f).testTag("admin_quick_action_subjects"))
+                QuickActionTile("Analytics", Icons.Outlined.BarChart, onClick = { onNavigateTab("analytics") }, modifier = Modifier.weight(1f).testTag("admin_quick_action_analytics"))
+            }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -375,48 +381,14 @@ private fun EnrolmentTrendChart(
 }
 
 @Composable
-fun SchoolSubjectsScreen(state: AppUiState) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Subjects & Curriculum", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        EduCoreCard {
-            if (state.subjects.isEmpty()) {
-                HairlineListRow("No subjects returned", "Configured school subjects will appear here once synced.", showDivider = false)
-            } else {
-                state.subjects.forEachIndexed { idx, sub ->
-                    HairlineListRow(
-                        title = sub.name,
-                        subtitle = sub.code.takeIf { it.isNotBlank() }?.let { "Code: $it" } ?: "School subject",
-                        showDivider = idx != state.subjects.lastIndex,
-                    )
-                }
-            }
-        }
-        if (state.classLevels.isNotEmpty()) {
-            SectionHeader("Class levels")
-            EduCoreCard {
-                state.classLevels.forEachIndexed { idx, lvl ->
-                    HairlineListRow(
-                        title = lvl.name,
-                        subtitle = lvl.arms.takeIf { it.isNotEmpty() }?.joinToString(", ").orEmpty().ifBlank { "Configured level" },
-                        showDivider = idx != state.classLevels.lastIndex,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun SchoolStaffDirectoryScreen(
+fun SchoolSubjectsScreen(
     state: AppUiState,
-    onOpenAttendance: () -> Unit,
+    onCreateSubject: (name: String, code: String) -> Unit = { _, _ -> },
+    onCreateClass: (levelName: String, armName: String) -> Unit = { _, _ -> },
 ) {
+    var showAddSubject by remember { mutableStateOf(false) }
+    var showAddClass by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -429,40 +401,239 @@ fun SchoolStaffDirectoryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Staff Directory", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            OutlinedButton(
-                onClick = onOpenAttendance,
+            Text(
+                "Subjects & Classes",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = { showAddSubject = true },
                 shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
-                    .testTag("admin_staff_attendance_button"),
+                    .testTag("admin_add_subject_button"),
             ) {
-                Text("Staff Attendance", style = MaterialTheme.typography.labelMedium)
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Subject", style = MaterialTheme.typography.labelMedium)
             }
         }
         EduCoreCard {
+            if (state.subjects.isEmpty()) {
+                HairlineListRow("No subjects returned", "Tap + Subject to add a subject to your school curriculum.", showDivider = false)
+            } else {
+                state.subjects.forEachIndexed { idx, sub ->
+                    HairlineListRow(
+                        title = sub.name,
+                        subtitle = sub.code.takeIf { it.isNotBlank() }?.let { "Code: $it" } ?: "School subject",
+                        showDivider = idx != state.subjects.lastIndex,
+                    )
+                }
+            }
+        }
+        SectionHeader(
+            title = "Class levels",
+            actionLabel = "+ Add class",
+            onActionClick = { showAddClass = true },
+        )
+        EduCoreCard {
+            if (state.classLevels.isEmpty()) {
+                HairlineListRow("No class levels yet", "Tap + Add class to configure levels and arms.", showDivider = false)
+            } else {
+                state.classLevels.forEachIndexed { idx, lvl ->
+                    HairlineListRow(
+                        title = lvl.name,
+                        subtitle = lvl.arms.takeIf { it.isNotEmpty() }?.joinToString(", ").orEmpty().ifBlank { "Configured level" },
+                        showDivider = idx != state.classLevels.lastIndex,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showAddSubject) {
+        var subjectName by remember { mutableStateOf("") }
+        var subjectCode by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddSubject = false },
+            title = { Text("Add Subject", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = subjectName,
+                        onValueChange = { subjectName = it },
+                        label = { Text("Subject name") },
+                        placeholder = { Text("e.g. Mathematics") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_subject_name_input"),
+                    )
+                    OutlinedTextField(
+                        value = subjectCode,
+                        onValueChange = { subjectCode = it },
+                        label = { Text("Subject code (optional)") },
+                        placeholder = { Text("e.g. MTH") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_subject_code_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (subjectName.isNotBlank()) {
+                            onCreateSubject(subjectName.trim(), subjectCode.trim())
+                            showAddSubject = false
+                        }
+                    },
+                    enabled = subjectName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.testTag("admin_subject_submit_button"),
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddSubject = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showAddClass) {
+        var levelName by remember { mutableStateOf("") }
+        var armName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddClass = false },
+            title = { Text("Add Class Arm", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = levelName,
+                        onValueChange = { levelName = it },
+                        label = { Text("Class level") },
+                        placeholder = { Text("e.g. JSS 1 or SS 2") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_class_level_input"),
+                    )
+                    OutlinedTextField(
+                        value = armName,
+                        onValueChange = { armName = it },
+                        label = { Text("Arm name (optional)") },
+                        placeholder = { Text("e.g. A, Gold, Science") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_class_arm_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (levelName.isNotBlank()) {
+                            onCreateClass(levelName.trim(), armName.trim())
+                            showAddClass = false
+                        }
+                    },
+                    enabled = levelName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.testTag("admin_class_submit_button"),
+                ) { Text("Create") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddClass = false }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+fun SchoolStaffDirectoryScreen(
+    state: AppUiState,
+    onOpenAttendance: () -> Unit,
+    onCreateStaff: (name: String, email: String, role: String, department: String, phone: String) -> Unit = { _, _, _, _, _ -> },
+) {
+    var showAddStaff by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    val filteredStaff = remember(state.staffDirectory, search) {
+        val q = search.trim().lowercase()
+        if (q.isEmpty()) state.staffDirectory
+        else state.staffDirectory.filter {
+            it.name.lowercase().contains(q) ||
+                it.role.lowercase().contains(q) ||
+                it.department.lowercase().contains(q) ||
+                it.email.lowercase().contains(q)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Staff Directory", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Button(
+                onClick = { showAddStaff = true },
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("admin_add_staff_button"),
+            ) {
+                Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add Staff", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                placeholder = { Text("Search staff...") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f).testTag("admin_staff_search_input"),
+            )
+            OutlinedButton(
+                onClick = onOpenAttendance,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 56.dp)
+                    .testTag("admin_staff_attendance_button"),
+            ) {
+                Icon(Icons.Outlined.Badge, contentDescription = "Staff Attendance", modifier = Modifier.size(18.dp))
+            }
+        }
+
+        EduCoreCard {
             when {
-                state.staffDirectory.isNotEmpty() -> {
-                    state.staffDirectory.forEachIndexed { idx, st ->
+                filteredStaff.isNotEmpty() -> {
+                    filteredStaff.forEachIndexed { idx, st ->
                         val meta = listOfNotNull(
-                            st.staffId.takeIf { it.isNotBlank() },
                             st.role.takeIf { it.isNotBlank() },
                             st.department.takeIf { it.isNotBlank() },
+                            st.phone.takeIf { it.isNotBlank() },
                         ).joinToString(" · ")
                         HairlineListRow(
                             title = st.name,
                             subtitle = meta.ifBlank { st.email },
                             trailingText = st.status.replaceFirstChar { it.uppercase() },
                             trailingColor = if (st.status.equals("active", true)) Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
-                            showDivider = idx != state.staffDirectory.lastIndex,
+                            showDivider = idx != filteredStaff.lastIndex,
                         )
                     }
                 }
-                state.staffAttendanceOverview.isNotEmpty() -> {
+                state.staffAttendanceOverview.isNotEmpty() && search.isBlank() -> {
                     state.staffAttendanceOverview.forEachIndexed { idx, rec ->
                         HairlineListRow(
                             title = rec.staffName.ifBlank { "Staff Member" },
-                            subtitle = listOfNotNull(rec.staffId.takeIf { it.isNotBlank() }, rec.clockInTime.takeIf { it.isNotBlank() }?.let { "In: $it" }).joinToString(" · "),
+                            subtitle = listOfNotNull(rec.clockInTime.takeIf { it.isNotBlank() }?.let { "In: $it" }).joinToString(" · "),
                             trailingText = rec.status.replaceFirstChar { it.uppercase() },
                             trailingColor = if (rec.status.equals("present", true)) Emerald else SoftRed,
                             showDivider = idx != state.staffAttendanceOverview.lastIndex,
@@ -471,13 +642,96 @@ fun SchoolStaffDirectoryScreen(
                 }
                 else -> {
                     HairlineListRow(
-                        "Total active staff: ${state.stats.totalStaff}",
-                        "Tap Staff Attendance to review daily clock-in logs. Full staff directory list appears when returned by the management API.",
+                        if (search.isNotBlank()) "No staff match \"$search\"" else "Total active staff: ${state.stats.totalStaff}",
+                        "Tap + Add Staff to invite a new staff member to your school.",
                         showDivider = false,
                     )
                 }
             }
         }
+    }
+
+    if (showAddStaff) {
+        var name by remember { mutableStateOf("") }
+        var email by remember { mutableStateOf("") }
+        var role by remember { mutableStateOf("teacher") }
+        var department by remember { mutableStateOf("") }
+        var phone by remember { mutableStateOf("") }
+        val roles = listOf("teacher", "admin", "accountant", "admission_officer", "health_officer")
+        AlertDialog(
+            onDismissRequest = { showAddStaff = false },
+            title = { Text("Add Staff Member", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Full name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_staff_name_input"),
+                    )
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email address") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_staff_email_input"),
+                    )
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Phone number (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = department,
+                        onValueChange = { department = it },
+                        label = { Text("Department (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Role", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        roles.take(3).forEach { r ->
+                            FilterChip(
+                                selected = role == r,
+                                onClick = { role = r },
+                                label = { Text(r.replace('_', ' ').replaceFirstChar { it.uppercase() }, maxLines = 1) },
+                            )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        roles.drop(3).forEach { r ->
+                            FilterChip(
+                                selected = role == r,
+                                onClick = { role = r },
+                                label = { Text(r.replace('_', ' ').replaceFirstChar { it.uppercase() }, maxLines = 1) },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (name.isNotBlank() && email.isNotBlank()) {
+                            onCreateStaff(name.trim(), email.trim(), role, department.trim(), phone.trim())
+                            showAddStaff = false
+                        }
+                    },
+                    enabled = name.isNotBlank() && email.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.testTag("admin_staff_submit_button"),
+                ) { Text("Save Staff") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddStaff = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 
