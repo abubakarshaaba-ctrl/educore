@@ -1,11 +1,11 @@
----
+﻿---
 deployment:
   tasks:
     # Deploy repo contents to the live docroot.
     # - Excludes .env (server-specific secrets), storage/ (runtime data),
     #   vendor/ (composer-managed on server), and git/deploy metadata.
     # - index.php at the root is the custom main-domain router and is part
-    #   of this repo — deploying it is intentional and safe.
+    #   of this repo â€” deploying it is intentional and safe.
     - /bin/sh ./educore/tools/billing-deploy-preflight.sh
     - export DEPLOYPATH=/home/educoren/public_html
     - /usr/bin/rsync -a --delete-excluded
