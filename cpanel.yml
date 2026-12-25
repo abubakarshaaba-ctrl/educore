@@ -1,0 +1,30 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/educoren/public_html
+    - /bin/sh ./educore/tools/billing-deploy-preflight.sh
+    - /usr/bin/rsync -a --delete-excluded --exclude='.git' --exclude='.cpanel.yml' --exclude='educore/.env' --exclude='educore/storage/' --exclude='educore/vendor/' --exclude='educore/node_modules/' --exclude='educore/bootstrap/cache/' ./educore/app/ $DEPLOYPATH/educore/app/
+    - /usr/bin/rsync -a ./educore/routes/ $DEPLOYPATH/educore/routes/
+    - /usr/bin/rsync -a ./educore/resources/ $DEPLOYPATH/educore/resources/
+    - /usr/bin/rsync -a ./educore/config/ $DEPLOYPATH/educore/config/
+    - /usr/bin/rsync -a ./educore/database/ $DEPLOYPATH/educore/database/
+    - /usr/bin/rsync -a ./educore/bootstrap/app.php $DEPLOYPATH/educore/bootstrap/app.php
+    - /usr/bin/rsync -a ./educore/bootstrap/providers.php $DEPLOYPATH/educore/bootstrap/providers.php
+    - /usr/bin/rsync -a ./educore/tools/ $DEPLOYPATH/educore/tools/
+    - /usr/bin/rsync -a ./educore/public/ $DEPLOYPATH/educore/public/
+    - /bin/mkdir -p $DEPLOYPATH/brand
+    - /usr/bin/rsync -a ./educore/public/brand/row-actions.css ./educore/public/brand/row-actions.js $DEPLOYPATH/brand/
+    - /bin/mkdir -p $DEPLOYPATH/brand/landing
+    - /usr/bin/rsync -a ./educore/public/brand/educore-home.css $DEPLOYPATH/brand/
+    - /usr/bin/rsync -a ./educore/public/brand/landing/school-administrator.webp $DEPLOYPATH/brand/landing/
+    - /bin/cp -f ./.htaccess $DEPLOYPATH/.htaccess
+    - /bin/cp -f ./.user.ini $DEPLOYPATH/.user.ini
+    - /bin/cp -f ./index.php $DEPLOYPATH/index.php
+    - /bin/rm -f $DEPLOYPATH/educore/storage/framework/views/*.php
+    - /bin/rm -f $DEPLOYPATH/educore/bootstrap/cache/routes-*.php
+    - /bin/rm -f $DEPLOYPATH/educore/bootstrap/cache/config.php
+    - /bin/rm -f $DEPLOYPATH/educore/bootstrap/cache/events.php
+    - /bin/rm -rf $DEPLOYPATH/educore/storage/framework/cache/data
+    - php $DEPLOYPATH/educore/artisan view:clear || true
+    - php $DEPLOYPATH/educore/artisan route:clear || true
+    - php $DEPLOYPATH/educore/artisan config:clear || true
