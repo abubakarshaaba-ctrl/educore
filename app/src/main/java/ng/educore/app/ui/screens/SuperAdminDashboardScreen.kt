@@ -715,7 +715,6 @@ fun PlatformAgentsScreen(
         var editPhone by remember(agent.id) { mutableStateOf(agent.phone) }
         var editCommission by remember(agent.id) { mutableStateOf(agent.commissionRate) }
         var editActive by remember(agent.id) { mutableStateOf(agent.active) }
-        var payoutNote by remember(agent.id) { mutableStateOf("") }
 
         AlertDialog(
             onDismissRequest = { selectedAgent = null },
@@ -760,40 +759,21 @@ fun PlatformAgentsScreen(
                     }
                     if (agent.pendingPayout > 0.0) {
                         Text(
-                            "Pending payout: ${formatNaira(agent.pendingPayout)}",
+                            "Pending payout: ${formatNaira(agent.pendingPayout)} (process payouts on the web admin portal)",
                             style = MaterialTheme.typography.bodySmall,
                             color = ChampagneGold,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
-                    OutlinedTextField(
-                        value = payoutNote,
-                        onValueChange = { payoutNote = it },
-                        label = { Text("Payout note / reference (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                selectedAgent = null
-                                onOpenAgentChat(agent.id)
-                            },
-                            enabled = agent.active,
-                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                        ) {
-                            Text("Open Chat")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onMarkPayout(agent.id, "paid", payoutNote)
-                                selectedAgent = null
-                            },
-                            enabled = !state.isManagingPlatform,
-                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
-                        ) {
-                            Text("Mark Paid")
-                        }
+                    OutlinedButton(
+                        onClick = {
+                            selectedAgent = null
+                            onOpenAgentChat(agent.id)
+                        },
+                        enabled = agent.active,
+                        modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                    ) {
+                        Text("Open Private Chat")
                     }
                 }
             },

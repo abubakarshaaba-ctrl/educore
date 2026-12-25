@@ -379,6 +379,9 @@ interface EduCoreApi {
     @GET("api/v1/staff-attendance/colleagues")
     suspend fun staffAttendanceColleagues(@Query("search") search: String? = null): Response<ResponseBody>
 
+    @POST("api/v1/staff-attendance/proxy-clock-in")
+    suspend fun proxyClockIn(@Body body: RequestBody): Response<ResponseBody>
+
     @GET("api/v1/admin/staff-attendance")
     suspend fun adminStaffAttendance(): Response<ResponseBody>
 
@@ -394,6 +397,9 @@ interface EduCoreApi {
     @GET("api/v1/messages/recipients")
     suspend fun messageRecipients(): Response<ResponseBody>
 
+    @GET("api/v1/messages/{id}")
+    suspend fun messageThread(@Path("id") id: Int): Response<ResponseBody>
+
     @POST("api/v1/messages")
     suspend fun createMessage(@Body body: RequestBody): Response<ResponseBody>
 
@@ -405,9 +411,6 @@ interface EduCoreApi {
         @Path("agent") agentId: Int,
         @Body body: RequestBody,
     ): Response<ResponseBody>
-
-    @PATCH("api/v1/platform/agents/payouts")
-    suspend fun updatePlatformAgentPayout(@Body body: RequestBody): Response<ResponseBody>
 
     @GET("api/v1/platform/plans")
     suspend fun platformPlans(): Response<ResponseBody>
@@ -423,6 +426,39 @@ interface EduCoreApi {
 
     @DELETE("api/v1/platform/tenants/{tenant}")
     suspend fun deletePlatformTenant(@Path("tenant") tenantId: Int): Response<ResponseBody>
+
+    @GET("api/v1/parent/attendance")
+    suspend fun parentAttendance(@Query("child_id") childId: Long? = null): Response<ResponseBody>
+
+    @GET("api/v1/student/attendance")
+    suspend fun studentAttendance(): Response<ResponseBody>
+
+    @GET("api/v1/student/timetable")
+    suspend fun studentTimetable(): Response<ResponseBody>
+
+    @PATCH("api/v1/admin/students/{id}")
+    suspend fun updateAdminStudent(
+        @Path("id") id: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @PATCH("api/v1/admin/staff/{id}")
+    suspend fun updateAdminStaff(
+        @Path("id") id: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @PATCH("api/v1/admin/classes/{id}")
+    suspend fun updateAdminClass(
+        @Path("id") id: Long,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @PATCH("api/v1/admin/subjects/{id}")
+    suspend fun updateAdminSubject(
+        @Path("id") id: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
 
     @POST("api/v1/support/inquiries")
     suspend fun submitSupportInquiry(@Body body: RequestBody): Response<ResponseBody>

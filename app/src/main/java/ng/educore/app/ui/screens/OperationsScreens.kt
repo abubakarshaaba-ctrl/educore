@@ -16,7 +16,9 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -33,6 +35,8 @@ import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.InvoiceRecord
 import ng.educore.app.core.model.ScoreRecord
+import ng.educore.app.core.model.StudentRecord
+import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 import ng.educore.app.ui.portalRole
@@ -80,6 +84,7 @@ fun AttendanceScreen(
     onLoadDate: (date: String) -> Unit,
     onSelectSession: (session: String) -> Unit = {},
     onSave: () -> Unit,
+    onSyncDrafts: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
@@ -126,6 +131,15 @@ fun AttendanceScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val pendingAttDrafts = state.offlineDrafts.count { it.type == "attendance" }
+        if (pendingAttDrafts > 0) {
+            OfflineDraftBanner(
+                count = pendingAttDrafts,
+                label = "attendance roll call(s)",
+                isSyncing = state.isSyncingDrafts,
+                onSync = onSyncDrafts,
+            )
+        }
         if (state.classArmOptions.isNotEmpty()) {
             Row(
                 modifier = Modifier
@@ -460,12 +474,15 @@ private fun SessionToggleRow(
 fun ClassesRosterScreen(
     state: AppUiState,
     onEnrollStudent: (first: String, last: String, gender: String, className: String, guardian: String, phone: String) -> Unit,
+    onUpdateStudent: (id: Int, first: String, last: String, gender: String, status: String, guardian: String, phone: String) -> Unit = { _, _, _, _, _, _, _ -> },
 ) {
     var query by remember { mutableStateOf("") }
     var selectedArm by remember { mutableStateOf("All") }
     var showEnrollDialog by remember { mutableStateOf(false) }
+    var editingStudent by remember { mutableStateOf<StudentRecord?>(null) }
     val portalRole = state.user?.portalRole()
     val canEnroll = portalRole in listOf("super_admin", "admin", "admission_officer")
+    val canEditStudent = portalRole in listOf("super_admin", "admin")
 
     val availableArms = remember(state.classArms, state.students) {
         if (state.classArms.isNotEmpty()) state.classArms
@@ -570,9 +587,10 @@ fun ClassesRosterScreen(
                             } else {
                                 "$cleanClass · ${s.admission_no}"
                             },
-                            trailingText = s.status.replaceFirstChar { it.uppercase() },
-                            trailingColor = Emerald,
+                            trailingText = if (canEditStudent) "Edit · ${s.status.replaceFirstChar { it.uppercase() }}" else s.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = if (s.status.equals("active", true)) Emerald else ChampagneGold,
                             showDivider = idx != filtered.lastIndex,
+                            onClick = if (canEditStudent && s.id > 0) ({ editingStudent = s }) else null,
                         )
                     }
                 }
@@ -700,6 +718,71 @@ fun ClassesRosterScreen(
             },
         )
     }
+
+    editingStudent?.let { st ->
+        var first by remember(st.id) { mutableStateOf(st.first_name) }
+        var last by remember(st.id) { mutableStateOf(st.last_name) }
+        var gender by remember(st.id) { mutableStateOf(st.gender.ifBlank { "Female" }) }
+        var status by remember(st.id) { mutableStateOf(st.status.ifBlank { "active" }) }
+        var guardian by remember(st.id) { mutableStateOf(st.guardian) }
+        var phone by remember(st.id) { mutableStateOf(st.phone) }
+        AlertDialog(
+            onDismissRequest = { editingStudent = null },
+            title = { Text("Edit student", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(value = first, onValueChange = { first = it }, label = { Text("First name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("edit_student_first_input"))
+                    OutlinedTextField(value = last, onValueChange = { last = it }, label = { Text("Last name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("edit_student_last_input"))
+                    Text("Gender", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Male", "Female").forEach { g ->
+                            FilterChip(
+                                selected = gender.equals(g, true),
+                                onClick = { gender = g },
+                                label = { Text(g) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            )
+                        }
+                    }
+                    Text("Status", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        listOf("active", "inactive", "suspended", "graduated").forEach { s ->
+                            FilterChip(
+                                selected = status.equals(s, true),
+                                onClick = { status = s },
+                                label = { Text(s.replaceFirstChar { it.uppercase() }) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            )
+                        }
+                    }
+                    OutlinedTextField(value = guardian, onValueChange = { guardian = it }, label = { Text("Guardian name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (first.isNotBlank()) {
+                            onUpdateStudent(st.id, first.trim(), last.trim(), gender, status, guardian.trim(), phone.trim())
+                            editingStudent = null
+                        }
+                    },
+                    enabled = first.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("edit_student_save_button"),
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingStudent = null }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -708,7 +791,9 @@ fun ScoresScreen(
     state: AppUiState,
     onSelectAssignment: (classId: Long, subjectId: Long) -> Unit,
     onRecordScore: (studentId: Int, componentScores: Map<Long, Double>) -> Unit,
+    onSyncDrafts: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
     var editingStudentId by remember { mutableStateOf<Int?>(null) }
     val portalRole = state.user?.portalRole()
@@ -789,7 +874,48 @@ fun ScoresScreen(
                     Spacer(Modifier.width(4.dp))
                     Text("Record", style = MaterialTheme.typography.labelMedium)
                 }
+            } else if (!canEdit && displayedScores.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = {
+                        val activeStudent = state.activeChildId?.let { cid -> state.students.find { it.id == cid } }
+                            ?: state.students.firstOrNull()
+                        val fullName = activeStudent?.let { "${it.first_name} ${it.last_name}".trim() }
+                            ?: state.user?.name.orEmpty()
+                        val periodLine = if (selectedPeriod != "All") selectedPeriod else listOfNotNull(
+                            state.tenant?.current_term?.takeIf { it.isNotBlank() },
+                            state.tenant?.current_session?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        PdfExportHelper.shareReportCardPdf(
+                            context = context,
+                            schoolName = state.tenant?.name.orEmpty(),
+                            termSession = periodLine,
+                            studentName = fullName,
+                            studentNumber = activeStudent?.admission_no.orEmpty(),
+                            className = activeStudent?.class_name.orEmpty(),
+                            scores = displayedScores,
+                            attendanceRate = state.stats.attendanceRate,
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("scores_share_pdf_button"),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Share Report Card PDF", modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("PDF", style = MaterialTheme.typography.labelMedium)
+                }
             }
+        }
+
+        val pendingScoreDrafts = state.offlineDrafts.count { it.type == "score" }
+        if (canEdit && pendingScoreDrafts > 0) {
+            OfflineDraftBanner(
+                count = pendingScoreDrafts,
+                label = "score update(s)",
+                isSyncing = state.isSyncingDrafts,
+                onSync = onSyncDrafts,
+            )
         }
 
         if (canEdit && state.scoreAssignments.isNotEmpty()) {
@@ -1111,6 +1237,7 @@ fun FeesScreen(
     onCheckFeeInvoiceStatus: (Int) -> Unit = {},
     initialFilter: String = "all",
 ) {
+    val context = LocalContext.current
     var selectedInvoice by remember { mutableStateOf<InvoiceRecord?>(null) }
     var feeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     val roleGroup = state.user?.roleGroup()
@@ -1320,10 +1447,35 @@ fun FeesScreen(
                                 if (isNotEmpty()) append(" · ")
                                 append(formatHumanDateTime(tx.paid_at, includeTime = false))
                             }
+                            append(" · Tap for PDF")
                         },
                         trailingText = formatNaira(tx.amount),
                         trailingColor = Emerald,
                         showDivider = idx != state.feeTransactions.lastIndex,
+                        onClick = {
+                            val matchingInv = state.fees.find {
+                                (tx.invoice_id > 0 && it.id == tx.invoice_id) ||
+                                    (tx.invoice_ref.isNotBlank() && it.ref.equals(tx.invoice_ref, true))
+                            } ?: InvoiceRecord(
+                                id = tx.invoice_id,
+                                ref = tx.invoice_ref.ifBlank { tx.reference },
+                                student_name = tx.student_name.ifBlank { tx.paid_by_name.ifBlank { "Student" } },
+                                total_amount = tx.amount,
+                                amount_paid = tx.amount,
+                                outstanding = 0.0,
+                                status = "paid",
+                            )
+                            PdfExportHelper.shareFeeReceiptPdf(
+                                context = context,
+                                schoolName = state.tenant?.name.orEmpty(),
+                                invoice = matchingInv,
+                                transactions = state.feeTransactions.filter {
+                                    it.id == tx.id ||
+                                        (matchingInv.id > 0 && it.invoice_id == matchingInv.id) ||
+                                        (matchingInv.ref.isNotBlank() && it.invoice_ref.equals(matchingInv.ref, true))
+                                },
+                            )
+                        },
                     )
                 }
             }
@@ -1376,9 +1528,20 @@ fun FeesScreen(
                     ) { Text("Launch online checkout") }
                 },
                 dismissButton = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { onCheckFeeInvoiceStatus(inv.id) }) { Text("Check status") }
-                        TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(
+                            onClick = {
+                                PdfExportHelper.shareFeeReceiptPdf(
+                                    context = context,
+                                    schoolName = state.tenant?.name.orEmpty(),
+                                    invoice = inv,
+                                    transactions = state.feeTransactions,
+                                )
+                            },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        ) { Text("PDF") }
+                        TextButton(onClick = { onCheckFeeInvoiceStatus(inv.id) }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Status") }
+                        TextButton(onClick = { selectedInvoice = null }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Cancel") }
                     }
                 },
             )
@@ -1462,9 +1625,66 @@ fun FeesScreen(
                     ) { Text("Record payment") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { selectedInvoice = null }) { Text("Cancel") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(
+                            onClick = {
+                                PdfExportHelper.shareFeeReceiptPdf(
+                                    context = context,
+                                    schoolName = state.tenant?.name.orEmpty(),
+                                    invoice = inv,
+                                    transactions = state.feeTransactions,
+                                )
+                            },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        ) { Text("Receipt PDF") }
+                        TextButton(onClick = { selectedInvoice = null }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Cancel") }
+                    }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun OfflineDraftBanner(
+    count: Int,
+    label: String,
+    isSyncing: Boolean,
+    onSync: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = ChampagneGold.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Outlined.CloudOff, contentDescription = "Pending offline drafts", tint = ChampagneGold, modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "$count pending $label",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Saved on device · will auto-sync when online.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(
+                onClick = onSync,
+                enabled = !isSyncing,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("sync_offline_drafts_button"),
+            ) {
+                Text(if (isSyncing) "Syncing…" else "Sync now")
+            }
         }
     }
 }

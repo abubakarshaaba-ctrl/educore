@@ -2,6 +2,7 @@ package ng.educore.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -385,9 +386,13 @@ fun SchoolSubjectsScreen(
     state: AppUiState,
     onCreateSubject: (name: String, code: String) -> Unit = { _, _ -> },
     onCreateClass: (levelName: String, armName: String) -> Unit = { _, _ -> },
+    onUpdateSubject: (id: Int, name: String, code: String) -> Unit = { _, _, _ -> },
+    onUpdateClass: (id: Long, name: String) -> Unit = { _, _ -> },
 ) {
     var showAddSubject by remember { mutableStateOf(false) }
     var showAddClass by remember { mutableStateOf(false) }
+    var editingSubject by remember { mutableStateOf<ng.educore.app.core.model.SubjectItem?>(null) }
+    var editingClassArm by remember { mutableStateOf<ng.educore.app.core.model.ClassArmOption?>(null) }
 
     Column(
         modifier = Modifier
@@ -427,19 +432,33 @@ fun SchoolSubjectsScreen(
                 state.subjects.forEachIndexed { idx, sub ->
                     HairlineListRow(
                         title = sub.name,
-                        subtitle = sub.code.takeIf { it.isNotBlank() }?.let { "Code: $it" } ?: "School subject",
+                        subtitle = sub.code.takeIf { it.isNotBlank() }?.let { "Code: $it · Tap to edit" } ?: "Tap to edit",
+                        trailingText = "Edit",
+                        trailingColor = ChampagneGold,
                         showDivider = idx != state.subjects.lastIndex,
+                        onClick = { editingSubject = sub },
                     )
                 }
             }
         }
         SectionHeader(
-            title = "Class levels",
+            title = "Class arms",
             actionLabel = "+ Add class",
             onActionClick = { showAddClass = true },
         )
         EduCoreCard {
-            if (state.classLevels.isEmpty()) {
+            if (state.classArmOptions.isNotEmpty()) {
+                state.classArmOptions.forEachIndexed { idx, arm ->
+                    HairlineListRow(
+                        title = arm.name,
+                        subtitle = if (arm.studentsCount > 0) "${arm.studentsCount} students · Tap to edit" else "Tap to rename",
+                        trailingText = "Edit",
+                        trailingColor = ChampagneGold,
+                        showDivider = idx != state.classArmOptions.lastIndex,
+                        onClick = { editingClassArm = arm },
+                    )
+                }
+            } else if (state.classLevels.isEmpty()) {
                 HairlineListRow("No class levels yet", "Tap + Add class to configure levels and arms.", showDivider = false)
             } else {
                 state.classLevels.forEachIndexed { idx, lvl ->
@@ -451,6 +470,82 @@ fun SchoolSubjectsScreen(
                 }
             }
         }
+    }
+
+    editingSubject?.let { sub ->
+        var name by remember(sub.id) { mutableStateOf(sub.name) }
+        var code by remember(sub.id) { mutableStateOf(sub.code) }
+        AlertDialog(
+            onDismissRequest = { editingSubject = null },
+            title = { Text("Edit Subject", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Subject name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_edit_subject_name_input"),
+                    )
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it },
+                        label = { Text("Subject code") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_edit_subject_code_input"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (name.isNotBlank()) {
+                            onUpdateSubject(sub.id, name.trim(), code.trim())
+                            editingSubject = null
+                        }
+                    },
+                    enabled = name.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("admin_edit_subject_save_button"),
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingSubject = null }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Cancel") }
+            },
+        )
+    }
+
+    editingClassArm?.let { arm ->
+        var armName by remember(arm.id) { mutableStateOf(arm.name) }
+        AlertDialog(
+            onDismissRequest = { editingClassArm = null },
+            title = { Text("Edit Class", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                OutlinedTextField(
+                    value = armName,
+                    onValueChange = { armName = it },
+                    label = { Text("Class name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("admin_edit_class_name_input"),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (armName.isNotBlank()) {
+                            onUpdateClass(arm.id, armName.trim())
+                            editingClassArm = null
+                        }
+                    },
+                    enabled = armName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("admin_edit_class_save_button"),
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingClassArm = null }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Cancel") }
+            },
+        )
     }
 
     if (showAddSubject) {
@@ -549,8 +644,10 @@ fun SchoolStaffDirectoryScreen(
     state: AppUiState,
     onOpenAttendance: () -> Unit,
     onCreateStaff: (name: String, email: String, role: String, department: String, phone: String) -> Unit = { _, _, _, _, _ -> },
+    onUpdateStaff: (id: Int, name: String, role: String, department: String, phone: String, status: String) -> Unit = { _, _, _, _, _, _ -> },
 ) {
     var showAddStaff by remember { mutableStateOf(false) }
+    var editingStaff by remember { mutableStateOf<ng.educore.app.core.model.StaffDirectoryItem?>(null) }
     var search by remember { mutableStateOf("") }
     val filteredStaff = remember(state.staffDirectory, search) {
         val q = search.trim().lowercase()
@@ -626,6 +723,7 @@ fun SchoolStaffDirectoryScreen(
                             trailingText = st.status.replaceFirstChar { it.uppercase() },
                             trailingColor = if (st.status.equals("active", true)) Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
                             showDivider = idx != filteredStaff.lastIndex,
+                            onClick = if (st.id > 0) ({ editingStaff = st }) else null,
                         )
                     }
                 }
@@ -730,6 +828,88 @@ fun SchoolStaffDirectoryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddStaff = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    editingStaff?.let { st ->
+        var name by remember(st.id) { mutableStateOf(st.name) }
+        var role by remember(st.id) { mutableStateOf(st.role.ifBlank { "teacher" }) }
+        var department by remember(st.id) { mutableStateOf(st.department) }
+        var phone by remember(st.id) { mutableStateOf(st.phone) }
+        var status by remember(st.id) { mutableStateOf(st.status.ifBlank { "active" }) }
+        val roles = listOf("teacher", "admin", "accountant", "admission_officer", "health_officer")
+        AlertDialog(
+            onDismissRequest = { editingStaff = null },
+            title = { Text("Edit Staff Member", style = MaterialTheme.typography.titleMedium) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Full name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("admin_edit_staff_name_input"),
+                    )
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Phone number") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = department,
+                        onValueChange = { department = it },
+                        label = { Text("Department") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Role", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        roles.forEach { r ->
+                            FilterChip(
+                                selected = role.equals(r, true),
+                                onClick = { role = r },
+                                label = { Text(r.replace('_', ' ').replaceFirstChar { it.uppercase() }, maxLines = 1) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            )
+                        }
+                    }
+                    Text("Status", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("active", "suspended").forEach { s ->
+                            FilterChip(
+                                selected = status.equals(s, true),
+                                onClick = { status = s },
+                                label = { Text(s.replaceFirstChar { it.uppercase() }) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (name.isNotBlank()) {
+                            onUpdateStaff(st.id, name.trim(), role, department.trim(), phone.trim(), status)
+                            editingStaff = null
+                        }
+                    },
+                    enabled = name.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("admin_edit_staff_save_button"),
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingStaff = null }, modifier = Modifier.defaultMinSize(minHeight = 48.dp)) { Text("Cancel") }
             },
         )
     }

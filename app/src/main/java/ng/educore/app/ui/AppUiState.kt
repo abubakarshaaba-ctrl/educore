@@ -105,6 +105,10 @@ data class AppUiState(
     val messageRecipients: List<MessageRecipientItem> = emptyList(),
     val platformPlans: List<PlatformPlanItem> = emptyList(),
     val isManagingPlatform: Boolean = false,
+    val studentAttendanceLog: List<StudentAttendanceEntry> = emptyList(),
+    val availableUpdate: AppUpdateInfo? = null,
+    val offlineDrafts: List<OfflineDraftItem> = emptyList(),
+    val isSyncingDrafts: Boolean = false,
 )
 
 fun formatNaira(amount: Double): String {

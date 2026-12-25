@@ -523,3 +523,29 @@ data class PlatformPlanItem(
     val description: String = "",
     val active: Boolean = true,
 )
+
+data class StudentAttendanceEntry(
+    val id: Int = 0,
+    val date: String,
+    val status: String,
+    val session: String = "",
+    val note: String = "",
+    val childId: Int = 0,
+)
+
+data class AppUpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val message: String = "",
+    val downloadUrl: String = "https://educoreng.online/download/app",
+    val forceUpdate: Boolean = false,
+)
+
+data class OfflineDraftItem(
+    val id: String,
+    val type: String,
+    val label: String,
+    val payloadJson: String,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+

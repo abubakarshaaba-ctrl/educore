@@ -1,5 +1,6 @@
 package ng.educore.app.ui.navigation
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,7 +123,15 @@ fun EduCoreAppShell(
     onCreatePlatformTenant: (String, String, String, Int, () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onUpdatePlatformTenant: (Int, String?, Int?, String?, Int?, () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
     onDeletePlatformTenant: (Int, () -> Unit) -> Unit = { _, _ -> },
+    onUpdateAdminStudent: (Int, String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onUpdateAdminStaff: (Int, String, String, String, String, String) -> Unit = { _, _, _, _, _, _ -> },
+    onUpdateAdminClass: (Long, String) -> Unit = { _, _ -> },
+    onUpdateAdminSubject: (Int, String, String) -> Unit = { _, _, _ -> },
+    onRefreshAttendanceQr: () -> Unit = onLoadStaffAttendance,
+    onSyncOfflineDrafts: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val user = state.user ?: return
     val portalRole = user.portalRole()
     val group = user.roleGroup()
@@ -544,11 +554,72 @@ fun EduCoreAppShell(
                             onSelectTab = { activeTab = it },
                         )
                     }
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
                     ) {
+                        state.availableUpdate?.let { update ->
+                            Surface(
+                                color = MidnightNavy,
+                                modifier = Modifier.fillMaxWidth().testTag("app_update_banner"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.SystemUpdate,
+                                        contentDescription = "App update available",
+                                        tint = ChampagneGold,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "Update available: ${update.versionName}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = PureWhite,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (update.message.isNotBlank()) {
+                                            Text(
+                                                update.message,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = PureWhite.copy(alpha = 0.78f),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl))
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("app_update_download_button"),
+                                    ) {
+                                        Text("Update", color = ChampagneGold, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (!update.forceUpdate) {
+                                        IconButton(
+                                            onClick = onDismissUpdate,
+                                            modifier = Modifier.testTag("app_update_dismiss_button"),
+                                        ) {
+                                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss update", tint = PureWhite.copy(alpha = 0.8f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when (activeTab) {
                             "attend" -> AttendanceScreen(
                                 state = state,
@@ -560,6 +631,7 @@ fun EduCoreAppShell(
                                 onLoadDate = onLoadAttendanceDate,
                                 onSelectSession = onSelectAttendanceSession,
                                 onSave = onSaveAttendance,
+                                onSyncDrafts = onSyncOfflineDrafts,
                             )
                             "timetable" -> TimetableScreen(
                                 state = state,
@@ -568,11 +640,13 @@ fun EduCoreAppShell(
                             "classes" -> ClassesRosterScreen(
                                 state = state,
                                 onEnrollStudent = onEnrollStudent,
+                                onUpdateStudent = onUpdateAdminStudent,
                             )
                             "scores" -> ScoresScreen(
                                 state = state,
                                 onSelectAssignment = onSelectScoreAssignment,
                                 onRecordScore = onRecordScore,
+                                onSyncDrafts = onSyncOfflineDrafts,
                             )
                             "payments" -> FeesScreen(
                                 state = state,
@@ -602,11 +676,14 @@ fun EduCoreAppShell(
                                 state = state,
                                 onCreateSubject = onCreateAdminSubject,
                                 onCreateClass = onCreateAdminClass,
+                                onUpdateSubject = onUpdateAdminSubject,
+                                onUpdateClass = onUpdateAdminClass,
                             )
                             "staff" -> SchoolStaffDirectoryScreen(
                                 state = state,
                                 onOpenAttendance = { activeTab = "staff_attendance" },
                                 onCreateStaff = onCreateAdminStaff,
+                                onUpdateStaff = onUpdateAdminStaff,
                             )
                             "analytics" -> SchoolAnalyticsScreen(
                                 state = state,
@@ -783,6 +860,7 @@ fun EduCoreAppShell(
                                 onRefresh = onLoadStaffAttendance,
                                 onSearchColleagues = onSearchStaffColleagues,
                                 onSaveSettings = onSaveStaffAttendanceSettings,
+                                onRefreshQr = onRefreshAttendanceQr,
                             )
                             "contact" -> if (portalRole == "admin") {
                                 ContactInquiryScreen(
@@ -856,6 +934,7 @@ fun EduCoreAppShell(
                                     )
                                 }
                             }
+                        }
                         }
                     }
                 }

@@ -160,6 +160,42 @@ class SessionStore(context: Context) {
         prefs.edit().putString("$KEY_STAFF_CHAT_REACT_PREFIX$userKey", serialized).apply()
     }
 
+    var dismissedUpdateVersionCode: Int
+        get() = prefs.getInt(KEY_DISMISSED_UPDATE_CODE, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_DISMISSED_UPDATE_CODE, value).apply()
+        }
+
+    fun loadOfflineDraftsJson(): JSONArray {
+        val raw = prefs.getString(KEY_OFFLINE_DRAFTS, null) ?: return JSONArray()
+        return runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
+    }
+
+    fun saveOfflineDraftsJson(serialized: String) {
+        prefs.edit().putString(KEY_OFFLINE_DRAFTS, serialized).apply()
+    }
+
+    fun hasSeededAlerts(userKey: String): Boolean {
+        return prefs.getBoolean("$KEY_ALERTS_SEEDED_PREFIX$userKey", false)
+    }
+
+    fun setSeededAlerts(userKey: String) {
+        prefs.edit().putBoolean("$KEY_ALERTS_SEEDED_PREFIX$userKey", true).apply()
+    }
+
+    fun getAlertSeenKeys(userKey: String): Set<String> {
+        return prefs.getStringSet("$KEY_ALERTS_SEEN_PREFIX$userKey", emptySet())?.toSet() ?: emptySet()
+    }
+
+    fun markAlertSeenKeys(userKey: String, keys: Collection<String>) {
+        if (keys.isEmpty()) return
+        val existing = getAlertSeenKeys(userKey).toMutableSet()
+        existing.addAll(keys)
+        // Bound stored keys to avoid unbounded SharedPreferences growth
+        val trimmed = if (existing.size > 400) existing.toList().takeLast(400).toSet() else existing
+        prefs.edit().putStringSet("$KEY_ALERTS_SEEN_PREFIX$userKey", trimmed).apply()
+    }
+
     fun clearAuth() {
         val editor = prefs.edit()
             .remove(KEY_TOKEN)
@@ -202,5 +238,9 @@ class SessionStore(context: Context) {
         private const val KEY_READ_MESSAGES_PREFIX = "read_messages_"
         private const val KEY_STAFF_CHAT_PIN_PREFIX = "staff_chat_pin_"
         private const val KEY_STAFF_CHAT_REACT_PREFIX = "staff_chat_react_"
+        private const val KEY_DISMISSED_UPDATE_CODE = "dismissed_update_code"
+        private const val KEY_OFFLINE_DRAFTS = "offline_drafts_json"
+        private const val KEY_ALERTS_SEEDED_PREFIX = "alerts_seeded_"
+        private const val KEY_ALERTS_SEEN_PREFIX = "alerts_seen_"
     }
 }

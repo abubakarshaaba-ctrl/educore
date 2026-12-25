@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -19,6 +22,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
+import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 
@@ -33,6 +37,7 @@ fun ParentDashboardScreen(
     onSelectPeriod: (String) -> Unit = {},
     onCheckFeeInvoiceStatus: (Int) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val children = state.students
     val active = state.activeChildId?.let { id -> children.find { it.id == id } } ?: children.firstOrNull()
     val currentSchoolPeriod = remember(state.tenant?.current_term, state.tenant?.current_session) {
@@ -340,6 +345,39 @@ fun ParentDashboardScreen(
             }
         }
 
+        if (state.studentAttendanceLog.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader("Recent attendance")
+                EduCoreCard {
+                    val entries = remember(state.studentAttendanceLog, active) {
+                        val filtered = active?.let { c ->
+                            state.studentAttendanceLog.filter { it.childId == c.id || it.childId == 0 }
+                        } ?: state.studentAttendanceLog
+                        filtered.ifEmpty { state.studentAttendanceLog }.take(7)
+                    }
+                    entries.forEachIndexed { idx, entry ->
+                        val stColor = when (entry.status.lowercase()) {
+                            "present", "excused" -> Emerald
+                            "late" -> ChampagneGold
+                            "absent" -> SoftRed
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val sub = listOfNotNull(
+                            entry.session.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
+                            entry.note.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ").ifBlank { "Recorded roll call" }
+                        HairlineListRow(
+                            title = entry.date,
+                            subtitle = sub,
+                            trailingText = entry.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = stColor,
+                            showDivider = idx != entries.lastIndex,
+                        )
+                    }
+                }
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Latest performance", actionLabel = "Full results", onActionClick = { onNavigateTab("scores") })
             EduCoreCard {
@@ -355,6 +393,40 @@ fun ParentDashboardScreen(
                             showDivider = idx != childScores.lastIndex,
                         )
                     }
+                }
+            }
+            if (childScores.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = {
+                        val allChildScores = active?.let { c ->
+                            state.scores.filter { it.student_id == c.id }.ifEmpty { state.scores }
+                        } ?: state.scores
+                        val fullName = active?.let { "${it.first_name} ${it.last_name}".trim() }
+                            ?: state.user?.name.orEmpty()
+                        val termLine = listOfNotNull(
+                            state.tenant?.current_term?.takeIf { it.isNotBlank() },
+                            state.tenant?.current_session?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        PdfExportHelper.shareReportCardPdf(
+                            context = context,
+                            schoolName = state.tenant?.name.orEmpty(),
+                            termSession = termLine,
+                            studentName = fullName,
+                            studentNumber = active?.admission_no.orEmpty(),
+                            className = active?.class_name.orEmpty(),
+                            scores = allChildScores,
+                            attendanceRate = attendanceRate,
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("parent_share_report_pdf_button"),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Share Report Card PDF", modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Download & Share Report Card (PDF)")
                 }
             }
         }

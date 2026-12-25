@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +60,8 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeWriter
+import kotlinx.coroutines.delay
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.components.HeroSummaryCard
@@ -94,6 +97,7 @@ fun StaffAttendanceScreen(
     onRefresh: () -> Unit,
     onSearchColleagues: (String) -> Unit = {},
     onSaveSettings: (StaffAttendanceSettings, () -> Unit) -> Unit = { _, _ -> },
+    onRefreshQr: () -> Unit = onRefresh,
 ) {
     LaunchedEffect(Unit) { onRefresh() }
 
@@ -107,6 +111,7 @@ fun StaffAttendanceScreen(
     var showScanner by remember { mutableStateOf(false) }
     var showFriendWizard by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showQrDisplayDialog by remember { mutableStateOf(false) }
     var pendingFriendCameraLaunch by remember { mutableStateOf(false) }
     var cameraPermissionDenied by remember { mutableStateOf(false) }
     val dateLabel = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
@@ -335,18 +340,39 @@ fun StaffAttendanceScreen(
                     )
                 }
             }
-            Button(
-                onClick = { showSettingsDialog = true },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("staff_attendance_settings_button"),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Edit Staff Attendance Settings")
+                Button(
+                    onClick = {
+                        onRefreshQr()
+                        showQrDisplayDialog = true
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = MidnightNavy),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("staff_display_qr_button"),
+                ) {
+                    Icon(Icons.Outlined.QrCode2, contentDescription = "Display School QR", modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Display QR", fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = { showSettingsDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .testTag("staff_attendance_settings_button"),
+                ) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Attendance Settings", modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Settings")
+                }
             }
         }
 
@@ -409,6 +435,16 @@ fun StaffAttendanceScreen(
                 }
             }
         }
+    }
+
+    if (showQrDisplayDialog) {
+        StaffQrDisplayDialog(
+            schoolName = state.tenant?.name.orEmpty().ifBlank { "EduCoreNG School" },
+            qrToken = state.staffAttendanceQrToken,
+            expiryMinutes = state.staffAttendanceSettings.qrExpiryMinutes,
+            onRefreshQr = onRefreshQr,
+            onDismiss = { showQrDisplayDialog = false },
+        )
     }
 
     if (showScanner) {
@@ -1503,3 +1539,183 @@ private fun SettingsToggleRow(
         }
     }
 }
+
+@Composable
+private fun StaffQrDisplayDialog(
+    schoolName: String,
+    qrToken: String,
+    expiryMinutes: Int,
+    onRefreshQr: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val view = LocalView.current
+    DisposableEffect(Unit) {
+        val prev = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = prev }
+    }
+
+    var secondsToRefresh by remember { mutableIntStateOf(60) }
+    LaunchedEffect(Unit) {
+        onRefreshQr()
+        while (true) {
+            delay(1000L)
+            if (secondsToRefresh <= 1) {
+                onRefreshQr()
+                secondsToRefresh = 60
+            } else {
+                secondsToRefresh--
+            }
+        }
+    }
+
+    val qrBitmap = remember(qrToken) {
+        if (qrToken.isBlank()) null else generateQrBitmap(qrToken, 720)
+    }
+    val todayLabel = remember { SimpleDateFormat("EEEE, d MMM yyyy", Locale.getDefault()).format(Date()) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            color = MidnightNavy,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Attendance Kiosk QR",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ChampagneGold,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("close_qr_display_button"),
+                    ) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Close QR display", tint = PureWhite)
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        schoolName,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = PureWhite,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        todayLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PureWhite.copy(alpha = 0.78f),
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = PureWhite,
+                    modifier = Modifier
+                        .size(290.dp)
+                        .border(3.dp, ChampagneGold, RoundedCornerShape(24.dp)),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(18.dp)) {
+                        if (qrBitmap != null) {
+                            Image(
+                                bitmap = qrBitmap.asImageBitmap(),
+                                contentDescription = "Live staff attendance QR code",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(color = MidnightNavy)
+                                Text(
+                                    "Loading live QR token…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MidnightNavy,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    "Scan this code from the EduCoreNG app to clock in.\nScreen stays awake automatically.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PureWhite.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center,
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = PureWhite.copy(alpha = 0.1f),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        if (qrToken.isNotBlank()) {
+                            Text(
+                                qrToken.take(28),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = ChampagneGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            "Auto-refresh in ${secondsToRefresh}s · Token valid ${expiryMinutes}m",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PureWhite.copy(alpha = 0.72f),
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        onRefreshQr()
+                        secondsToRefresh = 60
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ChampagneGold, contentColor = MidnightNavy),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("refresh_qr_display_button"),
+                ) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Refresh QR Now", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+private fun generateQrBitmap(content: String, sizePx: Int): Bitmap? = runCatching {
+    val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx)
+    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565)
+    for (x in 0 until sizePx) {
+        for (y in 0 until sizePx) {
+            bmp.setPixel(x, y, if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        }
+    }
+    bmp
+}.getOrNull()

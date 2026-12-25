@@ -206,6 +206,13 @@ class MainActivity : FragmentActivity() {
                         onCreatePlatformTenant = vm::createPlatformTenant,
                         onUpdatePlatformTenant = vm::updatePlatformTenant,
                         onDeletePlatformTenant = vm::deletePlatformTenant,
+                        onUpdateAdminStudent = vm::updateAdminStudent,
+                        onUpdateAdminStaff = vm::updateAdminStaff,
+                        onUpdateAdminClass = vm::updateAdminClass,
+                        onUpdateAdminSubject = vm::updateAdminSubject,
+                        onRefreshAttendanceQr = vm::loadAdminAttendanceQr,
+                        onSyncOfflineDrafts = vm::syncOfflineDrafts,
+                        onDismissUpdate = vm::dismissAppUpdate,
                     )
                 }
             }
