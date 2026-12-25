@@ -1,6 +1,12 @@
 package ng.educore.app.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,12 +22,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -30,7 +42,6 @@ import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.ExecutiveIconBox
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.components.SectionHeader
-import ng.educore.app.core.designsystem.components.SegmentedTabBar
 import ng.educore.app.core.designsystem.components.StatusChipBadge
 import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.components.stripMarkdownText
@@ -41,21 +52,27 @@ import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftBlue
 import ng.educore.app.core.model.AnnouncementItem
 import ng.educore.app.core.model.MessageItem
+import ng.educore.app.core.model.MessageRecipientItem
+import ng.educore.app.core.model.isAgentRecipient
+import ng.educore.app.core.model.isParentRecipient
+import ng.educore.app.core.model.isStaffGroupChannel
+import ng.educore.app.core.model.isStaffDirectThreadForAdmin
+import ng.educore.app.core.model.isStaffRoomThread
+import ng.educore.app.core.model.isSuperAdminRecipient
+import ng.educore.app.core.model.isSupportThread
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.DirectMessagePrefill
 import ng.educore.app.ui.portalRole
 
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Search
-import ng.educore.app.core.model.MessageRecipientItem
-
-private fun isStaffRoomMessage(m: MessageItem): Boolean {
-    val subj = m.subject.lowercase()
-    val ctx = m.context.lowercase()
-    return subj == "staff room" ||
-        subj.contains("staff group chat") ||
-        subj.contains("staff room") ||
-        ctx.contains("staff room")
+private fun queryUriFileName(context: Context, uri: Uri): String {
+    var name = "Selected attachment"
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) {
+            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0) name = c.getString(idx)?.takeIf { it.isNotBlank() } ?: name
+        }
+    }
+    return name
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,7 +85,9 @@ fun MessagingScreen(
     onMarkMessageRead: (MessageItem) -> Unit = {},
     onMarkAllMessagesRead: () -> Unit = {},
     onReplyMessage: (messageId: Int, body: String, onSuccess: () -> Unit) -> Unit = { _, _, _ -> },
+    onSendReplyAttachment: (messageId: Int, body: String, fileUri: Uri, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
     onSendDirectMessage: (recipientId: Int, subject: String, body: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
+    onSendDirectAttachment: (recipientId: Int, subject: String, body: String, fileUri: Uri, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onLoadRecipients: () -> Unit = {},
     onOpenChat: (() -> Unit)? = null,
     initialSection: String = "messages",
@@ -78,18 +97,21 @@ fun MessagingScreen(
     initialDirectMessagePrefill: DirectMessagePrefill? = null,
     onConsumeDirectMessagePrefill: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     var showCompose by remember { mutableStateOf(false) }
     var showComposeMessage by remember { mutableStateOf(false) }
     var composePrefill by remember { mutableStateOf<DirectMessagePrefill?>(null) }
-    var activeSection by remember(initialSection) { mutableStateOf(initialSection) }
     var selectedNotice by remember { mutableStateOf<AnnouncementItem?>(null) }
     var activeThreadId by remember { mutableStateOf<Int?>(null) }
+    val isNoticesMode = initialSection == "notices"
     val portalRole = state.user?.portalRole().orEmpty()
     val canPublish = portalRole in listOf("super_admin", "admin", "teacher", "accountant", "admission_officer", "health_officer")
     val isAgent = portalRole == "agent"
     val darkTheme = MaterialTheme.colorScheme.primary == ChampagneGold
-    val directMessages = remember(state.messages) {
-        state.messages.filter { !isStaffRoomMessage(it) }
+    val directMessages = remember(state.messages, portalRole) {
+        state.messages.filter { msg ->
+            !msg.isStaffRoomThread() && (portalRole != "admin" || !msg.isStaffDirectThreadForAdmin())
+        }
     }
     val unreadNotices = state.announcements.count { !it.isRead }
     val unreadMessages = directMessages.count { !it.isRead }
@@ -97,7 +119,6 @@ fun MessagingScreen(
     LaunchedEffect(initialThreadId, directMessages) {
         val targetId = initialThreadId ?: return@LaunchedEffect
         val match = directMessages.find { it.id == targetId }
-        activeSection = "messages"
         activeThreadId = targetId
         if (match != null && !match.isRead) {
             onMarkMessageRead(match)
@@ -108,7 +129,6 @@ fun MessagingScreen(
     LaunchedEffect(initialNoticeId, state.announcements) {
         val targetNoticeId = initialNoticeId ?: return@LaunchedEffect
         val match = state.announcements.find { it.id == targetNoticeId }
-        activeSection = "notices"
         if (match != null) {
             selectedNotice = match.copy(isRead = true)
             if (!match.isRead) {
@@ -121,7 +141,6 @@ fun MessagingScreen(
     LaunchedEffect(initialDirectMessagePrefill) {
         val prefill = initialDirectMessagePrefill ?: return@LaunchedEffect
         composePrefill = prefill
-        activeSection = "messages"
         activeThreadId = null
         showComposeMessage = true
         if (state.messageRecipients.isEmpty()) {
@@ -131,7 +150,7 @@ fun MessagingScreen(
     }
 
     val activeThread = remember(activeThreadId, directMessages) {
-        activeThreadId?.let { id -> directMessages.find { it.id == id } }
+        if (isNoticesMode) null else activeThreadId?.let { id -> directMessages.find { it.id == id } }
     }
 
     if (isAgent) {
@@ -219,6 +238,16 @@ fun MessagingScreen(
         }
 
         var replyText by remember(activeThread.id) { mutableStateOf("") }
+        var pendingReplyUri by remember(activeThread.id) { mutableStateOf<Uri?>(null) }
+        var pendingReplyName by remember(activeThread.id) { mutableStateOf("") }
+        val replyFilePicker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                pendingReplyUri = uri
+                pendingReplyName = queryUriFileName(context, uri)
+            }
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
             Surface(
@@ -296,6 +325,9 @@ fun MessagingScreen(
                         body = stripMarkdownText(activeThread.body),
                         isMine = rootIsMine,
                         darkTheme = darkTheme,
+                        attachmentUrl = activeThread.attachmentUrl,
+                        attachmentName = activeThread.attachmentName,
+                        attachmentType = activeThread.attachmentType,
                     )
                 }
 
@@ -315,7 +347,43 @@ fun MessagingScreen(
                         body = stripMarkdownText(reply.body),
                         isMine = replyIsMine,
                         darkTheme = darkTheme,
+                        attachmentUrl = reply.attachmentUrl,
+                        attachmentName = reply.attachmentName,
+                        attachmentType = reply.attachmentType,
                     )
+                }
+            }
+
+            if (pendingReplyUri != null) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text(pendingReplyName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(
+                            onClick = {
+                                pendingReplyUri = null
+                                pendingReplyName = ""
+                            },
+                        ) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Remove attachment", modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
 
@@ -327,10 +395,17 @@ fun MessagingScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    IconButton(
+                        onClick = { replyFilePicker.launch(arrayOf("*/*")) },
+                        enabled = !state.isReplyingMessage,
+                        modifier = Modifier.testTag("inbox_reply_attach_button"),
+                    ) {
+                        Icon(Icons.Outlined.AttachFile, contentDescription = "Attach file")
+                    }
                     OutlinedTextField(
                         value = replyText,
                         onValueChange = { replyText = it },
@@ -345,13 +420,20 @@ fun MessagingScreen(
                     FilledIconButton(
                         onClick = {
                             val clean = replyText.trim()
-                            if (clean.isNotBlank()) {
+                            val attach = pendingReplyUri
+                            if (attach != null) {
+                                onSendReplyAttachment(activeThread.id, clean, attach) {
+                                    replyText = ""
+                                    pendingReplyUri = null
+                                    pendingReplyName = ""
+                                }
+                            } else if (clean.isNotBlank()) {
                                 onReplyMessage(activeThread.id, clean) {
                                     replyText = ""
                                 }
                             }
                         },
-                        enabled = replyText.isNotBlank() && !state.isReplyingMessage,
+                        enabled = (replyText.isNotBlank() || pendingReplyUri != null) && !state.isReplyingMessage,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MidnightNavy,
                             contentColor = PureWhite,
@@ -387,17 +469,27 @@ fun MessagingScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
-                    if (activeSection == "notices") "Notices" else "Messages",
+                    when {
+                        isNoticesMode && portalRole == "super_admin" -> "Platform Broadcasts"
+                        isNoticesMode -> "Notices"
+                        portalRole == "super_admin" -> "Support Inbox"
+                        else -> "Messages"
+                    },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 val summarySub = when {
-                    activeSection == "notices" -> if (unreadNotices > 0) "$unreadNotices unread notice(s)" else "${state.announcements.size} school notice(s)"
-                    unreadMessages > 0 -> "$unreadMessages unread message(s)"
+                    isNoticesMode && portalRole == "super_admin" ->
+                        if (unreadNotices > 0) "$unreadNotices unread broadcast(s)" else "${state.announcements.size} platform broadcast(s)"
+                    isNoticesMode ->
+                        if (unreadNotices > 0) "$unreadNotices unread notice(s)" else "${state.announcements.size} school notice(s)"
+                    unreadMessages > 0 -> "$unreadMessages unread conversation(s)"
+                    portalRole == "super_admin" -> "Support communication with school administrators"
+                    portalRole == "admin" -> "Direct with parents & Super Admin support"
                     portalRole == "parent" -> "Direct with School Admin & Form Teacher"
-                    else -> "${directMessages.size} parent & school conversation(s)"
+                    else -> "Direct communication with parents & school office"
                 }
                 Text(
                     summarySub,
@@ -406,15 +498,7 @@ fun MessagingScreen(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (onOpenChat != null) {
-                    ExecutiveIconBox(
-                        icon = Icons.Outlined.ChatBubbleOutline,
-                        contentDescription = if (portalRole == "super_admin" || portalRole == "agent") "Partner chat" else "Staff group chat",
-                        badgeCount = state.chatUnreadCount,
-                        onClick = onOpenChat,
-                    )
-                }
-                if (activeSection == "messages") {
+                if (!isNoticesMode) {
                     Button(
                         onClick = {
                             onLoadRecipients()
@@ -434,7 +518,7 @@ fun MessagingScreen(
                         Spacer(Modifier.width(5.dp))
                         Text("Message", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     }
-                } else if (canPublish && activeSection == "notices") {
+                } else if (canPublish) {
                     Button(
                         onClick = { showCompose = true },
                         shape = RoundedCornerShape(10.dp),
@@ -449,92 +533,42 @@ fun MessagingScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Notice", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (portalRole == "super_admin") "Broadcast" else "Notice",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
         }
-
-        val isSchoolStaff = portalRole in listOf("admin", "teacher", "accountant", "admission_officer", "health_officer", "staff")
-        if (isSchoolStaff && onOpenChat != null) {
-            Surface(
-                onClick = onOpenChat,
-                shape = RoundedCornerShape(14.dp),
-                color = MidnightNavy,
-                border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.45f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("inbox_staff_chat_room_card"),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ChampagneGold),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = MidnightNavy, modifier = Modifier.size(20.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "School Staff Chat Room",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = PureWhite,
-                        )
-                        Text(
-                            "Staff-only group chat · Separate from parent messages & notices",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PureWhite.copy(alpha = 0.80f),
-                        )
-                    }
-                    Icon(
-                        Icons.Outlined.Add,
-                        contentDescription = "Open room",
-                        tint = ChampagneGold,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-
-        SegmentedTabBar(
-            options = listOf(
-                "messages" to if (unreadMessages > 0) "Messages ($unreadMessages)" else "Messages",
-                "notices" to if (unreadNotices > 0) "Notices ($unreadNotices)" else "Notices",
-            ),
-            selectedKey = activeSection,
-            onSelect = { activeSection = it },
-        )
 
         SectionHeader(
-            title = if (activeSection == "messages") "Conversations" else "School notices",
-            actionLabel = if ((activeSection == "notices" && unreadNotices > 0) || (activeSection == "messages" && unreadMessages > 0)) {
+            title = when {
+                !isNoticesMode && portalRole == "super_admin" -> "School support threads"
+                !isNoticesMode -> "Inbox conversations"
+                portalRole == "super_admin" -> "Broadcast history"
+                else -> "School notices"
+            },
+            actionLabel = if ((isNoticesMode && unreadNotices > 0) || (!isNoticesMode && unreadMessages > 0)) {
                 "Mark all read"
             } else null,
             onActionClick = {
-                if (activeSection == "notices") onMarkAllNoticesRead() else onMarkAllMessagesRead()
+                if (isNoticesMode) onMarkAllNoticesRead() else onMarkAllMessagesRead()
             },
         )
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             item {
                 EduCoreCard {
-                    if (activeSection == "messages") {
+                    if (!isNoticesMode) {
                         if (directMessages.isEmpty()) {
                             HairlineListRow(
                                 "No conversations yet",
-                                if (portalRole == "parent") {
-                                    "Direct messages between you, the School Admin, and your child's Form Teacher appear here."
-                                } else {
-                                    "Direct parent and school correspondence appears here (separate from staff group chat & notices)."
+                                when (portalRole) {
+                                    "super_admin" -> "Support threads between School Administrators and Super Admin appear here."
+                                    "parent" -> "Direct messages between you, the School Admin, and your child's Form Teacher appear here."
+                                    else -> "Direct parent communication and Super Admin support threads appear here."
                                 },
                                 showDivider = false,
                             )
@@ -610,7 +644,8 @@ fun MessagingScreen(
                                         ) {
                                             val senderMeta = listOfNotNull(
                                                 senderDisplayName.takeIf { it.isNotBlank() },
-                                                msg.context.takeIf { it.isNotBlank() },
+                                                if (msg.isSupportThread()) "Support" else null,
+                                                msg.context.takeIf { it.isNotBlank() && !it.equals("support", true) },
                                             ).joinToString(" · ")
                                             Text(
                                                 senderMeta.ifBlank { msg.status.ifBlank { "Open" } },
@@ -787,6 +822,16 @@ fun MessagingScreen(
         var selectedRecipient by remember(composePrefill) { mutableStateOf<MessageRecipientItem?>(null) }
         var subject by remember(composePrefill) { mutableStateOf(composePrefill?.subject.orEmpty()) }
         var body by remember(composePrefill) { mutableStateOf(composePrefill?.body.orEmpty()) }
+        var pendingComposeUri by remember(composePrefill) { mutableStateOf<Uri?>(null) }
+        var pendingComposeName by remember(composePrefill) { mutableStateOf("") }
+        val composeFilePicker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                pendingComposeUri = uri
+                pendingComposeName = queryUriFileName(context, uri)
+            }
+        }
 
         LaunchedEffect(state.messageRecipients, composePrefill) {
             val hint = composePrefill?.recipientHint?.trim()?.lowercase().orEmpty()
@@ -797,10 +842,21 @@ fun MessagingScreen(
             }
         }
 
-        val filteredRecipients = remember(state.messageRecipients, recipientQuery) {
+        val scopedRecipients = remember(state.messageRecipients, portalRole) {
+            when (portalRole) {
+                "super_admin" -> state.messageRecipients.filterNot {
+                    it.isAgentRecipient() || it.isStaffGroupChannel()
+                }
+                "admin" -> state.messageRecipients.filter {
+                    it.isParentRecipient() || it.isSuperAdminRecipient()
+                }
+                else -> state.messageRecipients.filterNot { it.isStaffGroupChannel() }
+            }
+        }
+        val filteredRecipients = remember(scopedRecipients, recipientQuery) {
             val q = recipientQuery.trim().lowercase()
-            if (q.isEmpty()) state.messageRecipients
-            else state.messageRecipients.filter {
+            if (q.isEmpty()) scopedRecipients
+            else scopedRecipients.filter {
                 "${it.name} ${it.role} ${it.portal} ${it.email}".lowercase().contains(q)
             }
         }
@@ -818,6 +874,13 @@ fun MessagingScreen(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (portalRole == "admin") {
+                        Text(
+                            "Parents & Super Admin support only · Use Staff Chat Room to message staff.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     OutlinedTextField(
                         value = recipientQuery,
                         onValueChange = { recipientQuery = it },
@@ -858,7 +921,11 @@ fun MessagingScreen(
                             ) {
                                 if (filteredRecipients.isEmpty()) {
                                     Text(
-                                        "No matching recipient found.",
+                                        if (portalRole == "admin" && recipientQuery.isBlank()) {
+                                            "No parent or support recipients available. Use Staff Chat Room to message staff."
+                                        } else {
+                                            "No matching recipient found."
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(10.dp),
@@ -937,18 +1004,72 @@ fun MessagingScreen(
                             .fillMaxWidth()
                             .testTag("compose_message_body"),
                     )
+                    if (pendingComposeUri != null) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Text(pendingComposeName, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                IconButton(
+                                    onClick = {
+                                        pendingComposeUri = null
+                                        pendingComposeName = ""
+                                    },
+                                ) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Remove attachment", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { composeFilePicker.launch(arrayOf("*/*")) },
+                            enabled = !state.isSendingMessage,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("compose_message_attach_button"),
+                        ) {
+                            Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Attach file (PDF, image, document)")
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         val rec = selectedRecipient ?: return@Button
-                        onSendDirectMessage(rec.id, subject, body) {
-                            showComposeMessage = false
-                            composePrefill = null
+                        val attach = pendingComposeUri
+                        if (attach != null) {
+                            onSendDirectAttachment(rec.id, subject, body, attach) {
+                                showComposeMessage = false
+                                composePrefill = null
+                                pendingComposeUri = null
+                                pendingComposeName = ""
+                            }
+                        } else {
+                            onSendDirectMessage(rec.id, subject, body) {
+                                showComposeMessage = false
+                                composePrefill = null
+                            }
                         }
                     },
-                    enabled = selectedRecipient != null && subject.isNotBlank() && body.isNotBlank() && !state.isSendingMessage,
+                    enabled = selectedRecipient != null && subject.isNotBlank() && (body.isNotBlank() || pendingComposeUri != null) && !state.isSendingMessage,
                     colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
                     modifier = Modifier
                         .defaultMinSize(minHeight = 48.dp)
@@ -984,7 +1105,11 @@ private fun ThreadMessageBubble(
     body: String,
     isMine: Boolean,
     darkTheme: Boolean,
+    attachmentUrl: String = "",
+    attachmentName: String = "",
+    attachmentType: String = "",
 ) {
+    val context = LocalContext.current
     val initial = senderName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "U"
     val formattedDate = formatHumanDateTime(date)
     val bubbleBg = if (isMine) {
@@ -1055,7 +1180,47 @@ private fun ThreadMessageBubble(
                         }
                     }
                 }
-                Text(body, style = MaterialTheme.typography.bodyMedium, color = bubbleFg)
+                if (attachmentUrl.isNotBlank()) {
+                    val isAudio = attachmentType.startsWith("audio/") ||
+                        attachmentName.lowercase().endsWith(".ogg") ||
+                        attachmentName.lowercase().endsWith(".mp3") ||
+                        attachmentName.lowercase().endsWith(".m4a")
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        modifier = Modifier.clickable {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(attachmentUrl))
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                )
+                            }
+                        },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                if (isAudio) Icons.Outlined.GraphicEq else Icons.Outlined.AttachFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = if (darkTheme && isMine) ChampagneGold else MidnightNavy,
+                            )
+                            Text(
+                                attachmentName.ifBlank { "Open attachment" },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = bubbleFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (body.isNotBlank()) {
+                    Text(body, style = MaterialTheme.typography.bodyMedium, color = bubbleFg)
+                }
             }
         }
     }

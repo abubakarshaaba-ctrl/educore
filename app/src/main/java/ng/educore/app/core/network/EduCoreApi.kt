@@ -234,6 +234,14 @@ interface EduCoreApi {
     @POST("api/v1/platform/agents/chat/group")
     suspend fun sendPlatformAgentGroupChat(@Body body: RequestBody): Response<ResponseBody>
 
+    @Multipart
+    @POST("api/v1/platform/agents/chat/group")
+    suspend fun sendPlatformAgentGroupChatAttachment(
+        @Part("body") body: RequestBody,
+        @Part("client_message_id") clientMessageId: RequestBody,
+        @Part attachment: MultipartBody.Part,
+    ): Response<ResponseBody>
+
     @GET("api/v1/platform/agents/chat/private/{agent}")
     suspend fun platformAgentPrivateChat(@Path("agent") agentId: Int): Response<ResponseBody>
 
@@ -243,11 +251,23 @@ interface EduCoreApi {
         @Body body: RequestBody,
     ): Response<ResponseBody>
 
+    @Multipart
+    @POST("api/v1/platform/agents/chat/private/{agent}")
+    suspend fun sendPlatformAgentPrivateChatAttachment(
+        @Path("agent") agentId: Int,
+        @Part("body") body: RequestBody,
+        @Part("client_message_id") clientMessageId: RequestBody,
+        @Part attachment: MultipartBody.Part,
+    ): Response<ResponseBody>
+
     @POST("api/v1/platform/agents/chat-push/device")
     suspend fun registerPlatformAgentChatDevice(@Body body: RequestBody): Response<ResponseBody>
 
     @GET("api/v1/announcements")
     suspend fun announcements(): Response<ResponseBody>
+
+    @POST("api/v1/announcements")
+    suspend fun createAnnouncement(@Body body: RequestBody): Response<ResponseBody>
 
     @POST("api/v1/announcements/{id}/read")
     suspend fun markAnnouncementRead(@Path("id") id: Int): Response<ResponseBody>
@@ -280,6 +300,15 @@ interface EduCoreApi {
     suspend fun replyMessage(
         @Path("id") id: Int,
         @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @Multipart
+    @POST("api/v1/messages/{id}/reply")
+    suspend fun replyMessageAttachment(
+        @Path("id") id: Int,
+        @Part("body") body: RequestBody,
+        @Part("message") message: RequestBody,
+        @Part attachment: MultipartBody.Part,
     ): Response<ResponseBody>
 
     @POST("api/v1/messages/read-all")
@@ -411,6 +440,19 @@ interface EduCoreApi {
 
     @POST("api/v1/messages")
     suspend fun createMessage(@Body body: RequestBody): Response<ResponseBody>
+
+    @Multipart
+    @POST("api/v1/messages")
+    suspend fun createMessageAttachment(
+        @Part("recipient_id") recipientId: RequestBody?,
+        @Part("to_user_id") toUserId: RequestBody?,
+        @Part("target") target: RequestBody,
+        @Part("channel") channel: RequestBody?,
+        @Part("subject") subject: RequestBody,
+        @Part("body") body: RequestBody,
+        @Part("message") message: RequestBody,
+        @Part attachment: MultipartBody.Part,
+    ): Response<ResponseBody>
 
     @POST("api/v1/platform/agents")
     suspend fun createPlatformAgent(@Body body: RequestBody): Response<ResponseBody>

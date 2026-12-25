@@ -407,6 +407,9 @@ data class MessageReplyItem(
     val body: String = "",
     val date: String = "",
     val isMine: Boolean = false,
+    val attachmentUrl: String = "",
+    val attachmentName: String = "",
+    val attachmentType: String = "",
 )
 
 data class MessageItem(
@@ -421,8 +424,75 @@ data class MessageItem(
     val isMine: Boolean = false,
     val status: String = "Open",
     val context: String = "",
+    val attachmentUrl: String = "",
+    val attachmentName: String = "",
+    val attachmentType: String = "",
+    val channel: String = "",
+    val target: String = "",
+    val category: String = "",
+    val isSupportTicket: Boolean = false,
+    val recipientId: Int = 0,
+    val recipientName: String = "",
     val replies: List<MessageReplyItem> = emptyList(),
 )
+
+fun MessageItem.isStaffRoomThread(): Boolean {
+    val ch = channel.trim().lowercase()
+    val tgt = target.trim().lowercase()
+    val cat = category.trim().lowercase()
+    val subj = subject.trim().lowercase()
+    val ctx = context.trim().lowercase()
+    val staffGroupTokens = setOf(
+        "staff_room",
+        "staff_chat",
+        "all_staff",
+        "school_staff",
+        "staff_group",
+    )
+    return ch in staffGroupTokens ||
+        tgt in staffGroupTokens ||
+        cat in staffGroupTokens ||
+        ch == "staff" ||
+        tgt == "staff" ||
+        subj == "staff room" ||
+        subj.contains("staff group chat") ||
+        subj.contains("staff room") ||
+        subj.contains("staff chat") ||
+        ctx.contains("staff room") ||
+        ctx.contains("staff chat")
+}
+
+fun MessageItem.isStaffDirectThreadForAdmin(): Boolean {
+    if (isSupportThread() || isStaffRoomThread()) return false
+    val tgt = target.trim().lowercase()
+    val role = senderRole.trim().lowercase()
+    val ctx = context.trim().lowercase()
+    if (tgt.contains("parent") || role.contains("parent") || role.contains("guardian") || ctx.contains("parent")) {
+        return false
+    }
+    val staffRoles = listOf(
+        "teacher", "staff", "accountant", "bursar", "admission", "health", "nurse",
+        "hod", "counselor", "librarian", "coordinator", "vice_principal", "vice principal",
+    )
+    return staffRoles.any { role.contains(it) || tgt == it }
+}
+
+fun MessageItem.isSupportThread(): Boolean {
+    val tgt = target.trim().lowercase()
+    val role = senderRole.trim().lowercase()
+    val subj = subject.trim().lowercase()
+    val ctx = context.trim().lowercase()
+    return isSupportTicket ||
+        tgt == "super_admin" ||
+        role.contains("super") ||
+        ctx.contains("support") ||
+        subj.contains("[technical") ||
+        subj.contains("[billing") ||
+        subj.contains("[account access") ||
+        subj.contains("[feature request") ||
+        subj.contains("[general]") ||
+        subj.contains("support ticket")
+}
 
 data class StaffAttendanceRecord(
     val id: Int = 0,
@@ -482,6 +552,7 @@ data class PlatformAgentItem(
 
 data class StaffDirectoryItem(
     val id: Int = 0,
+    val userId: Int = 0,
     val name: String,
     val staffId: String = "",
     val role: String = "",
@@ -513,7 +584,88 @@ data class MessageRecipientItem(
     val role: String = "",
     val email: String = "",
     val portal: String = "",
+    val target: String = "",
 )
+
+fun MessageRecipientItem.isSuperAdminRecipient(): Boolean {
+    val tgt = target.trim().lowercase()
+    val p = portal.trim().lowercase()
+    val r = role.trim().lowercase()
+    val n = name.trim().lowercase()
+    return tgt == "super_admin" ||
+        p == "platform" ||
+        r.contains("super_admin") ||
+        r.contains("super admin") ||
+        n.contains("super admin") ||
+        n.contains("educore support")
+}
+
+fun MessageRecipientItem.isParentRecipient(): Boolean {
+    val tgt = target.trim().lowercase()
+    val p = portal.trim().lowercase()
+    val r = role.trim().lowercase()
+    return tgt == "parent" ||
+        tgt == "parents" ||
+        p == "parent" ||
+        r.contains("parent") ||
+        r.contains("guardian")
+}
+
+fun MessageRecipientItem.isStudentRecipient(): Boolean {
+    val tgt = target.trim().lowercase()
+    val p = portal.trim().lowercase()
+    val r = role.trim().lowercase()
+    return tgt == "student" || tgt == "students" || p == "student" || r.contains("student")
+}
+
+fun MessageRecipientItem.isAgentRecipient(): Boolean {
+    val tgt = target.trim().lowercase()
+    val p = portal.trim().lowercase()
+    val r = role.trim().lowercase()
+    return tgt == "agent" || p == "agent" || r.contains("agent")
+}
+
+fun MessageRecipientItem.isStaffGroupChannel(): Boolean {
+    val tgt = target.trim().lowercase()
+    val r = role.trim().lowercase()
+    val n = name.trim().lowercase()
+    val tokens = setOf("staff_room", "staff_chat", "all_staff", "school_staff", "staff_group", "all_teachers")
+    return tgt in tokens ||
+        r in tokens ||
+        n.contains("staff chat") ||
+        n.contains("staff room") ||
+        n == "all staff"
+}
+
+fun MessageRecipientItem.isStaffColleagueRecipient(): Boolean {
+    if (isSuperAdminRecipient() || isParentRecipient() || isStudentRecipient() || isAgentRecipient()) {
+        return false
+    }
+    if (isStaffGroupChannel()) return true
+    val tgt = target.trim().lowercase()
+    val p = portal.trim().lowercase()
+    val r = role.trim().lowercase()
+    val staffHints = listOf(
+        "staff", "teacher", "admin", "school_admin", "principal", "vice_principal",
+        "accountant", "bursar", "admission", "health", "nurse", "hod", "counselor",
+        "librarian", "coordinator",
+    )
+    return staffHints.any { tgt.contains(it) || p.contains(it) || r.contains(it) }
+}
+
+fun MessageRecipientItem.resolvedTarget(): String {
+    val explicit = target.trim().lowercase()
+    if (explicit.isNotBlank()) return explicit
+    val hay = "${portal.lowercase()} ${role.lowercase()} ${name.lowercase()}"
+    return when {
+        isSuperAdminRecipient() -> "super_admin"
+        isParentRecipient() -> "parent"
+        isStaffGroupChannel() -> "staff_room"
+        hay.contains("school_admin") || hay.contains("school admin") || hay.contains("principal") || role.equals("admin", true) -> "school_admin"
+        hay.contains("teacher") || hay.contains("staff") || hay.contains("accountant") || hay.contains("bursar") || hay.contains("admission") || hay.contains("health") || hay.contains("nurse") -> "staff"
+        else -> "user"
+    }
+}
 
 data class PlatformPlanItem(
     val id: Int = 0,

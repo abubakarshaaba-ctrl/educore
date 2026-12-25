@@ -37,6 +37,8 @@ import ng.educore.app.core.model.InvoiceRecord
 import ng.educore.app.core.model.MessageItem
 import ng.educore.app.core.model.NotificationItem
 import ng.educore.app.core.model.StaffDirectoryItem
+import ng.educore.app.core.model.isStaffDirectThreadForAdmin
+import ng.educore.app.core.model.isStaffRoomThread
 import ng.educore.app.ui.*
 import ng.educore.app.ui.components.GlobalSearchDialog
 import ng.educore.app.ui.screens.*
@@ -86,6 +88,7 @@ fun EduCoreAppShell(
     onMarkMessageRead: (MessageItem) -> Unit,
     onMarkAllMessagesRead: () -> Unit,
     onReplyMessage: (Int, String, () -> Unit) -> Unit = { _, _, _ -> },
+    onSendReplyAttachment: (Int, String, Uri, () -> Unit) -> Unit = { _, _, _, _ -> },
     onEstimatePricing: (Int) -> Unit,
     onMarkNotificationRead: (NotificationItem) -> Unit,
     onMarkAllNotificationsRead: () -> Unit,
@@ -121,6 +124,8 @@ fun EduCoreAppShell(
     onCreateAdminSubject: (String, String) -> Unit = { _, _ -> },
     onCreateAdminClass: (String, String) -> Unit = { _, _ -> },
     onSendStaffChatMessage: (Int?, String, String?, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onSendStaffChatAttachment: (Int?, String, String?, Uri, () -> Unit) -> Unit = { _, _, _, _, _ -> },
+    onRefreshStaffChatRoom: () -> Unit = onRefreshQuietly,
     onSearchStaffColleagues: (String) -> Unit = {},
     onSaveStaffAttendanceSettings: (ng.educore.app.core.model.StaffAttendanceSettings, () -> Unit) -> Unit = { _, _ -> },
     onSubmitSupportTicket: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
@@ -143,6 +148,7 @@ fun EduCoreAppShell(
     onToggleTimetableReminders: (Boolean) -> Unit = {},
     onSendFeeReminder: (InvoiceRecord) -> Unit = {},
     onSendDirectMessage: (Int, String, String, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onSendDirectAttachment: (Int, String, String, Uri, () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onLoadMessageRecipients: () -> Unit = {},
     onCreateAdmission: (String, String, String, String, String, () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
 ) {
@@ -153,12 +159,11 @@ fun EduCoreAppShell(
     val isFormTeacher = state.isFormTeacherRole()
     val isSubjectTeacher = state.isSubjectTeacherRole()
     val staffDisplayRole = state.staffRoleLabel()
-    val unreadInboxCount = state.announcements.count { !it.isRead } + state.messages.count { m ->
-        val subj = m.subject.lowercase()
-        val ctx = m.context.lowercase()
-        val isStaffRoom = subj == "staff room" || subj.contains("staff group chat") || subj.contains("staff room") || ctx.contains("staff room")
-        !isStaffRoom && !m.isRead
+    val unreadNoticesCount = state.announcements.count { !it.isRead }
+    val unreadInboxCount = state.messages.count { msg ->
+        !msg.isRead && !msg.isStaffRoomThread() && (portalRole != "admin" || !msg.isStaffDirectThreadForAdmin())
     }
+    val unreadStaffChatCount = state.messages.count { it.isStaffRoomThread() && !it.isRead }
 
     val tabs = remember(portalRole, isFormTeacher, isSubjectTeacher) {
         when (portalRole) {
@@ -222,7 +227,7 @@ fun EduCoreAppShell(
                 NavTab("home", "Home", Icons.Outlined.Home),
                 NavTab("referrals", "Referrals", Icons.Outlined.School),
                 NavTab("earnings", "Earnings", Icons.Outlined.AccountBalanceWallet),
-                NavTab("chat", "Messages", Icons.Outlined.Chat),
+                NavTab("chat", "Chat", Icons.Outlined.Chat),
                 NavTab("profile", "Profile", Icons.Outlined.PersonOutline),
             )
             else -> listOf(
@@ -233,9 +238,20 @@ fun EduCoreAppShell(
         }
     }
 
-    val drawerSections = remember(portalRole, isFormTeacher, isSubjectTeacher, state.chatUnreadCount, unreadInboxCount, state.unreadCount) {
+    val drawerSections = remember(
+        portalRole,
+        isFormTeacher,
+        isSubjectTeacher,
+        state.chatUnreadCount,
+        unreadInboxCount,
+        unreadNoticesCount,
+        unreadStaffChatCount,
+        state.unreadCount,
+    ) {
         val notifLabel = if (state.unreadCount > 0) "Notifications (${state.unreadCount})" else "Notifications"
         val msgLabel = if (unreadInboxCount > 0) "Messages ($unreadInboxCount)" else "Messages"
+        val noticesLabel = if (unreadNoticesCount > 0) "Notices ($unreadNoticesCount)" else "Notices"
+        val staffChatLabel = if (unreadStaffChatCount > 0) "Staff Chat Room ($unreadStaffChatCount)" else "Staff Chat Room"
         when (portalRole) {
             "agent" -> listOf(
                 DrawerSection(
@@ -244,8 +260,8 @@ fun EduCoreAppShell(
                         NavTab("home", "Dashboard", Icons.Outlined.GridView),
                         NavTab("referrals", "My Schools", Icons.Outlined.School),
                         NavTab("earnings", "Earnings & Payouts", Icons.Outlined.Payments),
-                        NavTab("inbox", if (unreadInboxCount > 0) "Announcements ($unreadInboxCount)" else "Announcements", Icons.Outlined.Campaign),
-                        NavTab("chat", if (state.chatUnreadCount > 0) "Chats (${state.chatUnreadCount})" else "Chats", Icons.Outlined.Chat),
+                        NavTab("notices", if (unreadNoticesCount > 0) "Announcements ($unreadNoticesCount)" else "Announcements", Icons.Outlined.Campaign),
+                        NavTab("chat", if (state.chatUnreadCount > 0) "Chat (${state.chatUnreadCount})" else "Chat", Icons.Outlined.Chat),
                         NavTab("notifications", notifLabel, Icons.Outlined.Notifications),
                         NavTab("profile", "My Profile & Bank", Icons.Outlined.PersonOutline),
                     ),
@@ -269,7 +285,7 @@ fun EduCoreAppShell(
                     NavTab("platform_agents", "Agents", Icons.Outlined.PeopleOutline),
                     NavTab("inbox", if (unreadInboxCount > 0) "Support Inbox ($unreadInboxCount)" else "Support Inbox", Icons.Outlined.SupportAgent),
                     NavTab("chat", if (state.chatUnreadCount > 0) "Partner Chat (${state.chatUnreadCount})" else "Partner Chat", Icons.Outlined.Chat),
-                    NavTab("broadcasts", "Platform Broadcasts", Icons.Outlined.Campaign),
+                    NavTab("broadcasts", if (unreadNoticesCount > 0) "Platform Broadcasts ($unreadNoticesCount)" else "Platform Broadcasts", Icons.Outlined.Campaign),
                     NavTab("notifications", notifLabel, Icons.Outlined.Notifications),
                     NavTab("profile", "My Profile", Icons.Outlined.PersonOutline),
                 ), dotColor = Color(0xFFA78BFA)),
@@ -302,8 +318,9 @@ fun EduCoreAppShell(
                     NavTab("online_payments", "Online Payments", Icons.Outlined.Payments),
                 )),
                 DrawerSection("OPERATIONS", listOf(
-                    NavTab("staff_chat", "Staff Chat Room", Icons.Outlined.Groups),
+                    NavTab("staff_chat", staffChatLabel, Icons.Outlined.Groups),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                     NavTab("health", "Clinic & Sick Bay", Icons.Outlined.MedicalServices),
                     NavTab("contact", "Support", Icons.Outlined.HelpOutline),
                     NavTab("notifications", notifLabel, Icons.Outlined.Notifications),
@@ -320,8 +337,9 @@ fun EduCoreAppShell(
             "accountant" -> listOf(
                 DrawerSection("CORE", listOf(
                     NavTab("home", "Dashboard", Icons.Outlined.GridView),
-                    NavTab("staff_chat", "Staff Chat Room", Icons.Outlined.Groups),
+                    NavTab("staff_chat", staffChatLabel, Icons.Outlined.Groups),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                 )),
                 DrawerSection("FINANCE", listOf(
                     NavTab("payments", "Fees & Invoices", Icons.Outlined.AccountBalanceWallet),
@@ -341,8 +359,9 @@ fun EduCoreAppShell(
             "admission_officer" -> listOf(
                 DrawerSection("CORE", listOf(
                     NavTab("home", "Dashboard", Icons.Outlined.GridView),
-                    NavTab("staff_chat", "Staff Chat Room", Icons.Outlined.Groups),
+                    NavTab("staff_chat", staffChatLabel, Icons.Outlined.Groups),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                 )),
                 DrawerSection("ADMISSIONS", listOf(
                     NavTab("schools", "Admissions Queue", Icons.Outlined.School),
@@ -363,8 +382,9 @@ fun EduCoreAppShell(
             "health_officer" -> listOf(
                 DrawerSection("CORE", listOf(
                     NavTab("home", "Dashboard", Icons.Outlined.GridView),
-                    NavTab("staff_chat", "Staff Chat Room", Icons.Outlined.Groups),
+                    NavTab("staff_chat", staffChatLabel, Icons.Outlined.Groups),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                 )),
                 DrawerSection("HEALTH OFFICE", listOf(
                     NavTab("health", "Clinic Records", Icons.Outlined.MedicalServices),
@@ -385,8 +405,9 @@ fun EduCoreAppShell(
                 add(
                     DrawerSection("CORE", listOf(
                         NavTab("home", "Dashboard", Icons.Outlined.GridView),
-                        NavTab("staff_chat", "Staff Chat Room", Icons.Outlined.Groups),
+                        NavTab("staff_chat", staffChatLabel, Icons.Outlined.Groups),
                         NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                        NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                     ))
                 )
                 val academics = buildList {
@@ -423,6 +444,7 @@ fun EduCoreAppShell(
                 DrawerSection("CORE", listOf(
                     NavTab("home", "Overview", Icons.Outlined.GridView),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                 )),
                 DrawerSection("ACADEMICS", listOf(
                     NavTab("classes", "My children", Icons.Outlined.PeopleOutline),
@@ -441,6 +463,7 @@ fun EduCoreAppShell(
                 DrawerSection("CORE", listOf(
                     NavTab("home", "Overview", Icons.Outlined.GridView),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                 )),
                 DrawerSection("ACADEMICS", listOf(
                     NavTab("classes", "Classes", Icons.Outlined.GridView),
@@ -459,6 +482,7 @@ fun EduCoreAppShell(
                 DrawerSection("CORE", listOf(
                     NavTab("home", "Dashboard", Icons.Outlined.GridView),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("notices", noticesLabel, Icons.Outlined.Campaign),
                 )),
                 DrawerSection("SETTINGS", listOf(
                     NavTab("notifications", notifLabel, Icons.Outlined.Notifications),
@@ -883,9 +907,10 @@ fun EduCoreAppShell(
                             )
                             "staff_chat" -> StaffChatRoomScreen(
                                 state = state,
-                                onBack = { activeTab = "inbox" },
+                                onBack = { activeTab = "home" },
                                 onSendToRoom = onSendStaffChatMessage,
-                                onRefreshRoom = onRefreshQuietly,
+                                onSendAttachmentToRoom = onSendStaffChatAttachment,
+                                onRefreshRoom = onRefreshStaffChatRoom,
                             )
                             "notices", "broadcasts" -> MessagingScreen(
                                 state = state,
@@ -895,21 +920,18 @@ fun EduCoreAppShell(
                                 onMarkMessageRead = onMarkMessageRead,
                                 onMarkAllMessagesRead = onMarkAllMessagesRead,
                                 onReplyMessage = onReplyMessage,
+                                onSendReplyAttachment = onSendReplyAttachment,
                                 onSendDirectMessage = onSendDirectMessage,
+                                onSendDirectAttachment = onSendDirectAttachment,
                                 onLoadRecipients = onLoadMessageRecipients,
-                                onOpenChat = when {
-                                    group == "agent" || group == "super_admin" -> ({ activeTab = "chat" })
-                                    group == "staff" -> ({ activeTab = "staff_chat" })
-                                    else -> null
-                                },
+                                onOpenChat = null,
                                 initialSection = "notices",
-                                initialThreadId = pendingInboxThreadId,
+                                initialThreadId = null,
                                 initialNoticeId = pendingNoticeId,
                                 onConsumeInitialSelection = {
-                                    pendingInboxThreadId = null
                                     pendingNoticeId = null
                                 },
-                                initialDirectMessagePrefill = pendingDirectMessagePrefill,
+                                initialDirectMessagePrefill = null,
                                 onConsumeDirectMessagePrefill = { pendingDirectMessagePrefill = null },
                             )
                             "inbox" -> MessagingScreen(
@@ -920,19 +942,16 @@ fun EduCoreAppShell(
                                 onMarkMessageRead = onMarkMessageRead,
                                 onMarkAllMessagesRead = onMarkAllMessagesRead,
                                 onReplyMessage = onReplyMessage,
+                                onSendReplyAttachment = onSendReplyAttachment,
                                 onSendDirectMessage = onSendDirectMessage,
+                                onSendDirectAttachment = onSendDirectAttachment,
                                 onLoadRecipients = onLoadMessageRecipients,
-                                onOpenChat = when {
-                                    group == "agent" || group == "super_admin" -> ({ activeTab = "chat" })
-                                    group == "staff" -> ({ activeTab = "staff_chat" })
-                                    else -> null
-                                },
+                                onOpenChat = null,
                                 initialSection = "messages",
                                 initialThreadId = pendingInboxThreadId,
-                                initialNoticeId = pendingNoticeId,
+                                initialNoticeId = null,
                                 onConsumeInitialSelection = {
                                     pendingInboxThreadId = null
-                                    pendingNoticeId = null
                                 },
                                 initialDirectMessagePrefill = pendingDirectMessagePrefill,
                                 onConsumeDirectMessagePrefill = { pendingDirectMessagePrefill = null },
@@ -973,6 +992,7 @@ fun EduCoreAppShell(
                                     onClearFeedback = onClearPublicFeedback,
                                     onBack = { activeTab = "home" },
                                     onOpenChat = null,
+                                    onOpenInbox = { activeTab = "inbox" },
                                 )
                             } else {
                                 LaunchedEffect(Unit) { activeTab = "home" }
@@ -1163,8 +1183,8 @@ private fun resolveShellTitle(activeTab: String, portalRole: String): String = w
     }
     "chat" -> "Partner Chat"
     "staff_chat" -> "Staff Chat Room"
-    "inbox" -> "Messages"
-    "notices" -> "Notices"
+    "inbox" -> if (portalRole == "super_admin") "Support Inbox" else "Messages"
+    "notices" -> if (portalRole == "agent") "Announcements" else "Notices"
     "broadcasts" -> "Platform Broadcasts"
     "notifications" -> "Notifications"
     "apply" -> "Online Admissions"

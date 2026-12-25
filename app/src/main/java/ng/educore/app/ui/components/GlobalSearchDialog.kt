@@ -56,6 +56,8 @@ import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
 import ng.educore.app.core.designsystem.theme.SoftRed
+import ng.educore.app.core.model.isStaffDirectThreadForAdmin
+import ng.educore.app.core.model.isStaffRoomThread
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 import ng.educore.app.ui.portalRole
@@ -272,10 +274,8 @@ fun GlobalSearchDialog(
         }
 
         if (!isSuperAdmin && (category == "all" || category == "messages")) {
-            state.messages.filterNot { m ->
-                val subj = m.subject.lowercase()
-                val ctx = m.context.lowercase()
-                subj == "staff room" || subj.contains("staff group chat") || subj.contains("staff room") || ctx.contains("staff room")
+            state.messages.filter {
+                !it.isStaffRoomThread() && (portalRole != "admin" || !it.isStaffDirectThreadForAdmin())
             }.forEach { msg ->
                 val matches = q.isEmpty() ||
                     msg.subject.lowercase().contains(q) ||

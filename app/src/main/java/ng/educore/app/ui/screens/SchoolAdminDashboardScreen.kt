@@ -39,6 +39,8 @@ import ng.educore.app.core.designsystem.components.SectionHeader
 import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.AgentTrendPoint
+import ng.educore.app.core.model.isStaffDirectThreadForAdmin
+import ng.educore.app.core.model.isStaffRoomThread
 import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
@@ -293,31 +295,55 @@ fun SchoolAdminDashboardScreen(
             }
         }
 
+        val inboxPreviewMessages = remember(state.messages) {
+            state.messages.filter { !it.isStaffRoomThread() && !it.isStaffDirectThreadForAdmin() }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Messages & notices", actionLabel = "View all", onActionClick = { onNavigateTab("inbox") })
+            SectionHeader("Messages", actionLabel = "Open Inbox", onActionClick = { onNavigateTab("inbox") })
             EduCoreCard {
-                if (state.announcements.isEmpty() && state.messages.isEmpty()) {
+                if (inboxPreviewMessages.isEmpty()) {
                     HairlineListRow(
-                        "No messages or notices yet",
-                        "School announcements and inbox conversations appear here.",
+                        "No messages yet",
+                        "Direct parent messages and Super Admin support threads appear here.",
                         showDivider = false,
+                        onClick = { onNavigateTab("inbox") },
                     )
                 } else {
-                    val itemsShown = mutableListOf<Triple<String, String, String>>()
-                    state.announcements.take(2).forEach { n ->
-                        itemsShown.add(Triple(n.title, "${n.audience} · ${formatHumanDateTime(n.date, includeTime = false)}", if (!n.isRead) "New" else "Notice"))
-                    }
-                    state.messages.take(2).forEach { m ->
-                        itemsShown.add(Triple(m.subject, "${m.senderName} · ${formatHumanDateTime(m.date, includeTime = false)}", if (!m.isRead) "New" else m.status))
-                    }
-                    itemsShown.forEachIndexed { idx, (t, s, badge) ->
+                    val rows = inboxPreviewMessages.take(3)
+                    rows.forEachIndexed { idx, m ->
                         HairlineListRow(
-                            title = t,
-                            subtitle = s,
-                            trailingText = badge,
-                            trailingColor = if (badge == "New") ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                            showDivider = idx != itemsShown.lastIndex,
+                            title = m.subject,
+                            subtitle = "${m.senderName} · ${formatHumanDateTime(m.date, includeTime = false)}",
+                            trailingText = if (!m.isRead) "New" else m.status,
+                            trailingColor = if (!m.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            showDivider = idx != rows.lastIndex,
                             onClick = { onNavigateTab("inbox") },
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionHeader("School notices", actionLabel = "View all", onActionClick = { onNavigateTab("notices") })
+            EduCoreCard {
+                if (state.announcements.isEmpty()) {
+                    HairlineListRow(
+                        "No notices yet",
+                        "School announcements and broadcasts appear here.",
+                        showDivider = false,
+                        onClick = { onNavigateTab("notices") },
+                    )
+                } else {
+                    val rows = state.announcements.take(3)
+                    rows.forEachIndexed { idx, n ->
+                        HairlineListRow(
+                            title = n.title,
+                            subtitle = "${n.audience} · ${formatHumanDateTime(n.date, includeTime = false)}",
+                            trailingText = if (!n.isRead) "New" else "Notice",
+                            trailingColor = if (!n.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            showDivider = idx != rows.lastIndex,
+                            onClick = { onNavigateTab("notices") },
                         )
                     }
                 }

@@ -167,8 +167,9 @@ object NotificationHelper {
         return when {
             typeLow.contains("staff_chat") || typeLow.contains("staff_room") -> "staff_chat"
             typeLow.contains("agent_chat") || typeLow.contains("partner_chat") || typeLow.contains("agent_group") || typeLow.contains("agent_private") -> "chat"
-            typeLow.contains("notice") || typeLow.contains("announcement") || typeLow.contains("broadcast") -> if (roleLow == "agent") "inbox" else "notices"
-            typeLow.contains("message") || typeLow.contains("inbox") -> "inbox"
+            typeLow.contains("broadcast") && roleLow == "super_admin" -> "broadcasts"
+            typeLow.contains("notice") || typeLow.contains("announcement") || typeLow.contains("broadcast") -> "notices"
+            typeLow.contains("message") || typeLow.contains("inbox") || typeLow.contains("support") -> "inbox"
             typeLow.contains("chat") -> if (roleLow == "agent" || roleLow == "super_admin" || channelId == CHANNEL_AGENT_CHAT) "chat" else "staff_chat"
             channelId == CHANNEL_AGENT_CHAT -> "chat"
             channelId == CHANNEL_AGENT -> "referrals"
@@ -176,7 +177,7 @@ object NotificationHelper {
             channelId == CHANNEL_SCORES -> "scores"
             channelId == CHANNEL_ATTENDANCE -> if (roleLow in listOf("parent", "student")) "home" else "attend"
             channelId == CHANNEL_ADMISSIONS -> "schools"
-            else -> if (roleLow == "agent") "inbox" else "notifications"
+            else -> "notifications"
         }
     }
 

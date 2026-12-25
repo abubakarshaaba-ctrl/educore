@@ -212,6 +212,7 @@ fun ContactInquiryScreen(
     onClearFeedback: () -> Unit,
     onBack: () -> Unit,
     onOpenChat: (() -> Unit)? = null,
+    onOpenInbox: (() -> Unit)? = null,
 ) {
     BackHandler { onBack() }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -245,8 +246,19 @@ fun ContactInquiryScreen(
             EduCoreCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Ticket Sent to Super Admin", style = MaterialTheme.typography.titleMedium, color = Emerald)
-                    Text("Our support team has received your ticket and will respond shortly.", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onClearFeedback) { Text("Raise another ticket") }
+                    Text("Our support team has received your ticket. Replies appear inside your Inbox.", style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (onOpenInbox != null) {
+                            TextButton(
+                                onClick = onOpenInbox,
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("contact_open_inbox_button"),
+                            ) { Text("View in Inbox") }
+                        }
+                        TextButton(
+                            onClick = onClearFeedback,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        ) { Text("Raise another ticket") }
+                    }
                 }
             }
         }

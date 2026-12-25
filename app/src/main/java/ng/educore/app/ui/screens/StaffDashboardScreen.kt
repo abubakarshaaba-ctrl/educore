@@ -30,9 +30,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
+import ng.educore.app.core.model.isStaffRoomThread
 import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.*
-import ng.educore.app.ui.components.DigitalIdentityCardDialog
 
 private data class StaffKpiSpec(
     val label: String,
@@ -53,7 +53,6 @@ fun StaffDashboardScreen(
 ) {
     val context = LocalContext.current
     var showPayslipsDialog by remember { mutableStateOf(false) }
-    var showIdCardDialog by remember { mutableStateOf(false) }
     val user = state.user
     val tenant = state.tenant
     val portalRole = user?.portalRole().orEmpty()
@@ -161,51 +160,18 @@ fun StaffDashboardScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 20.dp),
                 ) {
-                    Row(
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isClockedIn) Emerald else ChampagneGold,
                         modifier = Modifier.align(Alignment.TopEnd),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = PureWhite.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.45f)),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clickable { showIdCardDialog = true }
-                                .testTag("staff_hero_digital_id_pill"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Badge,
-                                    contentDescription = "Digital ID",
-                                    tint = ChampagneGold,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    "ID Card",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = PureWhite,
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isClockedIn) Emerald else ChampagneGold,
-                        ) {
-                            Text(
-                                if (isClockedIn) "Clocked in" else "Clock in",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isClockedIn) PureWhite else MidnightNavy,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            )
-                        }
+                        Text(
+                            if (isClockedIn) "Clocked in" else "Clock in",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isClockedIn) PureWhite else MidnightNavy,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
                     }
                     Column(
                         modifier = Modifier
@@ -459,54 +425,54 @@ fun StaffDashboardScreen(
         }
 
         val previewMessages = remember(state.messages) {
-            state.messages.filterNot { m ->
-                val subj = m.subject.lowercase()
-                val ctx = m.context.lowercase()
-                subj == "staff room" || subj.contains("staff group chat") || subj.contains("staff room") || ctx.contains("staff room")
-            }
+            state.messages.filterNot { it.isStaffRoomThread() }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Messages & notices", actionLabel = "View all", onActionClick = { onNavigateTab("inbox") })
+            SectionHeader("Messages", actionLabel = "Open", onActionClick = { onNavigateTab("inbox") })
             EduCoreCard {
-                if (state.announcements.isEmpty() && previewMessages.isEmpty()) {
+                if (previewMessages.isEmpty()) {
                     HairlineListRow(
-                        "No messages or notices yet",
-                        "School announcements and inbox conversations appear here.",
+                        "No messages yet",
+                        "Direct parent and school office conversations appear here.",
                         showDivider = false,
+                        onClick = { onNavigateTab("inbox") },
                     )
                 } else {
-                    data class DashboardCommsPreview(val id: Int, val title: String, val subtitle: String, val badge: String, val isNotice: Boolean)
-                    val itemsShown = mutableListOf<DashboardCommsPreview>()
-                    state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(
-                            DashboardCommsPreview(
-                                id = notice.id,
-                                title = notice.title,
-                                subtitle = "${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}",
-                                badge = if (!notice.isRead) "New" else "Notice",
-                                isNotice = true,
-                            )
-                        )
-                    }
-                    previewMessages.take(2).forEach { msg ->
-                        itemsShown.add(
-                            DashboardCommsPreview(
-                                id = msg.id,
-                                title = msg.subject,
-                                subtitle = "${msg.senderName} · ${formatHumanDateTime(msg.date, includeTime = false)}",
-                                badge = if (!msg.isRead) "New" else msg.status,
-                                isNotice = false,
-                            )
-                        )
-                    }
-                    itemsShown.forEachIndexed { idx, item ->
+                    val rows = previewMessages.take(3)
+                    rows.forEachIndexed { idx, msg ->
                         HairlineListRow(
-                            title = item.title,
-                            subtitle = item.subtitle,
-                            trailingText = item.badge,
-                            trailingColor = if (item.badge == "New") ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                            showDivider = idx != itemsShown.lastIndex,
-                            onClick = { if (item.isNotice) onOpenNotice(item.id) else onOpenMessage(item.id) },
+                            title = msg.subject,
+                            subtitle = "${msg.senderName} · ${formatHumanDateTime(msg.date, includeTime = false)}",
+                            trailingText = if (!msg.isRead) "New" else msg.status,
+                            trailingColor = if (!msg.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            showDivider = idx != rows.lastIndex,
+                            onClick = { onOpenMessage(msg.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionHeader("School notices", actionLabel = "View all", onActionClick = { onNavigateTab("notices") })
+            EduCoreCard {
+                if (state.announcements.isEmpty()) {
+                    HairlineListRow(
+                        "No notices yet",
+                        "School announcements and broadcasts appear here.",
+                        showDivider = false,
+                        onClick = { onNavigateTab("notices") },
+                    )
+                } else {
+                    val rows = state.announcements.take(3)
+                    rows.forEachIndexed { idx, notice ->
+                        HairlineListRow(
+                            title = notice.title,
+                            subtitle = "${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}",
+                            trailingText = if (!notice.isRead) "New" else "Notice",
+                            trailingColor = if (!notice.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            showDivider = idx != rows.lastIndex,
+                            onClick = { onOpenNotice(notice.id) },
                         )
                     }
                 }
@@ -706,13 +672,6 @@ fun StaffDashboardScreen(
                     }
                 }
             }
-        }
-
-        if (showIdCardDialog && user != null) {
-            DigitalIdentityCardDialog(
-                state = state,
-                onDismiss = { showIdCardDialog = false },
-            )
         }
     }
 }

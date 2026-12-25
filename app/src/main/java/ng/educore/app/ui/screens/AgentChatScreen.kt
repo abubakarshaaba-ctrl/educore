@@ -508,7 +508,10 @@ private fun ChatConversationPane(
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                                         modifier = Modifier.clickable {
                                             runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(msg.attachmentUrl)))
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, Uri.parse(msg.attachmentUrl))
+                                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                )
                                             }
                                         },
                                     ) {
@@ -612,14 +615,12 @@ private fun ChatConversationPane(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (isAgent) {
-                IconButton(
-                    onClick = { filePicker.launch(arrayOf("image/*", "application/pdf", "audio/*")) },
-                    enabled = !state.isSendingChatMessage,
-                    modifier = Modifier.testTag("chat_attach_button"),
-                ) {
-                    Icon(Icons.Outlined.AttachFile, contentDescription = "Attach file")
-                }
+            IconButton(
+                onClick = { filePicker.launch(arrayOf("*/*")) },
+                enabled = !state.isSendingChatMessage,
+                modifier = Modifier.testTag("chat_attach_button"),
+            ) {
+                Icon(Icons.Outlined.AttachFile, contentDescription = "Attach file")
             }
             OutlinedTextField(
                 value = draft,

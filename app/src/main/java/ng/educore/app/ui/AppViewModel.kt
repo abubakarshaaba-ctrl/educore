@@ -832,7 +832,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     title = title,
                     body = detail,
                     channel = NotificationHelper.CHANNEL_NOTICES,
-                    target_tab = "inbox",
+                    target_tab = "notices",
                     read = isReadFinal,
                     created_at = row.optCleanString("time", row.optCleanString("created_at")),
                 )
@@ -871,7 +871,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     channelId = item.channel,
                     title = item.title.ifBlank { "EduCoreNG Partner Update" },
                     body = item.body.ifBlank { "You have a new partner announcement." },
-                    targetTab = item.target_tab.ifBlank { "inbox" },
+                    targetTab = item.target_tab.ifBlank { "notices" },
                 )
             }
             seenNotificationIds.addAll(roleFilteredNotifications.map { it.id })
@@ -1862,8 +1862,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val staffDirectory = if (stfArr.length() > 0) {
             (0 until stfArr.length()).mapNotNull { idx ->
                 val stf = stfArr.optJSONObject(idx) ?: return@mapNotNull null
+                val userObj = stf.optJSONObject("user") ?: stf.optJSONObject("staff")
+                val rowUserId = stf.optInt("user_id").takeIf { it > 0 }
+                    ?: userObj?.optInt("id")?.takeIf { it > 0 }
+                    ?: 0
                 StaffDirectoryItem(
                     id = stf.optInt("id", idx + 1),
+                    userId = rowUserId,
                     name = stf.optCleanString("name", "Staff Member"),
                     staffId = stf.optCleanString("staff_id").ifBlank { stf.optCleanString("employee_id") },
                     role = stf.optCleanString("role").ifBlank { stf.optCleanString("designation") },
@@ -2394,13 +2399,65 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return if (raw.lowercase() == "absent") "absent" else "present"
     }
 
+    private fun extractAttachmentMeta(o: JSONObject): Triple<String, String, String> {
+        val firstFromArray = o.optJSONArray("attachments")?.optJSONObject(0)
+        val rawAttach = o.opt("attachment") ?: firstFromArray
+        var attachUrl = ""
+        var attachName = ""
+        var attachType = ""
+        when (rawAttach) {
+            is JSONObject -> {
+                attachUrl = rawAttach.optCleanString("url")
+                    .ifBlank { rawAttach.optCleanString("download_url") }
+                    .ifBlank { rawAttach.optCleanString("path") }
+                attachName = rawAttach.optCleanString("name")
+                    .ifBlank { rawAttach.optCleanString("original_name") }
+                    .ifBlank { rawAttach.optCleanString("filename", "Attachment") }
+                attachType = rawAttach.optCleanString("mime")
+                    .ifBlank { rawAttach.optCleanString("mime_type") }
+                    .ifBlank { rawAttach.optCleanString("type") }
+            }
+            is String -> {
+                if (rawAttach.isNotBlank() && rawAttach != "null") {
+                    attachUrl = rawAttach
+                    attachName = rawAttach.substringAfterLast("/").ifBlank { "Attachment" }
+                }
+            }
+        }
+        if (attachUrl.isBlank()) {
+            attachUrl = o.optCleanString("attachment_url")
+                .ifBlank { o.optCleanString("file_url") }
+                .ifBlank { o.optCleanString("media_url") }
+        }
+        if (attachName.isBlank() && attachUrl.isNotBlank()) {
+            attachName = o.optCleanString("attachment_name")
+                .ifBlank { o.optCleanString("file_name") }
+                .ifBlank { attachUrl.substringAfterLast("/").ifBlank { "Attachment" } }
+        }
+        if (attachType.isBlank()) {
+            attachType = o.optCleanString("attachment_type")
+                .ifBlank { o.optCleanString("file_type") }
+        }
+        if (attachUrl.isNotBlank() &&
+            !attachUrl.startsWith("http://", true) &&
+            !attachUrl.startsWith("https://", true) &&
+            !attachUrl.startsWith("content://", true) &&
+            !attachUrl.startsWith("file://", true)
+        ) {
+            attachUrl = BuildConfig.API_BASE_URL.trimEnd('/') + "/" + attachUrl.trimStart('/')
+        }
+        return Triple(attachUrl, attachName, attachType)
+    }
+
     private fun parseMessagesList(
         msgJson: JSONObject,
         myUserId: Int = _uiState.value.user?.id ?: 0,
         myUserName: String = _uiState.value.user?.name.orEmpty(),
     ): List<MessageItem> {
         val arr = msgJson.optJSONArray("messages")
+            ?: msgJson.optJSONObject("messages")?.optJSONArray("data")
             ?: msgJson.optJSONArray("data")
+            ?: msgJson.optJSONObject("data")?.optJSONArray("data")
             ?: msgJson.optJSONArray("threads")
             ?: JSONArray()
         return (0 until arr.length()).mapNotNull { idx ->
@@ -2433,9 +2490,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 .ifBlank { o.optCleanString("created_at") }
                 .ifBlank { o.optCleanString("date") }
             val status = o.optCleanString("status", "Open").replaceFirstChar { it.uppercase() }
+            val channel = o.optCleanString("channel")
+            val target = o.optCleanString("target").ifBlank { o.optCleanString("audience") }
+            val category = o.optCleanString("category")
+            val isSupportTicket = o.optBoolean("is_support_ticket", false)
+            val recObj = o.optJSONObject("recipient") ?: o.optJSONObject("to_user")
+            val recipientId = recObj?.optInt("id")?.takeIf { it > 0 }
+                ?: o.optInt("recipient_id", o.optInt("to_user_id", 0))
+            val recipientName = recObj?.optCleanString("name").orEmpty()
+                .ifBlank { o.optCleanString("recipient_name") }
             val context = o.optCleanString("context")
                 .ifBlank { o.optCleanString("student_name").takeIf { it.isNotBlank() }?.let { "Re: $it" }.orEmpty() }
-                .ifBlank { o.optCleanString("category") }
+                .ifBlank { category }
+            val (rootAttachUrl, rootAttachName, rootAttachType) = extractAttachmentMeta(o)
             val repliesArr = o.optJSONArray("replies") ?: JSONArray()
             val replies = (0 until repliesArr.length()).mapNotNull { rIdx ->
                 val r = repliesArr.optJSONObject(rIdx) ?: return@mapNotNull null
@@ -2452,6 +2519,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     (rSenderId > 0 && myUserId > 0 && rSenderId == myUserId) ||
                         (myUserName.isNotBlank() && rSenderName.equals(myUserName, ignoreCase = true))
                 }
+                val (rAttachUrl, rAttachName, rAttachType) = extractAttachmentMeta(r)
                 MessageReplyItem(
                     id = r.optInt("id", rIdx + 1),
                     senderName = rSenderName,
@@ -2462,6 +2530,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         .ifBlank { r.optCleanString("content") },
                     date = r.optCleanString("created_at").ifBlank { r.optCleanString("sent_at") },
                     isMine = rIsMine,
+                    attachmentUrl = rAttachUrl,
+                    attachmentName = rAttachName,
+                    attachmentType = rAttachType,
                 )
             }
             MessageItem(
@@ -2476,6 +2547,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 isMine = isRootMine,
                 status = status,
                 context = context,
+                attachmentUrl = rootAttachUrl,
+                attachmentName = rootAttachName,
+                attachmentType = rootAttachType,
+                channel = channel,
+                target = target,
+                category = category,
+                isSupportTicket = isSupportTicket,
+                recipientId = recipientId,
+                recipientName = recipientName,
                 replies = replies,
             )
         }
@@ -2484,17 +2564,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun mergeMessageLists(fresh: List<MessageItem>, existing: List<MessageItem>): List<MessageItem> {
         if (existing.isEmpty()) return fresh
         val existingById = existing.associateBy { it.id }
-        return fresh.map { item ->
+        val freshIds = fresh.map { it.id }.toSet()
+        val mergedFresh = fresh.map { item ->
             val prev = existingById[item.id]
             if (prev == null) {
                 item
             } else {
+                val mergedReplies = if (item.replies.isNotEmpty()) {
+                    val prevRepliesById = prev.replies.associateBy { it.id }
+                    item.replies.map { r ->
+                        val pr = prevRepliesById[r.id]
+                        if (r.attachmentUrl.isBlank() && pr != null && pr.attachmentUrl.isNotBlank()) {
+                            r.copy(
+                                attachmentUrl = pr.attachmentUrl,
+                                attachmentName = pr.attachmentName,
+                                attachmentType = pr.attachmentType,
+                            )
+                        } else r
+                    }
+                } else prev.replies
                 item.copy(
                     isRead = item.isRead || prev.isRead,
-                    replies = if (item.replies.isNotEmpty()) item.replies else prev.replies,
+                    attachmentUrl = item.attachmentUrl.ifBlank { prev.attachmentUrl },
+                    attachmentName = item.attachmentName.ifBlank { prev.attachmentName },
+                    attachmentType = item.attachmentType.ifBlank { prev.attachmentType },
+                    replies = mergedReplies,
                 )
             }
         }
+        // Preserve newly sent optimistic items created in this session if not yet indexed by server
+        val recentThreshold = System.currentTimeMillis() - 120_000L
+        val preservedOptimistic = existing.filter { prev ->
+            prev.id !in freshIds && prev.isMine && prev.date.isNotBlank() &&
+                runCatching {
+                    val ms = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).parse(prev.date)?.time ?: 0L
+                    ms >= recentThreshold
+                }.getOrDefault(false)
+        }
+        return preservedOptimistic + mergedFresh
     }
 
     private fun parseStaffAttendancePayload(json: JSONObject): Triple<StaffAttendanceRecord?, List<StaffAttendanceRecord>, List<StaffAttendanceRecord>> {
@@ -3131,13 +3238,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun mapDeepLinkToTab(type: String?, roleGroup: String): String {
-        return when (type?.lowercase()) {
-            "attendance" -> if (roleGroup == "staff") "attend" else "home"
-            "results", "scores", "report_card" -> if (roleGroup in listOf("parent", "student", "staff")) "scores" else "home"
-            "fees", "invoice", "payment" -> "payments"
-            "admissions" -> "schools"
-            "chat", "agent_chat" -> "chat"
-            else -> "inbox"
+        val low = type?.trim()?.lowercase().orEmpty()
+        return when {
+            low in listOf("attendance") -> if (roleGroup == "staff") "attend" else "home"
+            low in listOf("results", "scores", "report_card") -> if (roleGroup in listOf("parent", "student", "staff")) "scores" else "home"
+            low in listOf("fees", "invoice", "payment") -> "payments"
+            low in listOf("admissions") -> "schools"
+            low in listOf("staff_chat", "staff_room") -> "staff_chat"
+            low in listOf("chat", "agent_chat", "partner_chat") -> "chat"
+            low in listOf("notice", "notices", "announcement", "announcements", "broadcast", "broadcasts") ->
+                if (roleGroup == "super_admin") "broadcasts" else "notices"
+            low in listOf("message", "messages", "inbox", "support", "support_ticket") -> "inbox"
+            else -> "notifications"
         }
     }
 
@@ -3540,7 +3652,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     title = title,
                     body = detail,
                     channel = NotificationHelper.CHANNEL_NOTICES,
-                    target_tab = "inbox",
+                    target_tab = "notices",
                     read = isReadFinal,
                     created_at = createdAt,
                 )
@@ -3556,7 +3668,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     channelId = item.channel,
                     title = item.title.ifBlank { "EduCoreNG Partner Update" },
                     body = item.body.ifBlank { "You have a new announcement." },
-                    targetTab = "inbox",
+                    targetTab = "notices",
                 )
             }
             seenNotificationIds.addAll(filtered.map { it.id })
@@ -3791,6 +3903,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             (senderId > 0 && senderId == myId) ||
                                 (myName.isNotBlank() && rName.equals(myName, ignoreCase = true))
                         }
+                        val (rAttachUrl, rAttachName, rAttachType) = extractAttachmentMeta(r)
                         MessageReplyItem(
                             id = r.optInt("id", rIdx + 1),
                             senderName = rName.ifBlank { if (isMine) myName else item.senderName }
@@ -3803,13 +3916,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             date = r.optCleanString("created_at")
                                 .ifBlank { r.optCleanString("sent_at") },
                             isMine = isMine,
+                            attachmentUrl = rAttachUrl,
+                            attachmentName = rAttachName,
+                            attachmentType = rAttachType,
                         )
-                    }.filter { it.body.isNotBlank() }
-                    if (updatedReplies.isNotEmpty()) {
+                    }.filter { it.body.isNotBlank() || it.attachmentUrl.isNotBlank() }
+                    val (rootUrl, rootName, rootType) = extractAttachmentMeta(threadObj)
+                    if (updatedReplies.isNotEmpty() || rootUrl.isNotBlank()) {
                         _uiState.update { state ->
                             state.copy(
                                 messages = state.messages.map { m ->
-                                    if (m.id == item.id) m.copy(replies = updatedReplies, isRead = true) else m
+                                    if (m.id == item.id) m.copy(
+                                        replies = if (updatedReplies.isNotEmpty()) updatedReplies else m.replies,
+                                        attachmentUrl = rootUrl.ifBlank { m.attachmentUrl },
+                                        attachmentName = rootName.ifBlank { m.attachmentName },
+                                        attachmentType = rootType.ifBlank { m.attachmentType },
+                                        isRead = true,
+                                    ) else m
                                 },
                             )
                         }
@@ -4166,9 +4289,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     .filter { it.isNotBlank() }.joinToString(" "),
             ).firstOrNull { it.isNotBlank() }.orEmpty()
             if (name.isBlank()) return@mapNotNull null
-            val resolvedId = stf.optInt("user_id", stf.optInt("id", userObj?.optInt("id") ?: (idx + 1)))
+            val rowUserId = stf.optInt("user_id").takeIf { it > 0 }
+                ?: userObj?.optInt("id")?.takeIf { it > 0 }
+                ?: 0
+            val resolvedId = if (rowUserId > 0) rowUserId else stf.optInt("id", idx + 1)
             StaffDirectoryItem(
                 id = resolvedId,
+                userId = rowUserId,
                 name = name,
                 staffId = stf.optCleanString("staff_id")
                     .ifBlank { stf.optCleanString("employee_id") }
@@ -4648,62 +4775,402 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private data class MessagePostResult(
+        val response: Response<ResponseBody>,
+        val usedTarget: String,
+        val serverMessage: String? = null,
+    )
+
+    private data class StaffRoomAttempt(
+        val target: String,
+        val recipientId: Int?,
+    )
+
+    private fun isRetryableRecipientOrTargetError(code: Int, errMsg: String): Boolean {
+        if (code != 422) return false
+        val low = errMsg.trim().lowercase()
+        return low.isBlank() ||
+            low.contains("target") ||
+            low.contains("recipient") ||
+            low.contains("to_user") ||
+            low.contains("school communication") ||
+            low.contains("select a valid") ||
+            low.contains("selected") ||
+            low.contains("audience")
+    }
+
+    private fun resolveTargetCandidates(recipient: MessageRecipientItem?, fallbackHint: String = ""): List<String> {
+        val primary = recipient?.resolvedTarget()?.takeIf { it.isNotBlank() }
+            ?: fallbackHint.trim().lowercase().takeIf { it.isNotBlank() }
+            ?: "user"
+        val ordered = linkedSetOf(primary)
+        when (primary) {
+            "staff_room", "staff_chat", "all_staff", "school_staff" -> {
+                ordered.addAll(listOf("staff_room", "staff_chat", "all_staff", "school_staff", "staff", "teachers", "user", "specific"))
+            }
+            "staff", "teacher", "teachers" -> {
+                ordered.addAll(listOf("staff", "teacher", "teachers", "staff_room", "user", "specific"))
+            }
+            "parent", "parents" -> {
+                ordered.addAll(listOf("parent", "parents", "user", "specific"))
+            }
+            "super_admin" -> {
+                ordered.addAll(listOf("super_admin", "support", "user", "specific"))
+            }
+            "school_admin" -> {
+                ordered.addAll(listOf("school_admin", "admin", "staff", "user", "specific"))
+            }
+            else -> {
+                ordered.addAll(listOf("user", "specific", "individual"))
+            }
+        }
+        return ordered.toList()
+    }
+
+    private suspend fun createMessageWithTargets(
+        targets: List<String>,
+        buildBody: JSONObject.(String) -> Unit,
+    ): MessagePostResult {
+        val candidates = targets.distinct().ifEmpty { listOf("user") }
+        var lastResp: Response<ResponseBody>? = null
+        var lastTarget = candidates.first()
+        var lastErrMsg: String? = null
+        for (idx in candidates.indices) {
+            val candidate = candidates[idx]
+            lastTarget = candidate
+            val resp = api.createMessage(
+                jsonBody {
+                    put("target", candidate)
+                    buildBody(candidate)
+                }
+            )
+            lastResp = resp
+            if (resp.isSuccessful) {
+                return MessagePostResult(resp, candidate, null)
+            }
+            val errMsg = extractServerMessage(resp, "")
+            lastErrMsg = errMsg.takeIf { it.isNotBlank() }
+            if (!isRetryableRecipientOrTargetError(resp.code(), errMsg) || idx == candidates.lastIndex) {
+                return MessagePostResult(resp, candidate, lastErrMsg)
+            }
+        }
+        return MessagePostResult(lastResp!!, lastTarget, lastErrMsg)
+    }
+
+    private suspend fun createMessageAttachmentWithTargets(
+        targets: List<String>,
+        recipientId: Int?,
+        channel: String?,
+        subject: String,
+        textBody: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+    ): MessagePostResult {
+        val candidates = targets.distinct().ifEmpty { listOf("user") }
+        var lastResp: Response<ResponseBody>? = null
+        var lastTarget = candidates.first()
+        var lastErrMsg: String? = null
+        for (idx in candidates.indices) {
+            val candidate = candidates[idx]
+            lastTarget = candidate
+            val recPart = recipientId?.takeIf { it > 0 }?.toString()?.toRequestBody("text/plain".toMediaType())
+            val targetPart = candidate.toRequestBody("text/plain".toMediaType())
+            val channelPart = channel?.takeIf { it.isNotBlank() }?.toRequestBody("text/plain".toMediaType())
+            val subjPart = subject.toRequestBody("text/plain".toMediaType())
+            val bodyPart = textBody.toRequestBody("text/plain".toMediaType())
+            val msgPart = textBody.toRequestBody("text/plain".toMediaType())
+            val filePart = MultipartBody.Part.createFormData(
+                "attachment",
+                fileName,
+                bytes.toRequestBody(mime.toMediaTypeOrNull()),
+            )
+            val resp = api.createMessageAttachment(
+                recipientId = recPart,
+                toUserId = recPart,
+                target = targetPart,
+                channel = channelPart,
+                subject = subjPart,
+                body = bodyPart,
+                message = msgPart,
+                attachment = filePart,
+            )
+            lastResp = resp
+            if (resp.isSuccessful) {
+                return MessagePostResult(resp, candidate, null)
+            }
+            val errMsg = extractServerMessage(resp, "")
+            lastErrMsg = errMsg.takeIf { it.isNotBlank() }
+            if (!isRetryableRecipientOrTargetError(resp.code(), errMsg) || idx == candidates.lastIndex) {
+                return MessagePostResult(resp, candidate, lastErrMsg)
+            }
+        }
+        return MessagePostResult(lastResp!!, lastTarget, lastErrMsg)
+    }
+
+    private suspend fun readAttachmentPayload(fileUri: Uri): Triple<ByteArray, String, String>? {
+        val resolver = getApplication<Application>().contentResolver
+        val mime = resolver.getType(fileUri) ?: "application/octet-stream"
+        var fileName = "attachment"
+        resolver.query(fileUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) fileName = cursor.getString(idx)?.takeIf { it.isNotBlank() } ?: fileName
+            }
+        }
+        val bytes = resolver.openInputStream(fileUri)?.use { it.readBytes() } ?: return null
+        return Triple(bytes, fileName, mime)
+    }
+
+    private suspend fun resolveStaffRoomAttempts(): List<StaffRoomAttempt> {
+        val myId = _uiState.value.user?.id ?: 0
+        var recipients = _uiState.value.messageRecipients
+        if (recipients.isEmpty()) {
+            recipients = runCatching { parseMessageRecipients(parseJson(api.messageRecipients())) }
+                .getOrDefault(emptyList())
+            if (recipients.isNotEmpty()) {
+                _uiState.update { it.copy(messageRecipients = recipients) }
+            }
+        }
+
+        val attempts = linkedSetOf<StaffRoomAttempt>()
+
+        // 1. Any explicit Staff Chat / All Staff group recipient advertised by /messages/recipients
+        recipients.filter { it.isStaffGroupChannel() }.forEach { grp ->
+            val tgt = grp.resolvedTarget()
+            grp.id.takeIf { it > 0 && it != myId }?.let { gid ->
+                attempts.add(StaffRoomAttempt(tgt, gid))
+            }
+            attempts.add(StaffRoomAttempt(tgt, null))
+        }
+
+        // 2. Group room targets (no single colleague recipient_id; avoids invalid ID errors)
+        listOf("staff_room", "staff_chat", "all_staff", "school_staff", "staff", "teachers", "all_teachers", "colleagues")
+            .forEach { attempts.add(StaffRoomAttempt(it, null)) }
+
+        // 3. Verified staff colleagues (NEVER super_admin, parent, student, agent, or self)
+        val staffRecCandidates = recipients.filter { r ->
+            r.id > 0 && r.id != myId && !r.isStaffGroupChannel() && r.isStaffColleagueRecipient()
+        }
+        val colleaguePairs = mutableListOf<Pair<Int, String>>()
+        staffRecCandidates.take(2).forEach { col ->
+            colleaguePairs.add(col.id to col.resolvedTarget())
+        }
+
+        // Include verified user_id from staffDirectory / colleagues endpoint if needed
+        var dir = _uiState.value.staffDirectory
+        if (dir.isEmpty()) {
+            val colJson = runCatching { parseJson(api.staffAttendanceColleagues()) }.getOrNull()
+            if (colJson != null) {
+                dir = parseStaffDirectoryPayload(colJson)
+                if (dir.isNotEmpty()) {
+                    _uiState.update { it.copy(staffDirectory = dir) }
+                }
+            }
+        }
+        dir.mapNotNull { st ->
+            val uid = if (st.userId > 0) st.userId else st.id
+            uid.takeIf { it > 0 && it != myId }?.let { validId ->
+                val hintTarget = if (st.role.contains("admin", true)) "school_admin" else "staff"
+                validId to hintTarget
+            }
+        }.filter { (uid, _) -> colleaguePairs.none { it.first == uid } }
+            .take(1)
+            .forEach { colleaguePairs.add(it) }
+
+        colleaguePairs.forEach { (colId, colTarget) ->
+            val perColTargets = linkedSetOf(
+                colTarget,
+                "staff_room",
+                "staff_chat",
+                "all_staff",
+                "staff",
+                "teacher",
+                "school_admin",
+                "user",
+                "specific",
+                "individual",
+            )
+            perColTargets.forEach { tgt ->
+                attempts.add(StaffRoomAttempt(tgt, colId))
+            }
+        }
+
+        return attempts.toList()
+    }
+
+    private suspend fun sendStaffRoomMessageWithAttempts(
+        fullBody: String,
+    ): MessagePostResult {
+        val attempts = resolveStaffRoomAttempts()
+        var lastResp: Response<ResponseBody>? = null
+        var lastTarget = attempts.firstOrNull()?.target ?: "staff_room"
+        var lastErrMsg: String? = null
+        for (idx in attempts.indices) {
+            val attempt = attempts[idx]
+            lastTarget = attempt.target
+            val resp = api.createMessage(
+                jsonBody {
+                    put("target", attempt.target)
+                    attempt.recipientId?.takeIf { it > 0 }?.let { rid ->
+                        put("recipient_id", rid)
+                        put("to_user_id", rid)
+                    }
+                    put("subject", "Staff Room")
+                    put("body", fullBody)
+                    put("message", fullBody)
+                    put("channel", "staff_room")
+                    put("category", "staff_room")
+                    put("audience", "staff")
+                }
+            )
+            lastResp = resp
+            if (resp.isSuccessful) {
+                return MessagePostResult(resp, attempt.target, null)
+            }
+            val errMsg = extractServerMessage(resp, "")
+            lastErrMsg = errMsg.takeIf { it.isNotBlank() }
+            if (!isRetryableRecipientOrTargetError(resp.code(), errMsg) || idx == attempts.lastIndex) {
+                return MessagePostResult(resp, attempt.target, lastErrMsg)
+            }
+        }
+        return MessagePostResult(lastResp!!, lastTarget, lastErrMsg)
+    }
+
+    private suspend fun sendStaffRoomAttachmentWithAttempts(
+        fullBody: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+    ): MessagePostResult {
+        val attempts = resolveStaffRoomAttempts()
+        var lastResp: Response<ResponseBody>? = null
+        var lastTarget = attempts.firstOrNull()?.target ?: "staff_room"
+        var lastErrMsg: String? = null
+        for (idx in attempts.indices) {
+            val attempt = attempts[idx]
+            lastTarget = attempt.target
+            val recPart = attempt.recipientId?.takeIf { it > 0 }?.toString()?.toRequestBody("text/plain".toMediaType())
+            val targetPart = attempt.target.toRequestBody("text/plain".toMediaType())
+            val channelPart = "staff_room".toRequestBody("text/plain".toMediaType())
+            val subjPart = "Staff Room".toRequestBody("text/plain".toMediaType())
+            val bodyPart = fullBody.toRequestBody("text/plain".toMediaType())
+            val msgPart = fullBody.toRequestBody("text/plain".toMediaType())
+            val filePart = MultipartBody.Part.createFormData(
+                "attachment",
+                fileName,
+                bytes.toRequestBody(mime.toMediaTypeOrNull()),
+            )
+            val resp = api.createMessageAttachment(
+                recipientId = recPart,
+                toUserId = recPart,
+                target = targetPart,
+                channel = channelPart,
+                subject = subjPart,
+                body = bodyPart,
+                message = msgPart,
+                attachment = filePart,
+            )
+            lastResp = resp
+            if (resp.isSuccessful) {
+                return MessagePostResult(resp, attempt.target, null)
+            }
+            val errMsg = extractServerMessage(resp, "")
+            lastErrMsg = errMsg.takeIf { it.isNotBlank() }
+            if (!isRetryableRecipientOrTargetError(resp.code(), errMsg) || idx == attempts.lastIndex) {
+                return MessagePostResult(resp, attempt.target, lastErrMsg)
+            }
+        }
+        return MessagePostResult(lastResp!!, lastTarget, lastErrMsg)
+    }
+
+    fun refreshStaffChatRoom() {
+        viewModelScope.launch {
+            val user = _uiState.value.user ?: return@launch
+            val readKey = "${user.portalRole()}_${user.id}"
+            val readIds = sessionStore.getReadMessageIds(readKey)
+            val msgJson = runCatching { parseJson(api.messages()) }.getOrNull()
+            if (msgJson != null) {
+                val parsed = parseMessagesList(msgJson, user.id, user.name).map { msg ->
+                    if (msg.id in readIds) msg.copy(isRead = true) else msg
+                }
+                _uiState.update { st ->
+                    st.copy(messages = mergeMessageLists(parsed, st.messages))
+                }
+            }
+            if (_uiState.value.messageRecipients.isEmpty()) {
+                runCatching { parseMessageRecipients(parseJson(api.messageRecipients())) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { list -> _uiState.update { it.copy(messageRecipients = list) } }
+            }
+            // Hydrate replies on Staff Room threads so messages & attachments from all colleagues appear live
+            val roomThreads = _uiState.value.messages.filter { it.isStaffRoomThread() && it.id > 0 }.take(8)
+            roomThreads.forEach { thread ->
+                markMessageRead(thread)
+            }
+        }
+    }
+
     fun sendStaffChatMessage(threadId: Int?, body: String, quotePrefix: String?, onSuccess: () -> Unit = {}) {
         val cleanBody = body.trim()
-        if (cleanBody.isBlank()) return
+        if (cleanBody.isBlank() || _uiState.value.isReplyingMessage) return
         val fullBody = if (!quotePrefix.isNullOrBlank()) "$quotePrefix\n$cleanBody" else cleanBody
-        val existingRoomId = threadId ?: _uiState.value.messages.firstOrNull { m ->
-            val subj = m.subject.lowercase()
-            val ctx = m.context.lowercase()
-            subj == "staff room" || subj.contains("staff group chat") || subj.contains("staff room") || ctx.contains("staff room")
-        }?.id
-        if (existingRoomId != null) {
-            replyToMessage(existingRoomId, fullBody, onSuccess = onSuccess)
-            return
-        }
+        val existingThread = threadId?.let { id -> _uiState.value.messages.find { it.id == id } }
+            ?: _uiState.value.messages.firstOrNull { it.isStaffRoomThread() }
+        val existingRoomId = existingThread?.id
         viewModelScope.launch {
             _uiState.update { it.copy(isReplyingMessage = true) }
             try {
-                var recipients = _uiState.value.messageRecipients
-                if (recipients.isEmpty()) {
-                    recipients = runCatching { parseMessageRecipients(parseJson(api.messageRecipients())) }
-                        .getOrDefault(emptyList())
-                    if (recipients.isNotEmpty()) {
-                        _uiState.update { it.copy(messageRecipients = recipients) }
+                // 1. Prefer appending to an existing Staff Room thread if the server accepts /reply
+                if (existingRoomId != null) {
+                    val replyResp = runCatching {
+                        api.replyMessage(existingRoomId, jsonBody {
+                            put("body", fullBody)
+                            put("message", fullBody)
+                            existingThread.target.takeIf { it.isNotBlank() }?.let { put("target", it) }
+                            put("channel", "staff_room")
+                        })
+                    }.getOrNull()
+                    if (replyResp != null && replyResp.isSuccessful) {
+                        val u = _uiState.value.user
+                        val replyJson = parseJson(replyResp)?.let { it.optJSONObject("reply") ?: it.optJSONObject("data") ?: it }
+                        val newReplyId = replyJson?.optInt("id")?.takeIf { it > 0 }
+                            ?: (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
+                        val newReply = MessageReplyItem(
+                            id = newReplyId,
+                            senderName = u?.name?.ifBlank { "You" } ?: "You",
+                            senderRole = u?.role.orEmpty(),
+                            body = fullBody,
+                            date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()),
+                            isMine = true,
+                        )
+                        _uiState.update { state ->
+                            state.copy(
+                                isReplyingMessage = false,
+                                messages = state.messages.map { m ->
+                                    if (m.id == existingRoomId) m.copy(replies = m.replies + newReply, isRead = true) else m
+                                },
+                            )
+                        }
+                        onSuccess()
+                        refreshStaffChatRoom()
+                        return@launch
                     }
                 }
-                val myId = _uiState.value.user?.id ?: 0
-                val colleague = recipients.firstOrNull { r ->
-                    r.id != myId && !r.portal.equals("parent", true) && !r.portal.equals("student", true)
-                } ?: recipients.firstOrNull { it.id != myId }
-                if (colleague == null) {
+
+                // 2. Create a Staff Room message directly using validated group/colleague target attempts
+                val result = sendStaffRoomMessageWithAttempts(fullBody)
+                if (!result.response.isSuccessful) {
                     _uiState.update {
                         it.copy(
                             isReplyingMessage = false,
-                            toastMessage = "Staff group chat channel is not yet initialized on the server.",
+                            toastMessage = result.serverMessage ?: "Could not send message to Staff Room.",
                         )
                     }
                     return@launch
                 }
-                val resp = api.createMessage(
-                    jsonBody {
-                        put("recipient_id", colleague.id)
-                        put("to_user_id", colleague.id)
-                        put("subject", "Staff Room")
-                        put("body", fullBody)
-                        put("message", fullBody)
-                    }
-                )
-                if (!resp.isSuccessful) {
-                    _uiState.update {
-                        it.copy(
-                            isReplyingMessage = false,
-                            toastMessage = extractServerMessage(resp, "Could not send message to Staff Room."),
-                        )
-                    }
-                    return@launch
-                }
-                val data = parseJson(resp)?.let { it.optJSONObject("message") ?: it.optJSONObject("data") ?: it }
+                val data = parseJson(result.response)?.let { it.optJSONObject("message") ?: it.optJSONObject("data") ?: it }
                 val newId = data?.optInt("id")?.takeIf { it > 0 } ?: (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
                 val me = _uiState.value.user
                 val newMsg = MessageItem(
@@ -4718,6 +5185,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     isMine = true,
                     status = "Open",
                     context = "Staff Room",
+                    channel = "staff_room",
+                    target = result.usedTarget,
+                    category = "staff_room",
                 )
                 _uiState.update { state ->
                     state.copy(
@@ -4726,12 +5196,137 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 onSuccess()
-                refreshQuietly()
+                refreshStaffChatRoom()
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isReplyingMessage = false,
                         toastMessage = "Could not send message. Check your connection.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendStaffChatAttachment(
+        threadId: Int?,
+        body: String,
+        quotePrefix: String?,
+        fileUri: Uri,
+        onSuccess: () -> Unit = {},
+    ) {
+        if (_uiState.value.isReplyingMessage) return
+        val cleanBody = body.trim()
+        val existingRoomId = threadId ?: _uiState.value.messages.firstOrNull { it.isStaffRoomThread() }?.id
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isReplyingMessage = true) }
+            try {
+                val payload = readAttachmentPayload(fileUri) ?: run {
+                    _uiState.update {
+                        it.copy(isReplyingMessage = false, toastMessage = "Unable to read selected file")
+                    }
+                    return@launch
+                }
+                val (bytes, fileName, mime) = payload
+                if (bytes.size > 10 * 1024 * 1024) {
+                    _uiState.update {
+                        it.copy(isReplyingMessage = false, toastMessage = "Attachment must be under 10 MB")
+                    }
+                    return@launch
+                }
+                val textBody = cleanBody.ifBlank { "Shared file: $fileName" }
+                val fullBody = if (!quotePrefix.isNullOrBlank()) "$quotePrefix\n$textBody" else textBody
+                val filePart = MultipartBody.Part.createFormData(
+                    "attachment",
+                    fileName,
+                    bytes.toRequestBody(mime.toMediaTypeOrNull()),
+                )
+                val bodyPart = fullBody.toRequestBody("text/plain".toMediaType())
+                val msgPart = fullBody.toRequestBody("text/plain".toMediaType())
+
+                if (existingRoomId != null) {
+                    val replyResp = runCatching {
+                        api.replyMessageAttachment(existingRoomId, bodyPart, msgPart, filePart)
+                    }.getOrNull()
+                    if (replyResp != null && replyResp.isSuccessful) {
+                        val u = _uiState.value.user
+                        val parsed = parseJson(replyResp)?.let { it.optJSONObject("reply") ?: it.optJSONObject("data") ?: it }
+                        val (srvUrl, srvName, srvType) = parsed?.let { extractAttachmentMeta(it) } ?: Triple("", "", "")
+                        val newReply = MessageReplyItem(
+                            id = parsed?.optInt("id")?.takeIf { it > 0 } ?: (System.currentTimeMillis() and 0x7FFFFFFF).toInt(),
+                            senderName = u?.name?.ifBlank { "You" } ?: "You",
+                            senderRole = u?.role.orEmpty(),
+                            body = fullBody,
+                            date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()),
+                            isMine = true,
+                            attachmentUrl = srvUrl.ifBlank { fileUri.toString() },
+                            attachmentName = srvName.ifBlank { fileName },
+                            attachmentType = srvType.ifBlank { mime },
+                        )
+                        _uiState.update { state ->
+                            state.copy(
+                                isReplyingMessage = false,
+                                messages = state.messages.map { m ->
+                                    if (m.id == existingRoomId) m.copy(replies = m.replies + newReply, isRead = true) else m
+                                },
+                            )
+                        }
+                        onSuccess()
+                        refreshStaffChatRoom()
+                        return@launch
+                    }
+                }
+
+                val result = sendStaffRoomAttachmentWithAttempts(
+                    fullBody = fullBody,
+                    bytes = bytes,
+                    fileName = fileName,
+                    mime = mime,
+                )
+                if (!result.response.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isReplyingMessage = false,
+                            toastMessage = result.serverMessage ?: "Could not upload attachment to Staff Room.",
+                        )
+                    }
+                    return@launch
+                }
+                val parsed = parseJson(result.response)?.let { it.optJSONObject("message") ?: it.optJSONObject("data") ?: it }
+                val (srvUrl, srvName, srvType) = parsed?.let { extractAttachmentMeta(it) } ?: Triple("", "", "")
+                val me = _uiState.value.user
+                val newMsg = MessageItem(
+                    id = parsed?.optInt("id")?.takeIf { it > 0 } ?: (System.currentTimeMillis() and 0x7FFFFFFF).toInt(),
+                    subject = "Staff Room",
+                    body = fullBody,
+                    senderId = me?.id ?: 0,
+                    senderName = me?.name?.ifBlank { "You" } ?: "You",
+                    senderRole = me?.role.orEmpty(),
+                    date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()),
+                    isRead = true,
+                    isMine = true,
+                    status = "Open",
+                    context = "Staff Room",
+                    attachmentUrl = srvUrl.ifBlank { fileUri.toString() },
+                    attachmentName = srvName.ifBlank { fileName },
+                    attachmentType = srvType.ifBlank { mime },
+                    channel = "staff_room",
+                    target = result.usedTarget,
+                    category = "staff_room",
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        isReplyingMessage = false,
+                        messages = listOf(newMsg) + state.messages,
+                    )
+                }
+                onSuccess()
+                refreshStaffChatRoom()
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isReplyingMessage = false,
+                        toastMessage = "Failed to send attachment. Check your connection.",
                     )
                 }
             }
@@ -5106,10 +5701,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isReplyingMessage = true) }
             try {
-                val resp = api.replyMessage(messageId, jsonBody {
+                var resp = api.replyMessage(messageId, jsonBody {
                     put("body", clean)
                     put("message", clean)
                 })
+                var fallbackError: String? = null
+                if (!resp.isSuccessful && (resp.code() == 403 || resp.code() == 404 || resp.code() == 405)) {
+                    val parentMsg = _uiState.value.messages.find { it.id == messageId }
+                    val myId = _uiState.value.user?.id ?: 0
+                    val targetRecipientId = parentMsg?.senderId?.takeIf { it > 0 && it != myId }
+                        ?: parentMsg?.recipientId?.takeIf { it > 0 && it != myId }
+                    if (parentMsg != null && targetRecipientId != null) {
+                        val recObj = _uiState.value.messageRecipients.find { it.id == targetRecipientId }
+                        val targetHint = parentMsg.target.ifBlank {
+                            if (parentMsg.isSupportThread() && _uiState.value.user?.portalRole() != "super_admin") "super_admin" else ""
+                        }
+                        val fallback = runCatching {
+                            createMessageWithTargets(resolveTargetCandidates(recObj, targetHint)) {
+                                put("recipient_id", targetRecipientId)
+                                put("to_user_id", targetRecipientId)
+                                put("subject", if (parentMsg.subject.startsWith("Re:", true)) parentMsg.subject else "Re: ${parentMsg.subject}")
+                                put("body", clean)
+                                put("message", clean)
+                                put("parent_id", messageId)
+                                put("thread_id", messageId)
+                                if (parentMsg.isSupportTicket) put("is_support_ticket", true)
+                            }
+                        }.getOrNull()
+                        if (fallback != null && fallback.response.isSuccessful) {
+                            resp = fallback.response
+                        } else if (fallback != null) {
+                            fallbackError = fallback.serverMessage
+                        }
+                    }
+                }
                 if (!resp.isSuccessful) {
                     val fallbackMsg = if (resp.code() == 404 || resp.code() == 405) {
                         "Direct thread reply is not yet enabled on the server."
@@ -5119,7 +5744,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update {
                         it.copy(
                             isReplyingMessage = false,
-                            toastMessage = extractServerMessage(resp, fallbackMsg),
+                            toastMessage = fallbackError ?: extractServerMessage(resp, fallbackMsg),
                         )
                     }
                     return@launch
@@ -5145,11 +5770,122 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
                 onSuccess()
+                _uiState.value.messages.find { it.id == messageId }?.let { markMessageRead(it) }
             } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isReplyingMessage = false,
                         toastMessage = "Could not send reply. Check your connection.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendMessageReplyAttachment(
+        messageId: Int,
+        replyBody: String,
+        fileUri: Uri,
+        onSuccess: () -> Unit = {},
+    ) {
+        if (_uiState.value.isReplyingMessage) return
+        val clean = replyBody.trim()
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isReplyingMessage = true) }
+            try {
+                val payload = readAttachmentPayload(fileUri) ?: run {
+                    _uiState.update {
+                        it.copy(isReplyingMessage = false, toastMessage = "Unable to read selected file")
+                    }
+                    return@launch
+                }
+                val (bytes, fileName, mime) = payload
+                if (bytes.size > 10 * 1024 * 1024) {
+                    _uiState.update {
+                        it.copy(isReplyingMessage = false, toastMessage = "Attachment must be under 10 MB")
+                    }
+                    return@launch
+                }
+                val textBody = clean.ifBlank { "Shared file: $fileName" }
+                val filePart = MultipartBody.Part.createFormData(
+                    "attachment",
+                    fileName,
+                    bytes.toRequestBody(mime.toMediaTypeOrNull()),
+                )
+                val bodyPart = textBody.toRequestBody("text/plain".toMediaType())
+                val msgPart = textBody.toRequestBody("text/plain".toMediaType())
+                var resp = api.replyMessageAttachment(messageId, bodyPart, msgPart, filePart)
+                var fallbackError: String? = null
+                if (!resp.isSuccessful && (resp.code() == 403 || resp.code() == 404 || resp.code() == 405)) {
+                    val parentMsg = _uiState.value.messages.find { it.id == messageId }
+                    val myId = _uiState.value.user?.id ?: 0
+                    val targetId = parentMsg?.senderId?.takeIf { it > 0 && it != myId }
+                        ?: parentMsg?.recipientId?.takeIf { it > 0 && it != myId }
+                    if (parentMsg != null && targetId != null) {
+                        val recObj = _uiState.value.messageRecipients.find { it.id == targetId }
+                        val targetHint = parentMsg.target.ifBlank {
+                            if (parentMsg.isSupportThread() && _uiState.value.user?.portalRole() != "super_admin") "super_admin" else ""
+                        }
+                        val fallback = runCatching {
+                            createMessageAttachmentWithTargets(
+                                targets = resolveTargetCandidates(recObj, targetHint),
+                                recipientId = targetId,
+                                channel = parentMsg.channel.ifBlank { null },
+                                subject = if (parentMsg.subject.startsWith("Re:", true)) parentMsg.subject else "Re: ${parentMsg.subject}",
+                                textBody = textBody,
+                                bytes = bytes,
+                                fileName = fileName,
+                                mime = mime,
+                            )
+                        }.getOrNull()
+                        if (fallback != null && fallback.response.isSuccessful) {
+                            resp = fallback.response
+                        } else if (fallback != null) {
+                            fallbackError = fallback.serverMessage
+                        }
+                    }
+                }
+                if (!resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isReplyingMessage = false,
+                            toastMessage = fallbackError ?: extractServerMessage(resp, "Could not upload attachment."),
+                        )
+                    }
+                    return@launch
+                }
+                val parsed = parseJson(resp)?.let { it.optJSONObject("reply") ?: it.optJSONObject("data") ?: it }
+                val (srvUrl, srvName, srvType) = parsed?.let { extractAttachmentMeta(it) } ?: Triple("", "", "")
+                val u = _uiState.value.user
+                val newReply = MessageReplyItem(
+                    id = parsed?.optInt("id")?.takeIf { it > 0 } ?: (System.currentTimeMillis() and 0x7FFFFFFF).toInt(),
+                    senderName = u?.name ?: "You",
+                    senderRole = u?.role.orEmpty(),
+                    body = textBody,
+                    date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()),
+                    isMine = true,
+                    attachmentUrl = srvUrl.ifBlank { fileUri.toString() },
+                    attachmentName = srvName.ifBlank { fileName },
+                    attachmentType = srvType.ifBlank { mime },
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        isReplyingMessage = false,
+                        messages = state.messages.map { m ->
+                            if (m.id == messageId) {
+                                m.copy(replies = m.replies + newReply, isRead = true)
+                            } else m
+                        },
+                        toastMessage = "Reply sent",
+                    )
+                }
+                onSuccess()
+                _uiState.value.messages.find { it.id == messageId }?.let { markMessageRead(it) }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isReplyingMessage = false,
+                        toastMessage = "Could not send attachment. Check your connection.",
                     )
                 }
             }
@@ -5181,27 +5917,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(isSendingMessage = true) }
             try {
-                val resp = api.createMessage(
-                    jsonBody {
-                        put("recipient_id", recipientId)
-                        put("to_user_id", recipientId)
-                        put("subject", cleanSubject)
-                        put("body", cleanBody)
-                        put("message", cleanBody)
-                    }
-                )
-                if (!resp.isSuccessful) {
+                val recObj = _uiState.value.messageRecipients.find { it.id == recipientId }
+                if (_uiState.value.user?.portalRole() == "admin" && recObj != null && recObj.isStaffColleagueRecipient()) {
                     _uiState.update {
                         it.copy(
                             isSendingMessage = false,
-                            toastMessage = extractServerMessage(resp, "Could not send message."),
+                            toastMessage = "Direct communication with staff is restricted to Staff Chat Room.",
                         )
                     }
                     return@launch
                 }
-                val json = parseJson(resp)
+                val targetCandidates = resolveTargetCandidates(recObj)
+                val result = createMessageWithTargets(targetCandidates) {
+                    put("recipient_id", recipientId)
+                    put("to_user_id", recipientId)
+                    put("subject", cleanSubject)
+                    put("body", cleanBody)
+                    put("message", cleanBody)
+                    if (targetCandidates.firstOrNull() == "super_admin") {
+                        put("is_support_ticket", true)
+                    }
+                }
+                if (!result.response.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isSendingMessage = false,
+                            toastMessage = result.serverMessage ?: "Could not send message.",
+                        )
+                    }
+                    return@launch
+                }
+                val json = parseJson(result.response)
                 val data = json?.optJSONObject("message") ?: json?.optJSONObject("data") ?: json
-                val recipientName = _uiState.value.messageRecipients.find { it.id == recipientId }?.name.orEmpty()
+                val recipientName = recObj?.name.orEmpty()
                 val createdId = data?.optInt("id")?.takeIf { it > 0 } ?: (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
                 val newMsg = MessageItem(
                     id = createdId,
@@ -5215,6 +5963,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     isMine = true,
                     status = "Open",
                     context = if (recipientName.isNotBlank()) "To: $recipientName" else "",
+                    target = result.usedTarget,
+                    isSupportTicket = result.usedTarget == "super_admin",
+                    recipientId = recipientId,
+                    recipientName = recipientName,
                 )
                 _uiState.update {
                     it.copy(
@@ -5230,6 +5982,107 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     it.copy(
                         isSendingMessage = false,
                         toastMessage = "Could not send message. Check your connection.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendDirectMessageAttachment(
+        recipientId: Int,
+        subject: String,
+        body: String,
+        fileUri: Uri,
+        onSuccess: () -> Unit = {},
+    ) {
+        val cleanSubject = subject.trim()
+        val cleanBody = body.trim()
+        if (recipientId <= 0 || cleanSubject.isBlank() || _uiState.value.isSendingMessage) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _uiState.update { it.copy(isSendingMessage = true) }
+            try {
+                val payload = readAttachmentPayload(fileUri) ?: run {
+                    _uiState.update {
+                        it.copy(isSendingMessage = false, toastMessage = "Unable to read selected file")
+                    }
+                    return@launch
+                }
+                val (bytes, fileName, mime) = payload
+                if (bytes.size > 10 * 1024 * 1024) {
+                    _uiState.update {
+                        it.copy(isSendingMessage = false, toastMessage = "Attachment must be under 10 MB")
+                    }
+                    return@launch
+                }
+                val textBody = cleanBody.ifBlank { "Shared file: $fileName" }
+                val recObj = _uiState.value.messageRecipients.find { it.id == recipientId }
+                if (_uiState.value.user?.portalRole() == "admin" && recObj != null && recObj.isStaffColleagueRecipient()) {
+                    _uiState.update {
+                        it.copy(
+                            isSendingMessage = false,
+                            toastMessage = "Direct communication with staff is restricted to Staff Chat Room.",
+                        )
+                    }
+                    return@launch
+                }
+                val result = createMessageAttachmentWithTargets(
+                    targets = resolveTargetCandidates(recObj),
+                    recipientId = recipientId,
+                    channel = null,
+                    subject = cleanSubject,
+                    textBody = textBody,
+                    bytes = bytes,
+                    fileName = fileName,
+                    mime = mime,
+                )
+                if (!result.response.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isSendingMessage = false,
+                            toastMessage = result.serverMessage ?: "Could not send attachment.",
+                        )
+                    }
+                    return@launch
+                }
+                val json = parseJson(result.response)
+                val data = json?.optJSONObject("message") ?: json?.optJSONObject("data") ?: json
+                val (srvUrl, srvName, srvType) = data?.let { extractAttachmentMeta(it) } ?: Triple("", "", "")
+                val recipientName = recObj?.name.orEmpty()
+                val createdId = data?.optInt("id")?.takeIf { it > 0 } ?: (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
+                val newMsg = MessageItem(
+                    id = createdId,
+                    subject = cleanSubject,
+                    body = textBody,
+                    senderId = _uiState.value.user?.id ?: 0,
+                    senderName = _uiState.value.user?.name?.ifBlank { "You" } ?: "You",
+                    senderRole = _uiState.value.user?.role.orEmpty(),
+                    date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()),
+                    isRead = true,
+                    isMine = true,
+                    status = "Open",
+                    context = if (recipientName.isNotBlank()) "To: $recipientName" else "",
+                    attachmentUrl = srvUrl.ifBlank { fileUri.toString() },
+                    attachmentName = srvName.ifBlank { fileName },
+                    attachmentType = srvType.ifBlank { mime },
+                    target = result.usedTarget,
+                    isSupportTicket = result.usedTarget == "super_admin",
+                    recipientId = recipientId,
+                    recipientName = recipientName,
+                )
+                _uiState.update {
+                    it.copy(
+                        isSendingMessage = false,
+                        messages = listOf(newMsg) + it.messages,
+                        toastMessage = if (recipientName.isNotBlank()) "Message sent to $recipientName" else "Message sent",
+                    )
+                }
+                onSuccess()
+                refreshQuietly()
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSendingMessage = false,
+                        toastMessage = "Could not send attachment. Check your connection.",
                     )
                 }
             }
@@ -5886,24 +6739,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val todayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                val isSuperAdmin = _uiState.value.user?.roleGroup() == "super_admin"
                 val normalizedAudience = when {
+                    audience.contains("Agent", ignoreCase = true) -> "agents"
+                    audience.contains("School Admin", ignoreCase = true) -> "school_admins"
                     audience.contains("Parent", ignoreCase = true) && !audience.contains("Staff", ignoreCase = true) -> "parents"
                     audience.contains("Staff", ignoreCase = true) && !audience.contains("Parent", ignoreCase = true) -> "staff"
                     else -> "all"
                 }
-                val resp = if (_uiState.value.user?.roleGroup() == "super_admin") {
+                val resp = if (isSuperAdmin) {
                     api.createPlatformBroadcast(jsonBody {
                         put("title", title.trim())
                         put("body", body.trim())
                         put("audience", normalizedAudience)
                     })
                 } else {
-                    api.createCalendarEvent(jsonBody {
+                    val annPayload = jsonBody {
                         put("title", title.trim())
-                        put("description", body.trim())
-                        put("start_date", todayIso)
+                        put("body", body.trim())
+                        put("message", body.trim())
                         put("audience", normalizedAudience)
-                    })
+                        put("publish_date", todayIso)
+                    }
+                    val annResp = runCatching { api.createAnnouncement(annPayload) }.getOrNull()
+                    if (annResp != null && annResp.code() != 404 && annResp.code() != 405) {
+                        annResp
+                    } else {
+                        api.createCalendarEvent(jsonBody {
+                            put("title", title.trim())
+                            put("description", body.trim())
+                            put("start_date", todayIso)
+                            put("audience", normalizedAudience)
+                        })
+                    }
                 }
                 if (!resp.isSuccessful) {
                     _uiState.update { it.copy(toastMessage = extractServerMessage(resp, "Could not publish announcement")) }
@@ -5927,7 +6795,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     channelId = NotificationHelper.CHANNEL_NOTICES,
                     title = created.title,
                     body = created.body,
-                    targetTab = "inbox",
+                    targetTab = if (isSuperAdmin) "broadcasts" else "notices",
                 )
             } catch (_: Exception) {
                 _uiState.update { it.copy(toastMessage = "Could not publish announcement") }
@@ -6321,22 +7189,62 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun parseMessageRecipients(json: JSONObject?): List<MessageRecipientItem> {
         if (json == null) return emptyList()
-        val arr = json.optJSONArray("recipients")
-            ?: json.optJSONArray("users")
-            ?: json.optJSONArray("data")
-            ?: return emptyList()
-        return (0 until arr.length()).mapNotNull { idx ->
-            val r = arr.optJSONObject(idx) ?: return@mapNotNull null
-            val name = r.optCleanString("name").ifBlank { r.optCleanString("full_name") }
-            if (name.isBlank()) return@mapNotNull null
-            MessageRecipientItem(
-                id = r.optInt("id", idx + 1),
-                name = name,
-                role = r.optCleanString("role").ifBlank { r.optCleanString("role_key") },
-                email = r.optCleanString("email"),
-                portal = r.optCleanString("portal"),
-            )
+        val dataObj = json.optJSONObject("data")
+        val collected = mutableListOf<MessageRecipientItem>()
+        val seenIds = mutableSetOf<String>()
+
+        fun appendArray(arr: JSONArray?, defaultPortal: String = "", defaultTarget: String = "") {
+            if (arr == null) return
+            for (idx in 0 until arr.length()) {
+                val r = arr.optJSONObject(idx) ?: continue
+                val name = r.optCleanString("name")
+                    .ifBlank { r.optCleanString("full_name") }
+                    .ifBlank { r.optCleanString("label") }
+                if (name.isBlank()) continue
+                val recId = r.optInt("user_id").takeIf { it > 0 }
+                    ?: r.optInt("recipient_id").takeIf { it > 0 }
+                    ?: r.optInt("id", idx + 1)
+                val tgt = r.optCleanString("target")
+                    .ifBlank { r.optCleanString("type") }
+                    .ifBlank { r.optCleanString("group") }
+                    .ifBlank { defaultTarget }
+                val key = "${recId}_${tgt}_$name"
+                if (seenIds.add(key)) {
+                    collected.add(
+                        MessageRecipientItem(
+                            id = recId,
+                            name = name,
+                            role = r.optCleanString("role")
+                                .ifBlank { r.optCleanString("role_key") }
+                                .ifBlank { r.optCleanString("designation") },
+                            email = r.optCleanString("email"),
+                            portal = r.optCleanString("portal").ifBlank { defaultPortal },
+                            target = tgt,
+                        )
+                    )
+                }
+            }
         }
+
+        appendArray(
+            json.optJSONArray("recipients")
+                ?: json.optJSONArray("users")
+                ?: json.optJSONArray("data")
+                ?: dataObj?.optJSONArray("recipients")
+                ?: dataObj?.optJSONArray("users")
+                ?: dataObj?.optJSONArray("data")
+        )
+        listOf(
+            Triple("parents", "parent", "parent"),
+            Triple("staff", "staff", "staff"),
+            Triple("teachers", "teacher", "staff"),
+            Triple("colleagues", "staff", "staff"),
+            Triple("super_admins", "platform", "super_admin"),
+            Triple("support", "platform", "super_admin"),
+        ).forEach { (key, defPortal, defTarget) ->
+            appendArray(json.optJSONArray(key) ?: dataObj?.optJSONArray(key), defPortal, defTarget)
+        }
+        return collected
     }
 
     // ---- Super Admin: Full Agent Management ----
@@ -6786,34 +7694,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         onSuccess: () -> Unit = {},
     ) {
         if (_uiState.value.isSendingChatMessage) return
-        val thread = _uiState.value.chatThreads.find { it.id == threadId } ?: return
-        val path = thread.remotePath
-        if (path != "agent/portal/chat/private" && path != "agent/portal/chat/group") {
+        val path = resolveChatRemotePath(threadId)
+        val isSupportedPath = path == "agent/portal/chat/private" ||
+            path == "agent/portal/chat/group" ||
+            path == "platform/agents/chat/group" ||
+            path.startsWith("platform/agents/chat/private/")
+        if (!isSupportedPath) {
             if (body.isNotBlank()) sendChatMessage(threadId, body, onSuccess = onSuccess)
+            else _uiState.update { it.copy(toastMessage = "Select a partner chat thread to attach files.") }
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSendingChatMessage = true) }
             try {
-                val resolver = getApplication<Application>().contentResolver
-                val mime = resolver.getType(fileUri) ?: "application/octet-stream"
-                var fileName = "attachment"
-                resolver.query(fileUri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        if (idx >= 0) fileName = cursor.getString(idx)?.takeIf { it.isNotBlank() } ?: fileName
+                val payload = readAttachmentPayload(fileUri) ?: run {
+                    _uiState.update {
+                        it.copy(
+                            isSendingChatMessage = false,
+                            toastMessage = "Unable to read selected file",
+                        )
                     }
+                    return@launch
                 }
-                val bytes = resolver.openInputStream(fileUri)?.use { it.readBytes() }
-                    ?: run {
-                        _uiState.update {
-                            it.copy(
-                                isSendingChatMessage = false,
-                                toastMessage = "Unable to read selected file",
-                            )
-                        }
-                        return@launch
-                    }
+                val (bytes, fileName, mime) = payload
                 if (bytes.size > 10 * 1024 * 1024) {
                     _uiState.update {
                         it.copy(
@@ -6830,10 +7733,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val bodyPart = body.trim().toRequestBody("text/plain".toMediaType())
                 val clientIdPart = UUID.randomUUID().toString().toRequestBody("text/plain".toMediaType())
-                val resp = if (path == "agent/portal/chat/private") {
-                    api.sendAgentChatPrivateAttachment(bodyPart, clientIdPart, filePart)
-                } else {
-                    api.sendAgentChatGroupAttachment(bodyPart, clientIdPart, filePart)
+                val resp = when {
+                    path == "agent/portal/chat/private" ->
+                        api.sendAgentChatPrivateAttachment(bodyPart, clientIdPart, filePart)
+                    path == "agent/portal/chat/group" ->
+                        api.sendAgentChatGroupAttachment(bodyPart, clientIdPart, filePart)
+                    path == "platform/agents/chat/group" ->
+                        api.sendPlatformAgentGroupChatAttachment(bodyPart, clientIdPart, filePart)
+                    else -> {
+                        val agId = path.removePrefix("platform/agents/chat/private/").toIntOrNull()
+                        if (agId == null) {
+                            _uiState.update {
+                                it.copy(isSendingChatMessage = false, toastMessage = "Invalid partner thread")
+                            }
+                            return@launch
+                        }
+                        api.sendPlatformAgentPrivateChatAttachment(agId, bodyPart, clientIdPart, filePart)
+                    }
                 }
                 if (resp.isSuccessful) {
                     val fresh = runCatching { fetchPortalChatJson(path) }.getOrNull()
@@ -7409,20 +8325,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val schoolName = _uiState.value.tenant?.name.orEmpty().ifBlank { "School Accounts" }
                 val dueClause = invoice.due_date.takeIf { it.isNotBlank() }?.let { " (Due $it)" }.orEmpty()
                 val body = "Hello ${match.name}, this is a gentle reminder from $schoolName regarding outstanding fees of ${formatNaira(invoice.outstanding)} for ${invoice.student_name} (Ref: ${invoice.ref})$dueClause."
-                val resp = api.createMessage(
-                    jsonBody {
-                        put("subject", "Fee Reminder • ${invoice.ref}")
-                        put("body", body)
-                        put("message", body)
-                        put("recipient_id", match.id)
-                        put("to_user_id", match.id)
-                    }
-                )
-                if (resp.isSuccessful) {
+                val result = createMessageWithTargets(resolveTargetCandidates(match, "parent")) {
+                    put("subject", "Fee Reminder • ${invoice.ref}")
+                    put("body", body)
+                    put("message", body)
+                    put("recipient_id", match.id)
+                    put("to_user_id", match.id)
+                }
+                if (result.response.isSuccessful) {
                     _uiState.update { it.copy(toastMessage = "In-app fee reminder sent to ${match.name}") }
                 } else {
                     _uiState.update {
-                        it.copy(toastMessage = extractServerMessage(resp, "Could not send in-app reminder. Try WhatsApp / SMS share."))
+                        it.copy(toastMessage = result.serverMessage ?: "Could not send in-app reminder. Try WhatsApp / SMS share.")
                     }
                 }
             } catch (_: Exception) {

@@ -1,6 +1,11 @@
 package ng.educore.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -35,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.components.stripMarkdownText
 import ng.educore.app.core.designsystem.theme.*
+import ng.educore.app.core.model.isStaffRoomThread
 import ng.educore.app.core.network.SessionStore
 import ng.educore.app.ui.AppUiState
 import org.json.JSONArray
@@ -45,6 +51,7 @@ import java.util.Locale
 
 private data class StaffRoomMessage(
     val id: Int,
+    val uniqueKey: String,
     val threadId: Int?,
     val senderName: String,
     val senderRole: String,
@@ -56,6 +63,9 @@ private data class StaffRoomMessage(
     val isAnnouncement: Boolean = false,
     val quoteSender: String? = null,
     val quoteSnippet: String? = null,
+    val attachmentUrl: String = "",
+    val attachmentName: String = "",
+    val attachmentType: String = "",
 )
 
 private val WhatsAppLightBg = Color(0xFFEFEAE2)
@@ -148,6 +158,7 @@ fun StaffChatRoomScreen(
     state: AppUiState,
     onBack: () -> Unit,
     onSendToRoom: (threadId: Int?, body: String, quotePrefix: String?, onSuccess: () -> Unit) -> Unit,
+    onSendAttachmentToRoom: (threadId: Int?, body: String, quotePrefix: String?, fileUri: Uri, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onRefreshRoom: () -> Unit,
 ) {
     BackHandler { onBack() }
@@ -159,6 +170,23 @@ fun StaffChatRoomScreen(
     val darkTheme = MaterialTheme.colorScheme.background == DarkCanvas
 
     var messageInput by remember { mutableStateOf("") }
+    var pendingAttachmentUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingAttachmentName by remember { mutableStateOf("") }
+    val filePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            pendingAttachmentUri = uri
+            var name = "Selected attachment"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) name = c.getString(idx)?.takeIf { it.isNotBlank() } ?: name
+                }
+            }
+            pendingAttachmentName = name
+        }
+    }
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showEmojiBar by remember { mutableStateOf(false) }
@@ -204,14 +232,7 @@ fun StaffChatRoomScreen(
     LaunchedEffect(Unit) { onRefreshRoom() }
 
     val staffThreads = remember(state.messages) {
-        state.messages.filter { m ->
-            val subj = m.subject.lowercase()
-            val ctx = m.context.lowercase()
-            subj == "staff room" ||
-                subj.contains("staff group chat") ||
-                subj.contains("staff room") ||
-                ctx.contains("staff room")
-        }
+        state.messages.filter { it.isStaffRoomThread() }
     }
 
     val roomMessages = remember(staffThreads, state.user?.id, state.user?.name) {
@@ -226,6 +247,7 @@ fun StaffChatRoomScreen(
             combined.add(
                 StaffRoomMessage(
                     id = m.id,
+                    uniqueKey = "root_${m.id}",
                     threadId = m.id,
                     senderName = if (rootIsMine) m.senderName.trim().ifBlank { myName }.ifBlank { "You" } else m.senderName.ifBlank { "School Admin" },
                     senderRole = m.senderRole.ifBlank { "Staff" },
@@ -236,6 +258,9 @@ fun StaffChatRoomScreen(
                     isRead = m.isRead,
                     quoteSender = qs,
                     quoteSnippet = qsnip,
+                    attachmentUrl = m.attachmentUrl,
+                    attachmentName = m.attachmentName,
+                    attachmentType = m.attachmentType,
                 )
             )
             m.replies.forEachIndexed { rIdx, r ->
@@ -244,7 +269,8 @@ fun StaffChatRoomScreen(
                     (myName.isNotBlank() && r.senderName.equals(myName, ignoreCase = true))
                 combined.add(
                     StaffRoomMessage(
-                        id = m.id * 10000 + r.id + rIdx + 1,
+                        id = (m.id xor (r.id * 31 + rIdx + 1)) and 0x7FFFFFFF,
+                        uniqueKey = "reply_${m.id}_${r.id}_$rIdx",
                         threadId = m.id,
                         senderName = if (replyIsMine) r.senderName.trim().ifBlank { myName }.ifBlank { "You" } else r.senderName.ifBlank { "Staff" },
                         senderRole = r.senderRole.ifBlank { "Staff" },
@@ -255,6 +281,9 @@ fun StaffChatRoomScreen(
                         isRead = true,
                         quoteSender = rqs,
                         quoteSnippet = rqsnip,
+                        attachmentUrl = r.attachmentUrl,
+                        attachmentName = r.attachmentName,
+                        attachmentType = r.attachmentType,
                     )
                 )
             }
@@ -490,7 +519,7 @@ fun StaffChatRoomScreen(
                     }
                 }
             } else {
-                itemsIndexed(visibleMessages, key = { _, m -> m.id }) { idx, msg ->
+                itemsIndexed(visibleMessages, key = { _, m -> m.uniqueKey }) { idx, msg ->
                     val showDateDivider = idx == 0 || visibleMessages[idx - 1].dateGroup != msg.dateGroup
                     if (showDateDivider) {
                         Box(
@@ -642,11 +671,52 @@ fun StaffChatRoomScreen(
                                         }
                                     }
 
-                                    Text(
-                                        text = msg.body,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = if (darkTheme) PureWhite else Color(0xFF111B21),
-                                    )
+                                    if (msg.attachmentUrl.isNotBlank()) {
+                                        val isAudio = msg.attachmentType.startsWith("audio/") ||
+                                            msg.attachmentName.lowercase().endsWith(".ogg") ||
+                                            msg.attachmentName.lowercase().endsWith(".mp3") ||
+                                            msg.attachmentName.lowercase().endsWith(".m4a")
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = (if (darkTheme) Color.White else MidnightNavy).copy(alpha = 0.08f),
+                                            modifier = Modifier.clickable {
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent(Intent.ACTION_VIEW, Uri.parse(msg.attachmentUrl))
+                                                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                    )
+                                                }
+                                            },
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Icon(
+                                                    if (isAudio) Icons.Outlined.GraphicEq else Icons.Outlined.AttachFile,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = if (darkTheme) ChampagneGold else MidnightNavy,
+                                                )
+                                                Text(
+                                                    msg.attachmentName.ifBlank { "Open attachment" },
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (darkTheme) PureWhite else Color(0xFF111B21),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (msg.body.isNotBlank()) {
+                                        Text(
+                                            text = msg.body,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (darkTheme) PureWhite else Color(0xFF111B21),
+                                        )
+                                    }
 
                                     Row(
                                         modifier = Modifier.align(Alignment.End),
@@ -766,6 +836,50 @@ fun StaffChatRoomScreen(
             }
         }
 
+        // Pending Attachment Preview Bar
+        if (pendingAttachmentUri != null) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            Icons.Outlined.AttachFile,
+                            contentDescription = null,
+                            tint = ChampagneGold,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            pendingAttachmentName,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            pendingAttachmentUri = null
+                            pendingAttachmentName = ""
+                        },
+                    ) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Remove attachment", modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+
         // WhatsApp-style Bottom Composer Bar
         Row(
             modifier = Modifier
@@ -796,6 +910,17 @@ fun StaffChatRoomScreen(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    IconButton(
+                        onClick = { filePicker.launch(arrayOf("*/*")) },
+                        enabled = !state.isReplyingMessage,
+                        modifier = Modifier.testTag("staff_chat_attach_button"),
+                    ) {
+                        Icon(
+                            Icons.Outlined.AttachFile,
+                            contentDescription = "Attach file",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     TextField(
                         value = messageInput,
                         onValueChange = { messageInput = it },
@@ -818,18 +943,28 @@ fun StaffChatRoomScreen(
             FilledIconButton(
                 onClick = {
                     val clean = messageInput.trim()
-                    if (clean.isBlank()) return@FilledIconButton
+                    val attach = pendingAttachmentUri
                     val quotePrefix = replyingTo?.let {
                         "> ${it.senderName}: ${it.body.replace('\n', ' ').take(90)}"
                     }
                     val targetThread = replyingTo?.threadId ?: defaultReplyThreadId
-                    onSendToRoom(targetThread, clean, quotePrefix) {
-                        messageInput = ""
-                        replyingTo = null
-                        showEmojiBar = false
+                    if (attach != null) {
+                        onSendAttachmentToRoom(targetThread, clean, quotePrefix, attach) {
+                            messageInput = ""
+                            pendingAttachmentUri = null
+                            pendingAttachmentName = ""
+                            replyingTo = null
+                            showEmojiBar = false
+                        }
+                    } else if (clean.isNotBlank()) {
+                        onSendToRoom(targetThread, clean, quotePrefix) {
+                            messageInput = ""
+                            replyingTo = null
+                            showEmojiBar = false
+                        }
                     }
                 },
-                enabled = messageInput.isNotBlank() && !state.isReplyingMessage,
+                enabled = (messageInput.isNotBlank() || pendingAttachmentUri != null) && !state.isReplyingMessage,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MidnightNavy,
                     contentColor = ChampagneGold,
