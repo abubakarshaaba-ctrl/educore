@@ -30,14 +30,49 @@ fun ParentDashboardScreen(
     onVerifyPendingFee: () -> Unit = {},
     onClearPendingFee: () -> Unit = {},
     onSelectChild: (Int) -> Unit = {},
+    onSelectPeriod: (String) -> Unit = {},
     onCheckFeeInvoiceStatus: (Int) -> Unit = {},
 ) {
     val children = state.students
     val active = state.activeChildId?.let { id -> children.find { it.id == id } } ?: children.firstOrNull()
-    val childInvoice = active?.let { c -> state.fees.find { it.student_id == c.id } } ?: state.fees.firstOrNull()
-    val childScores = active?.let { c -> state.scores.filter { it.student_id == c.id } }.orEmpty()
-        .ifEmpty { state.scores }
-        .take(3)
+    val currentSchoolPeriod = remember(state.tenant?.current_term, state.tenant?.current_session) {
+        listOfNotNull(
+            state.tenant?.current_term?.takeIf { it.isNotBlank() },
+            state.tenant?.current_session?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+    }
+    val availablePeriods = remember(state.scores, state.fees, currentSchoolPeriod) {
+        val set = linkedSetOf<String>()
+        if (currentSchoolPeriod.isNotBlank()) set.add(currentSchoolPeriod)
+        state.scores.forEach { sc ->
+            val p = listOfNotNull(sc.term.takeIf { it.isNotBlank() }, sc.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            if (p.isNotBlank()) set.add(p)
+        }
+        state.fees.forEach { inv ->
+            val p = listOfNotNull(inv.term.takeIf { it.isNotBlank() }, inv.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            if (p.isNotBlank()) set.add(p)
+        }
+        set.toList()
+    }
+    val selectedPeriod = state.parentSelectedPeriod.takeIf { it.isNotBlank() && it in availablePeriods } ?: "All"
+    val filteredFees = remember(state.fees, active, selectedPeriod) {
+        val byChild = active?.let { c -> state.fees.filter { it.student_id == c.id || it.student_id == 0 } } ?: state.fees
+        if (selectedPeriod == "All") byChild
+        else byChild.filter { inv ->
+            val p = listOfNotNull(inv.term.takeIf { it.isNotBlank() }, inv.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            p.equals(selectedPeriod, ignoreCase = true) || (inv.term.isNotBlank() && selectedPeriod.contains(inv.term, true))
+        }
+    }
+    val childInvoice = filteredFees.firstOrNull()
+    val childScores = remember(state.scores, active, selectedPeriod) {
+        val byChild = active?.let { c -> state.scores.filter { it.student_id == c.id } }.orEmpty().ifEmpty { state.scores }
+        val byPeriod = if (selectedPeriod == "All") byChild
+        else byChild.filter { sc ->
+            val p = listOfNotNull(sc.term.takeIf { it.isNotBlank() }, sc.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            p.equals(selectedPeriod, ignoreCase = true) || (sc.term.isNotBlank() && selectedPeriod.contains(sc.term, true))
+        }
+        byPeriod.take(4)
+    }
     var showPayDialog by remember { mutableStateOf(false) }
 
     val outstanding = childInvoice?.outstanding ?: 0.0
@@ -134,24 +169,70 @@ fun ParentDashboardScreen(
             ) {
                 children.forEach { child ->
                     val isSelected = active?.id == child.id
+                    val displayName = listOf(child.first_name, child.last_name)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                        .ifBlank { "Student" }
+                    val cleanClass = child.class_name.takeIf { it.isNotBlank() && !it.trimStart().startsWith("{") }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
                         modifier = Modifier
-                            .widthIn(min = 152.dp)
+                            .widthIn(min = 172.dp)
                             .defaultMinSize(minHeight = 48.dp)
                             .clickable { onSelectChild(child.id) }
                             .testTag("parent_child_card_${child.id}"),
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text("${child.first_name} ${child.last_name}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                            Text(
-                                child.class_name,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            if (child.admission_no.isNotBlank()) {
+                                Text(
+                                    child.admission_no,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                            if (!cleanClass.isNullOrBlank()) {
+                                Text(
+                                    cleanClass,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
                         }
+                    }
+                }
+            }
+        }
+
+        if (availablePeriods.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Term & session history",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                ) {
+                    listOf("All").plus(availablePeriods).forEach { period ->
+                        FilterChip(
+                            selected = selectedPeriod == period,
+                            onClick = { onSelectPeriod(if (period == "All") "" else period) },
+                            label = { Text(period, style = MaterialTheme.typography.labelMedium) },
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("parent_period_chip_${period.replace(" ", "_")}"),
+                        )
                     }
                 }
             }
@@ -279,25 +360,45 @@ fun ParentDashboardScreen(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader("Messages & notices", actionLabel = "View all", onActionClick = { onNavigateTab("inbox") })
+            SectionHeader("Messages", actionLabel = "Open", onActionClick = { onNavigateTab("inbox") })
             EduCoreCard {
-                if (state.announcements.isEmpty() && state.messages.isEmpty()) {
-                    HairlineListRow("No messages or notices yet", "School updates and direct messages appear here.", showDivider = false)
+                if (state.messages.isEmpty()) {
+                    HairlineListRow(
+                        "No messages yet",
+                        "Direct messages with School Admin & Form Teacher appear here.",
+                        showDivider = false,
+                    )
                 } else {
-                    val itemsShown = mutableListOf<Triple<String, String, String>>()
-                    state.announcements.take(2).forEach { notice ->
-                        itemsShown.add(Triple(notice.title, "${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}", if (!notice.isRead) "New" else "Notice"))
-                    }
-                    state.messages.take(2).forEach { msg ->
-                        itemsShown.add(Triple(msg.subject, "${msg.senderName} · ${formatHumanDateTime(msg.date, includeTime = false)}", if (!msg.isRead) "New" else "Read"))
-                    }
-                    itemsShown.forEachIndexed { idx, (t, s, badge) ->
+                    state.messages.take(3).forEachIndexed { idx, msg ->
                         HairlineListRow(
-                            title = t,
-                            subtitle = s,
-                            trailingText = badge,
-                            showDivider = idx != itemsShown.lastIndex,
+                            title = msg.subject,
+                            subtitle = "${msg.senderName} · ${formatHumanDateTime(msg.date, includeTime = false)}",
+                            trailingText = if (!msg.isRead) "New" else "Read",
+                            showDivider = idx != state.messages.take(3).lastIndex,
                             onClick = { onNavigateTab("inbox") },
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionHeader("School notices", actionLabel = "View all", onActionClick = { onNavigateTab("notices") })
+            EduCoreCard {
+                if (state.announcements.isEmpty()) {
+                    HairlineListRow(
+                        "No notices yet",
+                        "Official school announcements appear here.",
+                        showDivider = false,
+                    )
+                } else {
+                    state.announcements.take(3).forEachIndexed { idx, notice ->
+                        HairlineListRow(
+                            title = notice.title,
+                            subtitle = "${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}",
+                            trailingText = if (!notice.isRead) "New" else "Notice",
+                            showDivider = idx != state.announcements.take(3).lastIndex,
+                            onClick = { onNavigateTab("notices") },
                         )
                     }
                 }

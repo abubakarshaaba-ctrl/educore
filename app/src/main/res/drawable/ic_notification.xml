@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512"
+    android:tint="#FFFFFF">
+    <group
+        android:scaleX="0.92"
+        android:scaleY="0.92"
+        android:translateX="20"
+        android:translateY="20">
+        <!-- Monochrome official EduCoreNG digital C silhouette for status bar -->
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M264,70 A186,186 0 1 0 264,442 L264,360 A104,104 0 1 1 264,152 L264,70 Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M271,178 A78,78 0 0 0 271,334 L271,178 Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M339,120 H369 A7,7 0 0 1 376,127 V157 A7,7 0 0 1 369,164 H339 A7,7 0 0 1 332,157 V127 A7,7 0 0 1 339,120 Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M395,172 H418 A6,6 0 0 1 424,178 V201 A6,6 0 0 1 418,207 H395 A6,6 0 0 1 389,201 V178 A6,6 0 0 1 395,172 Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M336,234 H366 A6,6 0 0 1 372,240 V270 A6,6 0 0 1 366,276 H336 A6,6 0 0 1 330,270 V240 A6,6 0 0 1 336,234 Z" />
+        <path
+            android:fillColor="@android:color/white"
+            android:pathData="M405,267 H423 A6,6 0 0 1 429,273 V291 A6,6 0 0 1 423,297 H405 A6,6 0 0 1 399,291 V273 A6,6 0 0 1 405,267 Z" />
+    </group>
+</vector>

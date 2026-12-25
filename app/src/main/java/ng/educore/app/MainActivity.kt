@@ -177,6 +177,7 @@ class MainActivity : FragmentActivity() {
                             vm.signOut()
                         },
                         onSelectParentChild = vm::selectParentChild,
+                        onSelectParentPeriod = vm::selectParentPeriod,
                         onCheckFeeInvoiceStatus = vm::checkFeeInvoiceStatus,
                         onCheckSubscriptionInvoiceStatus = vm::checkSubscriptionInvoiceStatus,
                         onCreateCalendarEvent = vm::createCalendarEvent,

@@ -53,19 +53,26 @@ fun MessagingScreen(
     onMarkAllMessagesRead: () -> Unit = {},
     onReplyMessage: (messageId: Int, body: String) -> Unit = { _, _ -> },
     onOpenChat: (() -> Unit)? = null,
+    initialSection: String = "messages",
 ) {
     var showCompose by remember { mutableStateOf(false) }
-    var activeSection by remember { mutableStateOf("messages") }
+    var activeSection by remember(initialSection) { mutableStateOf(initialSection) }
     var selectedNotice by remember { mutableStateOf<AnnouncementItem?>(null) }
     var activeThreadId by remember { mutableStateOf<Int?>(null) }
     val portalRole = state.user?.portalRole().orEmpty()
     val canPublish = portalRole in listOf("super_admin", "admin", "teacher", "accountant", "admission_officer", "health_officer")
     val isAgent = portalRole == "agent"
+    val directMessages = remember(state.messages) {
+        state.messages.filter { m ->
+            val subj = m.subject.lowercase()
+            subj != "staff room" && !subj.contains("staff group chat")
+        }
+    }
     val unreadNotices = state.announcements.count { !it.isRead }
-    val unreadMessages = state.messages.count { !it.isRead }
+    val unreadMessages = directMessages.count { !it.isRead }
 
-    val activeThread = remember(activeThreadId, state.messages) {
-        activeThreadId?.let { id -> state.messages.find { it.id == id } }
+    val activeThread = remember(activeThreadId, directMessages) {
+        activeThreadId?.let { id -> directMessages.find { it.id == id } }
     }
 
     if (isAgent) {
@@ -287,10 +294,16 @@ fun MessagingScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text("Inbox", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    if (activeSection == "notices") "Notices" else "Messages",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
                 val summarySub = when {
-                    unreadMessages + unreadNotices > 0 -> "${unreadMessages + unreadNotices} unread update(s)"
-                    else -> "${state.messages.size} messages · ${state.announcements.size} notices"
+                    activeSection == "notices" -> if (unreadNotices > 0) "$unreadNotices unread notice(s)" else "${state.announcements.size} school notice(s)"
+                    unreadMessages > 0 -> "$unreadMessages unread message(s)"
+                    portalRole == "parent" -> "Direct with School Admin & Form Teacher"
+                    else -> "${directMessages.size} parent & school conversation(s)"
                 }
                 Text(
                     summarySub,
@@ -302,12 +315,12 @@ fun MessagingScreen(
                 if (onOpenChat != null) {
                     ExecutiveIconBox(
                         icon = Icons.Outlined.ChatBubbleOutline,
-                        contentDescription = "Live chat",
+                        contentDescription = if (portalRole == "super_admin" || portalRole == "agent") "Partner chat" else "Staff group chat",
                         badgeCount = state.chatUnreadCount,
                         onClick = onOpenChat,
                     )
                 }
-                if (canPublish) {
+                if (canPublish && activeSection == "notices") {
                     Button(
                         onClick = { showCompose = true },
                         shape = RoundedCornerShape(10.dp),
@@ -322,7 +335,7 @@ fun MessagingScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("New", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Notice", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -363,7 +376,7 @@ fun MessagingScreen(
                             color = PureWhite,
                         )
                         Text(
-                            "Real-time group room with replies & reactions",
+                            "Staff-only group chat · Separate from parent messages & notices",
                             style = MaterialTheme.typography.bodySmall,
                             color = PureWhite.copy(alpha = 0.80f),
                         )
@@ -401,14 +414,18 @@ fun MessagingScreen(
             item {
                 EduCoreCard {
                     if (activeSection == "messages") {
-                        if (state.messages.isEmpty()) {
+                        if (directMessages.isEmpty()) {
                             HairlineListRow(
                                 "No conversations yet",
-                                "Direct messages and school inbox correspondence will appear here.",
+                                if (portalRole == "parent") {
+                                    "Direct messages between you, the School Admin, and your child's Form Teacher appear here."
+                                } else {
+                                    "Direct parent and school correspondence appears here (separate from staff group chat & notices)."
+                                },
                                 showDivider = false,
                             )
                         } else {
-                            state.messages.forEachIndexed { idx, msg ->
+                            directMessages.forEachIndexed { idx, msg ->
                                 val cleanSubject = stripMarkdownText(msg.subject).ifBlank { "Message" }
                                 val cleanBody = stripMarkdownText(msg.body).ifBlank { "Tap to view message" }
                                 val senderDisplayName = msg.senderName.trim().ifBlank { "School Office" }
@@ -501,7 +518,7 @@ fun MessagingScreen(
                                     }
                                 }
 
-                                if (idx != state.messages.lastIndex) {
+                                if (idx != directMessages.lastIndex) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                                 }
                             }

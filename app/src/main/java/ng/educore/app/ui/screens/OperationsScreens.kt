@@ -544,24 +544,37 @@ fun ClassesRosterScreen(
                 HairlineListRow("No matching students", "Try a different search term or class filter.", showDivider = false)
             } else {
                 filtered.forEachIndexed { idx, s ->
-                    val guardianLine = buildString {
-                        if (s.guardian.isNotBlank()) append("Guardian: ${s.guardian}")
-                        if (s.phone.isNotBlank()) {
-                            if (isNotEmpty()) append(" · ")
-                            append(s.phone)
+                    val cleanClass = s.class_name.takeIf { it.isNotBlank() && !it.trimStart().startsWith("{") }.orEmpty()
+                    if (portalRole == "parent") {
+                        val subLine = listOfNotNull(
+                            s.admission_no.takeIf { it.isNotBlank() },
+                            cleanClass.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        HairlineListRow(
+                            title = "${s.first_name} ${s.last_name}".trim(),
+                            subtitle = subLine.ifBlank { "Student" },
+                            showDivider = idx != filtered.lastIndex,
+                        )
+                    } else {
+                        val guardianLine = buildString {
+                            if (s.guardian.isNotBlank()) append("Guardian: ${s.guardian}")
+                            if (s.phone.isNotBlank()) {
+                                if (isNotEmpty()) append(" · ")
+                                append(s.phone)
+                            }
                         }
+                        HairlineListRow(
+                            title = "${s.first_name} ${s.last_name}",
+                            subtitle = if (guardianLine.isNotEmpty()) {
+                                "$cleanClass · ${s.admission_no}\n$guardianLine"
+                            } else {
+                                "$cleanClass · ${s.admission_no}"
+                            },
+                            trailingText = s.status.replaceFirstChar { it.uppercase() },
+                            trailingColor = Emerald,
+                            showDivider = idx != filtered.lastIndex,
+                        )
                     }
-                    HairlineListRow(
-                        title = "${s.first_name} ${s.last_name}",
-                        subtitle = if (guardianLine.isNotEmpty()) {
-                            "${s.class_name} · ${s.admission_no}\n$guardianLine"
-                        } else {
-                            "${s.class_name} · ${s.admission_no}"
-                        },
-                        trailingText = s.status.replaceFirstChar { it.uppercase() },
-                        trailingColor = Emerald,
-                        showDivider = idx != filtered.lastIndex,
-                    )
                 }
             }
         }
@@ -700,6 +713,32 @@ fun ScoresScreen(
     var editingStudentId by remember { mutableStateOf<Int?>(null) }
     val portalRole = state.user?.portalRole()
     val canEdit = portalRole in listOf("super_admin", "admin", "teacher")
+    val isParent = portalRole == "parent"
+    val availablePeriods = remember(state.scores, state.tenant?.current_term, state.tenant?.current_session) {
+        val set = linkedSetOf<String>()
+        val cur = listOfNotNull(
+            state.tenant?.current_term?.takeIf { it.isNotBlank() },
+            state.tenant?.current_session?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        if (cur.isNotBlank()) set.add(cur)
+        state.scores.forEach { sc ->
+            val p = listOfNotNull(sc.term.takeIf { it.isNotBlank() }, sc.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            if (p.isNotBlank()) set.add(p)
+        }
+        set.toList()
+    }
+    var selectedPeriod by remember(state.parentSelectedPeriod, availablePeriods) {
+        mutableStateOf(
+            state.parentSelectedPeriod.takeIf { it.isNotBlank() && it in availablePeriods } ?: "All"
+        )
+    }
+    val displayedScores = remember(state.scores, isParent, selectedPeriod) {
+        if (!isParent || selectedPeriod == "All") state.scores
+        else state.scores.filter { sc ->
+            val p = listOfNotNull(sc.term.takeIf { it.isNotBlank() }, sc.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            p.equals(selectedPeriod, ignoreCase = true) || (sc.term.isNotBlank() && selectedPeriod.contains(sc.term, true))
+        }
+    }
     val scale = state.waecScale
     val activeAssignment = state.scoreAssignments.find {
         it.classId == state.activeScoreClassId && it.subjectId == state.activeScoreSubjectId
@@ -805,8 +844,26 @@ fun ScoresScreen(
             }
         }
 
+        if (isParent && availablePeriods.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("All").plus(availablePeriods).forEach { period ->
+                    FilterChip(
+                        selected = selectedPeriod == period,
+                        onClick = { selectedPeriod = period },
+                        label = { Text(period, style = MaterialTheme.typography.labelMedium) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    )
+                }
+            }
+        }
+
         EduCoreCard {
-            if (state.scores.isEmpty()) {
+            if (displayedScores.isEmpty()) {
                 HairlineListRow(
                     title = if (canEdit) "No scores recorded yet" else "No published results yet",
                     subtitle = if (canEdit && state.scoreAssessments.isEmpty()) {
@@ -814,12 +871,12 @@ fun ScoresScreen(
                     } else if (canEdit) {
                         "Tap Record to enter scores against the school's assessment template."
                     } else {
-                        "Published term results will appear here."
+                        "Published term results for the selected term/session will appear here."
                     },
                     showDivider = false,
                 )
             } else {
-                state.scores.forEachIndexed { idx, sc ->
+                displayedScores.forEachIndexed { idx, sc ->
                     val gradeBadge = sc.grade.grade_letter.takeIf { it.isNotBlank() }
                     val scoreBadgeText = if (gradeBadge != null) "${sc.total} · $gradeBadge" else "${sc.total}"
                     val badgeColor = if (sc.grade.is_pass_grade) Emerald else SoftRed
@@ -875,7 +932,7 @@ fun ScoresScreen(
                             }
                         }
                     }
-                    if (idx != state.scores.lastIndex) {
+                    if (idx != displayedScores.lastIndex) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                     }
                 }
@@ -1058,10 +1115,33 @@ fun FeesScreen(
     var feeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     val roleGroup = state.user?.roleGroup()
     val isParentOrStudent = roleGroup == "parent" || roleGroup == "student"
-    val displayedFees = remember(state.fees, feeFilter) {
-        when (feeFilter) {
+    val availablePeriods = remember(state.fees, state.tenant?.current_term, state.tenant?.current_session) {
+        val set = linkedSetOf<String>()
+        val cur = listOfNotNull(
+            state.tenant?.current_term?.takeIf { it.isNotBlank() },
+            state.tenant?.current_session?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ")
+        if (cur.isNotBlank()) set.add(cur)
+        state.fees.forEach { inv ->
+            val p = listOfNotNull(inv.term.takeIf { it.isNotBlank() }, inv.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            if (p.isNotBlank()) set.add(p)
+        }
+        set.toList()
+    }
+    var selectedPeriod by remember(state.parentSelectedPeriod, availablePeriods) {
+        mutableStateOf(
+            state.parentSelectedPeriod.takeIf { it.isNotBlank() && it in availablePeriods } ?: "All"
+        )
+    }
+    val displayedFees = remember(state.fees, feeFilter, isParentOrStudent, selectedPeriod) {
+        val base = when (feeFilter) {
             "debtors" -> state.fees.filter { it.outstanding > 0.0 }
             else -> state.fees
+        }
+        if (!isParentOrStudent || selectedPeriod == "All") base
+        else base.filter { inv ->
+            val p = listOfNotNull(inv.term.takeIf { it.isNotBlank() }, inv.session.takeIf { it.isNotBlank() }).joinToString(" · ")
+            p.equals(selectedPeriod, ignoreCase = true) || (inv.term.isNotBlank() && selectedPeriod.contains(inv.term, true))
         }
     }
 
@@ -1098,6 +1178,22 @@ fun FeesScreen(
                         onClick = { feeFilter = key },
                         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
                         modifier = Modifier.testTag("fee_filter_$key"),
+                    )
+                }
+            }
+        } else if (availablePeriods.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("All").plus(availablePeriods).forEach { period ->
+                    FilterChip(
+                        selected = selectedPeriod == period,
+                        onClick = { selectedPeriod = period },
+                        label = { Text(period, style = MaterialTheme.typography.labelMedium) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     )
                 }
             }

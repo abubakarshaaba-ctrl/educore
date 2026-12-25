@@ -192,16 +192,28 @@ fun StaffChatRoomScreen(
 
     LaunchedEffect(Unit) { onRefreshRoom() }
 
-    val roomMessages = remember(state.messages, state.announcements, state.user?.name) {
+    val staffThreads = remember(state.messages) {
+        state.messages.filter { m ->
+            val role = m.senderRole.lowercase()
+            val ctx = m.context.lowercase()
+            val subj = m.subject.lowercase()
+            val isParentThread = role.contains("parent") || role.contains("guardian") ||
+                ctx.contains("re: ") || ctx.contains("parent") ||
+                subj.contains("parent") || subj.contains("fee")
+            !isParentThread
+        }
+    }
+
+    val roomMessages = remember(staffThreads, state.user?.name) {
         val myName = state.user?.name.orEmpty()
         val combined = mutableListOf<StaffRoomMessage>()
-        state.messages.forEach { m ->
+        staffThreads.forEach { m ->
             val (qs, qsnip, cleanBody) = parseQuotedBody(stripMarkdownText(m.body))
             combined.add(
                 StaffRoomMessage(
                     id = m.id,
                     threadId = m.id,
-                    senderName = m.senderName.ifBlank { "School Office" },
+                    senderName = m.senderName.ifBlank { "School Admin" },
                     senderRole = m.senderRole.ifBlank { "Staff" },
                     body = cleanBody.ifBlank { m.subject },
                     timestampRaw = m.date,
@@ -231,33 +243,6 @@ fun StaffChatRoomScreen(
                 )
             }
         }
-        state.announcements
-            .filter {
-                val aud = it.audience.lowercase()
-                aud.contains("staff") || aud.contains("all") || aud.contains("school") || aud.isBlank()
-            }
-            .forEach { a ->
-                val (qs, qsnip, cleanBody) = parseQuotedBody(stripMarkdownText(a.body))
-                val fullText = if (a.title.isNotBlank() && !cleanBody.startsWith(a.title, true)) {
-                    "${a.title}\n$cleanBody"
-                } else cleanBody
-                combined.add(
-                    StaffRoomMessage(
-                        id = 1_000_000 + a.id,
-                        threadId = null,
-                        senderName = a.author.ifBlank { "School Admin" },
-                        senderRole = "Announcement",
-                        body = fullText,
-                        timestampRaw = a.date,
-                        dateGroup = formatDateDivider(a.date),
-                        isMine = a.author.equals(myName, ignoreCase = true),
-                        isRead = a.isRead,
-                        isAnnouncement = true,
-                        quoteSender = qs,
-                        quoteSnippet = qsnip,
-                    )
-                )
-            }
         combined.sortedBy { it.timestampRaw }
     }
 
@@ -280,7 +265,7 @@ fun StaffChatRoomScreen(
     }
 
     val memberCount = state.staffDirectory.size.takeIf { it > 0 } ?: state.stats.totalStaff.takeIf { it > 0 } ?: 1
-    val defaultReplyThreadId = state.messages.firstOrNull()?.id
+    val defaultReplyThreadId = staffThreads.firstOrNull()?.id
 
     Column(
         modifier = Modifier

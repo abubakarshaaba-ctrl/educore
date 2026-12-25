@@ -464,39 +464,44 @@ fun ProfileSettingsScreen(
             }
         }
 
-        Text("Resources & support", style = MaterialTheme.typography.titleMedium)
-
-        EduCoreCard {
-            val links = buildList {
-                if (portalRole in listOf("admin", "admission_officer")) {
-                    add(Triple("Online Admissions Form", "Submit a new applicant request", "apply"))
-                }
-                if (portalRole == "agent") {
-                    add(Triple("Partner Support Chat", "Live onboarding & partner desk", "chat"))
-                }
-                if (portalRole == "admin") {
-                    add(Triple("Contact & Support", "Send an inquiry to EduCoreNG", "contact"))
-                }
+        val isSchoolPortalAccount = state.user?.roleGroup() in listOf("staff", "parent", "student")
+        val resourceLinks = buildList {
+            if (portalRole in listOf("admin", "admission_officer")) {
+                add(Triple("Online Admissions Form", "Submit a new applicant request", "apply"))
+            }
+            if (portalRole == "agent") {
+                add(Triple("Partner Support Chat", "Live onboarding & partner desk", "chat"))
+            }
+            if (portalRole == "admin") {
+                add(Triple("Contact & Support", "Send an inquiry to EduCoreNG", "contact"))
+            }
+            if (!isSchoolPortalAccount) {
                 add(Triple("Privacy Policy", "Data stewardship & security notes", "privacy"))
                 add(Triple("Terms of Service", "Pricing & acceptable use", "terms"))
             }
-            links.forEachIndexed { idx, (label, desc, route) ->
-                if (idx > 0) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onNavigateTab(route) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(label, style = MaterialTheme.typography.titleSmall)
-                        Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (resourceLinks.isNotEmpty()) {
+            Text("Resources & support", style = MaterialTheme.typography.titleMedium)
+
+            EduCoreCard {
+                resourceLinks.forEachIndexed { idx, (label, desc, route) ->
+                    if (idx > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
                     }
-                    Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onNavigateTab(route) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(label, style = MaterialTheme.typography.titleSmall)
+                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

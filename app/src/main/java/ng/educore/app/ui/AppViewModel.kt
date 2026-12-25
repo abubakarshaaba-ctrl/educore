@@ -121,6 +121,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return if (v == "null" || v.isBlank()) fallback else v
     }
 
+    private fun JSONObject.optLabelValue(vararg keys: String): String {
+        for (key in keys) {
+            if (!has(key) || isNull(key)) continue
+            val raw = opt(key) ?: continue
+            if (raw is JSONObject) {
+                val n = raw.optCleanString("name")
+                    .ifBlank { raw.optCleanString("title") }
+                    .ifBlank { raw.optCleanString("label") }
+                if (n.isNotBlank()) return n
+            } else {
+                val s = raw.toString().trim()
+                if (s.startsWith("{")) {
+                    val obj = runCatching { JSONObject(s) }.getOrNull()
+                    val n = obj?.optCleanString("name").orEmpty()
+                        .ifBlank { obj?.optCleanString("title").orEmpty() }
+                        .ifBlank { obj?.optCleanString("label").orEmpty() }
+                    if (n.isNotBlank()) return n
+                } else if (s.isNotBlank() && s != "null") {
+                    return s
+                }
+            }
+        }
+        return ""
+    }
+
     private fun String.splitFullName(): Pair<String, String> {
         val parts = trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         return when {
@@ -1374,10 +1399,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val (fn, ln) = c.optString("name", "Student").splitFullName()
                 StudentRecord(
                     id = c.optInt("id"),
-                    admission_no = c.optString("admission_number"),
+                    admission_no = c.optCleanString("admission_number")
+                        .ifBlank { c.optCleanString("student_number") }
+                        .ifBlank { c.optCleanString("admission_no") },
                     first_name = fn,
                     last_name = ln,
-                    class_name = c.optString("class").ifBlank { c.optString("class_name") },
+                    class_name = c.optLabelValue("class", "class_name", "current_class", "arm"),
                     status = "active",
                 )
             }
@@ -1467,10 +1494,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 students = listOf(
                     StudentRecord(
                         id = stObj.optInt("id"),
-                        admission_no = stObj.optString("admission_number"),
+                        admission_no = stObj.optCleanString("admission_number")
+                            .ifBlank { stObj.optCleanString("student_number") }
+                            .ifBlank { stObj.optCleanString("admission_no") },
                         first_name = fn,
                         last_name = ln,
-                        class_name = stObj.optString("class"),
+                        class_name = stObj.optLabelValue("class", "class_name", "current_class", "arm"),
                         status = "active",
                     )
                 )
@@ -2463,9 +2492,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 id = o.optInt("id"),
                 ref = o.optString("invoice_number").ifBlank { o.optString("number").ifBlank { o.optString("ref") } },
                 student_id = o.optInt("student_id", 0),
-                student_name = o.optString("student_name").ifBlank { o.optString("student") },
-                class_name = o.optString("class"),
-                term = o.optString("term"),
+                student_name = o.optLabelValue("student_name", "student"),
+                class_name = o.optLabelValue("class", "class_name", "current_class"),
+                term = o.optLabelValue("term", "term_name"),
+                session = o.optLabelValue("session", "academic_session", "session_name"),
                 total_amount = total,
                 amount_paid = paid,
                 outstanding = bal.coerceAtLeast(0.0),
@@ -2602,12 +2632,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val stObj = resJson.optJSONObject("student")
         val stId = stObj?.optInt("id", 0) ?: 0
         val stName = stObj?.optCleanString("name").orEmpty()
-        val clsName = stObj?.optJSONObject("class")?.optCleanString("name").orEmpty()
+        val clsName = stObj?.optLabelValue("class", "class_name", "current_class").orEmpty()
         val out = mutableListOf<ScoreRecord>()
         var rowId = 1
         val resultsArr = resJson.optJSONArray("results") ?: JSONArray()
         for (i in 0 until resultsArr.length()) {
             val r = resultsArr.optJSONObject(i) ?: continue
+            val termLabel = r.optLabelValue("term", "term_name")
+            val sessionLabel = r.optLabelValue("session", "academic_session", "session_name")
             val subs = r.optJSONArray("subjects") ?: JSONArray()
             for (j in 0 until subs.length()) {
                 val s = subs.optJSONObject(j) ?: continue
@@ -2663,6 +2695,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         total = tot,
                         grade = WaecGrade(gradeLetter, remark, isPass),
                         breakdown = breakdown,
+                        term = termLabel,
+                        session = sessionLabel,
                     )
                 )
             }
@@ -3666,8 +3700,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             replyToMessage(threadId, fullBody)
             refreshQuietly()
         } else {
-            publishAnnouncement("Staff Room", fullBody, "Academic Staff")
-            refreshQuietly()
+            _uiState.update {
+                it.copy(
+                    toastMessage = "Staff group chat channel is not yet initialized on the server. Notices remain separate in Notices.",
+                )
+            }
         }
     }
 
@@ -4589,6 +4626,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(toastMessage = "Could not load selected child's records") }
             }
         }
+    }
+
+    fun selectParentPeriod(period: String) {
+        _uiState.update { it.copy(parentSelectedPeriod = period) }
     }
 
     fun checkFeeInvoiceStatus(invoiceId: Int) {

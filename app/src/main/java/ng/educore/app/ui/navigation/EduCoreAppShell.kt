@@ -94,6 +94,7 @@ fun EduCoreAppShell(
     onClearToast: () -> Unit,
     onSignOut: () -> Unit,
     onSelectParentChild: (Int) -> Unit = {},
+    onSelectParentPeriod: (String) -> Unit = {},
     onCheckFeeInvoiceStatus: (Int) -> Unit = {},
     onCheckSubscriptionInvoiceStatus: (Int) -> Unit = {},
     onCreateCalendarEvent: (String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _ -> },
@@ -703,6 +704,21 @@ fun EduCoreAppShell(
                                 onSendToRoom = onSendStaffChatMessage,
                                 onRefreshRoom = onRefresh,
                             )
+                            "notices" -> MessagingScreen(
+                                state = state,
+                                onPublish = onPublishAnnouncement,
+                                onMarkNoticeRead = onMarkNoticeRead,
+                                onMarkAllNoticesRead = onMarkAllNoticesRead,
+                                onMarkMessageRead = onMarkMessageRead,
+                                onMarkAllMessagesRead = onMarkAllMessagesRead,
+                                onReplyMessage = onReplyMessage,
+                                onOpenChat = when {
+                                    group == "agent" || group == "super_admin" -> ({ activeTab = "chat" })
+                                    group == "staff" -> ({ activeTab = "staff_chat" })
+                                    else -> null
+                                },
+                                initialSection = "notices",
+                            )
                             "inbox", "broadcasts" -> MessagingScreen(
                                 state = state,
                                 onPublish = onPublishAnnouncement,
@@ -716,6 +732,7 @@ fun EduCoreAppShell(
                                     group == "staff" -> ({ activeTab = "staff_chat" })
                                     else -> null
                                 },
+                                initialSection = "messages",
                             )
                             "notifications" -> NotificationsScreen(
                                 state = state,
@@ -752,8 +769,16 @@ fun EduCoreAppShell(
                             } else {
                                 LaunchedEffect(Unit) { activeTab = "home" }
                             }
-                            "privacy" -> LegalInfoScreen(isTerms = false, onBack = { activeTab = "profile" })
-                            "terms" -> LegalInfoScreen(isTerms = true, onBack = { activeTab = "profile" })
+                            "privacy" -> if (group in listOf("staff", "parent", "student")) {
+                                LaunchedEffect(Unit) { activeTab = "profile" }
+                            } else {
+                                LegalInfoScreen(isTerms = false, onBack = { activeTab = "profile" })
+                            }
+                            "terms" -> if (group in listOf("staff", "parent", "student")) {
+                                LaunchedEffect(Unit) { activeTab = "profile" }
+                            } else {
+                                LegalInfoScreen(isTerms = true, onBack = { activeTab = "profile" })
+                            }
                             "profile" -> ProfileSettingsScreen(
                                 state = state,
                                 darkTheme = darkTheme,
@@ -779,6 +804,7 @@ fun EduCoreAppShell(
                                     onVerifyPendingFee = onVerifyPendingFeePayment,
                                     onClearPendingFee = onClearPendingFeeCheckout,
                                     onSelectChild = onSelectParentChild,
+                                    onSelectPeriod = onSelectParentPeriod,
                                     onCheckFeeInvoiceStatus = onCheckFeeInvoiceStatus,
                                 )
                                 "agent" -> AgentDashboardScreen(
@@ -893,7 +919,8 @@ private fun resolveShellTitle(activeTab: String, portalRole: String): String = w
     }
     "chat" -> "Partner Chat"
     "staff_chat" -> "Staff Chat Room"
-    "inbox" -> "Messages & Notices"
+    "inbox" -> "Messages"
+    "notices" -> "Notices"
     "broadcasts" -> "Platform Broadcasts"
     "notifications" -> "Notifications"
     "apply" -> "Online Admissions"
