@@ -468,6 +468,11 @@ data class PlatformAgentItem(
     val name: String,
     val email: String = "",
     val phone: String = "",
+    val referralCode: String = "",
+    val commissionRate: String = "",
+    val pendingPayout: Double = 0.0,
+    val totalEarned: Double = 0.0,
+    val stateLocation: String = "",
     val referrals: Int = 0,
     val active: Boolean = true,
     val unread: Int = 0,
@@ -482,4 +487,39 @@ data class StaffDirectoryItem(
     val email: String = "",
     val phone: String = "",
     val status: String = "active",
+)
+
+data class StaffAttendanceSettings(
+    val enabled: Boolean = true,
+    val workStartTime: String = "08:00",
+    val lateAfterTime: String = "08:15",
+    val workEndTime: String = "16:00",
+    val allowFriendClockIn: Boolean = true,
+    val requireQrCode: Boolean = true,
+    val requirePhotoVerification: Boolean = true,
+    val qrExpiryMinutes: Int = 5,
+    val geofenceEnabled: Boolean = false,
+    val geofenceRadiusMeters: Int = 200,
+    val latitude: String = "",
+    val longitude: String = "",
+    val notes: String = "",
+)
+
+data class MessageRecipientItem(
+    val id: Int,
+    val name: String,
+    val role: String = "",
+    val email: String = "",
+    val portal: String = "",
+)
+
+data class PlatformPlanItem(
+    val id: Int = 0,
+    val name: String,
+    val code: String = "",
+    val priceNgn: Double = 0.0,
+    val billingCycle: String = "termly",
+    val maxStudents: Int = 0,
+    val description: String = "",
+    val active: Boolean = true,
 )

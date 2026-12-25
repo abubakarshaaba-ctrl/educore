@@ -809,9 +809,12 @@ fun SchoolAnalyticsScreen(
 fun SchoolSettingsOverviewScreen(
     state: AppUiState,
     onNavigateTab: (String) -> Unit,
+    onSaveAttendanceSettings: (ng.educore.app.core.model.StaffAttendanceSettings, () -> Unit) -> Unit = { _, _ -> },
 ) {
     val tenant = state.tenant
     val sub = state.subscriptionSummary
+    val attCfg = state.staffAttendanceSettings
+    var showAttSettings by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -832,10 +835,39 @@ fun SchoolSettingsOverviewScreen(
                 showDivider = false,
             )
         }
+        SectionHeader("Staff attendance settings", actionLabel = "Edit", onActionClick = { showAttSettings = true })
+        EduCoreCard {
+            HairlineListRow(
+                "Clock-in schedule",
+                "${attCfg.workStartTime} – ${attCfg.workEndTime} · Late after ${attCfg.lateAfterTime}",
+                trailingText = if (attCfg.enabled) "Active" else "Off",
+                trailingColor = if (attCfg.enabled) Emerald else SoftRed,
+                showDivider = true,
+                onClick = { showAttSettings = true },
+            )
+            HairlineListRow(
+                "Proxy & QR controls",
+                "${if (attCfg.allowFriendClockIn) "Friend clock-in ON" else "Friend clock-in OFF"} · QR expiry ${attCfg.qrExpiryMinutes}m",
+                trailingText = "Configure",
+                trailingColor = ChampagneGold,
+                showDivider = false,
+                onClick = { showAttSettings = true },
+            )
+        }
         Button(
-            onClick = { onNavigateTab("billing") },
+            onClick = { showAttSettings = true },
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("admin_staff_attendance_settings_button"),
+        ) {
+            Text("Staff Attendance Settings")
+        }
+        OutlinedButton(
+            onClick = { onNavigateTab("billing") },
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
@@ -851,7 +883,20 @@ fun SchoolSettingsOverviewScreen(
                 .height(48.dp)
                 .testTag("admin_contact_button"),
         ) {
-            Text("Contact & Support")
+            Text("Contact & Support (Raise Ticket)")
         }
+    }
+
+    if (showAttSettings) {
+        StaffAttendanceSettingsDialog(
+            initial = attCfg,
+            isSaving = state.isSavingAttendanceSettings,
+            onDismiss = { showAttSettings = false },
+            onSave = { updated ->
+                onSaveAttendanceSettings(updated) {
+                    showAttSettings = false
+                }
+            },
+        )
     }
 }

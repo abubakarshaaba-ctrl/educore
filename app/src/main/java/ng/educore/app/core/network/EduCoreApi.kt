@@ -376,6 +376,54 @@ interface EduCoreApi {
         @Field("native_key") nativeKey: String? = null,
     ): Response<ResponseBody>
 
+    @GET("api/v1/staff-attendance/colleagues")
+    suspend fun staffAttendanceColleagues(@Query("search") search: String? = null): Response<ResponseBody>
+
+    @GET("api/v1/admin/staff-attendance")
+    suspend fun adminStaffAttendance(): Response<ResponseBody>
+
+    @PUT("api/v1/admin/staff-attendance/settings")
+    suspend fun updateAdminStaffAttendanceSettings(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/admin/staff-attendance/qr")
+    suspend fun adminStaffAttendanceQr(): Response<ResponseBody>
+
+    @POST("api/v1/admissions")
+    suspend fun createAdmission(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/messages/recipients")
+    suspend fun messageRecipients(): Response<ResponseBody>
+
+    @POST("api/v1/messages")
+    suspend fun createMessage(@Body body: RequestBody): Response<ResponseBody>
+
+    @POST("api/v1/platform/agents")
+    suspend fun createPlatformAgent(@Body body: RequestBody): Response<ResponseBody>
+
+    @PATCH("api/v1/platform/agents/{agent}")
+    suspend fun updatePlatformAgent(
+        @Path("agent") agentId: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @PATCH("api/v1/platform/agents/payouts")
+    suspend fun updatePlatformAgentPayout(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/platform/plans")
+    suspend fun platformPlans(): Response<ResponseBody>
+
+    @POST("api/v1/platform/tenants")
+    suspend fun createPlatformTenant(@Body body: RequestBody): Response<ResponseBody>
+
+    @PATCH("api/v1/platform/tenants/{tenant}")
+    suspend fun updatePlatformTenant(
+        @Path("tenant") tenantId: Int,
+        @Body body: RequestBody,
+    ): Response<ResponseBody>
+
+    @DELETE("api/v1/platform/tenants/{tenant}")
+    suspend fun deletePlatformTenant(@Path("tenant") tenantId: Int): Response<ResponseBody>
+
     @POST("api/v1/support/inquiries")
     suspend fun submitSupportInquiry(@Body body: RequestBody): Response<ResponseBody>
 

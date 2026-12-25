@@ -30,11 +30,17 @@ fun PublicApplyScreen(
 ) {
     BackHandler { onBack() }
     LaunchedEffect(Unit) { onLoadClasses() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val portalUrl = state.tenant?.subdomain?.takeIf { it.isNotBlank() }?.let {
+        "https://$it.educoreng.online/admissions"
+    }
 
-    val classOptions = remember(state.classArms, state.classLevels) {
-        state.classArms.ifEmpty {
-            state.classLevels.map { it.name }.ifEmpty {
-                listOf("JSS 1", "JSS 2", "JSS 3", "SSS 1", "SSS 2", "SSS 3")
+    val classOptions = remember(state.classArmOptions, state.classArms, state.classLevels) {
+        state.classArmOptions.map { it.name }.ifEmpty {
+            state.classArms.ifEmpty {
+                state.classLevels.map { it.name }.ifEmpty {
+                    listOf("JSS 1", "JSS 2", "JSS 3", "SSS 1", "SSS 2", "SSS 3")
+                }
             }
         }
     }
@@ -60,6 +66,38 @@ fun PublicApplyScreen(
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
             }
             Text("Online Admissions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+
+        if (portalUrl != null) {
+            EduCoreCard {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("School Admission Portal", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(
+                        portalUrl,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse(portalUrl),
+                                    )
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("apply_open_web_portal_button"),
+                    ) {
+                        Text("Open Web Admission Portal")
+                    }
+                }
+            }
         }
 
         state.publicApplyResult?.let { result ->
@@ -88,6 +126,7 @@ fun PublicApplyScreen(
 
         EduCoreCard {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Submit new application", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     value = childName,
                     onValueChange = { childName = it },
@@ -164,18 +203,25 @@ fun PublicApplyScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactInquiryScreen(
     state: AppUiState,
     onSubmit: (name: String, email: String, message: String) -> Unit,
+    onSubmitTicket: ((name: String, email: String, message: String, subject: String, category: String) -> Unit)? = null,
     onClearFeedback: () -> Unit,
     onBack: () -> Unit,
     onOpenChat: (() -> Unit)? = null,
 ) {
     BackHandler { onBack() }
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     var name by remember { mutableStateOf(state.user?.name.orEmpty()) }
     var email by remember { mutableStateOf(state.user?.email.orEmpty()) }
+    var subject by remember { mutableStateOf("") }
+    val categories = listOf("Technical Issue", "Billing & Subscription", "Account Access", "Feature Request", "General")
+    var category by remember { mutableStateOf(categories.first()) }
+    var catExpanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
     Column(
@@ -198,9 +244,9 @@ fun ContactInquiryScreen(
         if (state.publicContactSent) {
             EduCoreCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Inquiry Sent", style = MaterialTheme.typography.titleMedium, color = Emerald)
-                    Text("Our support team has received your message and will respond shortly.", style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onClearFeedback) { Text("Send another inquiry") }
+                    Text("Ticket Sent to Super Admin", style = MaterialTheme.typography.titleMedium, color = Emerald)
+                    Text("Our support team has received your ticket and will respond shortly.", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onClearFeedback) { Text("Raise another ticket") }
                 }
             }
         }
@@ -213,6 +259,41 @@ fun ContactInquiryScreen(
 
         EduCoreCard {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Raise a support ticket", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                ExposedDropdownMenuBox(
+                    expanded = catExpanded,
+                    onExpandedChange = { catExpanded = !catExpanded },
+                ) {
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = catExpanded,
+                        onDismissRequest = { catExpanded = false },
+                    ) {
+                        categories.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat) },
+                                onClick = {
+                                    category = cat
+                                    catExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = subject,
+                    onValueChange = { subject = it },
+                    label = { Text("Ticket subject") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("contact_subject_input"),
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -230,12 +311,24 @@ fun ContactInquiryScreen(
                 OutlinedTextField(
                     value = message,
                     onValueChange = { message = it },
-                    label = { Text("How can we help?") },
+                    label = { Text("Describe the issue for Super Admin") },
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("contact_message_input"),
                 )
                 Button(
-                    onClick = { onSubmit(name.trim(), email.trim(), message.trim()) },
+                    onClick = {
+                        if (onSubmitTicket != null) {
+                            onSubmitTicket(
+                                name.trim(),
+                                email.trim(),
+                                message.trim(),
+                                subject.trim().ifBlank { "$category Ticket" },
+                                category,
+                            )
+                        } else {
+                            onSubmit(name.trim(), email.trim(), message.trim())
+                        }
+                    },
                     enabled = name.isNotBlank() && email.isNotBlank() && message.isNotBlank() && !state.publicSubmitting,
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
@@ -247,8 +340,33 @@ fun ContactInquiryScreen(
                     if (state.publicSubmitting) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PureWhite)
                     } else {
-                        Text("Send Inquiry")
+                        Text("Submit Support Ticket")
                     }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val school = state.tenant?.name?.takeIf { it.isNotBlank() }?.let { "[$it] " }.orEmpty()
+                        val mailSubject = "$school$category: ${subject.trim().ifBlank { "Support Request" }}"
+                        val mailBody = buildString {
+                            appendLine("From: ${name.trim()} (${email.trim()})")
+                            state.tenant?.let { appendLine("School: ${it.name} (${it.subdomain})") }
+                            appendLine()
+                            append(message.trim())
+                        }
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                            data = android.net.Uri.parse("mailto:support@educoreng.online")
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, mailSubject)
+                            putExtra(android.content.Intent.EXTRA_TEXT, mailBody)
+                        }
+                        runCatching { context.startActivity(intent) }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("contact_send_email_button"),
+                ) {
+                    Text("Send via Email (support@educoreng.online)")
                 }
                 if (onOpenChat != null) {
                     OutlinedButton(

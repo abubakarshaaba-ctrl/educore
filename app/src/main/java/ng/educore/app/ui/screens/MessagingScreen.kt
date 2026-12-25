@@ -217,8 +217,14 @@ fun MessagingScreen(
                 )
 
                 activeThread.replies.forEach { reply ->
+                    val myName = state.user?.name?.trim().orEmpty()
+                    val displaySender = if (reply.isMine) {
+                        reply.senderName.trim().ifBlank { myName }.takeIf { it.isNotBlank() }?.let { "$it (You)" } ?: "You"
+                    } else {
+                        reply.senderName.trim().ifBlank { activeThread.senderName.ifBlank { "Staff" } }
+                    }
                     ThreadMessageBubble(
-                        senderName = if (reply.isMine) "You" else reply.senderName.ifBlank { "Staff" },
+                        senderName = displaySender,
                         date = reply.date,
                         body = stripMarkdownText(reply.body),
                         isMine = reply.isMine,

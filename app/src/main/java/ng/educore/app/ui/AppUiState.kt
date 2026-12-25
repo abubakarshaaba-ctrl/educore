@@ -98,6 +98,13 @@ data class AppUiState(
     val showBiometricEnrollPrompt: Boolean = false,
     val isVerifyingBiometricPassword: Boolean = false,
     val biometricPasswordError: String? = null,
+    val staffAttendanceSettings: StaffAttendanceSettings = StaffAttendanceSettings(),
+    val staffAttendanceQrToken: String = "",
+    val isLoadingColleagues: Boolean = false,
+    val isSavingAttendanceSettings: Boolean = false,
+    val messageRecipients: List<MessageRecipientItem> = emptyList(),
+    val platformPlans: List<PlatformPlanItem> = emptyList(),
+    val isManagingPlatform: Boolean = false,
 )
 
 fun formatNaira(amount: Double): String {

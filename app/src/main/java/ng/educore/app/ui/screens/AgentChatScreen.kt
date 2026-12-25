@@ -421,14 +421,21 @@ private fun ChatConversationPane(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                if (!isMine && isGroup) {
-                                    Text(
-                                        msg.sender_name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = ChampagneGold,
-                                    )
+                                val displaySender = if (isMine) {
+                                    msg.sender_name.ifBlank { state.user?.name.orEmpty() }.ifBlank { "You" }
+                                } else {
+                                    msg.sender_name.ifBlank { "Sender" }
                                 }
+                                Text(
+                                    text = if (isMine && !displaySender.equals("You", true)) "$displaySender (You)" else displaySender,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isMine) {
+                                        if (darkTheme) ChampagneGold else MidnightNavy
+                                    } else {
+                                        ChampagneGold
+                                    },
+                                )
                                 if (msg.attachmentUrl.isNotBlank()) {
                                     val isAudio = msg.attachmentType.startsWith("audio/") ||
                                         msg.attachmentName.lowercase().endsWith(".ogg") ||

@@ -552,32 +552,40 @@ fun StaffChatRoomScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    if (!msg.isMine) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Text(
-                                                text = msg.senderName,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (darkTheme) ChampagneGold else senderAccent,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                            if (msg.isAnnouncement) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(4.dp),
-                                                    color = ChampagneGold.copy(alpha = 0.22f),
-                                                ) {
-                                                    Text(
-                                                        "Notice",
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (darkTheme) ChampagneGold else MidnightNavy,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                                    )
-                                                }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        val displaySender = if (msg.isMine) {
+                                            val own = msg.senderName.ifBlank { state.user?.name.orEmpty() }
+                                            if (own.isNotBlank()) "$own (You)" else "You"
+                                        } else {
+                                            msg.senderName.ifBlank { "Staff" }
+                                        }
+                                        Text(
+                                            text = displaySender,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (msg.isMine) {
+                                                if (darkTheme) ChampagneGold else MidnightNavy
+                                            } else {
+                                                if (darkTheme) ChampagneGold else senderAccent
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (msg.isAnnouncement) {
+                                            Surface(
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = ChampagneGold.copy(alpha = 0.22f),
+                                            ) {
+                                                Text(
+                                                    "Notice",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (darkTheme) ChampagneGold else MidnightNavy,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                )
                                             }
                                         }
                                     }

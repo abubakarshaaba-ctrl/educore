@@ -1258,6 +1258,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
+        val plansJson = runCatching { parseJson(api.platformPlans()) }.getOrNull()
+        val parsedPlans = parsePlatformPlans(plansJson)
+
         val agentsJson = runCatching { parseJson(api.platformAgents()) }.getOrNull()
         if (agentsJson != null) {
             val chatCounts = agentsJson.optJSONObject("chat")
@@ -1281,7 +1284,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             chatUnreadCount = chatUnread,
             platformAgents = platformAgents,
             chatThreads = chatThreads,
+            platformPlans = if (parsedPlans.isNotEmpty()) parsedPlans else base.platformPlans,
         )
+    }
+
+    private fun parsePlatformPlans(json: JSONObject?): List<PlatformPlanItem> {
+        if (json == null) return emptyList()
+        val arr = json.optJSONArray("plans")
+            ?: json.optJSONArray("data")
+            ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { idx ->
+            val p = arr.optJSONObject(idx) ?: return@mapNotNull null
+            PlatformPlanItem(
+                id = p.optInt("id", idx + 1),
+                name = p.optCleanString("name").ifBlank { p.optCleanString("title", "Plan #${idx + 1}") },
+                code = p.optCleanString("code").ifBlank { p.optCleanString("slug") },
+                priceNgn = parseDoubleFlex(p.opt("price_ngn")).takeIf { it > 0.0 }
+                    ?: parseDoubleFlex(p.opt("price")).takeIf { it > 0.0 }
+                    ?: parseDoubleFlex(p.opt("amount")),
+                billingCycle = p.optCleanString("billing_cycle").ifBlank { p.optCleanString("interval", "termly") },
+                maxStudents = p.optInt("max_students", p.optInt("student_limit", p.optInt("capacity", 0))),
+                description = p.optCleanString("description"),
+                active = p.optBoolean("active", p.optBoolean("is_active", true)),
+            )
+        }
     }
 
     private fun buildPlatformMetrics(
@@ -1342,23 +1368,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 unread = groupUnread,
             )
         )
-        val agArr = agentsJson.optJSONArray("agents") ?: JSONArray()
+        val agArr = agentsJson.optJSONArray("agents") ?: agentsJson.optJSONArray("data") ?: JSONArray()
         val agentItems = mutableListOf<PlatformAgentItem>()
         for (i in 0 until agArr.length()) {
             val ag = agArr.optJSONObject(i) ?: continue
             val agId = ag.optInt("id")
-            val agName = ag.optString("name", "Agent #$agId")
-            val agEmail = ag.optString("email")
-            val agPhone = ag.optString("phone")
-            val agRefs = ag.optInt("referrals", 0)
-            val agActive = ag.optBoolean("active", true)
+            val agName = ag.optCleanString("name").ifBlank { "Agent #$agId" }
+            val agEmail = ag.optCleanString("email")
+            val agPhone = ag.optCleanString("phone")
+            val agRefs = ag.optInt("referrals", ag.optInt("referrals_count", 0))
+            val statusStr = ag.optCleanString("status")
+            val agActive = if (ag.has("active")) ag.optBoolean("active", true)
+                else if (ag.has("is_active")) ag.optBoolean("is_active", true)
+                else !statusStr.equals("inactive", true) && !statusStr.equals("suspended", true)
             val agUnread = ag.optInt("unread", 0)
+            val commRate = ag.optCleanString("commission_rate")
             agentItems.add(
                 PlatformAgentItem(
                     id = agId,
                     name = agName,
                     email = agEmail,
                     phone = agPhone,
+                    referralCode = ag.optCleanString("referral_code").ifBlank { ag.optCleanString("code") },
+                    commissionRate = commRate,
+                    pendingPayout = parseDoubleFlex(ag.opt("pending_payout")).takeIf { it > 0.0 }
+                        ?: parseDoubleFlex(ag.opt("pending_commission")),
+                    totalEarned = parseDoubleFlex(ag.opt("total_earned")).takeIf { it > 0.0 }
+                        ?: parseDoubleFlex(ag.opt("commission_total")),
+                    stateLocation = ag.optCleanString("state").ifBlank { ag.optCleanString("location") },
                     referrals = agRefs,
                     active = agActive,
                     unread = agUnread,
@@ -2313,6 +2350,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun parseSingleStaffAttendance(o: JSONObject, fallbackId: Int): StaffAttendanceRecord {
         val staffObj = o.optJSONObject("staff") ?: o.optJSONObject("user")
+        val resolvedName = listOf(
+            staffObj?.optCleanString("name").orEmpty(),
+            staffObj?.optCleanString("full_name").orEmpty(),
+            listOf(staffObj?.optCleanString("first_name").orEmpty(), staffObj?.optCleanString("last_name").orEmpty())
+                .filter { it.isNotBlank() }.joinToString(" "),
+            o.optCleanString("staff_name"),
+            o.optCleanString("full_name"),
+            o.optCleanString("name"),
+            listOf(o.optCleanString("first_name"), o.optCleanString("last_name"))
+                .filter { it.isNotBlank() }.joinToString(" "),
+        ).firstOrNull { it.isNotBlank() }.orEmpty()
+        val resolvedStaffId = staffObj?.optCleanString("staff_id").orEmpty()
+            .ifBlank { staffObj?.optCleanString("employee_id").orEmpty() }
+            .ifBlank { o.optCleanString("staff_id") }
+            .ifBlank { o.optCleanString("employee_id") }
         val clockIn = o.optCleanString("clock_in")
             .ifBlank { o.optCleanString("clock_in_at") }
             .ifBlank { o.optCleanString("check_in") }
@@ -2329,8 +2381,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return StaffAttendanceRecord(
             id = o.optInt("id", fallbackId),
             date = o.optCleanString("date").ifBlank { o.optCleanString("attendance_date") }.ifBlank { clockIn.take(10) },
-            staffName = staffObj?.optCleanString("name").orEmpty().ifBlank { o.optCleanString("staff_name") },
-            staffId = staffObj?.optCleanString("staff_id").orEmpty().ifBlank { o.optCleanString("staff_id") },
+            staffName = resolvedName,
+            staffId = resolvedStaffId,
             clockInTime = clockIn,
             clockOutTime = clockOut,
             status = status,
@@ -3415,8 +3467,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadStaffAttendance() {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingColleagues = true) }
             runCatching { parseJson(api.staffAttendance()) }.getOrNull()?.let { json ->
                 val parsed = parseStaffAttendancePayload(json)
+                val settingsObj = json.optJSONObject("settings") ?: json.optJSONObject("config")
                 val activeIn = parsed.first?.takeIf { it.clockInTime.isNotBlank() && it.clockOutTime.isBlank() }?.clockInTime
                 if (activeIn != null) sessionStore.clockedInAt = activeIn
                 else if (parsed.first?.clockOutTime?.isNotBlank() == true) sessionStore.clockedInAt = null
@@ -3426,34 +3480,225 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         staffAttendanceRecords = parsed.second,
                         staffAttendanceOverview = parsed.third,
                         clockedInAt = sessionStore.clockedInAt,
+                        staffAttendanceSettings = settingsObj?.let { s -> parseStaffAttendanceSettings(s) } ?: it.staffAttendanceSettings,
                     )
                 }
             }
-            runCatching { parseJson(api.adminStaff()) }.getOrNull()?.let { staffJson ->
-                val dir = parseStaffDirectoryPayload(staffJson)
-                if (dir.isNotEmpty()) {
-                    _uiState.update { it.copy(staffDirectory = dir) }
+
+            // Always fetch live colleagues endpoint (accessible to ALL staff roles for "Clock in for a friend")
+            var colleaguesLoaded = emptyList<StaffDirectoryItem>()
+            runCatching { parseJson(api.staffAttendanceColleagues()) }.getOrNull()?.let { cJson ->
+                colleaguesLoaded = parseStaffDirectoryPayload(cJson)
+            }
+
+            // Admin / Super Admin: load full attendance settings, overview, QR token, and directory
+            val role = _uiState.value.user?.portalRole().orEmpty()
+            if (role in listOf("admin", "super_admin")) {
+                runCatching { parseJson(api.adminStaffAttendance()) }.getOrNull()?.let { aJson ->
+                    val settingsObj = aJson.optJSONObject("settings")
+                        ?: aJson.optJSONObject("config")
+                        ?: aJson.optJSONObject("data")?.optJSONObject("settings")
+                    val overviewArr = aJson.optJSONArray("overview")
+                        ?: aJson.optJSONArray("records")
+                        ?: aJson.optJSONArray("staff")
+                        ?: aJson.optJSONArray("today")
+                    val overviewList = if (overviewArr != null) {
+                        (0 until overviewArr.length()).mapNotNull { idx ->
+                            overviewArr.optJSONObject(idx)?.let { parseSingleStaffAttendance(it, idx + 1) }
+                        }
+                    } else null
+                    val qrVal = aJson.optCleanString("qr_token")
+                        .ifBlank { aJson.optCleanString("token") }
+                        .ifBlank { aJson.optJSONObject("qr")?.optCleanString("token").orEmpty() }
+                    _uiState.update {
+                        it.copy(
+                            staffAttendanceSettings = settingsObj?.let { s -> parseStaffAttendanceSettings(s) } ?: it.staffAttendanceSettings,
+                            staffAttendanceOverview = if (!overviewList.isNullOrEmpty()) overviewList else it.staffAttendanceOverview,
+                            staffAttendanceQrToken = qrVal.ifBlank { it.staffAttendanceQrToken },
+                        )
+                    }
+                }
+                if (colleaguesLoaded.isEmpty()) {
+                    runCatching { parseJson(api.adminStaff()) }.getOrNull()?.let { staffJson ->
+                        colleaguesLoaded = parseStaffDirectoryPayload(staffJson)
+                    }
+                }
+                loadAdminAttendanceQr()
+            }
+
+            _uiState.update {
+                it.copy(
+                    staffDirectory = if (colleaguesLoaded.isNotEmpty()) colleaguesLoaded else it.staffDirectory,
+                    isLoadingColleagues = false,
+                )
+            }
+        }
+    }
+
+    fun loadAdminAttendanceQr() {
+        viewModelScope.launch {
+            runCatching { parseJson(api.adminStaffAttendanceQr()) }.getOrNull()?.let { qrJson ->
+                val dataObj = qrJson.optJSONObject("data")
+                val token = listOf(
+                    qrJson.optCleanString("token"),
+                    qrJson.optCleanString("qr_token"),
+                    qrJson.optCleanString("code"),
+                    qrJson.optCleanString("payload"),
+                    dataObj?.optCleanString("token").orEmpty(),
+                    dataObj?.optCleanString("qr_token").orEmpty(),
+                    dataObj?.optCleanString("code").orEmpty(),
+                ).firstOrNull { it.isNotBlank() }.orEmpty()
+                if (token.isNotBlank()) {
+                    _uiState.update { it.copy(staffAttendanceQrToken = token) }
+                }
+            }
+        }
+    }
+
+    fun searchStaffColleagues(query: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingColleagues = true) }
+            val result = runCatching {
+                parseJson(api.staffAttendanceColleagues(query.trim().takeIf { it.isNotBlank() }))
+            }.getOrNull()?.let { parseStaffDirectoryPayload(it) }.orEmpty()
+            _uiState.update {
+                it.copy(
+                    staffDirectory = if (result.isNotEmpty()) result else it.staffDirectory,
+                    isLoadingColleagues = false,
+                )
+            }
+        }
+    }
+
+    private fun parseStaffAttendanceSettings(s: JSONObject): StaffAttendanceSettings {
+        return StaffAttendanceSettings(
+            enabled = s.optBoolean("enabled", s.optBoolean("is_enabled", true)),
+            workStartTime = s.optCleanString("work_start_time")
+                .ifBlank { s.optCleanString("start_time") }
+                .ifBlank { s.optCleanString("opening_time", "08:00") },
+            lateAfterTime = s.optCleanString("late_after_time")
+                .ifBlank { s.optCleanString("late_after") }
+                .ifBlank { s.optCleanString("late_threshold", "08:15") },
+            workEndTime = s.optCleanString("work_end_time")
+                .ifBlank { s.optCleanString("end_time") }
+                .ifBlank { s.optCleanString("closing_time", "16:00") },
+            allowFriendClockIn = s.optBoolean(
+                "allow_friend_clock_in",
+                s.optBoolean("allow_proxy_clock_in", s.optBoolean("proxy_enabled", true)),
+            ),
+            requireQrCode = s.optBoolean("require_qr_code", s.optBoolean("require_qr", true)),
+            requirePhotoVerification = s.optBoolean("require_photo_verification", s.optBoolean("require_photo", true)),
+            qrExpiryMinutes = s.optInt("qr_expiry_minutes", s.optInt("qr_ttl_minutes", 5)),
+            geofenceEnabled = s.optBoolean("geofence_enabled", false),
+            geofenceRadiusMeters = s.optInt("geofence_radius_meters", s.optInt("geofence_radius", s.optInt("radius_meters", 200))),
+            latitude = s.optCleanString("latitude").ifBlank { s.optCleanString("lat") },
+            longitude = s.optCleanString("longitude").ifBlank { s.optCleanString("lng") },
+            notes = s.optCleanString("notes"),
+        )
+    }
+
+    fun updateStaffAttendanceSettings(settings: StaffAttendanceSettings, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingAttendanceSettings = true) }
+            try {
+                val resp = api.updateAdminStaffAttendanceSettings(
+                    jsonBody {
+                        put("enabled", settings.enabled)
+                        put("is_enabled", settings.enabled)
+                        put("work_start_time", settings.workStartTime.trim())
+                        put("start_time", settings.workStartTime.trim())
+                        put("late_after_time", settings.lateAfterTime.trim())
+                        put("late_after", settings.lateAfterTime.trim())
+                        put("work_end_time", settings.workEndTime.trim())
+                        put("end_time", settings.workEndTime.trim())
+                        put("allow_friend_clock_in", settings.allowFriendClockIn)
+                        put("allow_proxy_clock_in", settings.allowFriendClockIn)
+                        put("require_qr_code", settings.requireQrCode)
+                        put("require_photo_verification", settings.requirePhotoVerification)
+                        put("qr_expiry_minutes", settings.qrExpiryMinutes.coerceIn(1, 1440))
+                        put("geofence_enabled", settings.geofenceEnabled)
+                        put("geofence_radius_meters", settings.geofenceRadiusMeters.coerceAtLeast(10))
+                        if (settings.latitude.isNotBlank()) put("latitude", settings.latitude.trim())
+                        if (settings.longitude.isNotBlank()) put("longitude", settings.longitude.trim())
+                        if (settings.notes.isNotBlank()) put("notes", settings.notes.trim())
+                    }
+                )
+                if (resp.isSuccessful) {
+                    val savedJson = parseJson(resp)
+                    val savedObj = savedJson?.optJSONObject("settings")
+                        ?: savedJson?.optJSONObject("config")
+                        ?: savedJson?.optJSONObject("data")
+                    _uiState.update {
+                        it.copy(
+                            isSavingAttendanceSettings = false,
+                            staffAttendanceSettings = savedObj?.let { s -> parseStaffAttendanceSettings(s) } ?: settings,
+                            toastMessage = "Staff attendance settings saved",
+                        )
+                    }
+                    onSuccess()
+                    loadStaffAttendance()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isSavingAttendanceSettings = false,
+                            toastMessage = extractServerMessage(resp, "Could not save staff attendance settings (${resp.code()})."),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isSavingAttendanceSettings = false,
+                        toastMessage = "Could not connect to save staff attendance settings.",
+                    )
                 }
             }
         }
     }
 
     private fun parseStaffDirectoryPayload(obj: JSONObject): List<StaffDirectoryItem> {
-        val arr = obj.optJSONArray("staff")
-            ?: obj.optJSONArray("data")
+        val dataObj = obj.optJSONObject("data")
+        val arr = obj.optJSONArray("colleagues")
+            ?: obj.optJSONArray("staff")
             ?: obj.optJSONArray("users")
             ?: obj.optJSONArray("teachers")
+            ?: obj.optJSONArray("members")
+            ?: obj.optJSONArray("items")
+            ?: obj.optJSONArray("data")
+            ?: dataObj?.optJSONArray("colleagues")
+            ?: dataObj?.optJSONArray("staff")
+            ?: dataObj?.optJSONArray("users")
+            ?: dataObj?.optJSONArray("data")
             ?: JSONArray()
         return (0 until arr.length()).mapNotNull { idx ->
             val stf = arr.optJSONObject(idx) ?: return@mapNotNull null
+            val userObj = stf.optJSONObject("user") ?: stf.optJSONObject("staff")
+            val name = listOf(
+                stf.optCleanString("name"),
+                stf.optCleanString("full_name"),
+                listOf(stf.optCleanString("first_name"), stf.optCleanString("last_name"))
+                    .filter { it.isNotBlank() }.joinToString(" "),
+                userObj?.optCleanString("name").orEmpty(),
+                userObj?.optCleanString("full_name").orEmpty(),
+                listOf(userObj?.optCleanString("first_name").orEmpty(), userObj?.optCleanString("last_name").orEmpty())
+                    .filter { it.isNotBlank() }.joinToString(" "),
+            ).firstOrNull { it.isNotBlank() }.orEmpty()
+            if (name.isBlank()) return@mapNotNull null
+            val resolvedId = stf.optInt("user_id", stf.optInt("id", userObj?.optInt("id") ?: (idx + 1)))
             StaffDirectoryItem(
-                id = stf.optInt("id", idx + 1),
-                name = stf.optCleanString("name", "Staff Member"),
-                staffId = stf.optCleanString("staff_id").ifBlank { stf.optCleanString("employee_id") },
-                role = stf.optCleanString("role").ifBlank { stf.optCleanString("designation") },
-                department = stf.optCleanString("department"),
-                email = stf.optCleanString("email"),
-                phone = stf.optCleanString("phone"),
+                id = resolvedId,
+                name = name,
+                staffId = stf.optCleanString("staff_id")
+                    .ifBlank { stf.optCleanString("employee_id") }
+                    .ifBlank { userObj?.optCleanString("staff_id").orEmpty() },
+                role = stf.optCleanString("role")
+                    .ifBlank { stf.optCleanString("designation") }
+                    .ifBlank { stf.optCleanString("title") }
+                    .ifBlank { userObj?.optCleanString("role").orEmpty() }
+                    .ifBlank { "Staff" },
+                department = stf.optCleanString("department").ifBlank { userObj?.optCleanString("department").orEmpty() },
+                email = stf.optCleanString("email").ifBlank { userObj?.optCleanString("email").orEmpty() },
+                phone = stf.optCleanString("phone").ifBlank { userObj?.optCleanString("phone").orEmpty() },
                 status = stf.optCleanString("status", "active"),
             )
         }
@@ -4749,7 +4994,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadPublicClasses() {
-        if (_uiState.value.classLevels.isEmpty()) {
+        val current = _uiState.value
+        if (current.classArmOptions.isNotEmpty() && current.classLevels.isEmpty()) {
+            _uiState.update {
+                it.copy(classLevels = current.classArmOptions.map { c -> ClassLevelItem(name = c.name) })
+            }
+        } else if (current.classLevels.isEmpty() && current.classArms.isEmpty()) {
             _uiState.update {
                 it.copy(
                     classLevels = listOf("JSS 1", "JSS 2", "JSS 3", "SSS 1", "SSS 2", "SSS 3").map { name ->
@@ -4774,37 +5024,72 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(publicSubmitting = true, publicFormError = null, publicApplyResult = null) }
             try {
-                val resp = api.publicApply(jsonBody {
+                val (fn, ln) = applicantName.trim().splitFullName()
+                val body = jsonBody {
                     put("applicant_name", applicantName.trim())
+                    put("first_name", fn)
+                    put("last_name", ln.ifBlank { fn })
+                    put("name", applicantName.trim())
                     put("target_class", targetClass.trim())
+                    put("class_name", targetClass.trim())
                     put("guardian_name", guardianName.trim())
+                    put("parent_name", guardianName.trim())
                     put("phone", phone.trim())
-                    put("email", email.trim())
-                })
+                    put("guardian_phone", phone.trim())
+                    if (email.isNotBlank()) {
+                        put("email", email.trim())
+                        put("guardian_email", email.trim())
+                    }
+                    _uiState.value.tenant?.let { put("tenant_id", it.id) }
+                    _uiState.value.classArmOptions.firstOrNull {
+                        it.name.equals(targetClass.trim(), ignoreCase = true)
+                    }?.let { put("class_arm_id", it.id) }
+                }
+
+                // Authenticated portal users submit straight to live POST /api/v1/admissions
+                val resp = if (_uiState.value.user != null) {
+                    val v1 = runCatching { api.createAdmission(body) }.getOrNull()
+                    if (v1 != null && v1.code() != 404 && v1.code() != 405) v1 else api.publicApply(body)
+                } else {
+                    api.publicApply(body)
+                }
+
                 if (resp.isSuccessful) {
-                    val data = parseJson(resp)?.optJSONObject("data")
+                    val json = parseJson(resp)
+                    val data = json?.optJSONObject("admission") ?: json?.optJSONObject("data") ?: json
                     val record = AdmissionRecord(
                         id = data?.optInt("id") ?: 1,
-                        ref = data?.optString("ref").orEmpty().ifBlank { "ADM-${System.currentTimeMillis() % 10000}" },
+                        ref = data?.optCleanString("ref").orEmpty()
+                            .ifBlank { data?.optCleanString("reference").orEmpty() }
+                            .ifBlank { "ADM-${System.currentTimeMillis() % 10000}" },
                         applicant_name = applicantName.trim(),
                         target_class = targetClass.trim(),
                         guardian_name = guardianName.trim(),
                         phone = phone.trim(),
                         email = email.trim(),
-                        status = "pending",
+                        status = data?.optCleanString("status", "pending").orEmpty().ifBlank { "pending" },
                     )
                     _uiState.update {
                         it.copy(
                             publicSubmitting = false,
                             publicApplyResult = record,
+                            admissions = listOf(record) + it.admissions,
                             toastMessage = "Application submitted (${record.ref})",
                         )
                     }
+                    if (_uiState.value.user != null) refreshQuietly()
                 } else {
+                    val detail = extractServerMessage(resp, "")
+                    val slug = _uiState.value.tenant?.subdomain.orEmpty()
+                    val fallbackMsg = if (slug.isNotBlank()) {
+                        "Online form returned (${resp.code()}). You can also open https://$slug.educoreng.online/admissions below."
+                    } else {
+                        "Online admission endpoint is unavailable (${resp.code()}). Open your school's web admission portal link below."
+                    }
                     _uiState.update {
                         it.copy(
                             publicSubmitting = false,
-                            publicFormError = "Please submit public applications directly through your school's admission portal link.",
+                            publicFormError = detail.takeIf { it.isNotBlank() && resp.code() != 404 && resp.code() != 405 } ?: fallbackMsg,
                         )
                     }
                 }
@@ -4812,14 +5097,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         publicSubmitting = false,
-                        publicFormError = "Could not submit application. Please check your connection and try again.",
+                        publicFormError = "Could not submit application. Check your connection or open the web admission portal.",
                     )
                 }
             }
         }
     }
 
-    fun submitPublicContact(name: String, email: String, message: String) {
+    fun submitPublicContact(
+        name: String,
+        email: String,
+        message: String,
+        subject: String = "Support Ticket",
+        category: String = "General",
+    ) {
         if (name.isBlank() || email.isBlank() || message.isBlank()) {
             _uiState.update { it.copy(publicFormError = "Please enter your name, email address, and message.") }
             return
@@ -4827,19 +5118,79 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(publicSubmitting = true, publicFormError = null, publicContactSent = false) }
             try {
+                val user = _uiState.value.user
+                val tenant = _uiState.value.tenant
+                val cleanSubject = subject.trim().ifBlank { "Support Ticket" }
+                val composedBody = buildString {
+                    appendLine("[Support Ticket · $category]")
+                    if (tenant != null) appendLine("School: ${tenant.name} (${tenant.subdomain})")
+                    appendLine("From: ${name.trim()} <${email.trim()}>")
+                    appendLine()
+                    append(message.trim())
+                }
+
+                // 1) For signed-in School Admins, route ticket through live POST /api/v1/messages to Super Admin/Support
+                if (user != null) {
+                    val recipientsJson = runCatching { parseJson(api.messageRecipients()) }.getOrNull()
+                    val recipients = parseMessageRecipients(recipientsJson)
+                    if (recipients.isNotEmpty()) {
+                        _uiState.update { it.copy(messageRecipients = recipients) }
+                    }
+                    val superAdminRecipient = recipients.firstOrNull {
+                        it.role.contains("super", ignoreCase = true) ||
+                            it.portal.contains("platform", ignoreCase = true) ||
+                            it.name.contains("super", ignoreCase = true) ||
+                            it.name.contains("support", ignoreCase = true) ||
+                            it.name.contains("educore", ignoreCase = true)
+                    } ?: recipients.firstOrNull()
+
+                    val msgResp = runCatching {
+                        api.createMessage(
+                            jsonBody {
+                                put("subject", "[${category}] $cleanSubject")
+                                put("body", composedBody)
+                                put("message", composedBody)
+                                put("category", category.lowercase())
+                                put("is_support_ticket", true)
+                                put("target", "super_admin")
+                                if (superAdminRecipient != null) {
+                                    put("recipient_id", superAdminRecipient.id)
+                                    put("to_user_id", superAdminRecipient.id)
+                                }
+                            }
+                        )
+                    }.getOrNull()
+
+                    if (msgResp != null && msgResp.isSuccessful) {
+                        _uiState.update {
+                            it.copy(
+                                publicSubmitting = false,
+                                publicContactSent = true,
+                                toastMessage = "Support ticket sent to Super Admin",
+                            )
+                        }
+                        refreshQuietly()
+                        return@launch
+                    }
+                }
+
+                // 2) Fallback to support/contact endpoints if present
                 val payload = jsonBody {
                     put("name", name.trim())
                     put("email", email.trim())
-                    put("message", message.trim())
-                    _uiState.value.user?.let {
+                    put("subject", cleanSubject)
+                    put("category", category)
+                    put("message", composedBody)
+                    user?.let {
                         put("user_id", it.id)
                         put("role", it.portalRole())
                     }
-                    _uiState.value.tenant?.let {
+                    tenant?.let {
                         put("school_name", it.name)
+                        put("tenant_id", it.id)
                     }
                 }
-                val resp = if (_uiState.value.user != null) {
+                val resp = if (user != null) {
                     val v1Resp = runCatching { api.submitSupportInquiry(payload) }.getOrNull()
                     if (v1Resp != null && v1Resp.isSuccessful) v1Resp else api.publicContact(payload)
                 } else {
@@ -4850,7 +5201,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         it.copy(
                             publicSubmitting = false,
                             publicContactSent = true,
-                            toastMessage = "Inquiry sent to EduCoreNG support",
+                            toastMessage = "Support ticket sent to EduCoreNG",
                         )
                     }
                 } else {
@@ -4858,7 +5209,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val msg = if (detail.isNotBlank() && resp.code() != 404 && resp.code() != 405) {
                         detail
                     } else {
-                        "Online support form is unavailable right now (${resp.code()}). Use the Send via Email button below to reach support@educoreng.online directly."
+                        "In-app ticket delivery to Super Admin returned (${resp.code()}). Tap 'Send via Email' below to reach support@educoreng.online directly."
                     }
                     _uiState.update {
                         it.copy(
@@ -4871,7 +5222,334 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         publicSubmitting = false,
-                        publicFormError = "Could not connect to support server. Use the Send via Email button below to contact support@educoreng.online.",
+                        publicFormError = "Could not connect to support server. Tap 'Send via Email' below to reach support@educoreng.online directly.",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun parseMessageRecipients(json: JSONObject?): List<MessageRecipientItem> {
+        if (json == null) return emptyList()
+        val arr = json.optJSONArray("recipients")
+            ?: json.optJSONArray("users")
+            ?: json.optJSONArray("data")
+            ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { idx ->
+            val r = arr.optJSONObject(idx) ?: return@mapNotNull null
+            val name = r.optCleanString("name").ifBlank { r.optCleanString("full_name") }
+            if (name.isBlank()) return@mapNotNull null
+            MessageRecipientItem(
+                id = r.optInt("id", idx + 1),
+                name = name,
+                role = r.optCleanString("role").ifBlank { r.optCleanString("role_key") },
+                email = r.optCleanString("email"),
+                portal = r.optCleanString("portal"),
+            )
+        }
+    }
+
+    // ---- Super Admin: Full Agent Management ----
+
+    fun createPlatformAgent(
+        name: String,
+        email: String,
+        phone: String,
+        commissionRate: String,
+        stateLocation: String,
+        onSuccess: () -> Unit = {},
+    ) {
+        if (name.isBlank() || email.isBlank()) {
+            _uiState.update { it.copy(toastMessage = "Agent name and email are required.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isManagingPlatform = true) }
+            try {
+                val resp = api.createPlatformAgent(
+                    jsonBody {
+                        put("name", name.trim())
+                        put("email", email.trim())
+                        if (phone.isNotBlank()) put("phone", phone.trim())
+                        if (commissionRate.isNotBlank()) {
+                            commissionRate.filter { it.isDigit() || it == '.' }.toDoubleOrNull()?.let {
+                                put("commission_rate", it)
+                            }
+                        }
+                        if (stateLocation.isNotBlank()) put("state", stateLocation.trim())
+                        put("active", true)
+                    }
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = "Partner agent created",
+                        )
+                    }
+                    onSuccess()
+                    refreshQuietly()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = extractServerMessage(resp, "Could not create agent (${resp.code()})."),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isManagingPlatform = false,
+                        toastMessage = "Network error while creating agent.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun updatePlatformAgent(
+        agentId: Int,
+        name: String? = null,
+        phone: String? = null,
+        active: Boolean? = null,
+        commissionRate: String? = null,
+        onSuccess: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isManagingPlatform = true) }
+            try {
+                val resp = api.updatePlatformAgent(
+                    agentId,
+                    jsonBody {
+                        if (!name.isNullOrBlank()) put("name", name.trim())
+                        if (phone != null) put("phone", phone.trim())
+                        if (active != null) {
+                            put("active", active)
+                            put("is_active", active)
+                            put("status", if (active) "active" else "inactive")
+                        }
+                        if (!commissionRate.isNullOrBlank()) {
+                            commissionRate.filter { it.isDigit() || it == '.' }.toDoubleOrNull()?.let {
+                                put("commission_rate", it)
+                            }
+                        }
+                    },
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update { state ->
+                        state.copy(
+                            isManagingPlatform = false,
+                            platformAgents = state.platformAgents.map { a ->
+                                if (a.id == agentId) {
+                                    a.copy(
+                                        name = name?.takeIf { it.isNotBlank() } ?: a.name,
+                                        phone = phone ?: a.phone,
+                                        active = active ?: a.active,
+                                        commissionRate = commissionRate?.takeIf { it.isNotBlank() } ?: a.commissionRate,
+                                    )
+                                } else a
+                            },
+                            toastMessage = "Agent updated",
+                        )
+                    }
+                    onSuccess()
+                    refreshQuietly()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = extractServerMessage(resp, "Could not update agent (${resp.code()})."),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isManagingPlatform = false,
+                        toastMessage = "Network error while updating agent.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun markPlatformAgentPayout(agentId: Int, status: String = "paid", note: String = "") {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isManagingPlatform = true) }
+            try {
+                val resp = api.updatePlatformAgentPayout(
+                    jsonBody {
+                        put("agent_id", agentId)
+                        put("status", status)
+                        if (note.isNotBlank()) put("note", note.trim())
+                    }
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = "Payout status updated to $status",
+                        )
+                    }
+                    refreshQuietly()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = extractServerMessage(resp, "Could not update payout (${resp.code()})."),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isManagingPlatform = false,
+                        toastMessage = "Network error while updating payout.",
+                    )
+                }
+            }
+        }
+    }
+
+    // ---- Super Admin: Full Billing, Subscriptions & Tenant Management ----
+
+    fun createPlatformTenant(
+        name: String,
+        slug: String,
+        adminEmail: String,
+        capacity: Int,
+        onSuccess: () -> Unit = {},
+    ) {
+        if (name.isBlank() || slug.isBlank() || adminEmail.isBlank()) {
+            _uiState.update { it.copy(toastMessage = "School name, slug, and admin email are required.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isManagingPlatform = true) }
+            try {
+                val resp = api.createPlatformTenant(
+                    jsonBody {
+                        put("name", name.trim())
+                        put("slug", slug.trim().lowercase().replace(" ", "-"))
+                        put("admin_email", adminEmail.trim())
+                        put("students_capacity", capacity.coerceAtLeast(10))
+                    }
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = "School created successfully",
+                        )
+                    }
+                    onSuccess()
+                    refreshQuietly()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = extractServerMessage(resp, "Could not create school (${resp.code()})."),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isManagingPlatform = false,
+                        toastMessage = "Network error while creating school.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun updatePlatformTenant(
+        tenantId: Int,
+        status: String? = null,
+        capacity: Int? = null,
+        planCode: String? = null,
+        extendDays: Int? = null,
+        onSuccess: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isManagingPlatform = true) }
+            try {
+                val resp = api.updatePlatformTenant(
+                    tenantId,
+                    jsonBody {
+                        if (!status.isNullOrBlank()) put("status", status.trim().lowercase())
+                        if (capacity != null && capacity > 0) {
+                            put("students_capacity", capacity)
+                            put("capacity", capacity)
+                        }
+                        if (!planCode.isNullOrBlank()) put("plan", planCode.trim())
+                        if (extendDays != null && extendDays > 0) put("extend_days", extendDays)
+                    },
+                )
+                if (resp.isSuccessful) {
+                    _uiState.update { state ->
+                        state.copy(
+                            isManagingPlatform = false,
+                            tenants = state.tenants.map { t ->
+                                if (t.id == tenantId) {
+                                    t.copy(
+                                        status = status ?: t.status,
+                                        students_capacity = capacity ?: t.students_capacity,
+                                    )
+                                } else t
+                            },
+                            toastMessage = "School subscription updated",
+                        )
+                    }
+                    onSuccess()
+                    refreshQuietly()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = extractServerMessage(resp, "Could not update school (${resp.code()})."),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isManagingPlatform = false,
+                        toastMessage = "Network error while updating school.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun deletePlatformTenant(tenantId: Int, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isManagingPlatform = true) }
+            try {
+                val resp = api.deletePlatformTenant(tenantId)
+                if (resp.isSuccessful) {
+                    _uiState.update { state ->
+                        state.copy(
+                            isManagingPlatform = false,
+                            tenants = state.tenants.filterNot { it.id == tenantId },
+                            toastMessage = "School deleted",
+                        )
+                    }
+                    onSuccess()
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isManagingPlatform = false,
+                            toastMessage = extractServerMessage(resp, "Could not delete school (${resp.code()})."),
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isManagingPlatform = false,
+                        toastMessage = "Network error while deleting school.",
                     )
                 }
             }

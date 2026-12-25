@@ -197,6 +197,15 @@ class MainActivity : FragmentActivity() {
                         onCreateAdminSubject = vm::createAdminSubject,
                         onCreateAdminClass = vm::createAdminClass,
                         onSendStaffChatMessage = vm::sendStaffChatMessage,
+                        onSearchStaffColleagues = vm::searchStaffColleagues,
+                        onSaveStaffAttendanceSettings = vm::updateStaffAttendanceSettings,
+                        onSubmitSupportTicket = vm::submitPublicContact,
+                        onCreatePlatformAgent = vm::createPlatformAgent,
+                        onUpdatePlatformAgent = vm::updatePlatformAgent,
+                        onMarkPlatformAgentPayout = vm::markPlatformAgentPayout,
+                        onCreatePlatformTenant = vm::createPlatformTenant,
+                        onUpdatePlatformTenant = vm::updatePlatformTenant,
+                        onDeletePlatformTenant = vm::deletePlatformTenant,
                     )
                 }
             }

@@ -112,6 +112,15 @@ fun EduCoreAppShell(
     onCreateAdminSubject: (String, String) -> Unit = { _, _ -> },
     onCreateAdminClass: (String, String) -> Unit = { _, _ -> },
     onSendStaffChatMessage: (Int?, String, String?) -> Unit = { _, _, _ -> },
+    onSearchStaffColleagues: (String) -> Unit = {},
+    onSaveStaffAttendanceSettings: (ng.educore.app.core.model.StaffAttendanceSettings, () -> Unit) -> Unit = { _, _ -> },
+    onSubmitSupportTicket: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
+    onCreatePlatformAgent: (String, String, String, String, String, () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
+    onUpdatePlatformAgent: (Int, String?, String?, Boolean?, String?, () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
+    onMarkPlatformAgentPayout: (Int, String, String) -> Unit = { _, _, _ -> },
+    onCreatePlatformTenant: (String, String, String, Int, () -> Unit) -> Unit = { _, _, _, _, _ -> },
+    onUpdatePlatformTenant: (Int, String?, Int?, String?, Int?, () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
+    onDeletePlatformTenant: (Int, () -> Unit) -> Unit = { _, _ -> },
 ) {
     val user = state.user ?: return
     val portalRole = user.portalRole()
@@ -606,6 +615,7 @@ fun EduCoreAppShell(
                             "school_settings" -> SchoolSettingsOverviewScreen(
                                 state = state,
                                 onNavigateTab = { activeTab = it },
+                                onSaveAttendanceSettings = onSaveStaffAttendanceSettings,
                             )
                             "health" -> Column(
                                 modifier = Modifier
@@ -637,16 +647,27 @@ fun EduCoreAppShell(
                                 state = state,
                                 onNavigateTab = { activeTab = it },
                             )
-                            "billing", "invoicing" -> SubscriptionBillingScreen(
-                                state = state,
-                                onCreateInvoice = onCreateSubscriptionInvoice,
-                                onCheckoutInvoice = onCheckoutSubscriptionInvoice,
-                                onSubmitBankTransfer = onSubmitSubscriptionBankTransfer,
-                                onVerifyPendingSubscription = onVerifyPendingSubscription,
-                                onClearPendingSubscription = onClearPendingSubscription,
-                                onEstimatePricing = onEstimatePricing,
-                                onCheckInvoiceStatus = onCheckSubscriptionInvoiceStatus,
-                            )
+                            "billing", "invoicing" -> if (portalRole == "super_admin") {
+                                PlatformBillingScreen(
+                                    state = state,
+                                    onCreateTenant = onCreatePlatformTenant,
+                                    onUpdateTenant = onUpdatePlatformTenant,
+                                    onDeleteTenant = onDeletePlatformTenant,
+                                    onEstimatePricing = onEstimatePricing,
+                                    onRefresh = onRefresh,
+                                )
+                            } else {
+                                SubscriptionBillingScreen(
+                                    state = state,
+                                    onCreateInvoice = onCreateSubscriptionInvoice,
+                                    onCheckoutInvoice = onCheckoutSubscriptionInvoice,
+                                    onSubmitBankTransfer = onSubmitSubscriptionBankTransfer,
+                                    onVerifyPendingSubscription = onVerifyPendingSubscription,
+                                    onClearPendingSubscription = onClearPendingSubscription,
+                                    onEstimatePricing = onEstimatePricing,
+                                    onCheckInvoiceStatus = onCheckSubscriptionInvoiceStatus,
+                                )
+                            }
                             "platform_agents" -> PlatformAgentsScreen(
                                 state = state,
                                 onOpenAgentChat = { agentId ->
@@ -657,6 +678,9 @@ fun EduCoreAppShell(
                                     onOpenChatThread(-2)
                                     activeTab = "chat"
                                 },
+                                onCreateAgent = onCreatePlatformAgent,
+                                onUpdateAgent = onUpdatePlatformAgent,
+                                onMarkPayout = onMarkPlatformAgentPayout,
                             )
                             "platform_analytics" -> PlatformAnalyticsScreen(
                                 state = state,
@@ -757,11 +781,14 @@ fun EduCoreAppShell(
                                 onClockInForFriend = onClockInForFriend,
                                 onClockOut = onClockOutStaff,
                                 onRefresh = onLoadStaffAttendance,
+                                onSearchColleagues = onSearchStaffColleagues,
+                                onSaveSettings = onSaveStaffAttendanceSettings,
                             )
                             "contact" -> if (portalRole == "admin") {
                                 ContactInquiryScreen(
                                     state = state,
                                     onSubmit = onSubmitPublicContact,
+                                    onSubmitTicket = onSubmitSupportTicket,
                                     onClearFeedback = onClearPublicFeedback,
                                     onBack = { activeTab = "home" },
                                     onOpenChat = null,

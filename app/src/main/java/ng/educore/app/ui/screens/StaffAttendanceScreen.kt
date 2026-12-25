@@ -68,6 +68,7 @@ import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
 import ng.educore.app.core.designsystem.theme.PureWhite
 import ng.educore.app.core.designsystem.theme.SoftRed
+import ng.educore.app.core.model.StaffAttendanceSettings
 import ng.educore.app.core.model.StaffDirectoryItem
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.portalRole
@@ -91,18 +92,21 @@ fun StaffAttendanceScreen(
     onClockInForFriend: (friend: StaffDirectoryItem, photoBase64: String, qrToken: String) -> Unit = { _, _, qr -> onClockInWithToken(qr) },
     onClockOut: () -> Unit,
     onRefresh: () -> Unit,
+    onSearchColleagues: (String) -> Unit = {},
+    onSaveSettings: (StaffAttendanceSettings, () -> Unit) -> Unit = { _, _ -> },
 ) {
     LaunchedEffect(Unit) { onRefresh() }
 
     val context = LocalContext.current
     val portalRole = state.user?.portalRole().orEmpty()
-    val isAdmin = portalRole in listOf("admin", "super_admin", "staff")
+    val isAdmin = portalRole in listOf("admin", "super_admin")
     val today = state.staffAttendanceToday
     val activeClockIn = state.clockedInAt?.takeIf { it.isNotBlank() }
         ?: today?.takeIf { it.clockInTime.isNotBlank() && it.clockOutTime.isBlank() }?.clockInTime
     val isClockedIn = !activeClockIn.isNullOrBlank()
     var showScanner by remember { mutableStateOf(false) }
     var showFriendWizard by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
     var pendingFriendCameraLaunch by remember { mutableStateOf(false) }
     var cameraPermissionDenied by remember { mutableStateOf(false) }
     val dateLabel = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
@@ -291,6 +295,61 @@ fun StaffAttendanceScreen(
             }
         }
 
+        if (isAdmin) {
+            SectionHeader(
+                title = "School attendance settings",
+                actionLabel = "Configure",
+                onActionClick = { showSettingsDialog = true },
+            )
+            EduCoreCard {
+                val cfg = state.staffAttendanceSettings
+                HairlineListRow(
+                    title = "Attendance status",
+                    subtitle = "Work hours ${cfg.workStartTime} – ${cfg.workEndTime} · Late after ${cfg.lateAfterTime}",
+                    trailingText = if (cfg.enabled) "Enabled" else "Paused",
+                    trailingColor = if (cfg.enabled) Emerald else SoftRed,
+                    showDivider = true,
+                    onClick = { showSettingsDialog = true },
+                )
+                HairlineListRow(
+                    title = "Verification rules",
+                    subtitle = buildString {
+                        append(if (cfg.requireQrCode) "QR required" else "QR optional")
+                        append(" · ")
+                        append(if (cfg.allowFriendClockIn) "Friend clock-in ON" else "Friend clock-in OFF")
+                        if (cfg.geofenceEnabled) append(" · Geofence ${cfg.geofenceRadiusMeters}m")
+                    },
+                    trailingText = "Edit",
+                    trailingColor = ChampagneGold,
+                    showDivider = state.staffAttendanceQrToken.isNotBlank(),
+                    onClick = { showSettingsDialog = true },
+                )
+                if (state.staffAttendanceQrToken.isNotBlank()) {
+                    HairlineListRow(
+                        title = "Active display QR token",
+                        subtitle = state.staffAttendanceQrToken,
+                        trailingText = "Refresh",
+                        trailingColor = Emerald,
+                        showDivider = false,
+                        onClick = onRefresh,
+                    )
+                }
+            }
+            Button(
+                onClick = { showSettingsDialog = true },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("staff_attendance_settings_button"),
+            ) {
+                Icon(Icons.Outlined.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Edit Staff Attendance Settings")
+            }
+        }
+
         SectionHeader("My attendance history")
         EduCoreCard {
             if (state.staffAttendanceRecords.isEmpty()) {
@@ -370,10 +429,26 @@ fun StaffAttendanceScreen(
     if (showFriendWizard) {
         ClockInForFriendDialog(
             colleagues = colleagueList,
+            isLoading = state.isLoadingColleagues,
+            onRefresh = onRefresh,
+            onSearch = onSearchColleagues,
             onDismiss = { showFriendWizard = false },
             onComplete = { colleague, photoBase64, qrCode ->
                 showFriendWizard = false
                 onClockInForFriend(colleague, photoBase64, qrCode.trim())
+            },
+        )
+    }
+
+    if (showSettingsDialog) {
+        StaffAttendanceSettingsDialog(
+            initial = state.staffAttendanceSettings,
+            isSaving = state.isSavingAttendanceSettings,
+            onDismiss = { showSettingsDialog = false },
+            onSave = { updated ->
+                onSaveSettings(updated) {
+                    showSettingsDialog = false
+                }
             },
         )
     }
@@ -382,6 +457,9 @@ fun StaffAttendanceScreen(
 @Composable
 private fun ClockInForFriendDialog(
     colleagues: List<StaffDirectoryItem>,
+    isLoading: Boolean,
+    onRefresh: () -> Unit,
+    onSearch: (String) -> Unit,
     onDismiss: () -> Unit,
     onComplete: (friend: StaffDirectoryItem, photoBase64: String, qrCode: String) -> Unit,
 ) {
@@ -390,6 +468,12 @@ private fun ClockInForFriendDialog(
     var selectedFriend by remember { mutableStateOf<StaffDirectoryItem?>(null) }
     var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var capturedBase64 by remember { mutableStateOf("") }
+
+    LaunchedEffect(searchQuery) {
+        if (searchQuery.trim().length >= 2) {
+            onSearch(searchQuery.trim())
+        }
+    }
 
     val filtered = remember(colleagues, searchQuery) {
         val q = searchQuery.trim().lowercase()
@@ -473,17 +557,46 @@ private fun ClockInForFriendDialog(
                                     .fillMaxWidth(),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = if (colleagues.isEmpty()) {
-                                        "No staff directory entries loaded yet. Make sure your school directory is available and try again."
-                                    } else {
-                                        "No colleague matches \"$searchQuery\"."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier.padding(horizontal = 24.dp),
-                                )
+                                ) {
+                                    if (isLoading) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(28.dp),
+                                            strokeWidth = 2.5.dp,
+                                            color = MidnightNavy,
+                                        )
+                                        Text(
+                                            "Loading staff directory...",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    } else {
+                                        Text(
+                                            text = if (colleagues.isEmpty()) {
+                                                "No staff names loaded yet. Tap Reload to fetch colleagues from the server."
+                                            } else {
+                                                "No colleague matches \"$searchQuery\"."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        OutlinedButton(
+                                            onClick = onRefresh,
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("friend_wizard_reload_button"),
+                                        ) {
+                                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Reload Staff List")
+                                        }
+                                    }
+                                }
                             }
                         } else {
                             LazyColumn(
@@ -1142,5 +1255,251 @@ private fun decodeQrFromProxy(reader: MultiFormatReader, imageProxy: ImageProxy)
         null
     } finally {
         reader.reset()
+    }
+}
+
+@Composable
+fun StaffAttendanceSettingsDialog(
+    initial: StaffAttendanceSettings,
+    isSaving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (StaffAttendanceSettings) -> Unit,
+) {
+    var enabled by remember(initial) { mutableStateOf(initial.enabled) }
+    var workStart by remember(initial) { mutableStateOf(initial.workStartTime.ifBlank { "08:00" }) }
+    var lateAfter by remember(initial) { mutableStateOf(initial.lateAfterTime.ifBlank { "08:15" }) }
+    var workEnd by remember(initial) { mutableStateOf(initial.workEndTime.ifBlank { "16:00" }) }
+    var allowFriend by remember(initial) { mutableStateOf(initial.allowFriendClockIn) }
+    var requireQr by remember(initial) { mutableStateOf(initial.requireQrCode) }
+    var requirePhoto by remember(initial) { mutableStateOf(initial.requirePhotoVerification) }
+    var qrExpiry by remember(initial) { mutableStateOf(initial.qrExpiryMinutes.coerceAtLeast(1).toString()) }
+    var geofenceEnabled by remember(initial) { mutableStateOf(initial.geofenceEnabled) }
+    var geofenceRadius by remember(initial) { mutableStateOf(initial.geofenceRadiusMeters.coerceAtLeast(10).toString()) }
+    var latitude by remember(initial) { mutableStateOf(initial.latitude) }
+    var longitude by remember(initial) { mutableStateOf(initial.longitude) }
+    var notes by remember(initial) { mutableStateOf(initial.notes) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.90f)
+                .padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Staff Attendance Settings",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "Configure work hours, QR expiry, proxy & geofencing",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Close")
+                    }
+                }
+                HorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SettingsToggleRow(
+                        title = "Enable staff attendance",
+                        subtitle = "Allow staff to clock in and out",
+                        checked = enabled,
+                        onCheckedChange = { enabled = it },
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = workStart,
+                            onValueChange = { workStart = it },
+                            label = { Text("Start (HH:mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = lateAfter,
+                            onValueChange = { lateAfter = it },
+                            label = { Text("Late after") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = workEnd,
+                            onValueChange = { workEnd = it },
+                            label = { Text("Close (HH:mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = qrExpiry,
+                            onValueChange = { qrExpiry = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("QR expiry (min)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    SettingsToggleRow(
+                        title = "Require school QR code",
+                        subtitle = "Staff must scan the daily display QR",
+                        checked = requireQr,
+                        onCheckedChange = { requireQr = it },
+                    )
+                    SettingsToggleRow(
+                        title = "Allow clock in for a friend",
+                        subtitle = "Enable proxy clock-in from staff directory",
+                        checked = allowFriend,
+                        onCheckedChange = { allowFriend = it },
+                    )
+                    SettingsToggleRow(
+                        title = "Require photo verification",
+                        subtitle = "Capture friend's photo before QR scan",
+                        checked = requirePhoto,
+                        onCheckedChange = { requirePhoto = it },
+                    )
+                    SettingsToggleRow(
+                        title = "Enable geofence restriction",
+                        subtitle = "Restrict clock-ins to school premises",
+                        checked = geofenceEnabled,
+                        onCheckedChange = { geofenceEnabled = it },
+                    )
+                    if (geofenceEnabled) {
+                        OutlinedTextField(
+                            value = geofenceRadius,
+                            onValueChange = { geofenceRadius = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Geofence radius (meters)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = latitude,
+                                onValueChange = { latitude = it },
+                                label = { Text("Latitude") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = longitude,
+                                onValueChange = { longitude = it },
+                                label = { Text("Longitude") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Policy notes (optional)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                HorizontalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            onSave(
+                                StaffAttendanceSettings(
+                                    enabled = enabled,
+                                    workStartTime = workStart.trim().ifBlank { "08:00" },
+                                    lateAfterTime = lateAfter.trim().ifBlank { "08:15" },
+                                    workEndTime = workEnd.trim().ifBlank { "16:00" },
+                                    allowFriendClockIn = allowFriend,
+                                    requireQrCode = requireQr,
+                                    requirePhotoVerification = requirePhoto,
+                                    qrExpiryMinutes = (qrExpiry.toIntOrNull() ?: 5).coerceIn(1, 1440),
+                                    geofenceEnabled = geofenceEnabled,
+                                    geofenceRadiusMeters = (geofenceRadius.toIntOrNull() ?: 200).coerceAtLeast(10),
+                                    latitude = latitude.trim(),
+                                    longitude = longitude.trim(),
+                                    notes = notes.trim(),
+                                )
+                            )
+                        },
+                        enabled = !isSaving,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("save_staff_attendance_settings_button"),
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PureWhite)
+                        } else {
+                            Text("Save Settings")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) },
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
     }
 }

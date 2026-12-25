@@ -493,18 +493,33 @@ fun PlatformAgentsScreen(
     state: AppUiState,
     onOpenAgentChat: (Int) -> Unit,
     onOpenGroupChat: () -> Unit,
+    onCreateAgent: (name: String, email: String, phone: String, commissionRate: String, stateLocation: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
+    onUpdateAgent: (agentId: Int, name: String?, phone: String?, active: Boolean?, commissionRate: String?, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
+    onMarkPayout: (agentId: Int, status: String, note: String) -> Unit = { _, _, _ -> },
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(state.platformAgents, query) {
+    var filterStatus by remember { mutableStateOf("all") }
+    var showCreateAgent by remember { mutableStateOf(false) }
+    var selectedAgent by remember { mutableStateOf<ng.educore.app.core.model.PlatformAgentItem?>(null) }
+
+    val filtered = remember(state.platformAgents, query, filterStatus) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) state.platformAgents
-        else state.platformAgents.filter {
-            it.name.lowercase().contains(q) ||
-                it.email.lowercase().contains(q) ||
-                it.phone.lowercase().contains(q)
+        state.platformAgents.filter { agent ->
+            val matchesFilter = when (filterStatus) {
+                "active" -> agent.active
+                "inactive" -> !agent.active
+                else -> true
+            }
+            val matchesQuery = q.isEmpty() ||
+                agent.name.lowercase().contains(q) ||
+                agent.email.lowercase().contains(q) ||
+                agent.phone.lowercase().contains(q) ||
+                agent.referralCode.lowercase().contains(q)
+            matchesFilter && matchesQuery
         }
     }
     val activeCount = state.platformAgents.count { it.active }
+    val inactiveCount = state.platformAgents.count { !it.active }
     val totalReferrals = state.platformAgents.sumOf { it.referrals }
 
     Column(
@@ -514,7 +529,33 @@ fun PlatformAgentsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Partner Agents", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Partner Agents", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    "Create, edit, activate/suspend & manage agent payouts",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Button(
+                onClick = { showCreateAgent = true },
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("platform_add_agent_button"),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Add Agent", style = MaterialTheme.typography.labelMedium)
+            }
+        }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EduCoreCard(modifier = Modifier.weight(1f)) {
@@ -542,10 +583,31 @@ fun PlatformAgentsScreen(
             )
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = filterStatus == "all",
+                onClick = { filterStatus = "all" },
+                label = { Text("All (${state.platformAgents.size})") },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            )
+            FilterChip(
+                selected = filterStatus == "active",
+                onClick = { filterStatus = "active" },
+                label = { Text("Active ($activeCount)") },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            )
+            FilterChip(
+                selected = filterStatus == "inactive",
+                onClick = { filterStatus = "inactive" },
+                label = { Text("Inactive ($inactiveCount)") },
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+            )
+        }
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search agent name, email, or phone") },
+            placeholder = { Text("Search agent name, email, phone, or referral code") },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
@@ -558,7 +620,7 @@ fun PlatformAgentsScreen(
             if (filtered.isEmpty()) {
                 HairlineListRow(
                     title = "No partner agents found",
-                    subtitle = "Registered partner agents returned by the platform API appear here.",
+                    subtitle = "Tap Add Agent to register a new partner agent or adjust your filter.",
                     showDivider = false,
                 )
             } else {
@@ -570,15 +632,17 @@ fun PlatformAgentsScreen(
                     val subtitle = buildString {
                         if (contactLine.isNotBlank()) append(contactLine)
                         if (isNotEmpty()) append("\n")
-                        append("${agent.referrals} referral(s) · ")
-                        append(if (agent.active) "Active" else "Inactive")
+                        append("${agent.referrals} referral(s)")
+                        if (agent.referralCode.isNotBlank()) append(" · Code: ${agent.referralCode}")
+                        if (agent.commissionRate.isNotBlank()) append(" · ${agent.commissionRate}%")
+                        if (agent.pendingPayout > 0.0) append("\nPending payout: ${formatNaira(agent.pendingPayout)}")
                     }
                     HairlineListRow(
                         title = agent.name.ifBlank { "Agent #${agent.id}" },
                         subtitle = subtitle,
                         trailingText = when {
                             agent.unread > 0 -> "${agent.unread} unread"
-                            agent.active -> "Chat"
+                            agent.active -> "Manage"
                             else -> "Inactive"
                         },
                         trailingColor = when {
@@ -587,11 +651,175 @@ fun PlatformAgentsScreen(
                             else -> SoftRed
                         },
                         showDivider = idx != filtered.lastIndex,
-                        onClick = if (agent.active) { { onOpenAgentChat(agent.id) } } else null,
+                        onClick = { selectedAgent = agent },
                     )
                 }
             }
         }
+    }
+
+    if (showCreateAgent) {
+        var name by remember { mutableStateOf("") }
+        var email by remember { mutableStateOf("") }
+        var phone by remember { mutableStateOf("") }
+        var commission by remember { mutableStateOf("15") }
+        var stateLoc by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showCreateAgent = false },
+            title = { Text("Add Partner Agent", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Full name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = commission,
+                            onValueChange = { commission = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Rate (%)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = stateLoc,
+                            onValueChange = { stateLoc = it },
+                            label = { Text("State") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCreateAgent(name.trim(), email.trim(), phone.trim(), commission.trim(), stateLoc.trim()) {
+                            showCreateAgent = false
+                        }
+                    },
+                    enabled = name.isNotBlank() && email.isNotBlank() && !state.isManagingPlatform,
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                ) {
+                    Text("Create Agent")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateAgent = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    selectedAgent?.let { agent ->
+        var editName by remember(agent.id) { mutableStateOf(agent.name) }
+        var editPhone by remember(agent.id) { mutableStateOf(agent.phone) }
+        var editCommission by remember(agent.id) { mutableStateOf(agent.commissionRate) }
+        var editActive by remember(agent.id) { mutableStateOf(agent.active) }
+        var payoutNote by remember(agent.id) { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { selectedAgent = null },
+            title = {
+                Column {
+                    Text(agent.name.ifBlank { "Agent #${agent.id}" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${agent.email.ifBlank { "No email" }} · ${agent.referrals} referral(s)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(value = editName, onValueChange = { editName = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = editPhone, onValueChange = { editPhone = it }, label = { Text("Phone") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = editCommission,
+                        onValueChange = { editCommission = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Commission rate (%)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth().clickable { editActive = !editActive },
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(if (editActive) "Agent is Active" else "Agent is Suspended", fontWeight = FontWeight.SemiBold)
+                            Switch(checked = editActive, onCheckedChange = { editActive = it })
+                        }
+                    }
+                    if (agent.pendingPayout > 0.0) {
+                        Text(
+                            "Pending payout: ${formatNaira(agent.pendingPayout)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ChampagneGold,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    OutlinedTextField(
+                        value = payoutNote,
+                        onValueChange = { payoutNote = it },
+                        label = { Text("Payout note / reference (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                selectedAgent = null
+                                onOpenAgentChat(agent.id)
+                            },
+                            enabled = agent.active,
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text("Open Chat")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onMarkPayout(agent.id, "paid", payoutNote)
+                                selectedAgent = null
+                            },
+                            enabled = !state.isManagingPlatform,
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text("Mark Paid")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateAgent(
+                            agent.id,
+                            editName.trim(),
+                            editPhone.trim(),
+                            editActive,
+                            editCommission.trim().takeIf { it.isNotBlank() },
+                        ) {
+                            selectedAgent = null
+                        }
+                    },
+                    enabled = !state.isManagingPlatform,
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                ) {
+                    Text("Save Changes")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedAgent = null }) { Text("Close") }
+            },
+        )
     }
 }
 
