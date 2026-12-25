@@ -1185,7 +1185,7 @@
           <span class="tnum" style="font-size:13px;font-weight:500;color:var(--emerald);">${active.attend}%</span>
         </div>
         <div class="progress-track"><div class="progress-fill" style="width:${active.attend}%;"></div></div>
-        <div style="margin-top:6px;font-size:12px;color:var(--text-muted);">First Term 2025/2026 · Consistent punctuality</div>
+        <div style="margin-top:6px;font-size:12px;color:var(--text-muted);">${esc(state.tenant?.current_term || '1st Term')} ${esc(state.tenant?.current_session || '2025/2026')} · Consistent punctuality</div>
       </section>
 
       <section>

@@ -1,5 +1,5 @@
 import express from 'express';
-import { db, PRICING, WAEC_GRADES, ROLE_EXPERIENCE, resolveGrade, formatNaira } from '../store.js';
+import { db, PRICING, WAEC_GRADES, ROLE_EXPERIENCE, resolveGrade, formatNaira, formatTermLabel } from '../store.js';
 import { verifyCredentials, createSession, clearSession, requireAuthApi } from '../auth.js';
 import {
   verifyWebhookSignature,
@@ -126,17 +126,23 @@ router.post('/auth/logout', (req, res) => {
 });
 
 router.get('/auth/me', requireAuthApi, (req, res) => {
+  const tenant = db.getTenantForUser(req.user);
   res.json({
     user: req.user,
-    tenant: db.tenants[0],
+    tenant,
+    academicSessions: db.academicSessions,
+    academicTerms: db.academicTerms,
     experience: ROLE_EXPERIENCE[req.user.role] || ROLE_EXPERIENCE.admin,
   });
 });
 
 router.get('/meta', requireAuthApi, (req, res) => {
+  const tenant = db.getTenantForUser(req.user);
   res.json({
-    tenant: db.tenants[0],
+    tenant,
     tenants: db.tenants,
+    academicSessions: db.academicSessions,
+    academicTerms: db.academicTerms,
     classLevels: db.classLevels,
     classArms: db.getAllClassArms(),
     subjects: db.subjects,
@@ -149,15 +155,56 @@ router.get('/meta', requireAuthApi, (req, res) => {
   });
 });
 
+router.get('/academic-period', requireAuthApi, (req, res) => {
+  const tenant = db.getTenantForUser(req.user);
+  res.json({
+    tenant,
+    current_session: tenant.current_session,
+    current_term: tenant.current_term,
+    label: formatTermLabel(tenant),
+    academicSessions: db.academicSessions,
+    academicTerms: db.academicTerms,
+  });
+});
+
+router.post('/academic-period', requireAuthApi, (req, res) => {
+  if (!['admin', 'super_admin'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Only school or platform administrators can change the active session and term.' });
+  }
+  const requestedTenantId = req.user.role === 'super_admin' && req.body?.tenant_id
+    ? Number(req.body.tenant_id)
+    : db.getTenantForUser(req.user).id;
+  try {
+    const tenant = db.setActiveAcademicPeriod(requestedTenantId, {
+      session: req.body?.session ?? req.body?.current_session,
+      term: req.body?.term ?? req.body?.current_term,
+    });
+    return res.json({
+      ok: true,
+      tenant,
+      current_session: tenant.current_session,
+      current_term: tenant.current_term,
+      label: formatTermLabel(tenant),
+      academicSessions: db.academicSessions,
+      academicTerms: db.academicTerms,
+    });
+  } catch (err) {
+    return res.status(422).json({ error: err.message });
+  }
+});
+
 router.get('/dashboard', requireAuthApi, (req, res) => {
+  const tenant = db.getTenantForUser(req.user);
   const classSummary = db.classLevels.map((lvl) => {
     const count = db.students.filter((s) => s.class_name.startsWith(lvl.name)).length;
     return { name: lvl.name, arms: lvl.arms.join(', '), count };
   });
   res.json({
     user: req.user,
-    tenant: db.tenants[0],
+    tenant,
     tenants: db.tenants,
+    academicSessions: db.academicSessions,
+    academicTerms: db.academicTerms,
     stats: db.getDashboardStats(),
     classSummary,
     timetable: db.timetable,
@@ -193,12 +240,14 @@ router.post('/students', requireAuthApi, (req, res) => {
   db.students.unshift(student);
 
   // Mirror web POST /students: create initial termly invoice automatically
+  const tenant = db.getTenantForUser(req.user);
   const invId = db.nextIds.invoice++;
   const invoice = {
     id: invId,
+    tenant_id: tenant.id,
     ref: `INV-2025-${1000 + invId}`,
     student_id: student.id,
-    term: '1st Term 2025/2026',
+    term: formatTermLabel(tenant),
     total_amount: class_name.startsWith('SSS') ? 185000 : 145000,
     amount_paid: 0,
     status: 'unpaid',
@@ -270,21 +319,33 @@ router.post('/attendance', requireAuthApi, (req, res) => {
 });
 
 router.get('/scores', requireAuthApi, (req, res) => {
+  const tenant = db.getTenantForUser(req.user);
   const data = db.scores.map((sc) => {
     const st = db.students.find((s) => s.id === sc.student_id);
     const total = sc.ca1 + sc.ca2 + sc.exam;
     return {
       ...sc,
+      session: sc.session || tenant.current_session,
+      term: sc.term || tenant.current_term,
       student_name: st ? `${st.first_name} ${st.last_name}` : 'Unknown',
       class_name: st ? st.class_name : '—',
       total,
       grade: resolveGrade(total),
     };
   });
-  res.json({ data, gradingScale: WAEC_GRADES, waecScale: WAEC_GRADES, subjects: db.subjects });
+  res.json({
+    data,
+    tenant,
+    academicSessions: db.academicSessions,
+    academicTerms: db.academicTerms,
+    gradingScale: WAEC_GRADES,
+    waecScale: WAEC_GRADES,
+    subjects: db.subjects,
+  });
 });
 
 router.post('/scores', requireAuthApi, (req, res) => {
+  const tenant = db.getTenantForUser(req.user);
   const student_id = Number(req.body?.student_id);
   const subject = String(req.body?.subject || '').trim().slice(0, 80);
   const ca1 = Math.max(0, Math.min(20, Number(req.body?.ca1) || 0));
@@ -294,7 +355,16 @@ router.post('/scores', requireAuthApi, (req, res) => {
   if (!student || !subject) {
     return res.status(422).json({ error: 'Valid student_id and subject are required' });
   }
-  const score = { id: db.nextIds.score++, student_id, subject, ca1, ca2, exam };
+  const score = {
+    id: db.nextIds.score++,
+    student_id,
+    subject,
+    ca1,
+    ca2,
+    exam,
+    session: tenant.current_session,
+    term: tenant.current_term,
+  };
   db.scores.unshift(score);
   const total = ca1 + ca2 + exam;
   const grade = resolveGrade(total);

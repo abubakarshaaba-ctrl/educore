@@ -61,7 +61,9 @@ export function attachUser(req, res, next) {
   const user = session ? db.users.find((u) => u.id === session.userId) : null;
   req.user = user ? publicUser(user) : null;
   res.locals.user = req.user;
-  res.locals.tenant = db.tenants[0];
+  res.locals.tenant = db.getTenantForUser(req.user);
+  res.locals.academicSessions = db.academicSessions;
+  res.locals.academicTerms = db.academicTerms;
   res.locals.currentPath = req.path;
   next();
 }

@@ -27,7 +27,23 @@
     </a>
     <div class="sidebar-school">
       <strong><%= tenant.name %></strong>
-      <span><%= tenant.current_session %> · <%= tenant.current_term %></span>
+      <% if (user && ['admin', 'super_admin'].includes(user.role)) { %>
+        <form method="POST" action="/academic-period" style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+          <input type="hidden" name="return_to" value="<%= currentPath %>" />
+          <select name="session" aria-label="Academic session" onchange="this.form.submit()" style="font-size:11px;padding:2px 4px;border:1px solid var(--a37-border);border-radius:6px;background:var(--a37-surface);color:var(--a37-text);flex:1;min-width:0;">
+            <% (academicSessions || ['2024/2025','2025/2026','2026/2027']).forEach(s => { %>
+              <option value="<%= s %>" <%= tenant.current_session === s ? 'selected' : '' %>><%= s %></option>
+            <% }) %>
+          </select>
+          <select name="term" aria-label="Academic term" onchange="this.form.submit()" style="font-size:11px;padding:2px 4px;border:1px solid var(--a37-border);border-radius:6px;background:var(--a37-surface);color:var(--a37-text);flex:1;min-width:0;">
+            <% (academicTerms || ['1st Term','2nd Term','3rd Term']).forEach(t => { %>
+              <option value="<%= t %>" <%= tenant.current_term === t ? 'selected' : '' %>><%= t %></option>
+            <% }) %>
+          </select>
+        </form>
+      <% } else { %>
+        <span><%= tenant.current_session %> · <%= tenant.current_term %></span>
+      <% } %>
     </div>
     <nav class="nav-group">
       <div class="nav-label">Workspace</div>

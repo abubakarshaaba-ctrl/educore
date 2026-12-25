@@ -1,5 +1,5 @@
 import express from 'express';
-import { db, PRICING, WAEC_GRADES, ROLE_EXPERIENCE, resolveGrade, formatNaira } from '../store.js';
+import { db, PRICING, WAEC_GRADES, ROLE_EXPERIENCE, resolveGrade, formatNaira, formatTermLabel } from '../store.js';
 import { verifyCredentials, createSession, clearSession, requireAuth } from '../auth.js';
 import {
   initiateFeeCheckout,
@@ -217,6 +217,28 @@ router.get('/logout', (req, res) => {
   return res.redirect('/');
 });
 
+// Academic Session & Term Selection
+router.post('/academic-period', requireAuth, (req, res) => {
+  const returnTo = safeNextUrl(req.body.return_to || req.get('referer')?.replace(/^https?:\/\/[^/]+/, '') || '/dashboard');
+  if (!['admin', 'super_admin'].includes(req.user.role)) {
+    const sep = returnTo.includes('?') ? '&' : '?';
+    return res.redirect(`${returnTo}${sep}msg=${encodeURIComponent('Only administrators can change the active session and term.')}`);
+  }
+  try {
+    const tenantId = req.user.role === 'super_admin' && req.body.tenant_id
+      ? Number(req.body.tenant_id)
+      : db.getTenantForUser(req.user).id;
+    db.setActiveAcademicPeriod(tenantId, {
+      session: req.body.session ?? req.body.current_session,
+      term: req.body.term ?? req.body.current_term,
+    });
+    return res.redirect(returnTo);
+  } catch (err) {
+    const sep = returnTo.includes('?') ? '&' : '?';
+    return res.redirect(`${returnTo}${sep}msg=${encodeURIComponent(err.message)}`);
+  }
+});
+
 // ── Protected Workspace Routes ──────────────────────────────────────
 router.get('/dashboard', requireAuth, (req, res) => {
   const experience = ROLE_EXPERIENCE[req.user.role] || ROLE_EXPERIENCE.admin;
@@ -297,12 +319,14 @@ router.post('/students', requireAuth, (req, res) => {
   db.students.unshift(student);
 
   // Create initial termly invoice automatically
+  const tenant = db.getTenantForUser(req.user);
   const invId = db.nextIds.invoice++;
   db.invoices.unshift({
     id: invId,
+    tenant_id: tenant.id,
     ref: `INV-2025-${1000 + invId}`,
     student_id: student.id,
-    term: '1st Term 2025/2026',
+    term: formatTermLabel(tenant),
     total_amount: class_name.startsWith('SSS') ? 185000 : 145000,
     amount_paid: 0,
     status: 'unpaid',
@@ -387,6 +411,7 @@ router.post('/scores', requireAuth, (req, res) => {
     return res.redirect('/scores?msg=' + encodeURIComponent('Select a valid student and subject.'));
   }
 
+  const tenant = db.getTenantForUser(req.user);
   db.scores.unshift({
     id: db.nextIds.score++,
     student_id,
@@ -394,6 +419,8 @@ router.post('/scores', requireAuth, (req, res) => {
     ca1,
     ca2,
     exam,
+    session: tenant.current_session,
+    term: tenant.current_term,
   });
   return res.redirect('/scores?msg=' + encodeURIComponent(`Recorded ${subject} score (${ca1 + ca2 + exam}/100).`));
 });

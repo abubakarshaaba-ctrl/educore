@@ -132,6 +132,33 @@ export const ROLE_EXPERIENCE = {
   },
 };
 
+export const ACADEMIC_SESSIONS = ['2024/2025', '2025/2026', '2026/2027'];
+export const ACADEMIC_TERMS = ['1st Term', '2nd Term', '3rd Term'];
+
+export function normalizeAcademicSession(raw, fallback = '2025/2026') {
+  const value = String(raw || '').trim();
+  const match = value.match(/^(\d{4})\s*\/\s*(\d{4})$/);
+  if (!match) return fallback;
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  if (end !== start + 1) return fallback;
+  return `${start}/${end}`;
+}
+
+export function normalizeAcademicTerm(raw, fallback = '1st Term') {
+  const value = String(raw || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (['1', '1st', 'first', '1st term', 'first term', 'term 1'].includes(value)) return '1st Term';
+  if (['2', '2nd', 'second', '2nd term', 'second term', 'term 2'].includes(value)) return '2nd Term';
+  if (['3', '3rd', 'third', '3rd term', 'third term', 'term 3'].includes(value)) return '3rd Term';
+  return fallback;
+}
+
+export function formatTermLabel(tenant) {
+  const term = normalizeAcademicTerm(tenant?.current_term, '1st Term');
+  const session = normalizeAcademicSession(tenant?.current_session, '2025/2026');
+  return `${term} ${session}`;
+}
+
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -896,8 +923,39 @@ export const db = {
     chatMessage: chatMessages.length + 1,
     inquiry: 1,
   },
+  academicSessions: [...ACADEMIC_SESSIONS],
+  academicTerms: [...ACADEMIC_TERMS],
   todayIso,
   buildDefaultInvoiceStructure,
+  getTenantForUser(user) {
+    if (user?.tenant_id) {
+      const match = this.tenants.find((t) => t.id === Number(user.tenant_id));
+      if (match) return match;
+    }
+    return this.tenants[0];
+  },
+  setActiveAcademicPeriod(tenantId, { session, term } = {}) {
+    const tenant = this.tenants.find((t) => t.id === Number(tenantId)) || this.tenants[0];
+    if (session !== undefined && String(session).trim() !== '') {
+      const normalizedSession = normalizeAcademicSession(session, '');
+      if (!normalizedSession) {
+        throw new Error('Invalid academic session format. Use YYYY/YYYY (for example 2025/2026).');
+      }
+      tenant.current_session = normalizedSession;
+      if (!this.academicSessions.includes(normalizedSession)) {
+        this.academicSessions.push(normalizedSession);
+        this.academicSessions.sort();
+      }
+    }
+    if (term !== undefined && String(term).trim() !== '') {
+      const normalizedTerm = normalizeAcademicTerm(term, '');
+      if (!normalizedTerm) {
+        throw new Error('Invalid academic term. Choose 1st Term, 2nd Term, or 3rd Term.');
+      }
+      tenant.current_term = normalizedTerm;
+    }
+    return tenant;
+  },
   pushNotification({ title, body, channel = 'notices', target_tab = 'inbox', roles = ['all'] }) {
     const item = {
       id: this.nextIds.notification++,
