@@ -1,5 +1,0 @@
----
-deployment:
-  tasks:
-    - export DEPLOYPATH=/home/educoren/public_html/
-    - /bin/cp -R * $DEPLOYPATH
