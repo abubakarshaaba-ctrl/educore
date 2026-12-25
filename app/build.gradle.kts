@@ -12,8 +12,8 @@ android {
         applicationId = "online.educoreng.educore.v3"
         minSdk = 24
         targetSdk = 36
-        versionCode = 37
-        versionName = "1.0.0-alpha37"
+        versionCode = 57
+        versionName = "2.0.0-alpha37"
 
         val apiBaseUrl = System.getenv("EDUCORE_API_BASE_URL")
             ?.takeIf { it.isNotBlank() }

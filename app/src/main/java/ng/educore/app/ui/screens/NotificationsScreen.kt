@@ -23,6 +23,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.MidnightNavy
@@ -39,7 +42,7 @@ private fun channelLabel(channelId: String): String = when (channelId) {
     NotificationHelper.CHANNEL_FEES -> "Fees"
     NotificationHelper.CHANNEL_ADMISSIONS -> "Admissions"
     NotificationHelper.CHANNEL_AGENT -> "Agent"
-    NotificationHelper.CHANNEL_AGENT_CHAT -> "Agent Chat"
+    NotificationHelper.CHANNEL_AGENT_CHAT -> "Partner Chat"
     else -> "Notices"
 }
 
@@ -55,16 +58,34 @@ fun NotificationsScreen(
     state: AppUiState,
     onOpenNotification: (NotificationItem) -> Unit,
     onMarkAllRead: () -> Unit,
+    onPermissionGranted: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var permissionGranted by remember { mutableStateOf(NotificationHelper.hasNotificationPermission(context)) }
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         permissionGranted = granted
-        if (!granted) {
+        if (granted) {
+            onPermissionGranted()
+        } else {
             NotificationHelper.openNotificationSettings(context)
         }
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val nowGranted = NotificationHelper.hasNotificationPermission(context)
+                if (nowGranted && !permissionGranted) {
+                    onPermissionGranted()
+                }
+                permissionGranted = nowGranted
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val activeRole = state.user?.portalRole().orEmpty()

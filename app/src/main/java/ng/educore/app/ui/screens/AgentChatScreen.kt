@@ -44,10 +44,12 @@ import ng.educore.app.ui.portalRole
 private val ReadTickBlue = Color(0xFF1D72E8)
 private val OutgoingBubbleLight = Color(0xFFE6EEF8)
 
+private val AmPmRegex = Regex("\\b(am|pm)\\b", RegexOption.IGNORE_CASE)
+
 private fun formatChatTime(raw: String): String {
     val t = raw.trim()
     if (t.isEmpty()) return ""
-    if (t.contains("am", ignoreCase = true) || t.contains("pm", ignoreCase = true)) {
+    if (AmPmRegex.containsMatchIn(t)) {
         return t.substringAfterLast(", ").ifBlank { t }
     }
     return formatHumanDateTime(t, includeTime = true)
@@ -58,9 +60,9 @@ fun AgentChatScreen(
     state: AppUiState,
     onOpenThread: (Int) -> Unit,
     onCloseThread: () -> Unit,
-    onCreateThread: (title: String, message: String) -> Unit,
-    onSendMessage: (threadId: Int, body: String) -> Unit,
-    onSendAttachment: (threadId: Int, body: String, uri: Uri) -> Unit = { _, _, _ -> },
+    onCreateThread: (threadId: Int?, title: String, message: String, onSuccess: () -> Unit) -> Unit,
+    onSendMessage: (threadId: Int, body: String, onSuccess: () -> Unit) -> Unit,
+    onSendAttachment: (threadId: Int, body: String, uri: Uri, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
 ) {
     val portalRole = state.user?.portalRole().orEmpty()
     val isAgent = portalRole == "agent"
@@ -75,15 +77,28 @@ fun AgentChatScreen(
     }
 
     val activeThread = state.chatThreads.find { it.id == state.activeChatThreadId }
-        ?: if (isAgent) state.chatThreads.find { it.id == -1 } ?: state.chatThreads.firstOrNull() else null
+        ?: if (isAgent) {
+            state.chatThreads.find { it.id == state.activeChatThreadId }
+                ?: state.chatThreads.find { it.id == -1 }
+                ?: state.chatThreads.firstOrNull()
+        } else null
 
     if (isAgent || activeThread != null) {
-        val currentThread = activeThread ?: ChatThread(
-            id = -1,
-            title = "Superadmin team",
-            subtitle = "Private conversation",
-            remotePath = "agent/portal/chat/private",
-        )
+        val currentThread = activeThread ?: if (state.activeChatThreadId == -2) {
+            ChatThread(
+                id = -2,
+                title = "Partner group chat",
+                subtitle = "Agents community room",
+                remotePath = "agent/portal/chat/group",
+            )
+        } else {
+            ChatThread(
+                id = -1,
+                title = "Superadmin team",
+                subtitle = "Private conversation",
+                remotePath = "agent/portal/chat/private",
+            )
+        }
         ChatConversationPane(
             state = state,
             thread = currentThread,
@@ -207,17 +222,58 @@ fun AgentChatScreen(
     }
 
     if (showNewDialog) {
+        var selectedThreadId by remember(state.chatThreads) {
+            mutableStateOf(
+                state.chatThreads.firstOrNull { it.id > 0 }?.id
+                    ?: state.chatThreads.firstOrNull()?.id,
+            )
+        }
+        var threadMenuExpanded by remember { mutableStateOf(false) }
         var title by remember { mutableStateOf("") }
         var message by remember { mutableStateOf("") }
+        val selectedThread = state.chatThreads.find { it.id == selectedThreadId }
+
         AlertDialog(
-            onDismissRequest = { showNewDialog = false },
+            onDismissRequest = { if (!state.isSendingChatMessage) showNewDialog = false },
             title = { Text("Start partner chat", style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (state.chatThreads.isNotEmpty()) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = selectedThread?.title ?: "Select partner channel",
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Partner / Channel") },
+                                trailingIcon = {
+                                    IconButton(onClick = { threadMenuExpanded = !threadMenuExpanded }) {
+                                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Choose channel")
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { threadMenuExpanded = true },
+                            )
+                            DropdownMenu(
+                                expanded = threadMenuExpanded,
+                                onDismissRequest = { threadMenuExpanded = false },
+                            ) {
+                                state.chatThreads.forEach { t ->
+                                    DropdownMenuItem(
+                                        text = { Text(t.title) },
+                                        onClick = {
+                                            selectedThreadId = t.id
+                                            threadMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("Topic or school name") },
+                        label = { Text("Topic (optional)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -231,15 +287,20 @@ fun AgentChatScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (title.isNotBlank()) {
-                        onCreateThread(title.trim(), message.trim())
-                        showNewDialog = false
-                    }
-                }) { Text("Start") }
+                TextButton(
+                    enabled = selectedThreadId != null && message.isNotBlank() && !state.isSendingChatMessage,
+                    onClick = {
+                        onCreateThread(selectedThreadId, title.trim(), message.trim()) {
+                            showNewDialog = false
+                        }
+                    },
+                ) { Text(if (state.isSendingChatMessage) "Sending..." else "Start") }
             },
             dismissButton = {
-                TextButton(onClick = { showNewDialog = false }) { Text("Cancel") }
+                TextButton(
+                    enabled = !state.isSendingChatMessage,
+                    onClick = { showNewDialog = false },
+                ) { Text("Cancel") }
             },
         )
     }
@@ -253,8 +314,8 @@ private fun ChatConversationPane(
     darkTheme: Boolean,
     onSwitchThread: (Int) -> Unit,
     onBack: () -> Unit,
-    onSendMessage: (Int, String) -> Unit,
-    onSendAttachment: (Int, String, Uri) -> Unit,
+    onSendMessage: (Int, String, () -> Unit) -> Unit,
+    onSendAttachment: (Int, String, Uri, () -> Unit) -> Unit,
 ) {
     BackHandler(enabled = !isAgent) {
         onBack()
@@ -554,6 +615,7 @@ private fun ChatConversationPane(
             if (isAgent) {
                 IconButton(
                     onClick = { filePicker.launch(arrayOf("image/*", "application/pdf", "audio/*")) },
+                    enabled = !state.isSendingChatMessage,
                     modifier = Modifier.testTag("chat_attach_button"),
                 ) {
                     Icon(Icons.Outlined.AttachFile, contentDescription = "Attach file")
@@ -575,16 +637,18 @@ private fun ChatConversationPane(
                     val text = draft.trim()
                     val attach = pendingUri
                     if (attach != null) {
-                        onSendAttachment(thread.id, text, attach)
-                        pendingUri = null
-                        pendingName = ""
-                        draft = ""
+                        onSendAttachment(thread.id, text, attach) {
+                            pendingUri = null
+                            pendingName = ""
+                            draft = ""
+                        }
                     } else if (text.isNotEmpty()) {
-                        onSendMessage(thread.id, text)
-                        draft = ""
+                        onSendMessage(thread.id, text) {
+                            draft = ""
+                        }
                     }
                 },
-                enabled = draft.isNotBlank() || pendingUri != null,
+                enabled = (draft.isNotBlank() || pendingUri != null) && !state.isSendingChatMessage,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MidnightNavy,
                     contentColor = PureWhite,
@@ -593,7 +657,15 @@ private fun ChatConversationPane(
                     .size(48.dp)
                     .testTag("chat_send_button"),
             ) {
-                Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send message")
+                if (state.isSendingChatMessage) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = PureWhite,
+                    )
+                } else {
+                    Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Send message")
+                }
             }
         }
     }

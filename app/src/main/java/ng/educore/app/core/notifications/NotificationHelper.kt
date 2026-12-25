@@ -28,6 +28,7 @@ data class NotificationChannelSpec(
 
 object NotificationHelper {
     const val EXTRA_TARGET_TAB = "educore_target_tab"
+    const val EXTRA_TARGET_THREAD_ID = "educore_target_thread_id"
     private const val PREFS_NAME = "educore_notification_prefs"
     private const val EDUCORE_NAVY_COLOR = 0xFF071E45.toInt()
     private val idCounter = AtomicInteger(1000)
@@ -114,9 +115,134 @@ object NotificationHelper {
         return allChannels.filter { it.id in allowedIds }
     }
 
+    fun normalizeChannelId(
+        rawChannel: String?,
+        typeHint: String = "",
+        title: String = "",
+        body: String = "",
+        portalRole: String = "",
+    ): String {
+        val explicit = rawChannel?.trim()?.lowercase().orEmpty()
+        val role = portalRole.trim().lowercase()
+        val hay = "$explicit $typeHint $title $body".lowercase()
+        val isPartnerRole = role == "agent" || role == "super_admin"
+
+        return when {
+            explicit == CHANNEL_AGENT_CHAT ||
+                explicit in listOf("partner_chat", "agent_private_chat", "agent_group_chat", "chat_push") -> CHANNEL_AGENT_CHAT
+            explicit == "chat" -> if (isPartnerRole || hay.contains("agent") || hay.contains("partner") || hay.contains("superadmin")) CHANNEL_AGENT_CHAT else CHANNEL_NOTICES
+            explicit == CHANNEL_AGENT || explicit in listOf("agent", "referral", "referrals", "commission", "payout") -> CHANNEL_AGENT
+            explicit == CHANNEL_FEES || explicit in listOf("fee", "fees", "invoice", "payment", "receipt") -> CHANNEL_FEES
+            explicit == CHANNEL_ADMISSIONS || explicit in listOf("admission", "admissions", "applicant", "enroll") -> CHANNEL_ADMISSIONS
+            explicit == CHANNEL_SCORES || explicit in listOf("score", "scores", "result", "results", "grade", "exam") -> CHANNEL_SCORES
+            explicit == CHANNEL_ATTENDANCE || explicit in listOf("attendance", "absent", "clock") -> CHANNEL_ATTENDANCE
+            explicit in listOf(CHANNEL_NOTICES, "notice", "notices", "announcement", "announcements", "message", "messages", "inbox", "broadcast", "staff_chat") -> CHANNEL_NOTICES
+            hay.contains("agent_chat") || hay.contains("partner_chat") || hay.contains("agent_group") || hay.contains("agent_private") -> CHANNEL_AGENT_CHAT
+            hay.contains("chat") && (isPartnerRole || hay.contains("agent") || hay.contains("partner") || hay.contains("superadmin")) -> CHANNEL_AGENT_CHAT
+            hay.contains("agent") || hay.contains("commission") || hay.contains("referral") || hay.contains("payout") -> CHANNEL_AGENT
+            hay.contains("fee") || hay.contains("invoice") || hay.contains("payment") || hay.contains("receipt") -> CHANNEL_FEES
+            hay.contains("admission") || hay.contains("applicant") -> CHANNEL_ADMISSIONS
+            hay.contains("score") || hay.contains("result") || hay.contains("grade") || hay.contains("exam") -> CHANNEL_SCORES
+            hay.contains("attendance") || hay.contains("clock") || hay.contains("absent") -> CHANNEL_ATTENDANCE
+            else -> CHANNEL_NOTICES
+        }
+    }
+
     fun isChannelAllowedForRole(portalRole: String, channelId: String): Boolean {
         if (portalRole.isBlank()) return true
-        return channelsForRole(portalRole).any { it.id == channelId }
+        val normalized = if (allChannels.any { it.id == channelId }) channelId else normalizeChannelId(channelId, portalRole = portalRole)
+        return channelsForRole(portalRole).any { it.id == normalized }
+    }
+
+    fun inferTargetTab(
+        channelId: String,
+        typeHint: String = "",
+        explicitTab: String? = null,
+        portalRole: String = "",
+    ): String {
+        val cleanExplicit = explicitTab?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
+        if (cleanExplicit != null) return cleanExplicit
+        val typeLow = typeHint.trim().lowercase()
+        val roleLow = portalRole.trim().lowercase()
+        return when {
+            typeLow.contains("staff_chat") || typeLow.contains("staff_room") -> "staff_chat"
+            typeLow.contains("agent_chat") || typeLow.contains("partner_chat") || typeLow.contains("agent_group") || typeLow.contains("agent_private") -> "chat"
+            typeLow.contains("notice") || typeLow.contains("announcement") || typeLow.contains("broadcast") -> if (roleLow == "agent") "inbox" else "notices"
+            typeLow.contains("message") || typeLow.contains("inbox") -> "inbox"
+            typeLow.contains("chat") -> if (roleLow == "agent" || roleLow == "super_admin" || channelId == CHANNEL_AGENT_CHAT) "chat" else "staff_chat"
+            channelId == CHANNEL_AGENT_CHAT -> "chat"
+            channelId == CHANNEL_AGENT -> "referrals"
+            channelId == CHANNEL_FEES -> "payments"
+            channelId == CHANNEL_SCORES -> "scores"
+            channelId == CHANNEL_ATTENDANCE -> if (roleLow in listOf("parent", "student")) "home" else "attend"
+            channelId == CHANNEL_ADMISSIONS -> "schools"
+            else -> if (roleLow == "agent") "inbox" else "notifications"
+        }
+    }
+
+    fun inferTargetThreadId(
+        typeHint: String = "",
+        chatType: String? = null,
+        rawThreadId: String? = null,
+        rawAgentId: String? = null,
+        portalRole: String = "",
+    ): Int? {
+        rawThreadId?.toIntOrNull()?.let { return it }
+        val role = portalRole.trim().lowercase()
+        val hint = "$typeHint ${chatType.orEmpty()}".lowercase()
+        if (role == "super_admin") {
+            if (hint.contains("group")) return -2
+            rawAgentId?.toIntOrNull()?.takeIf { it > 0 }?.let { return it }
+        }
+        if (role == "agent" || hint.contains("agent_chat") || hint.contains("partner_chat")) {
+            return when {
+                hint.contains("group") -> -2
+                hint.contains("private") || hint.contains("chat") -> -1
+                else -> null
+            }
+        }
+        return null
+    }
+
+    fun extractNotificationTarget(intent: Intent?, portalRole: String = ""): Pair<String?, Int?> {
+        if (intent == null) return null to null
+        val explicitTab = intent.getStringExtra(EXTRA_TARGET_TAB)?.takeIf { it.isNotBlank() }
+        val explicitThreadId = intent.getIntExtra(EXTRA_TARGET_THREAD_ID, Int.MIN_VALUE)
+            .takeIf { it != Int.MIN_VALUE }
+        if (explicitTab != null) {
+            return explicitTab to explicitThreadId
+        }
+
+        val extras = intent.extras ?: return null to null
+        val typeHint = extras.getString("type") ?: extras.getString("event") ?: ""
+        val chatType = extras.getString("chat_type") ?: extras.getString("thread_type") ?: extras.getString("scope")
+        val rawTab = extras.getString("target_tab") ?: extras.getString("tab")
+        val rawChannel = extras.getString("channel")
+        val rawThreadId = extras.getString("thread_id") ?: extras.getString("chat_thread_id")
+        val rawAgentId = extras.getString("agent_id")
+        val hasFcmKeys = listOf(typeHint, chatType, rawTab, rawChannel, rawThreadId, rawAgentId)
+            .any { !it.isNullOrBlank() }
+        if (!hasFcmKeys) return null to null
+
+        val normalizedChannel = normalizeChannelId(
+            rawChannel = rawChannel,
+            typeHint = typeHint,
+            portalRole = portalRole,
+        )
+        val targetTab = inferTargetTab(
+            channelId = normalizedChannel,
+            typeHint = typeHint,
+            explicitTab = rawTab,
+            portalRole = portalRole,
+        )
+        val threadId = explicitThreadId ?: inferTargetThreadId(
+            typeHint = typeHint,
+            chatType = chatType,
+            rawThreadId = rawThreadId,
+            rawAgentId = rawAgentId,
+            portalRole = portalRole,
+        )
+        return targetTab to threadId
     }
 
     fun createChannels(context: Context) {
@@ -172,16 +298,20 @@ object NotificationHelper {
         title: String,
         body: String,
         targetTab: String = "notifications",
+        targetThreadId: Int? = null,
     ) {
         if (!hasNotificationPermission(context)) return
-        if (!isChannelEnabled(context, channelId)) return
+        val resolvedChannel = allChannels.find { it.id == channelId }?.id ?: CHANNEL_NOTICES
+        if (!isChannelEnabled(context, resolvedChannel)) return
 
         createChannels(context)
 
-        val resolvedChannel = allChannels.find { it.id == channelId }?.id ?: CHANNEL_NOTICES
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_TARGET_TAB, targetTab)
+            if (targetThreadId != null) {
+                putExtra(EXTRA_TARGET_THREAD_ID, targetThreadId)
+            }
         }
         val pendingIntent = PendingIntent.getActivity(
             context,

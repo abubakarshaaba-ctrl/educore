@@ -413,10 +413,12 @@ data class MessageItem(
     val id: Int,
     val subject: String,
     val body: String,
+    val senderId: Int = 0,
     val senderName: String = "",
     val senderRole: String = "",
     val date: String = "",
     val isRead: Boolean = false,
+    val isMine: Boolean = false,
     val status: String = "Open",
     val context: String = "",
     val replies: List<MessageReplyItem> = emptyList(),
@@ -547,5 +549,24 @@ data class OfflineDraftItem(
     val label: String,
     val payloadJson: String,
     val createdAt: Long = System.currentTimeMillis(),
+)
+
+data class PayslipLineItem(
+    val label: String,
+    val amount: Double,
+    val kind: String = "earning",
+)
+
+data class PayslipItem(
+    val id: Int,
+    val period: String,
+    val status: String = "paid",
+    val basicSalary: Double = 0.0,
+    val allowances: Double = 0.0,
+    val deductions: Double = 0.0,
+    val netPay: Double = 0.0,
+    val paidAt: String = "",
+    val reference: String = "",
+    val lineItems: List<PayslipLineItem> = emptyList(),
 )
 

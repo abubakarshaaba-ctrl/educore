@@ -1,11 +1,16 @@
 package ng.educore.app.ui.screens
 
 import android.app.DatePickerDialog
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,12 +19,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,11 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.InvoiceRecord
 import ng.educore.app.core.model.ScoreRecord
 import ng.educore.app.core.model.StudentRecord
+import ng.educore.app.core.utils.CsvExportHelper
 import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
@@ -85,6 +99,7 @@ fun AttendanceScreen(
     onSelectSession: (session: String) -> Unit = {},
     onSave: () -> Unit,
     onSyncDrafts: () -> Unit = {},
+    onFollowUpGuardianInApp: (recipientHint: String, subject: String, body: String) -> Unit = { _, _, _ -> },
 ) {
     val context = LocalContext.current
     val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
@@ -394,29 +409,183 @@ fun AttendanceScreen(
             }
         }
 
-        Button(
-            onClick = onSave,
-            enabled = state.attendanceRows.isNotEmpty() && !state.isSavingAttendance,
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("attendance_save_button"),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.isSavingAttendance) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = PureWhite,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text("Saving both sessions…", style = MaterialTheme.typography.labelLarge)
-            } else {
-                Text(
-                    "Save Morning & Afternoon attendance",
-                    style = MaterialTheme.typography.labelLarge,
-                )
+            if (state.attendanceRows.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = {
+                        PdfExportHelper.shareStudentAttendancePdf(
+                            context = context,
+                            schoolName = state.tenant?.name.orEmpty(),
+                            className = activeArmName,
+                            date = activeDate,
+                            rows = state.attendanceRows,
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("attendance_export_pdf_button"),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Export Attendance Register PDF", modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Register PDF")
+                }
+            }
+            Button(
+                onClick = onSave,
+                enabled = state.attendanceRows.isNotEmpty() && !state.isSavingAttendance,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .testTag("attendance_save_button"),
+            ) {
+                if (state.isSavingAttendance) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = PureWhite,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Saving...", style = MaterialTheme.typography.labelLarge)
+                } else {
+                    Text(
+                        "Save Attendance",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+
+        val absentRows = remember(state.attendanceRows) {
+            state.attendanceRows.filter {
+                it.morningStatus.equals("absent", true) || it.afternoonStatus.equals("absent", true)
+            }
+        }
+        if (absentRows.isNotEmpty()) {
+            SectionHeader("Today's Absentees (${absentRows.size})")
+            EduCoreCard {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    absentRows.forEachIndexed { idx, absRow ->
+                        val studentMatch = state.students.find {
+                            it.id == absRow.id ||
+                                (absRow.admission_no.isNotBlank() && it.admission_no.equals(absRow.admission_no, true))
+                        }
+                        val fullName = "${absRow.first_name} ${absRow.last_name}".trim().ifBlank { "Student #${absRow.id}" }
+                        val guardianPhone = studentMatch?.phone.orEmpty().trim()
+                        val guardianName = studentMatch?.guardian.orEmpty().trim()
+                        val absentPeriod = when {
+                            absRow.morningStatus.equals("absent", true) && absRow.afternoonStatus.equals("absent", true) -> "Full day (AM & PM)"
+                            absRow.morningStatus.equals("absent", true) -> "Morning session"
+                            else -> "Afternoon session"
+                        }
+                        Column {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        fullName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val sub = listOfNotNull(
+                                        absentPeriod,
+                                        guardianName.takeIf { it.isNotBlank() }?.let { "Guardian: $it" },
+                                    ).joinToString(" · ")
+                                    Text(
+                                        sub,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SoftRed,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (guardianPhone.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$guardianPhone"))
+                                            runCatching { context.startActivity(dialIntent) }.onFailure {
+                                                Toast.makeText(context, "Unable to open phone dialer.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("absentee_call_button_${absRow.id}"),
+                                    ) {
+                                        Icon(Icons.Outlined.Call, contentDescription = "Call Guardian", modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Call", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val school = state.tenant?.name.orEmpty().ifBlank { "EduCoreNG School" }
+                                        val msg = buildString {
+                                            append("Hello${if (guardianName.isNotBlank()) " $guardianName" else " Guardian"},\n\n")
+                                            append("This is an attendance update from $school. ")
+                                            append("$fullName (${absRow.class_name.ifBlank { activeArmName }}) was marked absent during $absentPeriod on $displayDate.\n\n")
+                                            append("Kindly let the school office know if everything is alright. Thank you.")
+                                        }
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, "Attendance Follow-up • $fullName")
+                                            putExtra(Intent.EXTRA_TEXT, msg)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "Follow up with Guardian"))
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("absentee_message_button_${absRow.id}"),
+                                ) {
+                                    Icon(Icons.Outlined.Share, contentDescription = "Share Guardian Update", modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Share", style = MaterialTheme.typography.labelMedium)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val school = state.tenant?.name.orEmpty().ifBlank { "EduCoreNG School" }
+                                        val subj = "Attendance Follow-up · $fullName"
+                                        val body = buildString {
+                                            append("Hello${if (guardianName.isNotBlank()) " $guardianName" else " Guardian"},\n\n")
+                                            append("This is an attendance update from $school. ")
+                                            append("$fullName (${absRow.class_name.ifBlank { activeArmName }}) was marked absent during $absentPeriod on $displayDate.\n\n")
+                                            append("Kindly let us know if everything is alright.")
+                                        }
+                                        onFollowUpGuardianInApp(guardianName, subj, body)
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("absentee_dm_button_${absRow.id}"),
+                                ) {
+                                    Icon(Icons.Outlined.MailOutline, contentDescription = "In-App DM Guardian", modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("DM", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            if (idx != absentRows.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -476,6 +645,7 @@ fun ClassesRosterScreen(
     onEnrollStudent: (first: String, last: String, gender: String, className: String, guardian: String, phone: String) -> Unit,
     onUpdateStudent: (id: Int, first: String, last: String, gender: String, status: String, guardian: String, phone: String) -> Unit = { _, _, _, _, _, _, _ -> },
 ) {
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var selectedArm by remember { mutableStateOf("All") }
     var showEnrollDialog by remember { mutableStateOf(false) }
@@ -510,19 +680,43 @@ fun ClassesRosterScreen(
             Text(
                 if (portalRole == "parent") "My children" else "Classes & roster",
                 style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
             )
-            if (canEnroll) {
-                Button(
-                    onClick = { showEnrollDialog = true },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("enroll_student_button"),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Enroll", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (portalRole != "parent" && filtered.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = {
+                            CsvExportHelper.shareStudentsCsv(
+                                context = context,
+                                schoolName = state.tenant?.name.orEmpty(),
+                                filterLabel = selectedArm,
+                                students = filtered,
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("roster_export_csv_button"),
+                    ) {
+                        Icon(Icons.Outlined.Description, contentDescription = "Export Roster CSV", modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("CSV", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (canEnroll) {
+                    Button(
+                        onClick = { showEnrollDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("enroll_student_button"),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Enroll", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -551,6 +745,7 @@ fun ClassesRosterScreen(
                         selected = selectedArm == arm,
                         onClick = { selectedArm = arm },
                         label = { Text(arm, style = MaterialTheme.typography.labelMedium) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     )
                 }
             }
@@ -791,10 +986,12 @@ fun ScoresScreen(
     state: AppUiState,
     onSelectAssignment: (classId: Long, subjectId: Long) -> Unit,
     onRecordScore: (studentId: Int, componentScores: Map<Long, Double>) -> Unit,
+    onRecordBulkScores: (scoresByStudent: Map<Int, Map<Long, Double>>, onSuccess: () -> Unit) -> Unit = { _, _ -> },
     onSyncDrafts: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var showBulkDialog by remember { mutableStateOf(false) }
     var editingStudentId by remember { mutableStateOf<Int?>(null) }
     val portalRole = state.user?.portalRole()
     val canEdit = portalRole in listOf("super_admin", "admin", "teacher")
@@ -844,7 +1041,11 @@ fun ScoresScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     if (canEdit) "Scorebook & Assessment" else "Published Results",
@@ -908,6 +1109,74 @@ fun ScoresScreen(
             }
         }
 
+        if (canEdit && ((state.scoreAssessments.isNotEmpty() && entryStudents.isNotEmpty()) || displayedScores.isNotEmpty())) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (state.scoreAssessments.isNotEmpty() && entryStudents.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { showBulkDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("bulk_score_button"),
+                    ) {
+                        Icon(Icons.Outlined.GridOn, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Bulk Grid Entry (${entryStudents.size})")
+                    }
+                }
+                if (displayedScores.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = {
+                            val termLine = listOfNotNull(
+                                state.tenant?.current_term?.takeIf { it.isNotBlank() },
+                                state.tenant?.current_session?.takeIf { it.isNotBlank() },
+                            ).joinToString(" · ")
+                            PdfExportHelper.shareClassBroadsheetPdf(
+                                context = context,
+                                schoolName = state.tenant?.name.orEmpty(),
+                                termSession = termLine,
+                                className = activeAssignment?.className ?: displayedScores.firstOrNull()?.class_name.orEmpty(),
+                                subjectName = activeAssignment?.subjectName ?: displayedScores.firstOrNull()?.subject.orEmpty(),
+                                scores = displayedScores,
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("scores_broadsheet_pdf_button"),
+                    ) {
+                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Export Broadsheet PDF", modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Broadsheet PDF")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            CsvExportHelper.shareScoresCsv(
+                                context = context,
+                                schoolName = state.tenant?.name.orEmpty(),
+                                className = activeAssignment?.className ?: displayedScores.firstOrNull()?.class_name.orEmpty(),
+                                subjectName = activeAssignment?.subjectName ?: displayedScores.firstOrNull()?.subject.orEmpty(),
+                                scores = displayedScores,
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("scores_export_csv_button"),
+                    ) {
+                        Icon(Icons.Outlined.Description, contentDescription = "Export Scores CSV", modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Export CSV")
+                    }
+                }
+            }
+        }
+
         val pendingScoreDrafts = state.offlineDrafts.count { it.type == "score" }
         if (canEdit && pendingScoreDrafts > 0) {
             OfflineDraftBanner(
@@ -931,6 +1200,7 @@ fun ScoresScreen(
                         selected = selected,
                         onClick = { onSelectAssignment(assign.classId, assign.subjectId) },
                         label = { Text("${assign.className} · ${assign.subjectName}", style = MaterialTheme.typography.labelMedium) },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     )
                 }
             }
@@ -1226,6 +1496,212 @@ fun ScoresScreen(
             },
         )
     }
+
+    if (showBulkDialog && state.scoreAssessments.isNotEmpty() && entryStudents.isNotEmpty()) {
+        BulkScoreEntryDialog(
+            title = activeAssignment?.let { "${it.className} · ${it.subjectName}" } ?: "Bulk Scorebook Entry",
+            students = entryStudents,
+            assessments = state.scoreAssessments,
+            existingScores = state.scores,
+            scale = scale,
+            isSaving = state.isSavingBulkScores,
+            onDismiss = { showBulkDialog = false },
+            onSaveAll = { payload ->
+                onRecordBulkScores(payload) { showBulkDialog = false }
+            },
+        )
+    }
+}
+
+@Composable
+private fun BulkScoreEntryDialog(
+    title: String,
+    students: List<Pair<Int, String>>,
+    assessments: List<ng.educore.app.core.model.ScoreAssessmentMeta>,
+    existingScores: List<ScoreRecord>,
+    scale: List<ng.educore.app.core.model.WaecGradeScaleItem>,
+    isSaving: Boolean,
+    onDismiss: () -> Unit,
+    onSaveAll: (Map<Int, Map<Long, Double>>) -> Unit,
+) {
+    var search by remember { mutableStateOf("") }
+    val grid = remember(students, assessments, existingScores) {
+        mutableStateMapOf<Int, MutableMap<Long, String>>().apply {
+            students.forEach { (studentId, _) ->
+                val rec = existingScores.find { it.student_id == studentId }
+                val compMap = mutableStateMapOf<Long, String>()
+                assessments.forEach { meta ->
+                    val existing = rec?.breakdown?.find { it.assessmentId == meta.id }?.score
+                    compMap[meta.id] = existing?.let { formatCompNum(it) } ?: ""
+                }
+                put(studentId, compMap)
+            }
+        }
+    }
+    val filteredStudents = remember(students, search) {
+        val q = search.trim().lowercase()
+        if (q.isEmpty()) students else students.filter { it.second.lowercase().contains(q) }
+    }
+    val maxSum = remember(assessments) { assessments.sumOf { it.max }.coerceAtLeast(1.0) }
+    val hasAnyInvalid = students.any { (sid, _) ->
+        val row = grid[sid]
+        assessments.any { meta ->
+            val v = row?.get(meta.id)?.toDoubleOrNull()
+            v != null && (v < 0.0 || v > meta.max)
+        }
+    }
+    val modifiedStudentCount = students.count { (sid, _) ->
+        val row = grid[sid]
+        assessments.any { meta -> !row?.get(meta.id).isNullOrBlank() }
+    }
+
+    Dialog(
+        onDismissRequest = { if (!isSaving) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.9f)
+                .padding(horizontal = 14.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Bulk Scorebook Grid", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = { if (!isSaving) onDismiss() }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Close bulk score grid")
+                    }
+                }
+
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("Filter student name") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(filteredStudents, key = { it.first }) { (sid, name) ->
+                        val rowMap = grid.getOrPut(sid) { mutableStateMapOf() }
+                        val sum = assessments.sumOf { meta ->
+                            (rowMap[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
+                        }
+                        val pct = ((sum / maxSum) * 100.0).roundToInt().coerceIn(0, 100)
+                        val g = scale.find { pct in it.min_score..it.max_score }
+
+                        EduCoreCard {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val badgeLabel = buildString {
+                                        append(formatCompNum(sum))
+                                        g?.grade_letter?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                                    }
+                                    StatusChipBadge(
+                                        text = badgeLabel,
+                                        color = if (g?.is_pass_grade != false) Emerald else SoftRed,
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    assessments.forEach { meta ->
+                                        val txt = rowMap[meta.id].orEmpty()
+                                        val parsed = txt.toDoubleOrNull()
+                                        val isErr = parsed != null && (parsed < 0.0 || parsed > meta.max)
+                                        OutlinedTextField(
+                                            value = txt,
+                                            onValueChange = { raw ->
+                                                rowMap[meta.id] = raw.filter { it.isDigit() || it == '.' }
+                                            },
+                                            label = { Text("${abbreviateCompName(meta.name)}/${formatCompNum(meta.max)}", maxLines = 1) },
+                                            isError = isErr,
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            modifier = Modifier.width(104.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { if (!isSaving) onDismiss() },
+                        enabled = !isSaving,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp),
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = {
+                            val payload = linkedMapOf<Int, Map<Long, Double>>()
+                            students.forEach { (sid, _) ->
+                                val row = grid[sid] ?: return@forEach
+                                if (assessments.any { !row[it.id].isNullOrBlank() }) {
+                                    payload[sid] = assessments.associate { meta ->
+                                        meta.id to (row[meta.id]?.toDoubleOrNull() ?: 0.0).coerceIn(0.0, meta.max)
+                                    }
+                                }
+                            }
+                            onSaveAll(payload)
+                        },
+                        enabled = !isSaving && !hasAnyInvalid && modifiedStudentCount > 0,
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("bulk_score_save_button"),
+                    ) {
+                        Text(if (isSaving) "Saving..." else "Save All ($modifiedStudentCount)")
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -1235,10 +1711,12 @@ fun FeesScreen(
     onVerifyPendingFee: () -> Unit = {},
     onClearPendingFee: () -> Unit = {},
     onCheckFeeInvoiceStatus: (Int) -> Unit = {},
+    onSendInAppReminder: (InvoiceRecord) -> Unit = {},
     initialFilter: String = "all",
 ) {
     val context = LocalContext.current
     var selectedInvoice by remember { mutableStateOf<InvoiceRecord?>(null) }
+    var reminderInvoice by remember { mutableStateOf<InvoiceRecord?>(null) }
     var feeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     val roleGroup = state.user?.roleGroup()
     val isParentOrStudent = roleGroup == "parent" || roleGroup == "student"
@@ -1279,14 +1757,84 @@ fun FeesScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            when (feeFilter) {
-                "debtors" -> "Fee debtors"
-                "payments" -> "Online payments"
-                else -> "Fees & invoices"
-            },
-            style = MaterialTheme.typography.titleLarge,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                when (feeFilter) {
+                    "debtors" -> "Fee debtors"
+                    "payments" -> "Online payments"
+                    else -> "Fees & invoices"
+                },
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (displayedFees.isNotEmpty() || state.feeTransactions.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!isParentOrStudent && displayedFees.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                CsvExportHelper.shareInvoicesCsv(
+                                    context = context,
+                                    schoolName = state.tenant?.name.orEmpty(),
+                                    filterLabel = if (feeFilter == "debtors") "Debtors" else "Invoices",
+                                    invoices = displayedFees,
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("fees_export_csv_button"),
+                        ) {
+                            Icon(Icons.Outlined.Description, contentDescription = "Export Fees CSV", modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("CSV", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val activeChild = state.activeChildId?.let { cid -> state.students.find { it.id == cid } }
+                                ?: state.students.firstOrNull()
+                            val accountHolder = if (isParentOrStudent) {
+                                activeChild?.let { "${it.first_name} ${it.last_name}".trim() } ?: state.user?.name.orEmpty()
+                            } else {
+                                state.tenant?.name.orEmpty().ifBlank { "School Fee Account" }
+                            }
+                            val classLabel = if (isParentOrStudent) activeChild?.class_name.orEmpty() else "All Classes"
+                            val periodLine = if (isParentOrStudent && selectedPeriod != "All") {
+                                selectedPeriod
+                            } else {
+                                listOfNotNull(
+                                    state.tenant?.current_term?.takeIf { it.isNotBlank() },
+                                    state.tenant?.current_session?.takeIf { it.isNotBlank() },
+                                ).joinToString(" · ")
+                            }
+                            PdfExportHelper.shareFeeStatementPdf(
+                                context = context,
+                                schoolName = state.tenant?.name.orEmpty(),
+                                studentName = accountHolder,
+                                className = classLabel,
+                                periodLabel = periodLine,
+                                invoices = displayedFees,
+                                transactions = state.feeTransactions,
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("fees_statement_pdf_button"),
+                    ) {
+                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Share Fee Statement PDF", modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Statement", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
 
         if (!isParentOrStudent) {
             Row(
@@ -1304,7 +1852,9 @@ fun FeesScreen(
                         selected = feeFilter == key,
                         onClick = { feeFilter = key },
                         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                        modifier = Modifier.testTag("fee_filter_$key"),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("fee_filter_$key"),
                     )
                 }
             }
@@ -1396,7 +1946,7 @@ fun FeesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = inv.outstanding > 0) { selectedInvoice = inv }
+                                .clickable { selectedInvoice = inv }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1413,13 +1963,29 @@ fun FeesScreen(
                                     text = if (inv.outstanding > 0) formatNaira(inv.outstanding) else "Paid",
                                     color = if (inv.outstanding > 0) SoftRed else Emerald,
                                 )
-                                Text(
-                                    if (inv.outstanding > 0) {
-                                        if (isParentOrStudent) "Pay online" else "Record / Pay"
-                                    } else "Cleared",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        if (inv.outstanding > 0) {
+                                            if (isParentOrStudent) "Pay online" else "Record / Pay"
+                                        } else "Tap for receipt",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (!isParentOrStudent && inv.outstanding > 0) {
+                                        TextButton(
+                                            onClick = { reminderInvoice = inv },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("fee_remind_${inv.id}"),
+                                        ) {
+                                            Text("Remind", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
                             }
                         }
                             if (idx != displayedFees.lastIndex) {
@@ -1483,7 +2049,93 @@ fun FeesScreen(
     }
 
     selectedInvoice?.let { inv ->
-        if (isParentOrStudent) {
+        if (inv.outstanding <= 0.0) {
+            val matchingTx = remember(inv.id, inv.ref, state.feeTransactions) {
+                state.feeTransactions.filter {
+                    (inv.id > 0 && it.invoice_id == inv.id) ||
+                        (inv.ref.isNotBlank() && it.invoice_ref.equals(inv.ref, true))
+                }
+            }
+            AlertDialog(
+                onDismissRequest = { selectedInvoice = null },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Invoice ${inv.ref}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        StatusChipBadge(text = "Settled", color = Emerald)
+                    }
+                },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(inv.student_name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOfNotNull(
+                                inv.class_name.takeIf { it.isNotBlank() },
+                                inv.term.takeIf { it.isNotBlank() },
+                                inv.session.takeIf { it.isNotBlank() },
+                            ).joinToString(" · ").ifBlank { "Cleared school fee invoice" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Total Billed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatNaira(inv.total_amount), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Amount Paid", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatNaira(inv.amount_paid), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Emerald)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Outstanding", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(formatNaira(0.0), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (matchingTx.isNotEmpty()) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                            Text("Payment Breakdown", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            matchingTx.take(4).forEach { tx ->
+                                Text(
+                                    "${tx.reference.ifBlank { tx.gateway.uppercase() }} · ${formatNaira(tx.amount)}${if (tx.paid_at.isNotBlank()) " · ${formatHumanDateTime(tx.paid_at, includeTime = false)}" else ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            PdfExportHelper.shareFeeReceiptPdf(
+                                context = context,
+                                schoolName = state.tenant?.name.orEmpty(),
+                                invoice = inv,
+                                transactions = matchingTx.ifEmpty { state.feeTransactions },
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("fee_settled_receipt_pdf_button"),
+                    ) {
+                        Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Download Receipt PDF")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { selectedInvoice = null },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    ) { Text("Close") }
+                },
+            )
+        } else if (isParentOrStudent) {
             var gateway by remember(inv.id) { mutableStateOf("paystack") }
             AlertDialog(
                 onDismissRequest = { selectedInvoice = null },
@@ -1508,6 +2160,7 @@ fun FeesScreen(
                                     selected = gateway == key,
                                     onClick = { gateway = key },
                                     label = { Text(label) },
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                 )
                             }
                         }
@@ -1586,6 +2239,7 @@ fun FeesScreen(
                                     selected = method == key,
                                     onClick = { method = key },
                                     label = { Text(label) },
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                                 )
                             }
                         }
@@ -1643,6 +2297,82 @@ fun FeesScreen(
             )
         }
     }
+
+    reminderInvoice?.let { inv ->
+        val schoolName = state.tenant?.name.orEmpty().ifBlank { "EduCoreNG School" }
+        val dueClause = inv.due_date.takeIf { it.isNotBlank() }?.let { " (Due: $it)" }.orEmpty()
+        val messageText = buildString {
+            append("Hello Guardian,\n\n")
+            append("This is a friendly fee reminder from $schoolName regarding ${inv.student_name}")
+            if (inv.class_name.isNotBlank()) append(" (${inv.class_name})")
+            append(".\n\n")
+            append("Invoice Ref: ${inv.ref}\n")
+            append("Outstanding Balance: ${formatNaira(inv.outstanding)}$dueClause\n\n")
+            append("Kindly settle this balance at your earliest convenience or via the EduCoreNG Parent Portal. Thank you!")
+        }
+        AlertDialog(
+            onDismissRequest = { reminderInvoice = null },
+            title = { Text("Send Fee Reminder", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "${inv.student_name} · ${inv.ref} · ${formatNaira(inv.outstanding)} due",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    ) {
+                        Text(
+                            messageText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "Fee Reminder • ${inv.ref}")
+                            putExtra(Intent.EXTRA_TEXT, messageText)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Send reminder via WhatsApp / SMS"))
+                        reminderInvoice = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("WhatsApp / SMS")
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            onSendInAppReminder(inv)
+                            reminderInvoice = null
+                        },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    ) {
+                        Icon(Icons.Outlined.MailOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("In-App")
+                    }
+                    TextButton(
+                        onClick = { reminderInvoice = null },
+                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    ) { Text("Close") }
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -1694,8 +2424,13 @@ fun SchoolsAdmissionsScreen(
     state: AppUiState,
     onUpdateAdmissionStatus: (id: Int, status: String) -> Unit,
     onOpenAgentChat: (Int) -> Unit = {},
+    onCreateAdmission: (applicantName: String, targetClass: String, guardianName: String, phone: String, email: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
 ) {
-    val isSuperAdmin = state.user?.portalRole() == "super_admin"
+    val portalRole = state.user?.portalRole()
+    val isSuperAdmin = portalRole == "super_admin"
+    val canAddWalkIn = portalRole in listOf("admin", "admission_officer")
+    var showAddAdmissionDialog by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1759,7 +2494,28 @@ fun SchoolsAdmissionsScreen(
             }
         }
 
-        SectionHeader("Admissions queue")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Admissions queue (${state.admissions.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (canAddWalkIn) {
+                Button(
+                    onClick = { showAddAdmissionDialog = true },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("admissions_add_button"),
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Application", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
         EduCoreCard {
             if (state.admissions.isEmpty()) {
                 HairlineListRow("No applications", "Incoming admissions appear here.", showDivider = false)
@@ -1844,5 +2600,117 @@ fun SchoolsAdmissionsScreen(
                 }
             }
         }
+    }
+
+    if (showAddAdmissionDialog && canAddWalkIn) {
+        val defaultClass = state.classArmOptions.firstOrNull()?.name
+            ?: state.classArms.firstOrNull()
+            ?: ""
+        var applicantName by remember { mutableStateOf("") }
+        var targetClass by remember { mutableStateOf(defaultClass) }
+        var guardianName by remember { mutableStateOf("") }
+        var phone by remember { mutableStateOf("") }
+        var email by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { if (!state.isCreatingAdmission) showAddAdmissionDialog = false },
+            title = { Text("Walk-In / Phone Admission", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = applicantName,
+                        onValueChange = { applicantName = it },
+                        label = { Text("Applicant full name") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("walkin_applicant_name_input"),
+                    )
+                    OutlinedTextField(
+                        value = targetClass,
+                        onValueChange = { targetClass = it },
+                        label = { Text("Target class (e.g. JSS 1)") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("walkin_target_class_input"),
+                    )
+                    if (state.classArms.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            state.classArms.take(10).forEach { arm ->
+                                FilterChip(
+                                    selected = targetClass.equals(arm, true),
+                                    onClick = { targetClass = arm },
+                                    label = { Text(arm, style = MaterialTheme.typography.labelSmall) },
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = guardianName,
+                        onValueChange = { guardianName = it },
+                        label = { Text("Guardian full name") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("walkin_guardian_name_input"),
+                    )
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Guardian phone") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("walkin_phone_input"),
+                    )
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it },
+                        label = { Text("Email (optional)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCreateAdmission(applicantName, targetClass, guardianName, phone, email) {
+                            showAddAdmissionDialog = false
+                        }
+                    },
+                    enabled = applicantName.isNotBlank() && targetClass.isNotBlank() && guardianName.isNotBlank() && phone.isNotBlank() && !state.isCreatingAdmission,
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("walkin_submit_button"),
+                ) {
+                    if (state.isCreatingAdmission) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PureWhite)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Saving…")
+                    } else {
+                        Text("Submit")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showAddAdmissionDialog = false },
+                    enabled = !state.isCreatingAdmission,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) { Text("Cancel") }
+            },
+        )
     }
 }

@@ -24,9 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import ng.educore.app.core.designsystem.theme.EduCoreTheme
+import ng.educore.app.core.network.SessionStore
 import ng.educore.app.core.notifications.NotificationHelper
 import ng.educore.app.ui.AppViewModel
 import ng.educore.app.ui.navigation.EduCoreAppShell
+import ng.educore.app.ui.portalRole
 import ng.educore.app.ui.screens.ContactInquiryScreen
 import ng.educore.app.ui.screens.LegalInfoScreen
 import ng.educore.app.ui.screens.LoginScreen
@@ -48,7 +50,11 @@ class MainActivity : FragmentActivity() {
 
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission(),
-                onResult = { /* User preference respected */ },
+                onResult = { granted ->
+                    if (granted) {
+                        vm.registerFcmTokenIfAvailable(this@MainActivity)
+                    }
+                },
             )
 
             LaunchedEffect(state.user?.id) {
@@ -127,6 +133,7 @@ class MainActivity : FragmentActivity() {
                         darkTheme = resolvedDark,
                         onToggleTheme = { vm.toggleDarkTheme(resolvedDark) },
                         onRefresh = vm::refresh,
+                        onRefreshQuietly = vm::refreshQuietly,
                         onToggleClockIn = vm::toggleClockIn,
                         onClockInStaff = vm::clockInStaff,
                         onClockInForFriend = vm::clockInForFriend,
@@ -171,6 +178,7 @@ class MainActivity : FragmentActivity() {
                         onClearPublicFeedback = vm::clearPublicFeedback,
                         onCheckServerHealth = vm::checkServerHealth,
                         onConsumePendingTargetTab = vm::consumePendingTargetTab,
+                        onNotificationPermissionGranted = { vm.registerFcmTokenIfAvailable(this@MainActivity) },
                         onClearToast = vm::clearToast,
                         onSignOut = {
                             publicScreen = null
@@ -213,6 +221,14 @@ class MainActivity : FragmentActivity() {
                         onRefreshAttendanceQr = vm::loadAdminAttendanceQr,
                         onSyncOfflineDrafts = vm::syncOfflineDrafts,
                         onDismissUpdate = vm::dismissAppUpdate,
+                        onUpdateProfilePassword = vm::updateProfilePassword,
+                        onRefreshPayslips = vm::loadStaffPayslips,
+                        onRecordBulkScores = vm::recordBulkScores,
+                        onToggleTimetableReminders = vm::toggleTimetableReminders,
+                        onSendFeeReminder = vm::sendDebtorInAppReminder,
+                        onSendDirectMessage = vm::sendDirectMessage,
+                        onLoadMessageRecipients = vm::loadMessageRecipients,
+                        onCreateAdmission = vm::createAdminAdmission,
                     )
                 }
             }
@@ -224,6 +240,7 @@ class MainActivity : FragmentActivity() {
         vm.setAppInForeground(true)
         vm.refreshBiometricStatus()
         vm.verifyPendingPaymentsOnResume()
+        vm.syncFcmTokenIfNeeded(this)
         vm.refreshQuietly()
     }
 
@@ -239,10 +256,26 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun handleNotificationIntent(intent: Intent?) {
-        val targetTab = intent?.getStringExtra(NotificationHelper.EXTRA_TARGET_TAB)
-        if (!targetTab.isNullOrBlank()) {
-            vm.setPendingTargetTab(targetTab)
-            intent.removeExtra(NotificationHelper.EXTRA_TARGET_TAB)
+        val cachedRole = vm.uiState.value.user?.portalRole()?.takeIf { it.isNotBlank() }
+            ?: SessionStore(this).lastPortalRole.orEmpty()
+        val (targetTab, targetThreadId) = NotificationHelper.extractNotificationTarget(intent, cachedRole)
+        if (!targetTab.isNullOrBlank() || targetThreadId != null) {
+            vm.setPendingTargetTab(targetTab ?: "notifications", targetThreadId)
+            intent?.removeExtra(NotificationHelper.EXTRA_TARGET_TAB)
+            intent?.removeExtra(NotificationHelper.EXTRA_TARGET_THREAD_ID)
+            listOf(
+                "type",
+                "event",
+                "channel",
+                "target_tab",
+                "tab",
+                "chat_type",
+                "thread_type",
+                "scope",
+                "thread_id",
+                "chat_thread_id",
+                "agent_id",
+            ).forEach { intent?.removeExtra(it) }
         }
         val uri = intent?.data
         if (uri != null && uri.scheme == "educore" && uri.host == "payment") {

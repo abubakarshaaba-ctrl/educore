@@ -29,7 +29,16 @@ class EduCoreFirebaseMessagingService : FirebaseMessagingService() {
                     val nativeKey = rawId.ifBlank { "android-${UUID.nameUUIDFromBytes(packageName.toByteArray())}" }
 
                     if (store.authMode == SessionStore.MODE_AGENT) {
-                        api.registerAgentChatPush(token = token, nativeKey = nativeKey)
+                        var resp = api.registerAgentChatPush(token = token, nativeKey = nativeKey)
+                        if (!resp.isSuccessful) {
+                            val dashResp = runCatching { api.agentDashboard() }.getOrNull()
+                            val dashBody = runCatching { dashResp?.body()?.string() }.getOrNull().orEmpty()
+                            val freshCsrf = runCatching { JSONObject(dashBody).optString("csrf") }.getOrNull().orEmpty()
+                            if (freshCsrf.isNotBlank()) {
+                                store.agentCsrf = freshCsrf
+                            }
+                            resp = api.registerAgentChatPush(token = token, nativeKey = nativeKey)
+                        }
                     } else {
                         val body = JSONObject().apply {
                             put("token", token)
@@ -51,20 +60,39 @@ class EduCoreFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        val title = message.notification?.title
-            ?: message.data["title"]
+        val store = SessionStore(applicationContext)
+        val role = store.lastPortalRole.orEmpty().ifBlank {
+            if (store.authMode == SessionStore.MODE_AGENT) "agent" else ""
+        }
+        val title = message.notification?.title?.takeIf { it.isNotBlank() }
+            ?: message.data["title"]?.takeIf { it.isNotBlank() }
             ?: "EduCoreNG"
-        val body = message.notification?.body
-            ?: message.data["body"]
-            ?: message.data["message"]
-            ?: "You have a new school update."
+        val body = message.notification?.body?.takeIf { it.isNotBlank() }
+            ?: message.data["body"]?.takeIf { it.isNotBlank() }
+            ?: message.data["message"]?.takeIf { it.isNotBlank() }
+            ?: "You have a new update."
         val typeHint = (message.data["type"] ?: message.data["event"] ?: "").lowercase()
-        val channelId = message.data["channel"]?.takeIf { it.isNotBlank() } ?: inferChannel(typeHint, title, body)
-        val targetTab = message.data["target_tab"]?.takeIf { it.isNotBlank() }
-            ?: message.data["tab"]?.takeIf { it.isNotBlank() }
-            ?: inferTargetTab(channelId, typeHint)
+        val channelId = NotificationHelper.normalizeChannelId(
+            rawChannel = message.data["channel"],
+            typeHint = typeHint,
+            title = title,
+            body = body,
+            portalRole = role,
+        )
+        val targetTab = NotificationHelper.inferTargetTab(
+            channelId = channelId,
+            typeHint = typeHint,
+            explicitTab = message.data["target_tab"] ?: message.data["tab"],
+            portalRole = role,
+        )
+        val targetThreadId = NotificationHelper.inferTargetThreadId(
+            typeHint = typeHint,
+            chatType = message.data["chat_type"] ?: message.data["thread_type"] ?: message.data["scope"],
+            rawThreadId = message.data["thread_id"] ?: message.data["chat_thread_id"],
+            rawAgentId = message.data["agent_id"],
+            portalRole = role,
+        )
 
-        val role = SessionStore(applicationContext).lastPortalRole.orEmpty()
         if (role.isNotBlank() && !NotificationHelper.isChannelAllowedForRole(role, channelId)) {
             return
         }
@@ -75,39 +103,7 @@ class EduCoreFirebaseMessagingService : FirebaseMessagingService() {
             title = title,
             body = body,
             targetTab = targetTab,
+            targetThreadId = targetThreadId,
         )
-    }
-
-    private fun inferChannel(typeHint: String, title: String, body: String): String {
-        val hay = "$typeHint $title $body".lowercase()
-        return when {
-            hay.contains("chat") -> NotificationHelper.CHANNEL_AGENT_CHAT
-            hay.contains("agent") || hay.contains("commission") || hay.contains("referral") || hay.contains("payout") ->
-                NotificationHelper.CHANNEL_AGENT
-            hay.contains("fee") || hay.contains("invoice") || hay.contains("payment") || hay.contains("receipt") ->
-                NotificationHelper.CHANNEL_FEES
-            hay.contains("admission") || hay.contains("applicant") ->
-                NotificationHelper.CHANNEL_ADMISSIONS
-            hay.contains("score") || hay.contains("result") || hay.contains("grade") || hay.contains("exam") ->
-                NotificationHelper.CHANNEL_SCORES
-            hay.contains("attendance") || hay.contains("clock") || hay.contains("absent") ->
-                NotificationHelper.CHANNEL_ATTENDANCE
-            else -> NotificationHelper.CHANNEL_NOTICES
-        }
-    }
-
-    private fun inferTargetTab(channelId: String, typeHint: String): String {
-        return when {
-            typeHint.contains("staff_chat") -> "staff_chat"
-            typeHint.contains("notice") || typeHint.contains("announcement") -> "notices"
-            typeHint.contains("message") -> "inbox"
-            typeHint.contains("chat") || channelId == NotificationHelper.CHANNEL_AGENT_CHAT -> "chat"
-            channelId == NotificationHelper.CHANNEL_AGENT -> "referrals"
-            channelId == NotificationHelper.CHANNEL_FEES -> "payments"
-            channelId == NotificationHelper.CHANNEL_SCORES -> "scores"
-            channelId == NotificationHelper.CHANNEL_ATTENDANCE -> "attend"
-            channelId == NotificationHelper.CHANNEL_ADMISSIONS -> "schools"
-            else -> "notifications"
-        }
     }
 }

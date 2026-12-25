@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,6 +25,7 @@ import ng.educore.app.core.designsystem.components.*
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.components.DigitalIdentityCardDialog
 import ng.educore.app.ui.formatNaira
 
 @Composable
@@ -36,6 +38,8 @@ fun ParentDashboardScreen(
     onSelectChild: (Int) -> Unit = {},
     onSelectPeriod: (String) -> Unit = {},
     onCheckFeeInvoiceStatus: (Int) -> Unit = {},
+    onOpenMessage: (Int) -> Unit = { onNavigateTab("inbox") },
+    onOpenNotice: (Int) -> Unit = { onNavigateTab("notices") },
 ) {
     val context = LocalContext.current
     val children = state.students
@@ -79,6 +83,7 @@ fun ParentDashboardScreen(
         byPeriod.take(4)
     }
     var showPayDialog by remember { mutableStateOf(false) }
+    var showDigitalIdDialog by remember { mutableStateOf(false) }
 
     val outstanding = childInvoice?.outstanding ?: 0.0
     val attendanceRate = state.stats.attendanceRate
@@ -119,18 +124,52 @@ fun ParentDashboardScreen(
                     state.tenant?.current_term?.takeIf { it.isNotBlank() },
                     state.tenant?.current_session?.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
-                if (termInfo.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (termInfo.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MidnightNavy,
+                        ) {
+                            Text(
+                                termInfo,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PureWhite,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
                     Surface(
+                        onClick = { showDigitalIdDialog = true },
                         shape = RoundedCornerShape(10.dp),
-                        color = MidnightNavy,
+                        color = ChampagneGold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("parent_digital_id_button"),
                     ) {
-                        Text(
-                            termInfo,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PureWhite,
+                        Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Badge,
+                                contentDescription = "View Digital ID",
+                                tint = ChampagneGold,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                if (active != null) "Student ID" else "Digital ID",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) PureWhite else MidnightNavy,
+                            )
+                        }
                     }
                 }
             }
@@ -302,6 +341,39 @@ fun ParentDashboardScreen(
             }
         }
 
+        if (filteredFees.isNotEmpty() || state.feeTransactions.isNotEmpty()) {
+            OutlinedButton(
+                onClick = {
+                    val fullName = active?.let { "${it.first_name} ${it.last_name}".trim() }
+                        ?: state.user?.name.orEmpty()
+                    val activeTx = active?.let { c ->
+                        val full = "${c.first_name} ${c.last_name}".trim()
+                        state.feeTransactions.filter {
+                            it.student_name.isBlank() || it.student_name.equals(full, ignoreCase = true)
+                        }
+                    } ?: state.feeTransactions
+                    PdfExportHelper.shareFeeStatementPdf(
+                        context = context,
+                        schoolName = state.tenant?.name.orEmpty(),
+                        studentName = fullName,
+                        className = active?.class_name.orEmpty(),
+                        periodLabel = if (selectedPeriod != "All") selectedPeriod else currentSchoolPeriod,
+                        invoices = filteredFees,
+                        transactions = activeTx,
+                    )
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("parent_share_fee_statement_pdf_button"),
+            ) {
+                Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Share Fee Statement PDF", modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Download Fee Statement (PDF)")
+            }
+        }
+
         // Attendance radial ring card
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -333,11 +405,28 @@ fun ParentDashboardScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+                val childAttendanceLogs = remember(state.studentAttendanceLog, active) {
+                    val filtered = active?.let { c ->
+                        state.studentAttendanceLog.filter { it.childId == c.id || it.childId == 0 }
+                    } ?: state.studentAttendanceLog
+                    filtered.ifEmpty { state.studentAttendanceLog }
+                }
+                val attendedDaysCount = remember(childAttendanceLogs) {
+                    childAttendanceLogs.count {
+                        it.status.equals("present", ignoreCase = true) ||
+                            it.status.equals("late", ignoreCase = true) ||
+                            it.status.equals("excused", ignoreCase = true)
+                    }
+                }
                 Column {
                     Text("Term attendance", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "${(attendanceRate * 0.5).toInt()} of 50 school days",
+                        when {
+                            childAttendanceLogs.isNotEmpty() -> "$attendedDaysCount present of ${childAttendanceLogs.size} recorded day(s)"
+                            attendanceRate > 0.0 -> "${attendanceRate.toInt()}% recorded term attendance"
+                            else -> "No roll calls recorded yet"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -431,23 +520,109 @@ fun ParentDashboardScreen(
             }
         }
 
+        if (state.timetable.isNotEmpty() || state.examTimetable.isNotEmpty()) {
+            val countdown = remember(state.timetable, state.examTimetable) {
+                val cal = java.util.Calendar.getInstance()
+                val todayName = java.text.SimpleDateFormat("EEEE", java.util.Locale.US).format(cal.time)
+                val todayShort = todayName.take(3)
+                val nowMinutes = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+                fun startMinutes(period: String): Int {
+                    val m = Regex("(\\d{1,2}):(\\d{2})\\s*(am|pm)?", RegexOption.IGNORE_CASE).find(period) ?: return 24 * 60
+                    var h = m.groupValues[1].toIntOrNull() ?: 9
+                    val min = m.groupValues[2].toIntOrNull() ?: 0
+                    val amPm = m.groupValues[3].lowercase(java.util.Locale.US)
+                    if (amPm == "pm" && h < 12) h += 12
+                    if (amPm == "am" && h == 12) h = 0
+                    return h * 60 + min
+                }
+                val todayLessons = state.timetable.filter {
+                    it.day.equals(todayName, true) || it.day.startsWith(todayShort, true)
+                }.sortedBy { startMinutes(it.period) }
+                val nextLesson = todayLessons.firstOrNull { startMinutes(it.period) >= nowMinutes - 15 }
+                    ?: todayLessons.firstOrNull()
+                    ?: state.timetable.firstOrNull()
+
+                val todayMidnight = java.util.Calendar.getInstance().apply {
+                    set(java.util.Calendar.HOUR_OF_DAY, 0)
+                    set(java.util.Calendar.MINUTE, 0)
+                    set(java.util.Calendar.SECOND, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                val upcomingExam = state.examTimetable.mapNotNull { ex ->
+                    val parsed = runCatching { isoFmt.parse(ex.date.take(10)) }.getOrNull() ?: return@mapNotNull null
+                    val days = ((parsed.time - todayMidnight) / 86_400_000L).toInt()
+                    if (days >= 0) ex to days else null
+                }.minByOrNull { it.second }
+                nextLesson to upcomingExam
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader("Schedule & exam countdown", actionLabel = "Timetable", onActionClick = { onNavigateTab("timetable") })
+                EduCoreCard(modifier = Modifier.clickable { onNavigateTab("timetable") }) {
+                    val (nextLesson, upcomingExam) = countdown
+                    if (nextLesson != null) {
+                        HairlineListRow(
+                            title = "Next class: ${nextLesson.subject}",
+                            subtitle = listOfNotNull(
+                                nextLesson.day.takeIf { it.isNotBlank() },
+                                nextLesson.period.takeIf { it.isNotBlank() },
+                                nextLesson.room.takeIf { it.isNotBlank() },
+                            ).joinToString(" · "),
+                            trailingText = nextLesson.class_name.ifBlank { "Class" },
+                            trailingColor = Emerald,
+                            showDivider = upcomingExam != null,
+                            onClick = { onNavigateTab("timetable") },
+                        )
+                    }
+                    upcomingExam?.let { (exam, daysUntil) ->
+                        val countdownLabel = when (daysUntil) {
+                            0 -> "Today"
+                            1 -> "Tomorrow"
+                            else -> "In $daysUntil days"
+                        }
+                        HairlineListRow(
+                            title = "Upcoming exam: ${exam.subject}",
+                            subtitle = listOfNotNull(
+                                exam.date.takeIf { it.isNotBlank() },
+                                exam.time.takeIf { it.isNotBlank() },
+                                exam.venue.takeIf { it.isNotBlank() },
+                            ).joinToString(" · "),
+                            trailingText = countdownLabel,
+                            trailingColor = if (daysUntil <= 3) ChampagneGold else MidnightNavy,
+                            showDivider = false,
+                            onClick = { onNavigateTab("timetable") },
+                        )
+                    }
+                }
+            }
+        }
+
+        val directMessages = remember(state.messages) {
+            state.messages.filterNot { m ->
+                val subj = m.subject.lowercase()
+                val ctx = m.context.lowercase()
+                subj == "staff room" || subj.contains("staff group chat") || subj.contains("staff room") || ctx.contains("staff room")
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionHeader("Messages", actionLabel = "Open", onActionClick = { onNavigateTab("inbox") })
             EduCoreCard {
-                if (state.messages.isEmpty()) {
+                if (directMessages.isEmpty()) {
                     HairlineListRow(
                         "No messages yet",
                         "Direct messages with School Admin & Form Teacher appear here.",
                         showDivider = false,
                     )
                 } else {
-                    state.messages.take(3).forEachIndexed { idx, msg ->
+                    directMessages.take(3).forEachIndexed { idx, msg ->
                         HairlineListRow(
                             title = msg.subject,
                             subtitle = "${msg.senderName} · ${formatHumanDateTime(msg.date, includeTime = false)}",
                             trailingText = if (!msg.isRead) "New" else "Read",
-                            showDivider = idx != state.messages.take(3).lastIndex,
-                            onClick = { onNavigateTab("inbox") },
+                            trailingColor = if (!msg.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                            showDivider = idx != directMessages.take(3).lastIndex,
+                            onClick = { onOpenMessage(msg.id) },
                         )
                     }
                 }
@@ -469,8 +644,9 @@ fun ParentDashboardScreen(
                             title = notice.title,
                             subtitle = "${notice.audience} · ${formatHumanDateTime(notice.date, includeTime = false)}",
                             trailingText = if (!notice.isRead) "New" else "Notice",
+                            trailingColor = if (!notice.isRead) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
                             showDivider = idx != state.announcements.take(3).lastIndex,
-                            onClick = { onNavigateTab("notices") },
+                            onClick = { onOpenNotice(notice.id) },
                         )
                     }
                 }
@@ -538,6 +714,14 @@ fun ParentDashboardScreen(
                     ) { Text("Cancel") }
                 }
             },
+        )
+    }
+
+    if (showDigitalIdDialog) {
+        DigitalIdentityCardDialog(
+            state = state,
+            studentOverride = active,
+            onDismiss = { showDigitalIdDialog = false },
         )
     }
 }

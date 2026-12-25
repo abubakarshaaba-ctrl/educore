@@ -37,6 +37,12 @@ interface EduCoreApi {
     @GET("api/v1/profile")
     suspend fun profile(): Response<ResponseBody>
 
+    @PUT("api/v1/profile/password")
+    suspend fun updateProfilePassword(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/v1/payslips")
+    suspend fun payslips(): Response<ResponseBody>
+
     @GET("api/v1/mobile-release/latest")
     suspend fun mobileReleaseLatest(): Response<ResponseBody>
 
@@ -70,6 +76,9 @@ interface EduCoreApi {
 
     @POST("api/v1/staff-attendance/clock-out")
     suspend fun clockOut(): Response<ResponseBody>
+
+    @POST("api/v1/staff-attendance/clock-out")
+    suspend fun clockOutWithLocation(@Body body: RequestBody): Response<ResponseBody>
 
     @GET("api/v1/scores/teaching")
     suspend fun scoreAssignments(): Response<ResponseBody>
@@ -517,6 +526,15 @@ private class PersistentCookieJar(private val sessionStore: SessionStore) : Cook
         }
     }
 
+    fun cookieValue(url: HttpUrl, name: String): String? {
+        synchronized(lock) {
+            val now = System.currentTimeMillis()
+            return readStored(url.host)
+                .firstOrNull { it.expiresAt > now && it.matches(url) && it.name.equals(name, ignoreCase = true) }
+                ?.value
+        }
+    }
+
     private fun readStored(host: String): List<Cookie> {
         val arr = sessionStore.loadCookies(host)
         val out = mutableListOf<Cookie>()
@@ -542,6 +560,7 @@ private class PersistentCookieJar(private val sessionStore: SessionStore) : Cook
 
 object EduCoreApiClient {
     fun create(sessionStore: SessionStore): EduCoreApi {
+        val cookieJar = PersistentCookieJar(sessionStore)
         val authInterceptor = Interceptor { chain ->
             val original = chain.request()
             val path = original.url.encodedPath
@@ -557,9 +576,19 @@ object EduCoreApiClient {
                 builder.header("Authorization", "Bearer $token")
             }
 
-            if (path.contains("/agent/portal") && original.method != "GET") {
-                sessionStore.agentCsrf?.takeIf { it.isNotBlank() }?.let { csrf ->
-                    builder.header("X-CSRF-TOKEN", csrf)
+            if (path.contains("/agent/portal")) {
+                builder.header("X-Requested-With", "XMLHttpRequest")
+                if (original.method != "GET") {
+                    val rawXsrf = cookieJar.cookieValue(original.url, "XSRF-TOKEN")?.let { encoded ->
+                        runCatching { java.net.URLDecoder.decode(encoded, "UTF-8") }.getOrDefault(encoded)
+                    }
+                    val csrf = sessionStore.agentCsrf?.takeIf { it.isNotBlank() }
+                    if (!csrf.isNullOrBlank()) {
+                        builder.header("X-CSRF-TOKEN", csrf)
+                    }
+                    if (!rawXsrf.isNullOrBlank()) {
+                        builder.header("X-XSRF-TOKEN", rawXsrf)
+                    }
                 }
             }
 
@@ -571,7 +600,7 @@ object EduCoreApiClient {
         }
 
         val client = OkHttpClient.Builder()
-            .cookieJar(PersistentCookieJar(sessionStore))
+            .cookieJar(cookieJar)
             .addInterceptor(authInterceptor)
             .addInterceptor(logging)
             .connectTimeout(20, TimeUnit.SECONDS)

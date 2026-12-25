@@ -1,5 +1,9 @@
 package ng.educore.app.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,14 +14,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
@@ -28,19 +37,77 @@ import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
 import ng.educore.app.core.designsystem.theme.MidnightNavy
 import ng.educore.app.core.designsystem.theme.PureWhite
+import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.isFormTeacherRole
 import ng.educore.app.ui.isSubjectTeacherRole
 import ng.educore.app.ui.portalRole
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+private fun parseIsoToMillis(dateStr: String, timeHint: String = "", defaultHour: Int = 9): Long? {
+    val cleanDate = dateStr.trim().take(10)
+    if (cleanDate.isBlank()) return null
+    val cal = Calendar.getInstance()
+    val parsedDate = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(cleanDate) }.getOrNull()
+        ?: return null
+    cal.time = parsedDate
+    var hour = defaultHour
+    var minute = 0
+    val firstTime = Regex("(\\d{1,2}):(\\d{2})\\s*(am|pm)?", RegexOption.IGNORE_CASE).find(timeHint)
+    if (firstTime != null) {
+        var h = firstTime.groupValues[1].toIntOrNull() ?: defaultHour
+        val m = firstTime.groupValues[2].toIntOrNull() ?: 0
+        val amPm = firstTime.groupValues[3].lowercase(Locale.US)
+        if (amPm == "pm" && h < 12) h += 12
+        if (amPm == "am" && h == 12) h = 0
+        hour = h.coerceIn(0, 23)
+        minute = m.coerceIn(0, 59)
+    }
+    cal.set(Calendar.HOUR_OF_DAY, hour)
+    cal.set(Calendar.MINUTE, minute)
+    cal.set(Calendar.SECOND, 0)
+    return cal.timeInMillis
+}
+
+private fun launchAddToPhoneCalendar(
+    context: Context,
+    title: String,
+    description: String,
+    location: String,
+    startDate: String,
+    endDate: String = "",
+    timeHint: String = "",
+) {
+    val startMillis = parseIsoToMillis(startDate, timeHint, 9) ?: System.currentTimeMillis()
+    val endMillis = parseIsoToMillis(endDate.ifBlank { startDate }, "", 11)
+        ?.takeIf { it > startMillis }
+        ?: (startMillis + 2 * 60 * 60 * 1000L)
+
+    val intent = Intent(Intent.ACTION_INSERT).apply {
+        data = CalendarContract.Events.CONTENT_URI
+        putExtra(CalendarContract.Events.TITLE, title)
+        putExtra(CalendarContract.Events.DESCRIPTION, description)
+        if (location.isNotBlank()) putExtra(CalendarContract.Events.EVENT_LOCATION, location)
+        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis)
+        putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+    }
+    runCatching {
+        context.startActivity(intent)
+    }.onFailure {
+        Toast.makeText(context, "No calendar app found on this device.", Toast.LENGTH_SHORT).show()
+    }
+}
 
 @Composable
 fun TimetableScreen(
     state: AppUiState,
     onCreateEvent: (title: String, description: String, startDate: String, endDate: String, category: String, audience: String) -> Unit = { _, _, _, _, _, _ -> },
+    onToggleReminders: (Boolean) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val portalRole = state.user?.portalRole().orEmpty()
     val isFormTeacher = state.isFormTeacherRole()
     val isSubjectTeacher = state.isSubjectTeacherRole()
@@ -114,6 +181,46 @@ fun TimetableScreen(
             onSelect = { activeTab = it },
         )
 
+        EduCoreCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.NotificationsActive,
+                    contentDescription = null,
+                    tint = if (state.timetableRemindersEnabled) ChampagneGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Class & exam alerts",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        if (state.timetableRemindersEnabled) {
+                            "Daily schedule & exam-day alerts enabled"
+                        } else {
+                            "Get notified on exam days and active school mornings"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = state.timetableRemindersEnabled,
+                    onCheckedChange = onToggleReminders,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("timetable_reminders_switch"),
+                )
+            }
+        }
+
         when (activeTab) {
             "class" -> {
                 if (showDualSwitcher) {
@@ -166,8 +273,7 @@ fun TimetableScreen(
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .defaultMinSize(minHeight = 44.dp)
+                                                .defaultMinSize(minHeight = 48.dp)
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(if (active) MidnightNavy else Color.Transparent)
                                                 .clickable { viewMode = mode }
@@ -225,7 +331,42 @@ fun TimetableScreen(
                         it.day.equals(selectedDay, ignoreCase = true) ||
                             it.day.startsWith(selectedDay.take(3), ignoreCase = true)
                     }
-                    SectionHeader("$selectedDay periods")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("$selectedDay periods", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (filteredLessons.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val titleLabel = if (scheduleMode == "subject" && showDualSwitcher) "Teaching Schedule" else activeClassName
+                                    val periodLabel = state.tenant?.let {
+                                        listOfNotNull(
+                                            it.current_term.takeIf { s -> s.isNotBlank() },
+                                            it.current_session.takeIf { s -> s.isNotBlank() },
+                                        ).joinToString(" · ")
+                                    }.orEmpty()
+                                    PdfExportHelper.shareTimetablePdf(
+                                        context = context,
+                                        schoolName = state.tenant?.name.orEmpty(),
+                                        scheduleTitle = titleLabel,
+                                        termSession = periodLabel,
+                                        entries = filteredLessons,
+                                    )
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("timetable_export_pdf_button"),
+                            ) {
+                                Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Export Timetable PDF", modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Timetable PDF", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
                     EduCoreCard {
                         if (dayEntries.isEmpty()) {
                             HairlineListRow(
@@ -250,7 +391,26 @@ fun TimetableScreen(
                         }
                     }
                 } else {
-                    SectionHeader("Weekly overview")
+                    SectionHeader(
+                        title = "Weekly overview",
+                        actionLabel = if (filteredLessons.isNotEmpty()) "Export PDF" else null,
+                        onActionClick = {
+                            val titleLabel = if (scheduleMode == "subject" && showDualSwitcher) "Teaching Schedule" else activeClassName
+                            val periodLabel = state.tenant?.let {
+                                listOfNotNull(
+                                    it.current_term.takeIf { s -> s.isNotBlank() },
+                                    it.current_session.takeIf { s -> s.isNotBlank() },
+                                ).joinToString(" · ")
+                            }.orEmpty()
+                            PdfExportHelper.shareTimetablePdf(
+                                context = context,
+                                schoolName = state.tenant?.name.orEmpty(),
+                                scheduleTitle = titleLabel,
+                                termSession = periodLabel,
+                                entries = filteredLessons,
+                            )
+                        },
+                    )
                     EduCoreCard {
                         if (filteredLessons.isEmpty()) {
                             HairlineListRow(
@@ -278,7 +438,40 @@ fun TimetableScreen(
                 }
             }
             "exam" -> {
-                SectionHeader("Exam timetable")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Exam timetable", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (state.examTimetable.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                val periodLabel = state.tenant?.let {
+                                    listOfNotNull(
+                                        it.current_term.takeIf { s -> s.isNotBlank() },
+                                        it.current_session.takeIf { s -> s.isNotBlank() },
+                                    ).joinToString(" · ")
+                                }.orEmpty()
+                                PdfExportHelper.shareExamTimetablePdf(
+                                    context = context,
+                                    schoolName = state.tenant?.name.orEmpty(),
+                                    termSession = periodLabel,
+                                    entries = state.examTimetable,
+                                )
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("exam_timetable_export_pdf_button"),
+                        ) {
+                            Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Export Exam Timetable PDF", modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Exam PDF", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
                 EduCoreCard {
                     if (state.examTimetable.isEmpty()) {
                         HairlineListRow(
@@ -294,14 +487,71 @@ fun TimetableScreen(
                                 ex.venue.takeIf { it.isNotBlank() },
                                 ex.invigilator.takeIf { it.isNotBlank() }?.let { "Invigilator: $it" },
                             ).joinToString(" · ")
-                            HairlineListRow(
-                                title = ex.subject.ifBlank { "Paper" },
-                                subtitle = meta,
-                                leadingText = ex.date.takeLast(5).ifBlank { "TBA" },
-                                trailingText = ex.date.takeIf { it.isNotBlank() }?.let { formatHumanDateTime(it, includeTime = false) },
-                                trailingColor = ChampagneGold,
-                                showDivider = idx != state.examTimetable.lastIndex,
-                            )
+                            val dateFmt = ex.date.takeIf { it.isNotBlank() }?.let { formatHumanDateTime(it, includeTime = false) }
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = ChampagneGold.copy(alpha = 0.14f),
+                                        modifier = Modifier.defaultMinSize(minWidth = 48.dp),
+                                    ) {
+                                        Text(
+                                            text = ex.date.takeLast(5).ifBlank { "TBA" },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ChampagneGold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            ex.subject.ifBlank { "Paper" },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            listOfNotNull(dateFmt, meta.takeIf { it.isNotBlank() }).joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            val school = state.tenant?.name.orEmpty().ifBlank { "EduCoreNG School" }
+                                            launchAddToPhoneCalendar(
+                                                context = context,
+                                                title = "Exam: ${ex.subject.ifBlank { "Paper" }}",
+                                                description = listOfNotNull(
+                                                    ex.className.takeIf { it.isNotBlank() }?.let { "Class: $it" },
+                                                    ex.invigilator.takeIf { it.isNotBlank() }?.let { "Invigilator: $it" },
+                                                    "School: $school",
+                                                ).joinToString("\n"),
+                                                location = ex.venue.ifBlank { school },
+                                                startDate = ex.date,
+                                                timeHint = ex.time,
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("exam_add_calendar_${ex.id}"),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.EventAvailable,
+                                            contentDescription = "Add exam to phone calendar",
+                                            tint = MidnightNavy,
+                                        )
+                                    }
+                                }
+                                if (idx != state.examTimetable.lastIndex) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                }
+                            }
                         }
                     }
                 }
@@ -377,13 +627,70 @@ fun TimetableScreen(
                                     ev.audience.takeIf { it.isNotBlank() },
                                 ).joinToString(" · ").takeIf { it.isNotBlank() },
                             ).joinToString("\n")
-                            HairlineListRow(
-                                title = ev.title.ifBlank { "Event" },
-                                subtitle = sub,
-                                trailingText = ev.category.takeIf { it.isNotBlank() }?.replaceFirstChar { it.uppercase() },
-                                trailingColor = Emerald,
-                                showDivider = idx != state.calendarEvents.lastIndex,
-                            )
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Text(
+                                                ev.title.ifBlank { "Event" },
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            if (ev.category.isNotBlank()) {
+                                                Text(
+                                                    ev.category.replaceFirstChar { it.uppercase() },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Emerald,
+                                                )
+                                            }
+                                        }
+                                        if (sub.isNotBlank()) {
+                                            Text(
+                                                sub,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            val school = state.tenant?.name.orEmpty().ifBlank { "EduCoreNG School" }
+                                            launchAddToPhoneCalendar(
+                                                context = context,
+                                                title = ev.title.ifBlank { "School Event" },
+                                                description = listOfNotNull(
+                                                    ev.description.takeIf { it.isNotBlank() },
+                                                    ev.audience.takeIf { it.isNotBlank() }?.let { "Audience: $it" },
+                                                ).joinToString("\n"),
+                                                location = school,
+                                                startDate = ev.startDate,
+                                                endDate = ev.endDate,
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("calendar_add_event_${ev.id}"),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.EventAvailable,
+                                            contentDescription = "Add event to phone calendar",
+                                            tint = MidnightNavy,
+                                        )
+                                    }
+                                }
+                                if (idx != state.calendarEvents.lastIndex) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                                }
+                            }
                         }
                     }
                 }
@@ -439,6 +746,7 @@ fun TimetableScreen(
                                 selected = category == cat,
                                 onClick = { category = cat },
                                 label = { Text(cat.replaceFirstChar { it.uppercase() }) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             )
                         }
                     }
@@ -452,6 +760,7 @@ fun TimetableScreen(
                                 selected = audience == aud,
                                 onClick = { audience = aud },
                                 label = { Text(aud.replaceFirstChar { it.uppercase() }) },
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             )
                         }
                     }

@@ -3,6 +3,7 @@ package ng.educore.app.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.theme.*
+import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNairaExact
 
@@ -366,20 +368,111 @@ fun AgentReferralsScreen(
     onOpenChat: (() -> Unit)? = null,
     onNavigateTab: ((String) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var copied by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var statusFilter by remember { mutableStateOf("all") }
     val summary = state.agentSummary
     val referrals = summary?.referrals.orEmpty()
     val refUrl = summary?.referralUrl.orEmpty()
+
+    val filteredReferrals = remember(referrals, searchQuery, statusFilter) {
+        val q = searchQuery.trim().lowercase()
+        referrals.filter { ref ->
+            val st = ref.status.lowercase()
+            val statusMatches = when (statusFilter) {
+                "active" -> st in listOf("active", "approved", "paid")
+                "pending" -> st !in listOf("active", "approved", "paid", "rejected", "suspended")
+                "rejected" -> st in listOf("rejected", "suspended")
+                else -> true
+            }
+            val queryMatches = q.isEmpty() ||
+                ref.schoolName.lowercase().contains(q) ||
+                ref.plan.lowercase().contains(q) ||
+                ref.date.lowercase().contains(q)
+            statusMatches && queryMatches
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Referred Schools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Referred Schools", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (summary != null && referrals.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = {
+                        PdfExportHelper.shareAgentStatementPdf(
+                            context = context,
+                            agentName = state.user?.name.orEmpty(),
+                            summary = summary,
+                            filteredReferrals = filteredReferrals,
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("agent_referrals_export_pdf_button"),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export PDF", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        if (referrals.isNotEmpty()) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search school or plan…") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("agent_referrals_search_input"),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    "all" to "All (${referrals.size})",
+                    "active" to "Active (${referrals.count { it.status.lowercase() in listOf("active", "approved", "paid") }})",
+                    "pending" to "Pending (${referrals.count { it.status.lowercase() !in listOf("active", "approved", "paid", "rejected", "suspended") }})",
+                    "rejected" to "Rejected (${referrals.count { it.status.lowercase() in listOf("rejected", "suspended") }})",
+                ).forEach { (key, label) ->
+                    FilterChip(
+                        selected = statusFilter == key,
+                        onClick = { statusFilter = key },
+                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("agent_referrals_filter_$key"),
+                    )
+                }
+            }
+        }
 
         EduCoreCard {
             Row(
@@ -390,13 +483,13 @@ fun AgentReferralsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "School referrals (${referrals.size})",
+                    "School referrals (${filteredReferrals.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-            if (referrals.isEmpty()) {
+            if (filteredReferrals.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -404,13 +497,13 @@ fun AgentReferralsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "No schools referred yet",
+                        if (referrals.isEmpty()) "No schools referred yet" else "No matching schools found",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             } else {
-                referrals.forEachIndexed { idx, ref ->
+                filteredReferrals.forEachIndexed { idx, ref ->
                     val statusLower = ref.status.lowercase()
                     val statusColor = when (statusLower) {
                         "active", "approved", "paid" -> Emerald
@@ -433,7 +526,7 @@ fun AgentReferralsScreen(
                         subtitle = sub,
                         trailingText = ref.status.replaceFirstChar { it.uppercase() },
                         trailingColor = statusColor,
-                        showDivider = idx != referrals.lastIndex,
+                        showDivider = idx != filteredReferrals.lastIndex,
                     )
                 }
             }
@@ -486,6 +579,7 @@ fun AgentEarningsScreen(
     state: AppUiState,
     onNavigateTab: ((String) -> Unit)? = null,
 ) {
+    val context = LocalContext.current
     val summary = state.agentSummary
     val commissions = summary?.transactions.orEmpty()
     val payouts = summary?.payouts.orEmpty()
@@ -497,7 +591,32 @@ fun AgentEarningsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Earnings & Payouts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Earnings & Payouts", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            if (summary != null) {
+                OutlinedButton(
+                    onClick = {
+                        PdfExportHelper.shareAgentStatementPdf(
+                            context = context,
+                            agentName = state.user?.name.orEmpty(),
+                            summary = summary,
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("agent_earnings_export_pdf_button"),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Statement PDF", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             AgentKpiCard(

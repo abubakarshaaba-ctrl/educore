@@ -33,6 +33,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.theme.ChampagneGold
 import ng.educore.app.core.designsystem.theme.Emerald
@@ -42,6 +45,7 @@ import ng.educore.app.core.designsystem.theme.SoftRed
 import ng.educore.app.core.notifications.NotificationHelper
 import ng.educore.app.core.security.BiometricCapability
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.components.DigitalIdentityCardDialog
 import ng.educore.app.ui.formatNaira
 import ng.educore.app.ui.portalRole
 import ng.educore.app.ui.roleGroup
@@ -58,11 +62,13 @@ fun ProfileSettingsScreen(
     onCheckHealth: () -> Unit = {},
     onUpdateAgentProfile: (phone: String, stateLocation: String, bankName: String, accountNumber: String, accountName: String) -> Unit = { _, _, _, _, _ -> },
     onUpdateAgentPassword: (currentPassword: String, newPassword: String, confirmPassword: String) -> Unit = { _, _, _ -> },
+    onUpdateProfilePassword: (currentPassword: String, newPassword: String, confirmPassword: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
     hasSessionBiometricCredentials: Boolean = false,
     onEnrollBiometricFromSettings: () -> Unit = {},
     onVerifyAndEnrollBiometric: (loginId: String, password: String, onVerified: () -> Unit) -> Unit = { _, _, _ -> },
     onDisableBiometric: () -> Unit = {},
     onClearBiometricPasswordError: () -> Unit = {},
+    onNotificationPermissionGranted: () -> Unit = {},
 ) {
     var showIdCard by remember { mutableStateOf(false) }
     var showEstimator by remember { mutableStateOf(false) }
@@ -72,12 +78,15 @@ fun ProfileSettingsScreen(
     val roleGroup = user?.roleGroup().orEmpty()
     val isBiometricEligible = roleGroup in setOf("staff", "student", "parent", "super_admin")
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var permissionGranted by remember { mutableStateOf(NotificationHelper.hasNotificationPermission(context)) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         permissionGranted = granted
-        if (!granted) {
+        if (granted) {
+            onNotificationPermissionGranted()
+        } else {
             NotificationHelper.openNotificationSettings(context)
         }
     }
@@ -88,6 +97,23 @@ fun ProfileSettingsScreen(
                 put(spec.id, NotificationHelper.isChannelEnabled(context, spec.id))
             }
         }
+    }
+
+    DisposableEffect(lifecycleOwner, context, roleChannels) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val nowGranted = NotificationHelper.hasNotificationPermission(context)
+                if (nowGranted && !permissionGranted) {
+                    onNotificationPermissionGranted()
+                }
+                permissionGranted = nowGranted
+                roleChannels.forEach { spec ->
+                    channelStates[spec.id] = NotificationHelper.isChannelEnabled(context, spec.id)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Column(
@@ -273,6 +299,88 @@ fun ProfileSettingsScreen(
                     }
                 }
             }
+        } else {
+            var currentPwd by remember { mutableStateOf("") }
+            var newPwd by remember { mutableStateOf("") }
+            var confirmPwd by remember { mutableStateOf("") }
+            var showPwd by remember { mutableStateOf(false) }
+
+            EduCoreCard {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text("Change password", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Update your EduCoreNG portal password. Use at least 8 characters.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val vis = if (showPwd) VisualTransformation.None else PasswordVisualTransformation()
+                    val trailIcon: @Composable () -> Unit = {
+                        IconButton(onClick = { showPwd = !showPwd }) {
+                            Icon(
+                                if (showPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = if (showPwd) "Hide password" else "Show password",
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = currentPwd,
+                        onValueChange = { currentPwd = it },
+                        label = { Text("Current password") },
+                        singleLine = true,
+                        visualTransformation = vis,
+                        trailingIcon = trailIcon,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_current_password_input"),
+                    )
+                    OutlinedTextField(
+                        value = newPwd,
+                        onValueChange = { newPwd = it },
+                        label = { Text("New password") },
+                        singleLine = true,
+                        visualTransformation = vis,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_new_password_input"),
+                    )
+                    OutlinedTextField(
+                        value = confirmPwd,
+                        onValueChange = { confirmPwd = it },
+                        label = { Text("Confirm new password") },
+                        singleLine = true,
+                        visualTransformation = vis,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_confirm_password_input"),
+                    )
+                    Button(
+                        onClick = {
+                            onUpdateProfilePassword(currentPwd, newPwd, confirmPwd) {
+                                currentPwd = ""
+                                newPwd = ""
+                                confirmPwd = ""
+                            }
+                        },
+                        enabled = !state.isUpdatingProfilePassword && currentPwd.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MidnightNavy,
+                            contentColor = PureWhite,
+                        ),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("profile_update_password_button"),
+                    ) {
+                        Text(if (state.isUpdatingProfilePassword) "Updating..." else "Update password", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
 
         EduCoreCard {
@@ -368,15 +476,17 @@ fun ProfileSettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
                     .clickable { showIdCard = true }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .testTag("settings_digital_id_row"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
                     Text("Digital Identity Card", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "View verified account badge",
+                        "View scannable QR badge & profile photo",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -597,223 +707,9 @@ fun ProfileSettingsScreen(
     }
 
     if (showIdCard && user != null) {
-        val idLabel = when (portalRole) {
-            "student" -> "Admission No."
-            "agent" -> "Referral Code"
-            "parent" -> "Guardian ID"
-            else -> "Staff ID"
-        }
-        val realIdValue = when (portalRole) {
-            "student" -> user.admission_number?.takeIf { it.isNotBlank() }
-                ?: user.staff_id?.takeIf { it.isNotBlank() }
-                ?: "Not assigned"
-            "agent" -> state.agentSummary?.referralCode?.takeIf { it.isNotBlank() }
-                ?: user.referral_code?.takeIf { it.isNotBlank() }
-                ?: "Not assigned"
-            else -> user.staff_id?.takeIf { it.isNotBlank() }
-                ?: user.admission_number?.takeIf { it.isNotBlank() }
-                ?: "Not assigned"
-        }
-        val initials = user.name
-            .trim()
-            .split(Regex("\\s+"))
-            .filter { it.isNotBlank() }
-            .take(2)
-            .joinToString("") { it.first().uppercaseChar().toString() }
-            .ifBlank { "EC" }
-        val verifyToken = user.qr_code?.takeIf { it.isNotBlank() }
-            ?: realIdValue.takeIf { it != "Not assigned" }
-            ?: "PENDING"
-        val periodText = listOfNotNull(
-            state.tenant?.current_term?.takeIf { it.isNotBlank() },
-            state.tenant?.current_session?.takeIf { it.isNotBlank() },
-        ).joinToString(" · ")
-        val statusLabel = user.status.replace('_', ' ').replaceFirstChar { it.uppercase() }.ifBlank { "Active" }
-
-        AlertDialog(
-            onDismissRequest = { showIdCard = false },
-            title = { Text("Digital Identity Card", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MidnightNavy,
-                    contentColor = PureWhite,
-                    border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    state.tenant?.name?.ifBlank { "EduCoreNG Platform" } ?: "EduCoreNG Platform",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = ChampagneGold,
-                                )
-                                if (periodText.isNotBlank()) {
-                                    Text(
-                                        periodText,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = PureWhite.copy(alpha = 0.7f),
-                                    )
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Emerald.copy(alpha = 0.2f),
-                                border = BorderStroke(1.dp, Emerald.copy(alpha = 0.6f)),
-                            ) {
-                                Text(
-                                    statusLabel.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Emerald,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                )
-                            }
-                        }
-
-                        HorizontalDivider(color = PureWhite.copy(alpha = 0.14f))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .clip(CircleShape)
-                                    .background(ChampagneGold.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    initials,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ChampagneGold,
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(user.name, style = MaterialTheme.typography.titleMedium, color = PureWhite)
-                                Text(
-                                    user.title?.takeIf { it.isNotBlank() } ?: user.role.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = PureWhite.copy(alpha = 0.8f),
-                                )
-                                if (!user.department.isNullOrBlank()) {
-                                    Text(
-                                        user.department,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ChampagneGold.copy(alpha = 0.9f),
-                                    )
-                                }
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = PureWhite.copy(alpha = 0.08f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(idLabel, style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
-                                    Text(
-                                        realIdValue,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = ChampagneGold,
-                                    )
-                                }
-                                if (!user.employment_type.isNullOrBlank()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text("Type", style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
-                                        Text(
-                                            user.employment_type.replace('_', ' ').replaceFirstChar { it.uppercase() },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = PureWhite,
-                                        )
-                                    }
-                                }
-                                if (!user.phone.isNullOrBlank()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text("Phone", style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
-                                        Text(user.phone, style = MaterialTheme.typography.labelSmall, color = PureWhite)
-                                    }
-                                }
-                                if (user.email.isNotBlank()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text("Email", style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.7f))
-                                        Text(user.email, style = MaterialTheme.typography.labelSmall, color = PureWhite.copy(alpha = 0.9f))
-                                    }
-                                }
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = PureWhite,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(26.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    val seed = verifyToken.hashCode()
-                                    for (i in 0 until 28) {
-                                        val thick = (((seed ushr (i % 16)) xor (i * 7)) and 1) == 0
-                                        Box(
-                                            modifier = Modifier
-                                                .width(if (thick) 3.dp else 1.5.dp)
-                                                .fillMaxHeight()
-                                                .background(MidnightNavy),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    verifyToken,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MidnightNavy,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showIdCard = false }) { Text("Close") }
-            },
+        DigitalIdentityCardDialog(
+            state = state,
+            onDismiss = { showIdCard = false },
         )
     }
 

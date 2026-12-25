@@ -13,12 +13,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -34,6 +39,7 @@ import ng.educore.app.core.designsystem.components.SectionHeader
 import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.AgentTrendPoint
+import ng.educore.app.core.utils.PdfExportHelper
 import ng.educore.app.ui.AppUiState
 import ng.educore.app.ui.formatNaira
 import java.text.SimpleDateFormat
@@ -920,7 +926,24 @@ fun SchoolAnalyticsScreen(
     state: AppUiState,
     onNavigateTab: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val debtors = state.fees.filter { it.outstanding > 0.0 }
+    val termSession = listOfNotNull(
+        state.tenant?.current_term?.takeIf { it.isNotBlank() },
+        state.tenant?.current_session?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+    val classEnrolmentBars = remember(state.classSummary, state.students) {
+        if (state.classSummary.isNotEmpty()) {
+            state.classSummary.map { it.name to it.count }
+        } else {
+            state.students
+                .filter { it.class_name.isNotBlank() }
+                .groupBy { it.class_name }
+                .map { (name, list) -> name to list.size }
+                .sortedByDescending { it.second }
+        }.take(6)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -928,7 +951,45 @@ fun SchoolAnalyticsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Analytics & Financial Report", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text("Analytics & Financial Report", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (termSession.isNotBlank()) {
+                    Text(
+                        termSession,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = {
+                    PdfExportHelper.shareExecutiveTermReportPdf(
+                        context = context,
+                        schoolName = state.tenant?.name.orEmpty(),
+                        termSession = termSession,
+                        stats = state.stats,
+                        openRiskFlags = state.adminOpenRiskFlags,
+                        classSummary = state.classSummary,
+                        debtors = debtors,
+                    )
+                },
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("analytics_term_report_pdf_button"),
+            ) {
+                Icon(Icons.Outlined.PictureAsPdf, contentDescription = "Export Term Report PDF", modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Term PDF", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EduCoreCard(modifier = Modifier.weight(1f)) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -957,6 +1018,145 @@ fun SchoolAnalyticsScreen(
                 }
             }
         }
+
+        // Visual Fee Recovery & Attendance Health Donut Card
+        EduCoreCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Fee Recovery & Attendance Health", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    val collectionFraction = remember(state.stats) {
+                        when {
+                            state.stats.collectionRate > 0.0 -> (state.stats.collectionRate / 100.0).toFloat().coerceIn(0f, 1f)
+                            state.stats.totalInvoiced > 0.0 -> (state.stats.totalCollected / state.stats.totalInvoiced).toFloat().coerceIn(0f, 1f)
+                            else -> 0f
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.size(104.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+                            val strokeW = 12.dp.toPx()
+                            val arcSize = Size(size.width - strokeW, size.height - strokeW)
+                            val topLeft = Offset(strokeW / 2f, strokeW / 2f)
+                            drawArc(
+                                color = SoftRed.copy(alpha = 0.22f),
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            )
+                            drawArc(
+                                color = Emerald,
+                                startAngle = -90f,
+                                sweepAngle = 360f * collectionFraction,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "${(collectionFraction * 100).toInt()}%",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MidnightNavy,
+                            )
+                            Text(
+                                "Collected",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Emerald))
+                            Text(
+                                "Collected: ${formatNaira(state.stats.totalCollected)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(SoftRed.copy(alpha = 0.7f)))
+                            Text(
+                                "Unpaid: ${formatNaira(state.stats.totalOutstanding)}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        Text(
+                            "Attendance today: ${state.stats.attendanceRate.toInt()}% (${state.stats.presentToday} P · ${state.stats.absentToday} A)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (classEnrolmentBars.isNotEmpty()) {
+            val maxClassCount = (classEnrolmentBars.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+            EduCoreCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("Class Enrolment Distribution", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    classEnrolmentBars.forEach { (className, count) ->
+                        val ratio = (count.toFloat() / maxClassCount.toFloat()).coerceIn(0.06f, 1f)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(className, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+                                Text("$count students", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(ratio)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(MidnightNavy, ChampagneGold),
+                                            )
+                                        ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if (state.adminEnrolmentTrend.isNotEmpty()) {
             EduCoreCard {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1026,8 +1226,17 @@ fun SchoolSettingsOverviewScreen(
                 onClick = { showAttSettings = true },
             )
             HairlineListRow(
-                "Proxy & QR controls",
-                "${if (attCfg.allowFriendClockIn) "Friend clock-in ON" else "Friend clock-in OFF"} · QR expiry ${attCfg.qrExpiryMinutes}m",
+                "Proxy, QR & geofence",
+                buildString {
+                    append(if (attCfg.allowFriendClockIn) "Friend clock-in ON" else "Friend clock-in OFF")
+                    append(" · QR expiry ${attCfg.qrExpiryMinutes}m")
+                    if (attCfg.geofenceEnabled) {
+                        append(" · Geofence ${attCfg.geofenceRadiusMeters}m")
+                        if (attCfg.latitude.isNotBlank() && attCfg.longitude.isNotBlank()) {
+                            append(" (${attCfg.latitude.take(7)}, ${attCfg.longitude.take(7)})")
+                        }
+                    }
+                },
                 trailingText = "Configure",
                 trailingColor = ChampagneGold,
                 showDivider = false,

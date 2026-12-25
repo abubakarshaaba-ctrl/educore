@@ -7,6 +7,12 @@ import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
 
+data class DirectMessagePrefill(
+    val recipientHint: String = "",
+    val subject: String = "",
+    val body: String = "",
+)
+
 data class AppUiState(
     val showSplash: Boolean = true,
     val isLoading: Boolean = false,
@@ -58,7 +64,9 @@ data class AppUiState(
     val activeChatThreadId: Int? = null,
     val chatMessages: List<ChatMessage> = emptyList(),
     val chatUnreadCount: Int = 0,
+    val isSendingChatMessage: Boolean = false,
     val pendingTargetTab: String? = null,
+    val pendingTargetThreadId: Int? = null,
     val clockedInAt: String? = null,
     val darkTheme: Boolean? = null,
     val publicSubmitting: Boolean = false,
@@ -88,6 +96,8 @@ data class AppUiState(
     val staffNoticesCount: Int? = null,
     val isSavingAttendance: Boolean = false,
     val isReplyingMessage: Boolean = false,
+    val isSendingMessage: Boolean = false,
+    val isCreatingAdmission: Boolean = false,
     val adminNewStaffThisTerm: Int? = null,
     val adminOpenRiskFlags: Int = 0,
     val adminAttendanceRecordedToday: Boolean? = null,
@@ -109,6 +119,12 @@ data class AppUiState(
     val availableUpdate: AppUpdateInfo? = null,
     val offlineDrafts: List<OfflineDraftItem> = emptyList(),
     val isSyncingDrafts: Boolean = false,
+    val staffPayslips: List<PayslipItem> = emptyList(),
+    val isUpdatingProfilePassword: Boolean = false,
+    val isSavingBulkScores: Boolean = false,
+    val isOfflineMode: Boolean = false,
+    val lastSyncedAtMillis: Long? = null,
+    val timetableRemindersEnabled: Boolean = false,
 )
 
 fun formatNaira(amount: Double): String {

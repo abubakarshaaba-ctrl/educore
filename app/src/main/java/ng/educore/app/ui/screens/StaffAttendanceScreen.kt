@@ -1,10 +1,13 @@
 package ng.educore.app.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.net.Uri
+import android.provider.Settings
 import android.util.Base64
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,6 +26,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,8 +64,13 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import ng.educore.app.core.utils.CsvExportHelper
+import ng.educore.app.core.utils.DeviceLocationFix
+import ng.educore.app.core.utils.LocationHelper
+import ng.educore.app.core.utils.PdfExportHelper
+import ng.educore.app.core.utils.QrHelper
 import ng.educore.app.core.designsystem.components.EduCoreCard
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.components.HeroSummaryCard
@@ -81,6 +90,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 private enum class FriendClockInStep {
     PICK_FRIEND,
@@ -91,9 +101,9 @@ private enum class FriendClockInStep {
 @Composable
 fun StaffAttendanceScreen(
     state: AppUiState,
-    onClockInWithToken: (token: String) -> Unit,
-    onClockInForFriend: (friend: StaffDirectoryItem, photoBase64: String, qrToken: String) -> Unit = { _, _, qr -> onClockInWithToken(qr) },
-    onClockOut: () -> Unit,
+    onClockInWithToken: (token: String, latitude: Double?, longitude: Double?) -> Unit,
+    onClockInForFriend: (friend: StaffDirectoryItem, photoBase64: String, qrToken: String, latitude: Double?, longitude: Double?) -> Unit = { _, _, qr, lat, lng -> onClockInWithToken(qr, lat, lng) },
+    onClockOut: (latitude: Double?, longitude: Double?) -> Unit,
     onRefresh: () -> Unit,
     onSearchColleagues: (String) -> Unit = {},
     onSaveSettings: (StaffAttendanceSettings, () -> Unit) -> Unit = { _, _ -> },
@@ -102,6 +112,7 @@ fun StaffAttendanceScreen(
     LaunchedEffect(Unit) { onRefresh() }
 
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val portalRole = state.user?.portalRole().orEmpty()
     val isAdmin = portalRole in listOf("admin", "super_admin")
     val today = state.staffAttendanceToday
@@ -114,7 +125,26 @@ fun StaffAttendanceScreen(
     var showQrDisplayDialog by remember { mutableStateOf(false) }
     var pendingFriendCameraLaunch by remember { mutableStateOf(false) }
     var cameraPermissionDenied by remember { mutableStateOf(false) }
+
+    val attCfg = state.staffAttendanceSettings
+    val schoolLat = attCfg.latitude.toDoubleOrNull()
+    val schoolLng = attCfg.longitude.toDoubleOrNull()
+    val geofenceRadius = attCfg.geofenceRadiusMeters.coerceAtLeast(10)
+    val geofenceActive = attCfg.geofenceEnabled && schoolLat != null && schoolLng != null
+
+    var staffLocationFix by remember { mutableStateOf<DeviceLocationFix?>(null) }
+    var isCheckingLocation by remember { mutableStateOf(false) }
+    var locationError by remember { mutableStateOf<String?>(null) }
+    var locationDisabledError by remember { mutableStateOf(false) }
+    var pendingLocationAction by remember { mutableStateOf<String?>(null) }
+
     val dateLabel = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault()).format(Date())
+
+    LaunchedEffect(geofenceActive) {
+        if (geofenceActive && LocationHelper.hasAnyLocationPermission(context) && LocationHelper.isLocationEnabled(context)) {
+            staffLocationFix = LocationHelper.getFreshLocation(context, timeoutMs = 8_000L)
+        }
+    }
 
     val colleagueList = remember(state.staffDirectory, state.staffAttendanceOverview, state.user?.id) {
         val merged = linkedMapOf<String, StaffDirectoryItem>()
@@ -172,6 +202,86 @@ fun StaffAttendanceScreen(
         }
     }
 
+    fun executeGeofenceAction(action: String) {
+        if (!geofenceActive && action != "check") {
+            when (action) {
+                "scan" -> ensureCameraThen(forFriend = false)
+                "friend" -> {
+                    onRefresh()
+                    ensureCameraThen(forFriend = true)
+                }
+                "clock_out" -> onClockOut(staffLocationFix?.latitude, staffLocationFix?.longitude)
+            }
+            return
+        }
+        if (!LocationHelper.isLocationEnabled(context)) {
+            locationDisabledError = true
+            locationError = "Device GPS / Location is turned off. Enable Location to verify campus presence."
+            return
+        }
+        coroutineScope.launch {
+            isCheckingLocation = true
+            locationError = null
+            locationDisabledError = false
+            val fix = LocationHelper.getFreshLocation(context, timeoutMs = 10_000L)
+            isCheckingLocation = false
+            if (fix == null) {
+                locationError = "Could not obtain GPS location. Ensure GPS is turned on and retry."
+                return@launch
+            }
+            staffLocationFix = fix
+            if (geofenceActive && schoolLat != null && schoolLng != null) {
+                val distMeters = LocationHelper.distanceMeters(fix.latitude, fix.longitude, schoolLat, schoolLng)
+                if (distMeters > geofenceRadius && action != "check") {
+                    locationError = "Outside school geofence: you are ${distMeters.roundToInt()}m from school (limit ${geofenceRadius}m)."
+                    return@launch
+                }
+            }
+            when (action) {
+                "scan" -> ensureCameraThen(forFriend = false)
+                "friend" -> {
+                    onRefresh()
+                    ensureCameraThen(forFriend = true)
+                }
+                "clock_out" -> onClockOut(fix.latitude, fix.longitude)
+            }
+        }
+    }
+
+    val staffLocationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val pending = pendingLocationAction
+        pendingLocationAction = null
+        if (granted) {
+            locationError = null
+            locationDisabledError = false
+            if (pending != null) executeGeofenceAction(pending)
+        } else {
+            locationError = "Location permission is required when school geofencing is enabled."
+        }
+    }
+
+    fun runWithGeofenceCheck(action: String) {
+        if (!geofenceActive && action != "check") {
+            executeGeofenceAction(action)
+            return
+        }
+        if (LocationHelper.hasAnyLocationPermission(context)) {
+            executeGeofenceAction(action)
+        } else {
+            pendingLocationAction = action
+            staffLocationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                )
+            )
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -219,8 +329,8 @@ fun StaffAttendanceScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
-                        onClick = { ensureCameraThen(forFriend = false) },
-                        enabled = !state.isClockingInOut,
+                        onClick = { runWithGeofenceCheck("scan") },
+                        enabled = !state.isClockingInOut && !isCheckingLocation,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
                         modifier = Modifier
@@ -235,7 +345,11 @@ fun StaffAttendanceScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (state.isClockingInOut) "Clocking in..." else "Scan QR code to clock in",
+                            when {
+                                isCheckingLocation -> "Checking GPS location..."
+                                state.isClockingInOut -> "Clocking in..."
+                                else -> "Scan QR code to clock in"
+                            },
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -246,8 +360,8 @@ fun StaffAttendanceScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
-                        onClick = onClockOut,
-                        enabled = !state.isClockingInOut,
+                        onClick = { runWithGeofenceCheck("clock_out") },
+                        enabled = !state.isClockingInOut && !isCheckingLocation,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = SoftRed, contentColor = PureWhite),
                         modifier = Modifier
@@ -256,9 +370,117 @@ fun StaffAttendanceScreen(
                             .testTag("staff_clock_out_button"),
                     ) {
                         Text(
-                            if (state.isClockingInOut) "Clocking out..." else "Clock out",
+                            when {
+                                isCheckingLocation -> "Verifying GPS..."
+                                state.isClockingInOut -> "Clocking out..."
+                                else -> "Clock out"
+                            },
                             style = MaterialTheme.typography.labelLarge,
                         )
+                    }
+                }
+
+                if (geofenceActive) {
+                    val distance = if (staffLocationFix != null && schoolLat != null && schoolLng != null) {
+                        LocationHelper.distanceMeters(staffLocationFix!!.latitude, staffLocationFix!!.longitude, schoolLat, schoolLng)
+                    } else null
+                    val insideZone = distance != null && distance <= geofenceRadius
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = when {
+                            distance == null -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            insideZone -> Emerald.copy(alpha = 0.10f)
+                            else -> SoftRed.copy(alpha = 0.10f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                distance == null -> MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                                insideZone -> Emerald.copy(alpha = 0.45f)
+                                else -> SoftRed.copy(alpha = 0.45f)
+                            },
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.MyLocation,
+                                contentDescription = "Geofence status",
+                                tint = when {
+                                    distance == null -> MidnightNavy
+                                    insideZone -> Emerald
+                                    else -> SoftRed
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Premises geofence (${geofenceRadius}m radius)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    when {
+                                        isCheckingLocation -> "Acquiring GPS position..."
+                                        distance != null && insideZone -> "Inside zone · ${distance.roundToInt()}m from school"
+                                        distance != null -> "Outside zone · ${distance.roundToInt()}m from school"
+                                        else -> "Tap Check GPS to verify distance"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = when {
+                                        distance == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        insideZone -> Emerald
+                                        else -> SoftRed
+                                    },
+                                )
+                            }
+                            TextButton(
+                                onClick = { runWithGeofenceCheck("check") },
+                                enabled = !isCheckingLocation,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("staff_verify_gps_button"),
+                            ) {
+                                Text(if (isCheckingLocation) "Checking…" else "Check GPS")
+                            }
+                        }
+                    }
+                }
+
+                if (locationError != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = SoftRed.copy(alpha = 0.1f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                locationError.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SoftRed,
+                            )
+                            if (locationDisabledError) {
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                        }
+                                    },
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                ) {
+                                    Text("Open Location Settings", fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -282,11 +504,8 @@ fun StaffAttendanceScreen(
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
                 OutlinedButton(
-                    onClick = {
-                        onRefresh()
-                        ensureCameraThen(forFriend = true)
-                    },
-                    enabled = !state.isClockingInOut,
+                    onClick = { runWithGeofenceCheck("friend") },
+                    enabled = !state.isClockingInOut && !isCheckingLocation,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -376,7 +595,82 @@ fun StaffAttendanceScreen(
             }
         }
 
-        SectionHeader("My attendance history")
+        if (state.staffAttendanceRecords.isNotEmpty()) {
+            val totalLogs = state.staffAttendanceRecords.size
+            val lateLogs = state.staffAttendanceRecords.count { it.status.contains("late", ignoreCase = true) }
+            val absentLogs = state.staffAttendanceRecords.count { it.status.equals("absent", ignoreCase = true) }
+            val onTimeLogs = (totalLogs - lateLogs - absentLogs).coerceAtLeast(0)
+            val completedLogs = state.staffAttendanceRecords.count { it.clockOutTime.isNotBlank() }
+            val punctualityPct = ((onTimeLogs.toDouble() / totalLogs.coerceAtLeast(1)) * 100.0).roundToInt()
+            HeroSummaryCard(
+                periodLabel = "Punctuality & attendance summary",
+                badgeLabel = "$punctualityPct% on time",
+                leftLabel = "On-Time Days",
+                leftValue = "$onTimeLogs / $totalLogs",
+                rightLabel = "Late / Completed",
+                rightValue = "$lateLogs late · $completedLogs out",
+                footerText = if (absentLogs > 0) "$absentLogs absent day(s) recorded" else "Based on $totalLogs recorded shift(s)",
+            )
+        }
+
+        SectionHeader(
+            title = "My attendance history",
+            actionLabel = if (state.staffAttendanceRecords.isNotEmpty()) "Export CSV" else null,
+            onActionClick = {
+                CsvExportHelper.shareStaffAttendanceCsv(
+                    context = context,
+                    schoolName = state.tenant?.name.orEmpty(),
+                    titleLabel = state.user?.name.orEmpty().ifBlank { "My_Attendance" },
+                    records = state.staffAttendanceRecords,
+                )
+            },
+        )
+        if (state.staffAttendanceRecords.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        PdfExportHelper.shareStaffAttendancePdf(
+                            context = context,
+                            schoolName = state.tenant?.name.orEmpty(),
+                            title = "Personal Staff Attendance Log",
+                            subtitleMeta = state.user?.name.orEmpty().ifBlank { "Staff Member" },
+                            records = state.staffAttendanceRecords,
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("staff_my_attendance_pdf_button"),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export PDF", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = {
+                        CsvExportHelper.shareStaffAttendanceCsv(
+                            context = context,
+                            schoolName = state.tenant?.name.orEmpty(),
+                            titleLabel = state.user?.name.orEmpty().ifBlank { "My_Attendance" },
+                            records = state.staffAttendanceRecords,
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("staff_my_attendance_csv_button"),
+                ) {
+                    Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export CSV", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
         EduCoreCard {
             if (state.staffAttendanceRecords.isEmpty()) {
                 HairlineListRow(
@@ -415,7 +709,63 @@ fun StaffAttendanceScreen(
         }
 
         if (isAdmin && state.staffAttendanceOverview.isNotEmpty()) {
-            SectionHeader("Staff overview (today)")
+            val todayIso = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+            SectionHeader(
+                title = "Staff overview (today)",
+                actionLabel = "Export CSV",
+                onActionClick = {
+                    CsvExportHelper.shareStaffAttendanceCsv(
+                        context = context,
+                        schoolName = state.tenant?.name.orEmpty(),
+                        titleLabel = "Overview_$todayIso",
+                        records = state.staffAttendanceOverview,
+                    )
+                },
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        PdfExportHelper.shareStaffAttendancePdf(
+                            context = context,
+                            schoolName = state.tenant?.name.orEmpty(),
+                            title = "Daily Staff Attendance Register",
+                            subtitleMeta = todayIso,
+                            records = state.staffAttendanceOverview,
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("staff_overview_pdf_button"),
+                ) {
+                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export PDF", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = {
+                        CsvExportHelper.shareStaffAttendanceCsv(
+                            context = context,
+                            schoolName = state.tenant?.name.orEmpty(),
+                            titleLabel = "Overview_$todayIso",
+                            records = state.staffAttendanceOverview,
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("staff_overview_csv_button"),
+                ) {
+                    Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export CSV", style = MaterialTheme.typography.labelMedium)
+                }
+            }
             EduCoreCard {
                 state.staffAttendanceOverview.forEachIndexed { idx, rec ->
                     val sub = buildString {
@@ -456,7 +806,7 @@ fun StaffAttendanceScreen(
                 showScanner = false
                 val trimmed = rawCode.trim()
                 if (trimmed.isNotEmpty()) {
-                    onClockInWithToken(trimmed)
+                    onClockInWithToken(trimmed, staffLocationFix?.latitude, staffLocationFix?.longitude)
                 }
             },
         )
@@ -471,7 +821,7 @@ fun StaffAttendanceScreen(
             onDismiss = { showFriendWizard = false },
             onComplete = { colleague, photoBase64, qrCode ->
                 showFriendWizard = false
-                onClockInForFriend(colleague, photoBase64, qrCode.trim())
+                onClockInForFriend(colleague, photoBase64, qrCode.trim(), staffLocationFix?.latitude, staffLocationFix?.longitude)
             },
         )
     }
@@ -1301,6 +1651,8 @@ fun StaffAttendanceSettingsDialog(
     onDismiss: () -> Unit,
     onSave: (StaffAttendanceSettings) -> Unit,
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     var enabled by remember(initial) { mutableStateOf(initial.enabled) }
     var workStart by remember(initial) { mutableStateOf(initial.workStartTime.ifBlank { "08:00" }) }
     var lateAfter by remember(initial) { mutableStateOf(initial.lateAfterTime.ifBlank { "08:15" }) }
@@ -1314,6 +1666,87 @@ fun StaffAttendanceSettingsDialog(
     var latitude by remember(initial) { mutableStateOf(initial.latitude) }
     var longitude by remember(initial) { mutableStateOf(initial.longitude) }
     var notes by remember(initial) { mutableStateOf(initial.notes) }
+
+    var isCapturingGps by remember { mutableStateOf(false) }
+    var gpsStatusText by remember { mutableStateOf<String?>(null) }
+    var gpsIsError by remember { mutableStateOf(false) }
+    var gpsServiceDisabled by remember { mutableStateOf(false) }
+    var lastCapturedFix by remember { mutableStateOf<DeviceLocationFix?>(null) }
+    var pendingGpsMode by remember { mutableStateOf("capture") }
+
+    fun runLocationAction(mode: String) {
+        if (!LocationHelper.isLocationEnabled(context)) {
+            gpsServiceDisabled = true
+            gpsIsError = true
+            gpsStatusText = "Device GPS / Location is turned off. Enable Location services and try again."
+            return
+        }
+        coroutineScope.launch {
+            isCapturingGps = true
+            gpsIsError = false
+            gpsServiceDisabled = false
+            gpsStatusText = if (mode == "test") "Checking live distance from school pin…" else "Locking onto phone GPS…"
+            val fix = LocationHelper.getFreshLocation(context, timeoutMs = 12_000L)
+            isCapturingGps = false
+            if (fix != null) {
+                lastCapturedFix = fix
+                val accMeters = fix.accuracyMeters.roundToInt()
+                val radiusMeters = geofenceRadius.toIntOrNull()?.coerceAtLeast(10) ?: 100
+                if (mode == "capture") {
+                    latitude = LocationHelper.formatCoord(fix.latitude)
+                    longitude = LocationHelper.formatCoord(fix.longitude)
+                    val precisionLabel = when {
+                        fix.accuracyMeters <= 0f -> fix.provider.uppercase(Locale.US)
+                        fix.accuracyMeters <= 35f -> "±${accMeters}m · High precision"
+                        fix.accuracyMeters <= 100f -> "±${accMeters}m · Moderate precision"
+                        else -> "±${accMeters}m · Approximate"
+                    }
+                    gpsIsError = false
+                    gpsStatusText = if (fix.accuracyMeters > radiusMeters) {
+                        "Captured ($precisionLabel). Tip: GPS accuracy (±${accMeters}m) exceeds ${radiusMeters}m radius."
+                    } else {
+                        "School location captured ($precisionLabel)"
+                    }
+                } else {
+                    val targetLat = latitude.trim().toDoubleOrNull()
+                    val targetLng = longitude.trim().toDoubleOrNull()
+                    if (targetLat != null && targetLng != null) {
+                        val distMeters = LocationHelper.distanceMeters(
+                            fix.latitude,
+                            fix.longitude,
+                            targetLat,
+                            targetLng,
+                        ).roundToInt()
+                        val inside = distMeters <= radiusMeters
+                        gpsIsError = !inside
+                        gpsStatusText = buildString {
+                            append("Distance from school pin: ${distMeters}m (GPS ±${accMeters}m) · ")
+                            append(if (inside) "Inside ${radiusMeters}m geofence" else "Outside ${radiusMeters}m geofence")
+                            if (fix.accuracyMeters > radiusMeters) {
+                                append(" · Consider widening radius above ±${accMeters}m")
+                            }
+                        }
+                    }
+                }
+            } else {
+                gpsIsError = true
+                gpsStatusText = "Unable to capture GPS fix. Move near an open area or type coordinates manually."
+            }
+        }
+    }
+
+    val gpsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            runLocationAction(pendingGpsMode)
+        } else {
+            gpsIsError = true
+            gpsStatusText = "Location permission denied. Allow precise location to capture school coordinates."
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1422,28 +1855,208 @@ fun StaffAttendanceSettingsDialog(
                         onCheckedChange = { geofenceEnabled = it },
                     )
                     if (geofenceEnabled) {
-                        OutlinedTextField(
-                            value = geofenceRadius,
-                            onValueChange = { geofenceRadius = it.filter { ch -> ch.isDigit() } },
-                            label = { Text("Geofence radius (meters)") },
-                            singleLine = true,
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
                             modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = latitude,
-                                onValueChange = { latitude = it },
-                                label = { Text("Latitude") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                            OutlinedTextField(
-                                value = longitude,
-                                onValueChange = { longitude = it },
-                                label = { Text("Longitude") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    "School Campus Coordinates",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Button(
+                                    onClick = {
+                                        pendingGpsMode = "capture"
+                                        if (LocationHelper.hasAnyLocationPermission(context)) {
+                                            runLocationAction("capture")
+                                        } else {
+                                            gpsPermissionLauncher.launch(
+                                                arrayOf(
+                                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                                )
+                                            )
+                                        }
+                                    },
+                                    enabled = !isCapturingGps,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MidnightNavy,
+                                        contentColor = PureWhite,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("capture_geofence_gps_button"),
+                                ) {
+                                    if (isCapturingGps) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(17.dp),
+                                            strokeWidth = 2.dp,
+                                            color = PureWhite,
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Acquiring GPS fix…", style = MaterialTheme.typography.labelLarge)
+                                    } else {
+                                        Icon(
+                                            Icons.Outlined.MyLocation,
+                                            contentDescription = "Use current phone GPS",
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Use Current Phone GPS", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+
+                                if (gpsStatusText != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (gpsIsError) SoftRed.copy(alpha = 0.12f) else Emerald.copy(alpha = 0.12f),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(
+                                                gpsStatusText.orEmpty(),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (gpsIsError) SoftRed else Emerald,
+                                            )
+                                            if (gpsServiceDisabled) {
+                                                TextButton(
+                                                    onClick = {
+                                                        runCatching {
+                                                            context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                                                        }
+                                                    },
+                                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                                ) {
+                                                    Text("Open Location Settings")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedTextField(
+                                        value = latitude,
+                                        onValueChange = { latitude = it },
+                                        label = { Text("Latitude") },
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("geofence_latitude_input"),
+                                    )
+                                    OutlinedTextField(
+                                        value = longitude,
+                                        onValueChange = { longitude = it },
+                                        label = { Text("Longitude") },
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("geofence_longitude_input"),
+                                    )
+                                }
+
+                                val parsedLat = latitude.trim().toDoubleOrNull()
+                                val parsedLng = longitude.trim().toDoubleOrNull()
+                                if (parsedLat != null && parsedLng != null) {
+                                    val liveDistance = remember(lastCapturedFix, parsedLat, parsedLng) {
+                                        lastCapturedFix?.let { fix ->
+                                            LocationHelper.distanceMeters(fix.latitude, fix.longitude, parsedLat, parsedLng).roundToInt()
+                                        }
+                                    }
+                                    val radiusMeters = geofenceRadius.toIntOrNull()?.coerceAtLeast(10) ?: 100
+                                    if (liveDistance != null && lastCapturedFix != null) {
+                                        val accMeters = lastCapturedFix!!.accuracyMeters.roundToInt()
+                                        val inside = liveDistance <= radiusMeters
+                                        Text(
+                                            "Current check: ${liveDistance}m from pin (GPS ±${accMeters}m) · ${if (inside) "Inside ${radiusMeters}m" else "Outside ${radiusMeters}m"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (inside) Emerald else SoftRed,
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                val mapUri = Uri.parse("geo:$parsedLat,$parsedLng?q=$parsedLat,$parsedLng(School Premises)")
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, mapUri))
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("geofence_preview_map_button"),
+                                        ) {
+                                            Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Verify on Maps")
+                                        }
+                                        TextButton(
+                                            enabled = !isCapturingGps,
+                                            onClick = {
+                                                pendingGpsMode = "test"
+                                                if (LocationHelper.hasAnyLocationPermission(context)) {
+                                                    runLocationAction("test")
+                                                } else {
+                                                    gpsPermissionLauncher.launch(
+                                                        arrayOf(
+                                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                                                        )
+                                                    )
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .testTag("geofence_test_distance_button"),
+                                        ) {
+                                            Icon(Icons.Outlined.Radar, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Test Distance")
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    listOf(50, 100, 200, 500).forEach { preset ->
+                                        FilterChip(
+                                            selected = geofenceRadius.toIntOrNull() == preset,
+                                            onClick = { geofenceRadius = preset.toString() },
+                                            label = { Text("${preset}m", style = MaterialTheme.typography.labelSmall) },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                        )
+                                    }
+                                }
+
+                                OutlinedTextField(
+                                    value = geofenceRadius,
+                                    onValueChange = { geofenceRadius = it.filter { ch -> ch.isDigit() } },
+                                    label = { Text("Geofence radius (meters)") },
+                                    singleLine = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("geofence_radius_input"),
+                                )
+                            }
                         }
                     }
                     OutlinedTextField(
@@ -1570,7 +2183,7 @@ private fun StaffQrDisplayDialog(
     }
 
     val qrBitmap = remember(qrToken) {
-        if (qrToken.isBlank()) null else generateQrBitmap(qrToken, 720)
+        QrHelper.generateQrBitmap(qrToken, 720)
     }
     val todayLabel = remember { SimpleDateFormat("EEEE, d MMM yyyy", Locale.getDefault()).format(Date()) }
 
@@ -1708,14 +2321,3 @@ private fun StaffQrDisplayDialog(
         }
     }
 }
-
-private fun generateQrBitmap(content: String, sizePx: Int): Bitmap? = runCatching {
-    val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx)
-    val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.RGB_565)
-    for (x in 0 until sizePx) {
-        for (y in 0 until sizePx) {
-            bmp.setPixel(x, y, if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-        }
-    }
-    bmp
-}.getOrNull()

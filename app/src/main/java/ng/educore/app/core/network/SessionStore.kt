@@ -196,6 +196,30 @@ class SessionStore(context: Context) {
         prefs.edit().putStringSet("$KEY_ALERTS_SEEN_PREFIX$userKey", trimmed).apply()
     }
 
+    var timetableRemindersEnabled: Boolean
+        get() = prefs.getBoolean(KEY_TIMETABLE_REMINDERS, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_TIMETABLE_REMINDERS, value).apply()
+        }
+
+    fun saveOfflineSnapshot(json: String) {
+        prefs.edit().putString(KEY_OFFLINE_SNAPSHOT, json).apply()
+    }
+
+    fun loadOfflineSnapshot(): String? = prefs.getString(KEY_OFFLINE_SNAPSHOT, null)
+
+    fun clearOfflineSnapshot() {
+        prefs.edit().remove(KEY_OFFLINE_SNAPSHOT).apply()
+    }
+
+    fun loadHealthVisitsJson(userKey: String): String {
+        return prefs.getString("$KEY_HEALTH_VISITS_PREFIX$userKey", "[]") ?: "[]"
+    }
+
+    fun saveHealthVisitsJson(userKey: String, serialized: String) {
+        prefs.edit().putString("$KEY_HEALTH_VISITS_PREFIX$userKey", serialized).apply()
+    }
+
     fun clearAuth() {
         val editor = prefs.edit()
             .remove(KEY_TOKEN)
@@ -207,6 +231,7 @@ class SessionStore(context: Context) {
             .remove(KEY_PENDING_FEE_INV_ID)
             .remove(KEY_PENDING_SUB_REF)
             .remove(KEY_PENDING_SUB_INV_ID)
+            .remove(KEY_OFFLINE_SNAPSHOT)
         prefs.all.keys
             .filter {
                 it.startsWith(KEY_COOKIES_PREFIX) ||
@@ -242,5 +267,8 @@ class SessionStore(context: Context) {
         private const val KEY_OFFLINE_DRAFTS = "offline_drafts_json"
         private const val KEY_ALERTS_SEEDED_PREFIX = "alerts_seeded_"
         private const val KEY_ALERTS_SEEN_PREFIX = "alerts_seen_"
+        private const val KEY_TIMETABLE_REMINDERS = "timetable_reminders_enabled"
+        private const val KEY_OFFLINE_SNAPSHOT = "offline_workspace_snapshot"
+        private const val KEY_HEALTH_VISITS_PREFIX = "health_office_visits_"
     }
 }

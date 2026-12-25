@@ -33,11 +33,16 @@ import ng.educore.app.core.designsystem.components.ExecutiveIconBox
 import ng.educore.app.core.designsystem.components.HairlineListRow
 import ng.educore.app.core.designsystem.theme.*
 import ng.educore.app.core.model.AnnouncementItem
+import ng.educore.app.core.model.InvoiceRecord
 import ng.educore.app.core.model.MessageItem
 import ng.educore.app.core.model.NotificationItem
 import ng.educore.app.core.model.StaffDirectoryItem
 import ng.educore.app.ui.*
+import ng.educore.app.ui.components.GlobalSearchDialog
 import ng.educore.app.ui.screens.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class NavTab(val id: String, val label: String, val icon: ImageVector)
 private data class DrawerSection(val heading: String, val items: List<NavTab>, val dotColor: Color? = null)
@@ -49,10 +54,11 @@ fun EduCoreAppShell(
     darkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onRefresh: () -> Unit,
+    onRefreshQuietly: () -> Unit = onRefresh,
     onToggleClockIn: () -> Unit,
-    onClockInStaff: (String) -> Unit,
-    onClockInForFriend: (StaffDirectoryItem, String, String) -> Unit = { _, _, qr -> onClockInStaff(qr) },
-    onClockOutStaff: () -> Unit,
+    onClockInStaff: (String, Double?, Double?) -> Unit,
+    onClockInForFriend: (StaffDirectoryItem, String, String, Double?, Double?) -> Unit = { _, _, qr, lat, lng -> onClockInStaff(qr, lat, lng) },
+    onClockOutStaff: (Double?, Double?) -> Unit,
     onLoadStaffAttendance: () -> Unit,
     onMarkAttendance: (Int, String) -> Unit,
     onMarkAttendanceSession: (Int, String, String) -> Unit = { id, _, s -> onMarkAttendance(id, s) },
@@ -79,20 +85,21 @@ fun EduCoreAppShell(
     onMarkAllNoticesRead: () -> Unit,
     onMarkMessageRead: (MessageItem) -> Unit,
     onMarkAllMessagesRead: () -> Unit,
-    onReplyMessage: (Int, String) -> Unit = { _, _ -> },
+    onReplyMessage: (Int, String, () -> Unit) -> Unit = { _, _, _ -> },
     onEstimatePricing: (Int) -> Unit,
     onMarkNotificationRead: (NotificationItem) -> Unit,
     onMarkAllNotificationsRead: () -> Unit,
     onOpenChatThread: (Int) -> Unit,
     onCloseChatThread: () -> Unit,
-    onCreateChatThread: (String, String) -> Unit,
-    onSendChatMessage: (Int, String) -> Unit,
+    onCreateChatThread: (Int?, String, String, () -> Unit) -> Unit,
+    onSendChatMessage: (Int, String, () -> Unit) -> Unit,
     onLoadPublicClasses: () -> Unit,
     onSubmitPublicApplication: (String, String, String, String, String) -> Unit,
     onSubmitPublicContact: (String, String, String) -> Unit,
     onClearPublicFeedback: () -> Unit,
     onCheckServerHealth: () -> Unit,
     onConsumePendingTargetTab: () -> Unit,
+    onNotificationPermissionGranted: () -> Unit = {},
     onClearToast: () -> Unit,
     onSignOut: () -> Unit,
     onSelectParentChild: (Int) -> Unit = {},
@@ -102,7 +109,7 @@ fun EduCoreAppShell(
     onCreateCalendarEvent: (String, String, String, String, String, String) -> Unit = { _, _, _, _, _, _ -> },
     onUpdateAgentProfile: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
     onUpdateAgentPassword: (String, String, String) -> Unit = { _, _, _ -> },
-    onSendAgentChatAttachment: (Int, String, Uri) -> Unit = { _, _, _ -> },
+    onSendAgentChatAttachment: (Int, String, Uri, () -> Unit) -> Unit = { _, _, _, _ -> },
     hasSessionBiometricCredentials: Boolean = false,
     onEnrollBiometricFromSettings: () -> Unit = {},
     onVerifyAndEnrollBiometric: (String, String, () -> Unit) -> Unit = { _, _, _ -> },
@@ -113,7 +120,7 @@ fun EduCoreAppShell(
     onCreateAdminStaff: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
     onCreateAdminSubject: (String, String) -> Unit = { _, _ -> },
     onCreateAdminClass: (String, String) -> Unit = { _, _ -> },
-    onSendStaffChatMessage: (Int?, String, String?) -> Unit = { _, _, _ -> },
+    onSendStaffChatMessage: (Int?, String, String?, () -> Unit) -> Unit = { _, _, _, _ -> },
     onSearchStaffColleagues: (String) -> Unit = {},
     onSaveStaffAttendanceSettings: (ng.educore.app.core.model.StaffAttendanceSettings, () -> Unit) -> Unit = { _, _ -> },
     onSubmitSupportTicket: (String, String, String, String, String) -> Unit = { _, _, _, _, _ -> },
@@ -130,6 +137,14 @@ fun EduCoreAppShell(
     onRefreshAttendanceQr: () -> Unit = onLoadStaffAttendance,
     onSyncOfflineDrafts: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
+    onUpdateProfilePassword: (String, String, String, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onRefreshPayslips: () -> Unit = {},
+    onRecordBulkScores: (Map<Int, Map<Long, Double>>, () -> Unit) -> Unit = { _, _ -> },
+    onToggleTimetableReminders: (Boolean) -> Unit = {},
+    onSendFeeReminder: (InvoiceRecord) -> Unit = {},
+    onSendDirectMessage: (Int, String, String, () -> Unit) -> Unit = { _, _, _, _ -> },
+    onLoadMessageRecipients: () -> Unit = {},
+    onCreateAdmission: (String, String, String, String, String, () -> Unit) -> Unit = { _, _, _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     val user = state.user ?: return
@@ -138,7 +153,12 @@ fun EduCoreAppShell(
     val isFormTeacher = state.isFormTeacherRole()
     val isSubjectTeacher = state.isSubjectTeacherRole()
     val staffDisplayRole = state.staffRoleLabel()
-    val unreadInboxCount = state.announcements.count { !it.isRead } + state.messages.count { !it.isRead }
+    val unreadInboxCount = state.announcements.count { !it.isRead } + state.messages.count { m ->
+        val subj = m.subject.lowercase()
+        val ctx = m.context.lowercase()
+        val isStaffRoom = subj == "staff room" || subj.contains("staff group chat") || subj.contains("staff room") || ctx.contains("staff room")
+        !isStaffRoom && !m.isRead
+    }
 
     val tabs = remember(portalRole, isFormTeacher, isSubjectTeacher) {
         when (portalRole) {
@@ -226,6 +246,7 @@ fun EduCoreAppShell(
                         NavTab("earnings", "Earnings & Payouts", Icons.Outlined.Payments),
                         NavTab("inbox", if (unreadInboxCount > 0) "Announcements ($unreadInboxCount)" else "Announcements", Icons.Outlined.Campaign),
                         NavTab("chat", if (state.chatUnreadCount > 0) "Chats (${state.chatUnreadCount})" else "Chats", Icons.Outlined.Chat),
+                        NavTab("notifications", notifLabel, Icons.Outlined.Notifications),
                         NavTab("profile", "My Profile & Bank", Icons.Outlined.PersonOutline),
                     ),
                 ),
@@ -283,6 +304,7 @@ fun EduCoreAppShell(
                 DrawerSection("OPERATIONS", listOf(
                     NavTab("staff_chat", "Staff Chat Room", Icons.Outlined.Groups),
                     NavTab("inbox", msgLabel, Icons.Outlined.ChatBubbleOutline),
+                    NavTab("health", "Clinic & Sick Bay", Icons.Outlined.MedicalServices),
                     NavTab("contact", "Support", Icons.Outlined.HelpOutline),
                     NavTab("notifications", notifLabel, Icons.Outlined.Notifications),
                 )),
@@ -447,6 +469,10 @@ fun EduCoreAppShell(
     }
 
     var activeTab by remember(portalRole) { mutableStateOf("home") }
+    var showGlobalSearch by remember { mutableStateOf(false) }
+    var pendingInboxThreadId by remember { mutableStateOf<Int?>(null) }
+    var pendingNoticeId by remember { mutableStateOf<Int?>(null) }
+    var pendingDirectMessagePrefill by remember { mutableStateOf<DirectMessagePrefill?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -458,9 +484,16 @@ fun EduCoreAppShell(
         }
     }
 
-    LaunchedEffect(state.pendingTargetTab) {
-        state.pendingTargetTab?.let { target ->
-            activeTab = target
+    LaunchedEffect(state.pendingTargetTab, state.pendingTargetThreadId) {
+        val target = state.pendingTargetTab
+        val threadId = state.pendingTargetThreadId
+        if (target != null || threadId != null) {
+            if (threadId != null) {
+                onOpenChatThread(threadId)
+            }
+            if (target != null) {
+                activeTab = target
+            }
             onConsumePendingTargetTab()
         }
     }
@@ -509,15 +542,16 @@ fun EduCoreAppShell(
                 contentWindowInsets = if (isFullScreenChat) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                 topBar = {
                     if (!isFullScreenChat) {
+                        val allowGlobalSearch = portalRole in listOf("admin", "super_admin", "teacher", "accountant", "admission_officer", "health_officer") && activeTab == "home"
                         EduCoreTopBar(
                             title = resolveShellTitle(activeTab, portalRole),
                             unreadNotifications = state.unreadCount,
                             darkTheme = darkTheme,
-                            showSearchOnHome = portalRole == "admin" && activeTab == "home",
+                            showSearchOnHome = allowGlobalSearch,
                             onOpenMenu = { scope.launch { drawerState.open() } },
                             onSearchOrRefresh = {
-                                if (portalRole == "admin" && activeTab == "home") {
-                                    activeTab = "classes"
+                                if (allowGlobalSearch) {
+                                    showGlobalSearch = true
                                 } else {
                                     onRefresh()
                                 }
@@ -619,6 +653,58 @@ fun EduCoreAppShell(
                                 }
                             }
                         }
+                        if (state.isOfflineMode) {
+                            val syncedText = remember(state.lastSyncedAtMillis) {
+                                state.lastSyncedAtMillis?.let { ts ->
+                                    runCatching {
+                                        "Last synced " + SimpleDateFormat("dd MMM, h:mm a", Locale.getDefault()).format(Date(ts))
+                                    }.getOrNull()
+                                } ?: "Showing last cached snapshot"
+                            }
+                            Surface(
+                                color = ChampagneGold.copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("offline_snapshot_banner"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.CloudOff,
+                                        contentDescription = "Offline mode",
+                                        tint = ChampagneGold,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "Offline mode",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            syncedText,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = onRefresh,
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("offline_retry_button"),
+                                    ) {
+                                        Text("Retry", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         when (activeTab) {
                             "attend" -> AttendanceScreen(
@@ -632,10 +718,16 @@ fun EduCoreAppShell(
                                 onSelectSession = onSelectAttendanceSession,
                                 onSave = onSaveAttendance,
                                 onSyncDrafts = onSyncOfflineDrafts,
+                                onFollowUpGuardianInApp = { recipientHint, subject, body ->
+                                    pendingDirectMessagePrefill = DirectMessagePrefill(recipientHint, subject, body)
+                                    if (state.messageRecipients.isEmpty()) onLoadMessageRecipients()
+                                    activeTab = "inbox"
+                                },
                             )
                             "timetable" -> TimetableScreen(
                                 state = state,
                                 onCreateEvent = onCreateCalendarEvent,
+                                onToggleReminders = onToggleTimetableReminders,
                             )
                             "classes" -> ClassesRosterScreen(
                                 state = state,
@@ -646,6 +738,7 @@ fun EduCoreAppShell(
                                 state = state,
                                 onSelectAssignment = onSelectScoreAssignment,
                                 onRecordScore = onRecordScore,
+                                onRecordBulkScores = onRecordBulkScores,
                                 onSyncDrafts = onSyncOfflineDrafts,
                             )
                             "payments" -> FeesScreen(
@@ -654,6 +747,7 @@ fun EduCoreAppShell(
                                 onVerifyPendingFee = onVerifyPendingFeePayment,
                                 onClearPendingFee = onClearPendingFeeCheckout,
                                 onCheckFeeInvoiceStatus = onCheckFeeInvoiceStatus,
+                                onSendInAppReminder = onSendFeeReminder,
                                 initialFilter = "all",
                             )
                             "debtors" -> FeesScreen(
@@ -662,6 +756,7 @@ fun EduCoreAppShell(
                                 onVerifyPendingFee = onVerifyPendingFeePayment,
                                 onClearPendingFee = onClearPendingFeeCheckout,
                                 onCheckFeeInvoiceStatus = onCheckFeeInvoiceStatus,
+                                onSendInAppReminder = onSendFeeReminder,
                                 initialFilter = "debtors",
                             )
                             "online_payments" -> FeesScreen(
@@ -670,6 +765,7 @@ fun EduCoreAppShell(
                                 onVerifyPendingFee = onVerifyPendingFeePayment,
                                 onClearPendingFee = onClearPendingFeeCheckout,
                                 onCheckFeeInvoiceStatus = onCheckFeeInvoiceStatus,
+                                onSendInAppReminder = onSendFeeReminder,
                                 initialFilter = "payments",
                             )
                             "subjects" -> SchoolSubjectsScreen(
@@ -694,32 +790,15 @@ fun EduCoreAppShell(
                                 onNavigateTab = { activeTab = it },
                                 onSaveAttendanceSettings = onSaveStaffAttendanceSettings,
                             )
-                            "health" -> Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                Text("Health Office", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                EduCoreCard {
-                                    HairlineListRow(
-                                        title = "Clinic records sync pending",
-                                        subtitle = "Student medical logs, sick bay visits, and immunization records will appear here once synced from the school clinic desk.",
-                                        showDivider = false,
-                                    )
-                                }
-                                Button(
-                                    onClick = { activeTab = "classes" },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("health_open_directory_button"),
-                                ) {
-                                    Text("Open Student Directory")
-                                }
-                            }
+                            "health" -> HealthOfficeScreen(
+                                state = state,
+                                onOpenStudentDirectory = { activeTab = "classes" },
+                                onMessageGuardian = { guardianHint, subject, body ->
+                                    pendingDirectMessagePrefill = DirectMessagePrefill(guardianHint, subject, body)
+                                    if (state.messageRecipients.isEmpty()) onLoadMessageRecipients()
+                                    activeTab = "inbox"
+                                },
+                            )
                             "earnings" -> AgentEarningsScreen(
                                 state = state,
                                 onNavigateTab = { activeTab = it },
@@ -769,6 +848,8 @@ fun EduCoreAppShell(
                                 onNavigateTab = { activeTab = it },
                             )
                             "provision" -> PlatformProvisionNoticeScreen(
+                                isSaving = state.isManagingPlatform,
+                                onCreateTenant = onCreatePlatformTenant,
                                 onNavigateTab = { activeTab = it },
                             )
                             "schools" -> if (portalRole == "super_admin") {
@@ -784,6 +865,7 @@ fun EduCoreAppShell(
                                         onOpenChatThread(agentId)
                                         activeTab = "chat"
                                     },
+                                    onCreateAdmission = onCreateAdmission,
                                 )
                             }
                             "referrals" -> AgentReferralsScreen(
@@ -803,9 +885,9 @@ fun EduCoreAppShell(
                                 state = state,
                                 onBack = { activeTab = "inbox" },
                                 onSendToRoom = onSendStaffChatMessage,
-                                onRefreshRoom = onRefresh,
+                                onRefreshRoom = onRefreshQuietly,
                             )
-                            "notices" -> MessagingScreen(
+                            "notices", "broadcasts" -> MessagingScreen(
                                 state = state,
                                 onPublish = onPublishAnnouncement,
                                 onMarkNoticeRead = onMarkNoticeRead,
@@ -813,14 +895,24 @@ fun EduCoreAppShell(
                                 onMarkMessageRead = onMarkMessageRead,
                                 onMarkAllMessagesRead = onMarkAllMessagesRead,
                                 onReplyMessage = onReplyMessage,
+                                onSendDirectMessage = onSendDirectMessage,
+                                onLoadRecipients = onLoadMessageRecipients,
                                 onOpenChat = when {
                                     group == "agent" || group == "super_admin" -> ({ activeTab = "chat" })
                                     group == "staff" -> ({ activeTab = "staff_chat" })
                                     else -> null
                                 },
                                 initialSection = "notices",
+                                initialThreadId = pendingInboxThreadId,
+                                initialNoticeId = pendingNoticeId,
+                                onConsumeInitialSelection = {
+                                    pendingInboxThreadId = null
+                                    pendingNoticeId = null
+                                },
+                                initialDirectMessagePrefill = pendingDirectMessagePrefill,
+                                onConsumeDirectMessagePrefill = { pendingDirectMessagePrefill = null },
                             )
-                            "inbox", "broadcasts" -> MessagingScreen(
+                            "inbox" -> MessagingScreen(
                                 state = state,
                                 onPublish = onPublishAnnouncement,
                                 onMarkNoticeRead = onMarkNoticeRead,
@@ -828,12 +920,22 @@ fun EduCoreAppShell(
                                 onMarkMessageRead = onMarkMessageRead,
                                 onMarkAllMessagesRead = onMarkAllMessagesRead,
                                 onReplyMessage = onReplyMessage,
+                                onSendDirectMessage = onSendDirectMessage,
+                                onLoadRecipients = onLoadMessageRecipients,
                                 onOpenChat = when {
                                     group == "agent" || group == "super_admin" -> ({ activeTab = "chat" })
                                     group == "staff" -> ({ activeTab = "staff_chat" })
                                     else -> null
                                 },
                                 initialSection = "messages",
+                                initialThreadId = pendingInboxThreadId,
+                                initialNoticeId = pendingNoticeId,
+                                onConsumeInitialSelection = {
+                                    pendingInboxThreadId = null
+                                    pendingNoticeId = null
+                                },
+                                initialDirectMessagePrefill = pendingDirectMessagePrefill,
+                                onConsumeDirectMessagePrefill = { pendingDirectMessagePrefill = null },
                             )
                             "notifications" -> NotificationsScreen(
                                 state = state,
@@ -844,6 +946,7 @@ fun EduCoreAppShell(
                                     }
                                 },
                                 onMarkAllRead = onMarkAllNotificationsRead,
+                                onPermissionGranted = onNotificationPermissionGranted,
                             )
                             "apply" -> PublicApplyScreen(
                                 state = state,
@@ -895,11 +998,13 @@ fun EduCoreAppShell(
                                 onCheckHealth = onCheckServerHealth,
                                 onUpdateAgentProfile = onUpdateAgentProfile,
                                 onUpdateAgentPassword = onUpdateAgentPassword,
+                                onUpdateProfilePassword = onUpdateProfilePassword,
                                 hasSessionBiometricCredentials = hasSessionBiometricCredentials,
                                 onEnrollBiometricFromSettings = onEnrollBiometricFromSettings,
                                 onVerifyAndEnrollBiometric = onVerifyAndEnrollBiometric,
                                 onDisableBiometric = onDisableBiometric,
                                 onClearBiometricPasswordError = onClearBiometricPasswordError,
+                                onNotificationPermissionGranted = onNotificationPermissionGranted,
                             )
                             else -> when (group) {
                                 "parent", "student" -> ParentDashboardScreen(
@@ -911,6 +1016,14 @@ fun EduCoreAppShell(
                                     onSelectChild = onSelectParentChild,
                                     onSelectPeriod = onSelectParentPeriod,
                                     onCheckFeeInvoiceStatus = onCheckFeeInvoiceStatus,
+                                    onOpenMessage = { msgId ->
+                                        pendingInboxThreadId = msgId
+                                        activeTab = "inbox"
+                                    },
+                                    onOpenNotice = { noticeId ->
+                                        pendingNoticeId = noticeId
+                                        activeTab = "notices"
+                                    },
                                 )
                                 "agent" -> AgentDashboardScreen(
                                     state = state,
@@ -931,6 +1044,15 @@ fun EduCoreAppShell(
                                         state = state,
                                         onToggleClockIn = onToggleClockIn,
                                         onNavigateTab = { activeTab = it },
+                                        onRefreshPayslips = onRefreshPayslips,
+                                        onOpenMessage = { msgId ->
+                                            pendingInboxThreadId = msgId
+                                            activeTab = "inbox"
+                                        },
+                                        onOpenNotice = { noticeId ->
+                                            pendingNoticeId = noticeId
+                                            activeTab = "notices"
+                                        },
                                     )
                                 }
                             }
@@ -987,6 +1109,22 @@ fun EduCoreAppShell(
                     Text("Not now")
                 }
             },
+        )
+    }
+
+    if (showGlobalSearch) {
+        GlobalSearchDialog(
+            state = state,
+            onNavigateTab = { activeTab = it },
+            onOpenNotice = { noticeId ->
+                pendingNoticeId = noticeId
+                activeTab = "notices"
+            },
+            onOpenMessage = { msgId ->
+                pendingInboxThreadId = msgId
+                activeTab = "inbox"
+            },
+            onDismiss = { showGlobalSearch = false },
         )
     }
 }

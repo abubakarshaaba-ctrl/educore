@@ -1028,8 +1028,18 @@ fun PlatformSystemHealthScreen(
 
 @Composable
 fun PlatformProvisionNoticeScreen(
+    isSaving: Boolean = false,
+    onCreateTenant: (name: String, slug: String, adminEmail: String, capacity: Int, onSuccess: () -> Unit) -> Unit = { _, _, _, _, _ -> },
     onNavigateTab: (String) -> Unit,
 ) {
+    var name by remember { mutableStateOf("") }
+    var slug by remember { mutableStateOf("") }
+    var slugManuallyEdited by remember { mutableStateOf(false) }
+    var adminEmail by remember { mutableStateOf("") }
+    var capacity by remember { mutableStateOf("100") }
+
+    val canSubmit = name.isNotBlank() && slug.isNotBlank() && adminEmail.isNotBlank() && !isSaving
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1037,18 +1047,130 @@ fun PlatformProvisionNoticeScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Provision School", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        EduCoreCard {
-            HairlineListRow(
-                title = "School provisioning via admin desk",
-                subtitle = "New school tenant creation requires desktop platform provisioning at educoreng.online. Existing schools can be monitored directly below.",
-                showDivider = false,
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Provision New School", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "Create a live school tenant, generate its portal subdomain, and assign the founding School Administrator.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Button(
+
+        EduCoreCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { input ->
+                        name = input
+                        if (!slugManuallyEdited) {
+                            slug = input.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                        }
+                    },
+                    label = { Text("School name") },
+                    placeholder = { Text("e.g., Crestfield International Academy") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("provision_school_name_input"),
+                )
+
+                OutlinedTextField(
+                    value = slug,
+                    onValueChange = {
+                        slugManuallyEdited = true
+                        slug = it.lowercase().replace(Regex("[^a-z0-9-]"), "")
+                    },
+                    label = { Text("Subdomain / portal slug") },
+                    supportingText = {
+                        val preview = slug.ifBlank { "yourschool" }
+                        Text("Portal URL: https://$preview.educoreng.online")
+                    },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("provision_school_slug_input"),
+                )
+
+                OutlinedTextField(
+                    value = adminEmail,
+                    onValueChange = { adminEmail = it },
+                    label = { Text("School Admin email") },
+                    placeholder = { Text("admin@school.edu.ng") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("provision_school_email_input"),
+                )
+
+                OutlinedTextField(
+                    value = capacity,
+                    onValueChange = { capacity = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Initial student capacity") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("provision_school_capacity_input"),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(50, 100, 250, 500, 1000).forEach { preset ->
+                        FilterChip(
+                            selected = capacity.toIntOrNull() == preset,
+                            onClick = { capacity = preset.toString() },
+                            label = { Text("$preset seats") },
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val cap = (capacity.toIntOrNull() ?: 100).coerceAtLeast(10)
+                        onCreateTenant(name.trim(), slug.trim(), adminEmail.trim(), cap) {
+                            name = ""
+                            slug = ""
+                            slugManuallyEdited = false
+                            adminEmail = ""
+                            capacity = "100"
+                            onNavigateTab("schools")
+                        }
+                    },
+                    enabled = canSubmit,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("platform_provision_create_button"),
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PureWhite)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Provisioning school...")
+                    } else {
+                        Icon(Icons.Outlined.AddBusiness, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Create School", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        OutlinedButton(
             onClick = { onNavigateTab("schools") },
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)

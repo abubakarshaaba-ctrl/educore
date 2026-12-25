@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,7 +42,21 @@ import ng.educore.app.core.designsystem.theme.SoftBlue
 import ng.educore.app.core.model.AnnouncementItem
 import ng.educore.app.core.model.MessageItem
 import ng.educore.app.ui.AppUiState
+import ng.educore.app.ui.DirectMessagePrefill
 import ng.educore.app.ui.portalRole
+
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
+import ng.educore.app.core.model.MessageRecipientItem
+
+private fun isStaffRoomMessage(m: MessageItem): Boolean {
+    val subj = m.subject.lowercase()
+    val ctx = m.context.lowercase()
+    return subj == "staff room" ||
+        subj.contains("staff group chat") ||
+        subj.contains("staff room") ||
+        ctx.contains("staff room")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,25 +67,68 @@ fun MessagingScreen(
     onMarkAllNoticesRead: () -> Unit = {},
     onMarkMessageRead: (MessageItem) -> Unit = {},
     onMarkAllMessagesRead: () -> Unit = {},
-    onReplyMessage: (messageId: Int, body: String) -> Unit = { _, _ -> },
+    onReplyMessage: (messageId: Int, body: String, onSuccess: () -> Unit) -> Unit = { _, _, _ -> },
+    onSendDirectMessage: (recipientId: Int, subject: String, body: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
+    onLoadRecipients: () -> Unit = {},
     onOpenChat: (() -> Unit)? = null,
     initialSection: String = "messages",
+    initialThreadId: Int? = null,
+    initialNoticeId: Int? = null,
+    onConsumeInitialSelection: () -> Unit = {},
+    initialDirectMessagePrefill: DirectMessagePrefill? = null,
+    onConsumeDirectMessagePrefill: () -> Unit = {},
 ) {
     var showCompose by remember { mutableStateOf(false) }
+    var showComposeMessage by remember { mutableStateOf(false) }
+    var composePrefill by remember { mutableStateOf<DirectMessagePrefill?>(null) }
     var activeSection by remember(initialSection) { mutableStateOf(initialSection) }
     var selectedNotice by remember { mutableStateOf<AnnouncementItem?>(null) }
     var activeThreadId by remember { mutableStateOf<Int?>(null) }
     val portalRole = state.user?.portalRole().orEmpty()
     val canPublish = portalRole in listOf("super_admin", "admin", "teacher", "accountant", "admission_officer", "health_officer")
     val isAgent = portalRole == "agent"
+    val darkTheme = MaterialTheme.colorScheme.primary == ChampagneGold
     val directMessages = remember(state.messages) {
-        state.messages.filter { m ->
-            val subj = m.subject.lowercase()
-            subj != "staff room" && !subj.contains("staff group chat")
-        }
+        state.messages.filter { !isStaffRoomMessage(it) }
     }
     val unreadNotices = state.announcements.count { !it.isRead }
     val unreadMessages = directMessages.count { !it.isRead }
+
+    LaunchedEffect(initialThreadId, directMessages) {
+        val targetId = initialThreadId ?: return@LaunchedEffect
+        val match = directMessages.find { it.id == targetId }
+        activeSection = "messages"
+        activeThreadId = targetId
+        if (match != null && !match.isRead) {
+            onMarkMessageRead(match)
+        }
+        onConsumeInitialSelection()
+    }
+
+    LaunchedEffect(initialNoticeId, state.announcements) {
+        val targetNoticeId = initialNoticeId ?: return@LaunchedEffect
+        val match = state.announcements.find { it.id == targetNoticeId }
+        activeSection = "notices"
+        if (match != null) {
+            selectedNotice = match.copy(isRead = true)
+            if (!match.isRead) {
+                onMarkNoticeRead(match)
+            }
+        }
+        onConsumeInitialSelection()
+    }
+
+    LaunchedEffect(initialDirectMessagePrefill) {
+        val prefill = initialDirectMessagePrefill ?: return@LaunchedEffect
+        composePrefill = prefill
+        activeSection = "messages"
+        activeThreadId = null
+        showComposeMessage = true
+        if (state.messageRecipients.isEmpty()) {
+            onLoadRecipients()
+        }
+        onConsumeDirectMessagePrefill()
+    }
 
     val activeThread = remember(activeThreadId, directMessages) {
         activeThreadId?.let { id -> directMessages.find { it.id == id } }
@@ -202,24 +261,51 @@ fun MessagingScreen(
                 }
             }
 
-            Column(
+            val threadListState = rememberLazyListState()
+            LaunchedEffect(activeThread.id, activeThread.replies.size) {
+                if (activeThread.replies.isNotEmpty()) {
+                    threadListState.animateScrollToItem(activeThread.replies.size)
+                }
+            }
+
+            val myId = state.user?.id ?: 0
+            val myName = state.user?.name?.trim().orEmpty()
+            val rootIsMine = activeThread.isMine ||
+                (myId > 0 && activeThread.senderId == myId) ||
+                (myName.isNotBlank() && activeThread.senderName.equals(myName, ignoreCase = true))
+            val rootSender = if (rootIsMine) {
+                activeThread.senderName.trim().ifBlank { myName }
+                    .takeIf { it.isNotBlank() && !it.equals("You", ignoreCase = true) }
+                    ?.let { "$it (You)" } ?: "You"
+            } else {
+                activeThread.senderName.ifBlank { "School Office" }
+            }
+
+            LazyColumn(
+                state = threadListState,
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ThreadMessageBubble(
-                    senderName = activeThread.senderName.ifBlank { "School Office" },
-                    date = activeThread.date,
-                    body = stripMarkdownText(activeThread.body),
-                    isMine = false,
-                )
+                item(key = "root_${activeThread.id}") {
+                    ThreadMessageBubble(
+                        senderName = rootSender,
+                        date = activeThread.date,
+                        body = stripMarkdownText(activeThread.body),
+                        isMine = rootIsMine,
+                        darkTheme = darkTheme,
+                    )
+                }
 
-                activeThread.replies.forEach { reply ->
-                    val myName = state.user?.name?.trim().orEmpty()
-                    val displaySender = if (reply.isMine) {
-                        reply.senderName.trim().ifBlank { myName }.takeIf { it.isNotBlank() }?.let { "$it (You)" } ?: "You"
+                itemsIndexed(activeThread.replies, key = { idx, reply -> "${reply.id}_$idx" }) { _, reply ->
+                    val replyIsMine = reply.isMine ||
+                        (myName.isNotBlank() && reply.senderName.equals(myName, ignoreCase = true))
+                    val displaySender = if (replyIsMine) {
+                        reply.senderName.trim().ifBlank { myName }
+                            .takeIf { it.isNotBlank() && !it.equals("You", ignoreCase = true) }
+                            ?.let { "$it (You)" } ?: "You"
                     } else {
                         reply.senderName.trim().ifBlank { activeThread.senderName.ifBlank { "Staff" } }
                     }
@@ -227,7 +313,8 @@ fun MessagingScreen(
                         senderName = displaySender,
                         date = reply.date,
                         body = stripMarkdownText(reply.body),
-                        isMine = reply.isMine,
+                        isMine = replyIsMine,
+                        darkTheme = darkTheme,
                     )
                 }
             }
@@ -259,8 +346,9 @@ fun MessagingScreen(
                         onClick = {
                             val clean = replyText.trim()
                             if (clean.isNotBlank()) {
-                                onReplyMessage(activeThread.id, clean)
-                                replyText = ""
+                                onReplyMessage(activeThread.id, clean) {
+                                    replyText = ""
+                                }
                             }
                         },
                         enabled = replyText.isNotBlank() && !state.isReplyingMessage,
@@ -326,7 +414,27 @@ fun MessagingScreen(
                         onClick = onOpenChat,
                     )
                 }
-                if (canPublish && activeSection == "notices") {
+                if (activeSection == "messages") {
+                    Button(
+                        onClick = {
+                            onLoadRecipients()
+                            showComposeMessage = true
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MidnightNavy,
+                            contentColor = PureWhite,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("inbox_compose_message_button"),
+                    ) {
+                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Message", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                } else if (canPublish && activeSection == "notices") {
                     Button(
                         onClick = { showCompose = true },
                         shape = RoundedCornerShape(10.dp),
@@ -459,7 +567,7 @@ fun MessagingScreen(
                                             initial,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = MidnightNavy,
+                                            color = if (!msg.isRead) MidnightNavy else MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                     Column(
@@ -673,6 +781,200 @@ fun MessagingScreen(
             },
         )
     }
+
+    if (showComposeMessage) {
+        var recipientQuery by remember(composePrefill) { mutableStateOf(composePrefill?.recipientHint.orEmpty()) }
+        var selectedRecipient by remember(composePrefill) { mutableStateOf<MessageRecipientItem?>(null) }
+        var subject by remember(composePrefill) { mutableStateOf(composePrefill?.subject.orEmpty()) }
+        var body by remember(composePrefill) { mutableStateOf(composePrefill?.body.orEmpty()) }
+
+        LaunchedEffect(state.messageRecipients, composePrefill) {
+            val hint = composePrefill?.recipientHint?.trim()?.lowercase().orEmpty()
+            if (selectedRecipient == null && hint.isNotEmpty() && state.messageRecipients.isNotEmpty()) {
+                selectedRecipient = state.messageRecipients.firstOrNull {
+                    it.name.lowercase().contains(hint) || hint.contains(it.name.lowercase())
+                }
+            }
+        }
+
+        val filteredRecipients = remember(state.messageRecipients, recipientQuery) {
+            val q = recipientQuery.trim().lowercase()
+            if (q.isEmpty()) state.messageRecipients
+            else state.messageRecipients.filter {
+                "${it.name} ${it.role} ${it.portal} ${it.email}".lowercase().contains(q)
+            }
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!state.isSendingMessage) {
+                    showComposeMessage = false
+                    composePrefill = null
+                }
+            },
+            title = { Text("New Direct Message", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedTextField(
+                        value = recipientQuery,
+                        onValueChange = { recipientQuery = it },
+                        label = { Text("Search recipient") },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("compose_recipient_search"),
+                    )
+                    if (state.messageRecipients.isEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                "Loading recipients or no school contacts available yet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 165.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (filteredRecipients.isEmpty()) {
+                                    Text(
+                                        "No matching recipient found.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                } else {
+                                    filteredRecipients.take(25).forEach { rec ->
+                                        val isSelected = selectedRecipient?.id == rec.id
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isSelected) SoftBlue.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
+                                            border = if (isSelected) BorderStroke(1.2.dp, MidnightNavy) else null,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .clickable { selectedRecipient = rec },
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        rec.name.ifBlank { "User #${rec.id}" },
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    val roleLine = listOfNotNull(
+                                                        rec.role.replace('_', ' ').replaceFirstChar { it.uppercase() }.takeIf { it.isNotBlank() },
+                                                        rec.email.takeIf { it.isNotBlank() },
+                                                    ).joinToString(" · ")
+                                                    if (roleLine.isNotBlank()) {
+                                                        Text(
+                                                            roleLine,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                                if (isSelected) {
+                                                    Text(
+                                                        "Selected",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MidnightNavy,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = subject,
+                        onValueChange = { subject = it },
+                        label = { Text("Subject") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("compose_message_subject"),
+                    )
+                    OutlinedTextField(
+                        value = body,
+                        onValueChange = { body = it },
+                        label = { Text("Message") },
+                        minLines = 3,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("compose_message_body"),
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val rec = selectedRecipient ?: return@Button
+                        onSendDirectMessage(rec.id, subject, body) {
+                            showComposeMessage = false
+                            composePrefill = null
+                        }
+                    },
+                    enabled = selectedRecipient != null && subject.isNotBlank() && body.isNotBlank() && !state.isSendingMessage,
+                    colors = ButtonDefaults.buttonColors(containerColor = MidnightNavy, contentColor = PureWhite),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("compose_message_send_button"),
+                ) {
+                    if (state.isSendingMessage) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PureWhite)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Sending…")
+                    } else {
+                        Text("Send")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showComposeMessage = false
+                        composePrefill = null
+                    },
+                    enabled = !state.isSendingMessage,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -681,9 +983,25 @@ private fun ThreadMessageBubble(
     date: String,
     body: String,
     isMine: Boolean,
+    darkTheme: Boolean,
 ) {
     val initial = senderName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "U"
     val formattedDate = formatHumanDateTime(date)
+    val bubbleBg = if (isMine) {
+        if (darkTheme) MidnightNavy else SoftBlue.copy(alpha = 0.55f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val bubbleBorder = if (isMine) {
+        if (darkTheme) ChampagneGold.copy(alpha = 0.28f) else MidnightNavy.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+    }
+    val bubbleFg = if (isMine && darkTheme) PureWhite else MaterialTheme.colorScheme.onSurface
+    val metaFg = if (isMine && darkTheme) PureWhite.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val avatarBg = if (isMine && !darkTheme) MidnightNavy else ChampagneGold
+    val avatarFg = if (isMine && !darkTheme) PureWhite else MidnightNavy
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
@@ -695,11 +1013,8 @@ private fun ThreadMessageBubble(
                 bottomStart = if (isMine) 16.dp else 4.dp,
                 bottomEnd = if (isMine) 4.dp else 16.dp,
             ),
-            color = if (isMine) SoftBlue.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface,
-            border = BorderStroke(
-                1.dp,
-                if (isMine) MidnightNavy.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
-            ),
+            color = bubbleBg,
+            border = BorderStroke(1.dp, bubbleBorder),
             modifier = Modifier.widthIn(max = 310.dp),
         ) {
             Column(
@@ -714,28 +1029,33 @@ private fun ThreadMessageBubble(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(if (isMine) MidnightNavy else ChampagneGold),
+                            .background(avatarBg),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             initial,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isMine) PureWhite else MidnightNavy,
+                            color = avatarFg,
                         )
                     }
                     Column {
-                        Text(senderName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            senderName,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isMine && darkTheme) ChampagneGold else bubbleFg,
+                        )
                         if (formattedDate.isNotBlank()) {
                             Text(
                                 formattedDate,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = metaFg,
                             )
                         }
                     }
                 }
-                Text(body, style = MaterialTheme.typography.bodyMedium)
+                Text(body, style = MaterialTheme.typography.bodyMedium, color = bubbleFg)
             }
         }
     }

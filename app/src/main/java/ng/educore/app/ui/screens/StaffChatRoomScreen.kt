@@ -1,10 +1,6 @@
 package ng.educore.app.ui.screens
 
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -36,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import ng.educore.app.core.designsystem.components.formatHumanDateTime
 import ng.educore.app.core.designsystem.components.stripMarkdownText
 import ng.educore.app.core.designsystem.theme.*
@@ -61,7 +56,6 @@ private data class StaffRoomMessage(
     val isAnnouncement: Boolean = false,
     val quoteSender: String? = null,
     val quoteSnippet: String? = null,
-    val imageUri: String? = null,
 )
 
 private val WhatsAppLightBg = Color(0xFFEFEAE2)
@@ -104,6 +98,30 @@ private fun formatBubbleTime(raw: String): String {
     return if (timePart.contains(",")) timePart.substringAfterLast(",").trim() else timePart
 }
 
+private fun parseTimestampMillis(raw: String): Long {
+    val clean = raw.trim()
+    if (clean.isEmpty()) return 0L
+    val normalized = clean.replace("Z", "+0000")
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSSSSSZ",
+        "yyyy-MM-dd'T'HH:mm:ssZ",
+        "yyyy-MM-dd'T'HH:mm:ss",
+        "yyyy-MM-dd HH:mm:ss",
+        "yyyy-MM-dd HH:mm",
+        "yyyy-MM-dd",
+        "dd MMM yyyy, h:mm a",
+        "dd MMM yyyy, HH:mm",
+        "MMM dd, yyyy h:mm a",
+    )
+    for (pattern in patterns) {
+        val parsed = runCatching {
+            SimpleDateFormat(pattern, Locale.US).apply { isLenient = true }.parse(normalized)
+        }.getOrNull()
+        if (parsed != null) return parsed.time
+    }
+    return 0L
+}
+
 private fun parseQuotedBody(raw: String): Triple<String?, String?, String> {
     val trimmed = raw.trim()
     if (trimmed.startsWith("> ")) {
@@ -129,7 +147,7 @@ private fun parseQuotedBody(raw: String): Triple<String?, String?, String> {
 fun StaffChatRoomScreen(
     state: AppUiState,
     onBack: () -> Unit,
-    onSendToRoom: (threadId: Int?, body: String, quotePrefix: String?) -> Unit,
+    onSendToRoom: (threadId: Int?, body: String, quotePrefix: String?, onSuccess: () -> Unit) -> Unit,
     onRefreshRoom: () -> Unit,
 ) {
     BackHandler { onBack() }
@@ -147,7 +165,6 @@ fun StaffChatRoomScreen(
     var showInfoDialog by remember { mutableStateOf(false) }
     var replyingTo by remember { mutableStateOf<StaffRoomMessage?>(null) }
     var actionTarget by remember { mutableStateOf<StaffRoomMessage?>(null) }
-    var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     var pinnedId by remember(userKey) { mutableStateOf(sessionStore.getStaffChatPin(userKey)) }
     val reactionsMap = remember(userKey) {
         mutableStateMapOf<Int, MutableList<String>>().apply {
@@ -184,41 +201,38 @@ fun StaffChatRoomScreen(
         persistReactions()
     }
 
-    val photoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) pendingImageUri = uri
-    }
-
     LaunchedEffect(Unit) { onRefreshRoom() }
 
     val staffThreads = remember(state.messages) {
         state.messages.filter { m ->
-            val role = m.senderRole.lowercase()
-            val ctx = m.context.lowercase()
             val subj = m.subject.lowercase()
-            val isParentThread = role.contains("parent") || role.contains("guardian") ||
-                ctx.contains("re: ") || ctx.contains("parent") ||
-                subj.contains("parent") || subj.contains("fee")
-            !isParentThread
+            val ctx = m.context.lowercase()
+            subj == "staff room" ||
+                subj.contains("staff group chat") ||
+                subj.contains("staff room") ||
+                ctx.contains("staff room")
         }
     }
 
-    val roomMessages = remember(staffThreads, state.user?.name) {
-        val myName = state.user?.name.orEmpty()
+    val roomMessages = remember(staffThreads, state.user?.id, state.user?.name) {
+        val myId = state.user?.id ?: 0
+        val myName = state.user?.name?.trim().orEmpty()
         val combined = mutableListOf<StaffRoomMessage>()
         staffThreads.forEach { m ->
             val (qs, qsnip, cleanBody) = parseQuotedBody(stripMarkdownText(m.body))
+            val rootIsMine = m.isMine ||
+                (myId > 0 && m.senderId == myId) ||
+                (myName.isNotBlank() && m.senderName.equals(myName, ignoreCase = true))
             combined.add(
                 StaffRoomMessage(
                     id = m.id,
                     threadId = m.id,
-                    senderName = m.senderName.ifBlank { "School Admin" },
+                    senderName = if (rootIsMine) m.senderName.trim().ifBlank { myName }.ifBlank { "You" } else m.senderName.ifBlank { "School Admin" },
                     senderRole = m.senderRole.ifBlank { "Staff" },
                     body = cleanBody.ifBlank { m.subject },
                     timestampRaw = m.date,
                     dateGroup = formatDateDivider(m.date),
-                    isMine = m.senderName.equals(myName, ignoreCase = true),
+                    isMine = rootIsMine,
                     isRead = m.isRead,
                     quoteSender = qs,
                     quoteSnippet = qsnip,
@@ -226,16 +240,18 @@ fun StaffChatRoomScreen(
             )
             m.replies.forEachIndexed { rIdx, r ->
                 val (rqs, rqsnip, rClean) = parseQuotedBody(stripMarkdownText(r.body))
+                val replyIsMine = r.isMine ||
+                    (myName.isNotBlank() && r.senderName.equals(myName, ignoreCase = true))
                 combined.add(
                     StaffRoomMessage(
                         id = m.id * 10000 + r.id + rIdx + 1,
                         threadId = m.id,
-                        senderName = if (r.isMine) "You" else r.senderName.ifBlank { "Staff" },
+                        senderName = if (replyIsMine) r.senderName.trim().ifBlank { myName }.ifBlank { "You" } else r.senderName.ifBlank { "Staff" },
                         senderRole = r.senderRole.ifBlank { "Staff" },
                         body = rClean,
                         timestampRaw = r.date,
                         dateGroup = formatDateDivider(r.date),
-                        isMine = r.isMine,
+                        isMine = replyIsMine,
                         isRead = true,
                         quoteSender = rqs,
                         quoteSnippet = rqsnip,
@@ -243,7 +259,9 @@ fun StaffChatRoomScreen(
                 )
             }
         }
-        combined.sortedBy { it.timestampRaw }
+        combined.withIndex()
+            .sortedWith(compareBy({ parseTimestampMillis(it.value.timestampRaw) }, { it.index }))
+            .map { it.value }
     }
 
     val visibleMessages = remember(roomMessages, searchQuery) {
@@ -557,8 +575,8 @@ fun StaffChatRoomScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         val displaySender = if (msg.isMine) {
-                                            val own = msg.senderName.ifBlank { state.user?.name.orEmpty() }
-                                            if (own.isNotBlank()) "$own (You)" else "You"
+                                            val own = msg.senderName.trim().ifBlank { state.user?.name?.trim().orEmpty() }
+                                            if (own.isNotBlank() && !own.equals("You", ignoreCase = true)) "$own (You)" else "You"
                                         } else {
                                             msg.senderName.ifBlank { "Staff" }
                                         }
@@ -622,17 +640,6 @@ fun StaffChatRoomScreen(
                                                 }
                                             }
                                         }
-                                    }
-
-                                    msg.imageUri?.let { uriStr ->
-                                        AsyncImage(
-                                            model = uriStr,
-                                            contentDescription = "Shared photo",
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(max = 180.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
-                                        )
                                     }
 
                                     Text(
@@ -759,38 +766,6 @@ fun StaffChatRoomScreen(
             }
         }
 
-        // Pending Photo Attachment Strip
-        pendingImageUri?.let { uri ->
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    AsyncImage(
-                        model = uri,
-                        contentDescription = "Selected photo",
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                    )
-                    Text(
-                        "Photo selected (caption below)",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = { pendingImageUri = null }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Remove photo")
-                    }
-                }
-            }
-        }
-
         // WhatsApp-style Bottom Composer Bar
         Row(
             modifier = Modifier
@@ -834,41 +809,27 @@ fun StaffChatRoomScreen(
                         ),
                         modifier = Modifier
                             .weight(1f)
+                            .padding(end = 8.dp)
                             .testTag("staff_chat_input"),
                     )
-                    IconButton(
-                        onClick = {
-                            photoPicker.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
-                        },
-                        modifier = Modifier.testTag("staff_chat_attach_button"),
-                    ) {
-                        Icon(
-                            Icons.Outlined.AttachFile,
-                            contentDescription = "Attach photo",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
 
             FilledIconButton(
                 onClick = {
                     val clean = messageInput.trim()
-                    if (clean.isBlank() && pendingImageUri == null) return@FilledIconButton
+                    if (clean.isBlank()) return@FilledIconButton
                     val quotePrefix = replyingTo?.let {
                         "> ${it.senderName}: ${it.body.replace('\n', ' ').take(90)}"
                     }
                     val targetThread = replyingTo?.threadId ?: defaultReplyThreadId
-                    val finalText = clean.ifBlank { "Shared a photo" }
-                    onSendToRoom(targetThread, finalText, quotePrefix)
-                    messageInput = ""
-                    replyingTo = null
-                    pendingImageUri = null
-                    showEmojiBar = false
+                    onSendToRoom(targetThread, clean, quotePrefix) {
+                        messageInput = ""
+                        replyingTo = null
+                        showEmojiBar = false
+                    }
                 },
-                enabled = (messageInput.isNotBlank() || pendingImageUri != null) && !state.isReplyingMessage,
+                enabled = messageInput.isNotBlank() && !state.isReplyingMessage,
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = MidnightNavy,
                     contentColor = ChampagneGold,
@@ -981,7 +942,7 @@ fun StaffChatRoomScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "$memberCount active staff member(s). Messages posted here sync automatically with school inbox threads and staff announcements.",
+                        "$memberCount active staff member(s). Messages posted here sync live across your school staff room.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
