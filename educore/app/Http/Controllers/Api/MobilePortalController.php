@@ -26,6 +26,11 @@ class MobilePortalController extends Controller
         $data = $request->validate(['path' => ['required', 'string', 'max:500', 'regex:/^\/(?!\/)/']]);
         $allowed = collect($modules->forUser($request->user()))->pluck('path');
         $path = $data['path'];
+        // The bank is a web-only workspace, outside the native module catalogue.
+        if ($path === '/cbt/banks' && $request->user()->isTenantStaff()
+            && $request->user()->canAccessRoute('cbt.banks')) {
+            $allowed->push($path);
+        }
         abort_unless($allowed->contains(fn ($base) => $path === $base || str_starts_with($path, rtrim($base, '/').'/')), 403,
             'This route is not available to your role.');
 

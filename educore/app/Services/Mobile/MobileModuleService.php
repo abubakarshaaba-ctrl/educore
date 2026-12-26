@@ -28,7 +28,6 @@ class MobileModuleService
         'staff-attendance.admin' => ['Staff Attendance', '/staff-attendance', 'staff-attendance'],
         'staff-attendance.self' => ['My Attendance', '/staff-attendance/my', 'staff-attendance'],
         'skills' => ['Skill Ratings', '/skills', 'skills'],
-        'cbt' => ['Computer-Based Tests', '/cbt/banks', 'scores'],
         'scores' => ['Score Entry', '/scores', 'scores'],
         'reports' => ['Report Cards', '/reports', 'reports'],
         'timetable' => ['Timetable', '/timetable', 'timetable'],

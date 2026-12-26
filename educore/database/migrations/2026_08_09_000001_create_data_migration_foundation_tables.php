@@ -51,7 +51,7 @@ return new class extends Migration
             $table->unsignedBigInteger('file_size');
             $table->char('sha256', 64)->index();
             $table->string('storage_disk', 64);
-            $table->string('storage_path', 1024)->unique();
+            $table->string('storage_path', 768)->unique(); // InnoDB allows 3072 bytes with utf8mb4.
             $table->string('parser_version', 40)->default('1.0');
             $table->boolean('is_original')->default(true);
             $table->timestamp('uploaded_at');

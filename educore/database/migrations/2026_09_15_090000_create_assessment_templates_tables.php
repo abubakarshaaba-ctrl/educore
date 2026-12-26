@@ -39,7 +39,7 @@ return new class extends Migration
                 $table->decimal('theory_max', 5, 2)->nullable();
                 $table->unsignedSmallInteger('sort_order')->default(0);
                 $table->timestamps();
-                $table->index(['tenant_id', 'assessment_template_id']);
+                $table->index(['tenant_id', 'assessment_template_id'], 'assessment_components_tenant_template_idx');
                 $table->foreign('assessment_template_id')
                     ->references('id')->on('assessment_templates')->cascadeOnDelete();
             });

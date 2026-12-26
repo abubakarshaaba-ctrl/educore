@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('schema_version', 20);
             $table->string('package_format_version', 20);
             $table->string('storage_disk', 64);
-            $table->string('storage_path', 1024)->unique();
+            $table->string('storage_path', 768)->unique(); // InnoDB allows 3072 bytes with utf8mb4.
             $table->unsignedBigInteger('file_size');
             $table->char('sha256', 64)->index();
             $table->json('manifest');

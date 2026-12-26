@@ -429,6 +429,9 @@ class MobileBootstrapTest extends TestCase
             'employment_status' => User::STAFF_STATUS_ACTIVE,
         ]);
         $token = ApiToken::issue($teacher, 'portal-test');
+        $this->assertNotContains('cbt', array_column(
+            app(\App\Services\Mobile\MobileModuleService::class)->forUser($teacher), 'key'
+        ));
 
         $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => '/cbt/banks'])
             ->assertOk()
