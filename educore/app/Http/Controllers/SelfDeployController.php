@@ -41,6 +41,7 @@ class SelfDeployController extends Controller
         'educore/tools/',
         'educore/public/',
         'brand/',
+        'assets/brand/',
         '.htaccess',
         'index.php',
         '.user.ini',
@@ -399,6 +400,9 @@ class SelfDeployController extends Controller
         $root = explode('/', (string) $zip->getNameIndex(0), 2)[0];
         $required = [
             'educore/artisan',
+            'assets/brand/educore-logo-horizontal.svg',
+            'educore/public/assets/brand/favicon.svg',
+            'educore/resources/views/assets/index.blade.php',
             'educore/composer.json',
             'educore/bootstrap/app.php',
             'educore/config/app.php',

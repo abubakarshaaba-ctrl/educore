@@ -6,7 +6,8 @@ mobile-native/ export-ignore
 mobile/ export-ignore
 docs/ export-ignore
 storage/ export-ignore
-assets/ export-ignore
+/public/assets/ export-ignore
+/src/assets/ export-ignore
 codemagic.yaml export-ignore
 .cpanel.yml export-ignore
 .gitignore export-ignore
