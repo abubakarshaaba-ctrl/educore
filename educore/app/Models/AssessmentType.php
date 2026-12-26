@@ -34,6 +34,8 @@ class AssessmentType extends BaseTenantModel
 
     protected static function booted(): void
     {
+        parent::booted();
+
         static::addGlobalScope('score_entry_class_level', function (Builder $builder): void {
             if (! app()->bound('request')) {
                 return;

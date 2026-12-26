@@ -55,6 +55,8 @@ class StudentClassTransfer extends BaseTenantModel
 
     protected static function booted(): void
     {
+        parent::booted();
+
         static::creating(function (self $transfer): void {
             // Allows old isolated test fixtures and a rolling deployment window
             // to keep operating until the movement_type migration is applied.
