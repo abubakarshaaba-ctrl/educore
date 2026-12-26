@@ -44,6 +44,35 @@ class MobileScoresAndResultsTest extends TestCase
             Schema::dropIfExists($table);
         }
 
+        Schema::create('roles', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('guard_name');
+            $table->timestamps();
+            $table->unique(['name', 'guard_name']);
+        });
+
+        Schema::create('model_has_permissions', function (Blueprint $table): void {
+            $table->unsignedBigInteger('permission_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->primary(['permission_id', 'model_id', 'model_type']);
+        });
+
+        Schema::create('model_has_roles', function (Blueprint $table): void {
+            $table->unsignedBigInteger('role_id');
+            $table->string('model_type');
+            $table->unsignedBigInteger('model_id');
+            $table->primary(['role_id', 'model_id', 'model_type']);
+        });
+
+        Schema::create('parallel_curriculum_class_arms', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->unsignedBigInteger('parallel_curriculum_class_id');
+            $table->string('name');
+            $table->boolean('is_active')->default(true);
+        });
         Schema::create('tenants', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
@@ -363,6 +392,19 @@ class MobileScoresAndResultsTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('tenant_id');
             $table->unsignedBigInteger('parallel_curriculum_id');
+            $table->string('grade_letter');
+            $table->float('min_score');
+            $table->float('max_score');
+            $table->string('remark')->nullable();
+            $table->boolean('is_pass_grade')->default(true);
+            $table->unsignedSmallInteger('sort_order')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('parallel_curriculum_class_grades', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->unsignedBigInteger('parallel_curriculum_id');
+            $table->unsignedBigInteger('parallel_curriculum_class_id');
             $table->string('grade_letter');
             $table->float('min_score');
             $table->float('max_score');
@@ -847,7 +889,7 @@ class MobileScoresAndResultsTest extends TestCase
     {
         $tenant = Tenant::create(['name' => 'Greenfield Academy', 'slug' => 'greenfield-'.uniqid(), 'status' => 'active']);
         $session = AcademicSession::create(['tenant_id' => $tenant->id, 'name' => '2026/2027', 'is_current' => true]);
-        $term = Term::create(['tenant_id' => $tenant->id, 'session_id' => $session->id, 'name' => 'First Term', 'is_current' => true]);
+        $term = Term::createQuietly(['tenant_id' => $tenant->id, 'session_id' => $session->id, 'name' => 'First Term', 'is_current' => true]);
         $level = ClassLevel::create(['tenant_id' => $tenant->id, 'name' => 'SS 2', 'section' => 'senior']);
         $class = ClassArm::create(['tenant_id' => $tenant->id, 'class_level_id' => $level->id, 'name' => 'A']);
         $subject = Subject::create(['tenant_id' => $tenant->id, 'name' => 'Biology', 'code' => 'BIO']);

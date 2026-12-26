@@ -28,7 +28,7 @@ class ParallelCurriculumPortalService
         }
 
         return ParallelCurriculumEnrolment::query()
-            ->with(['curriculum', 'curriculumClass', 'classArm'])
+            ->with(['curriculum', 'curriculumClass', 'curriculumClassArm'])
             ->where('tenant_id', $student->tenant_id)
             ->where('student_id', $student->id)
             ->where('is_active', true)
@@ -81,7 +81,7 @@ class ParallelCurriculumPortalService
                     'curriculum_id' => (int) $curriculumId,
                     'curriculum_name' => $placement?->curriculum?->name ?? 'Parallel Curriculum',
                     'class_name' => $placement?->curriculumClass?->name,
-                    'arm_name' => $placement?->classArm?->name,
+                    'arm_name' => $placement?->curriculumClassArm?->name,
                     'periods' => $periods
                         ->whereIn('parallel_curriculum_class_arm_id', $armIds)
                         ->values(),
@@ -138,7 +138,7 @@ class ParallelCurriculumPortalService
                     'curriculum_id' => (int) $curriculumId,
                     'curriculum_name' => $placement?->curriculum?->name ?? 'Parallel Curriculum',
                     'class_name' => $placement?->curriculumClass?->name,
-                    'arm_name' => $placement?->classArm?->name,
+                    'arm_name' => $placement?->curriculumClassArm?->name,
                     'records' => $programmeRecords,
                     'stats' => $stats,
                 ];
