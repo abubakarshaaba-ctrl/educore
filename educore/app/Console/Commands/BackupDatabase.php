@@ -6,7 +6,6 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
-use Throwable;
 
 class BackupDatabase extends Command
 {
@@ -35,19 +34,30 @@ class BackupDatabase extends Command
         $outputDirectory = storage_path('app/' . ltrim((string) ($this->option('path') ?: 'backups'), '/'));
         $this->files->ensureDirectoryExists($outputDirectory);
 
-        $fileName = 'educore-db-' . now()->format('Ymd-His') . '.sql';
+        $fileName = 'educore-db-' . now()->format('Ymd-His') . '-' . Str::random(8) . '.sql';
         $outputPath = $outputDirectory . DIRECTORY_SEPARATOR . $fileName;
 
-        $process = new Process($this->buildCommand($database, $outputPath), null, [
-            'MYSQL_PWD' => (string) ($database['password'] ?? ''),
-        ]);
-        $process->setTimeout(null);
-        $process->run();
+        $partial = $outputPath . '.part';
+        try {
+            $process = new Process($this->buildCommand($database, $partial), null, [
+                'MYSQL_PWD' => (string) ($database['password'] ?? ''),
+            ]);
+            $process->setTimeout(null);
+            $process->run();
 
-        if (! $process->isSuccessful()) {
-            $this->error(trim($process->getErrorOutput()) ?: $process->getOutput() ?: 'Database backup failed.');
+            if (! $process->isSuccessful() || ! is_file($partial) || filesize($partial) === 0) {
+                $this->error(trim($process->getErrorOutput()) ?: 'Database backup failed or was empty.');
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
+
+            if (! rename($partial, $outputPath)) {
+                $this->error('Could not finalize the database backup.');
+
+                return self::FAILURE;
+            }
+        } finally {
+            $this->files->delete($partial);
         }
 
         $this->info('Database backup created: ' . $outputPath);
@@ -67,10 +77,13 @@ class BackupDatabase extends Command
     {
         $binary = $this->resolveMySqlDumpBinary();
 
-        return array_filter([
+        $connection = ! empty($database['unix_socket'])
+            ? ['--protocol=SOCKET', '--socket=' . $database['unix_socket']]
+            : ['--host=' . ($database['host'] ?? '127.0.0.1'), '--port=' . ($database['port'] ?? 3306)];
+
+        return [
             $binary,
-            '--host=' . ($database['host'] ?? '127.0.0.1'),
-            '--port=' . ($database['port'] ?? 3306),
+            ...$connection,
             '--user=' . ($database['username'] ?? 'root'),
             '--default-character-set=utf8mb4',
             '--single-transaction',
@@ -81,7 +94,7 @@ class BackupDatabase extends Command
             '--databases',
             $database['database'] ?? config('database.connections.mysql.database'),
             '--result-file=' . $outputPath,
-        ]);
+        ];
     }
 
     private function resolveMySqlDumpBinary(): string
