@@ -61,6 +61,11 @@ class TenantAccessDecision
         return new self(false, $state, $message, 'danger', $expiresAt, $metadata);
     }
 
+    public function allowsRenewalLogin(\App\Models\User $user): bool
+    {
+        return $this->state === self::STATE_EXPIRED && $user->isAdmin();
+    }
+
     public function isDenied(): bool
     {
         return !$this->allowed;

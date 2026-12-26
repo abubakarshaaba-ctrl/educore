@@ -5,6 +5,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StaffAttendanceRecord extends BaseTenantModel
 {
+    use Concerns\StoresAttendanceDay;
+
     protected $table = 'staff_attendance_records';
 
     protected $fillable = [

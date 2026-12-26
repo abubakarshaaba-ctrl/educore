@@ -18,7 +18,7 @@ class BrandedMailContractTest extends TestCase
 
         $this->assertStringContainsString('#071e45', strtolower($theme));
         $this->assertStringContainsString('#f1b947', strtolower($theme));
-        $this->assertStringContainsString('educore-logo-horizontal-dark.svg', $header);
+        $this->assertStringContainsString('cid:{{ $brand[\'icon_cid\'] }}', $header);
         $this->assertStringContainsString('@media only screen and (max-width: 620px)', $theme);
     }
 
@@ -35,9 +35,12 @@ class BrandedMailContractTest extends TestCase
         $mail = (new UnifiedResetPasswordNotification('test-token'))->toMail($notifiable);
 
         $this->assertSame('Reset your EduCoreNG password', $mail->subject);
-        $this->assertSame('Reset your password', $mail->greeting);
-        $this->assertSame('Reset Password', $mail->actionText);
-        $this->assertStringContainsString('expires in', implode(' ', $mail->introLines));
-        $this->assertStringContainsString('current password will remain unchanged', implode(' ', $mail->outroLines));
+        $this->assertSame('mail.platform.password-reset', $mail->view);
+        $html = view($mail->view, $mail->viewData)->render();
+        $this->assertStringContainsString('Reset your password', $html);
+        $this->assertStringContainsString('Reset password', $html);
+        $this->assertStringContainsString('expires in', $html);
+        $this->assertStringContainsString('current password will remain unchanged', $html);
+        $this->assertStringContainsString('test-token', $html);
     }
 }

@@ -12,7 +12,7 @@ class EduCoreRichTextTest extends TestCase
         $source = "# Important Notice\n## Schedule\n- First item\n1. Numbered item\n**Bold text** and *italic text*\n[EduCoreNG](https://educoreng.online)";
 
         $this->assertSame(
-            "Important Notice\nSchedule\n• First item\nNumbered item\nBold text and italic text\nEduCore",
+            "Important Notice\nSchedule\n• First item\nNumbered item\nBold text and italic text\nEduCoreNG",
             EduCoreRichText::plainText($source),
         );
     }

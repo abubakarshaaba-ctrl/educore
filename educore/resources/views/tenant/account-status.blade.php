@@ -48,7 +48,9 @@
 
             <div class="auth-note">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    @if($decision->allowed)
+                    @if(auth()->check() && $decision->allowsRenewalLogin(auth()->user()))
+                    <a href="{{ route('billing.v3.workspace') }}" class="ec-btn">Renew subscription</a>
+                @elseif($decision->allowed)
                         <path d="m6 12 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     @else
                         <path d="M12 9v4M12 17h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>

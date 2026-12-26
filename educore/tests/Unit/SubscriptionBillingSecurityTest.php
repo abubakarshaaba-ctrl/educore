@@ -51,18 +51,18 @@ class SubscriptionBillingSecurityTest extends \Tests\Support\BillingTestCase
         DB::table('tenants')->where('id',1)->update(['status'=>'suspended']);$this->pay($this->invoice());
         self::assertSame('suspended',$this->school()->status);self::assertTrue((new BillingAccessService($this->accounts))->decision($this->school())->isDenied());
     }
-    public function test_missing_or_expired_subscription_warns_without_blocking_school_access(): void
+    public function test_missing_or_expired_subscription_blocks_above_free_limit_outside_grace(): void
     {
         for($i=0;$i<51;$i++)DB::table('students')->insert(['tenant_id'=>1,'status'=>'active']);
         $access=new BillingAccessService($this->accounts);$decision=$access->decision($this->school());
-        self::assertSame('expired',$decision->state);self::assertTrue($decision->isWarning());self::assertFalse($decision->isDenied());
+        self::assertSame('expired',$decision->state);self::assertFalse($decision->isWarning());self::assertTrue($decision->isDenied());
         $this->pay($this->invoice());$period=$this->accounts->current($this->school());
         PlatformSetting::setValue('grace_period_days',3,'integer');Carbon::setTestNow(CarbonImmutable::parse($period->ends_at)->addDay());CarbonImmutable::setTestNow(Carbon::now());
         self::assertSame('grace',$access->decision($this->school())->state);
         self::assertSame(50,$this->accounts->summary($this->school())['students_capacity']);
         Carbon::setTestNow(CarbonImmutable::parse($period->ends_at)->addDays(4));CarbonImmutable::setTestNow(Carbon::now());
         $decision=$access->decision($this->school());
-        self::assertSame('expired',$decision->state);self::assertTrue($decision->isWarning());self::assertFalse($decision->isDenied());
+        self::assertSame('expired',$decision->state);self::assertFalse($decision->isWarning());self::assertTrue($decision->isDenied());
     }
     public function test_test_mode_cannot_activate_a_production_subscription(): void
     {

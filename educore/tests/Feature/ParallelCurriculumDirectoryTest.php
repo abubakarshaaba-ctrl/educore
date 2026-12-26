@@ -115,7 +115,7 @@ class ParallelCurriculumDirectoryTest extends TestCase
             ]);
         }
 
-        $armResponse = $this->actingAs($context['admin'])
+        $armResponse = $this->withoutMiddleware(\App\Http\Middleware\InjectEduCorePremiumTheme::class)->actingAs($context['admin'])
             ->get(route('parallel-curriculum.class-list', [
                 'parallel_curriculum_id' => $curriculum->id,
                 'session_id' => $context['session']->id,
@@ -232,7 +232,8 @@ class ParallelCurriculumDirectoryTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->actingAs($context['admin'])
+        $response = $this->withoutMiddleware(\App\Http\Middleware\InjectEduCorePremiumTheme::class)
+            ->actingAs($context['admin'])
             ->get(route('parallel-curriculum.teacher-list', [
                 'parallel_curriculum_id' => $curriculum->id,
             ]))

@@ -335,6 +335,7 @@
 
 
 @push('scripts')
+@include('parallel-curriculum.partials.progressive-disclosure')
 <script>
 (function(){
     const classSelect = document.getElementById('life-destination-class');

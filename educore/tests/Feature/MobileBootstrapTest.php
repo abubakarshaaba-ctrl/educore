@@ -34,6 +34,14 @@ class MobileBootstrapTest extends TestCase
         Schema::dropIfExists('users');
         Schema::dropIfExists('tenants');
 
+        Schema::dropIfExists('school_settings');
+        Schema::create('school_settings', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->string('key');
+            $table->text('value')->nullable();
+        });
+
         Schema::create('tenants', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
@@ -422,7 +430,7 @@ class MobileBootstrapTest extends TestCase
         ]);
         $token = ApiToken::issue($teacher, 'portal-test');
 
-        $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => '/cbt'])
+        $this->withToken($token)->postJson('/api/v1/portal/session', ['path' => '/cbt/banks'])
             ->assertOk()
             ->assertJsonStructure(['url']);
 

@@ -144,22 +144,22 @@ class AttendanceController extends Controller
                         $status = (string) $record['status'];
                         $afternoon = (string) $record['afternoon_status'];
 
-                        AttendanceRecord::updateOrCreate(
-                            [
-                                'student_id' => $studentId,
-                                'class_arm_id' => $classArmId,
-                                'attendance_date' => $data['date'],
-                            ],
-                            [
-                                'term_id' => $term->id,
-                                'marked_by' => $user->id,
-                                'status' => $status,
-                                'afternoon_status' => $afternoon,
-                                'remark' => $record['remark'] ?? null,
-                            ]
-                        );
+                        // Reuse the row locked by calendar date. A date cast can
+                        // serialize midnight differently from the incoming date.
+                        $notify = $previous->newlyAbsent($status, $afternoon);
+                        $previous->fill([
+                            'tenant_id' => $user->tenant_id,
+                            'student_id' => $studentId,
+                            'class_arm_id' => $classArmId,
+                            'attendance_date' => $data['date'],
+                            'term_id' => $term->id,
+                            'marked_by' => $user->id,
+                            'status' => $status,
+                            'afternoon_status' => $afternoon,
+                            'remark' => $record['remark'] ?? null,
+                        ])->save();
 
-                        if ($previous->newlyAbsent($status, $afternoon)) {
+                        if ($notify) {
                             $notificationCandidates[] = [
                                 'student_id' => $studentId,
                                 'status' => 'absent',

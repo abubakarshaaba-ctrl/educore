@@ -113,10 +113,10 @@ class MobileApiRouteContractTest extends TestCase
         }
     }
 
-    public function test_retrofit_interface_covers_every_registered_v1_route(): void
+    public function test_native_client_covers_every_registered_v1_route(): void
     {
-        $apiDirectory = dirname(base_path()).
-            '/mobile-native/core/network/src/main/java/online/educoreng/educore/core/network';
+        $android = getenv('EDUCORE_ANDROID_SOURCE') ?: dirname(base_path()).'/mobile-native';
+        $apiDirectory = $android.'/core/network/src/main/java/online/educoreng/educore/core/network';
 
         $this->assertDirectoryExists($apiDirectory);
 
@@ -151,6 +151,16 @@ class MobileApiRouteContractTest extends TestCase
             ->unique()
             ->values();
 
+        // The background worker uses HttpURLConnection independently of Retrofit.
+        $worker = $android.'/app/src/main/java/online/educoreng/educore/notification/NativeChatWork.kt';
+        $this->assertFileExists($worker);
+        $source = file_get_contents($worker);
+        $this->assertStringContainsString('requestMethod = "POST"', $source);
+        preg_match_all('/nativePost\("([^"]+)"/', $source, $calls);
+        foreach ($calls[1] as $path) {
+            $native->push('POST '.$path);
+        }
+
         $missing = $registered
             ->reject(fn (string $signature) => $native->contains($signature))
             ->values();
@@ -158,7 +168,7 @@ class MobileApiRouteContractTest extends TestCase
         $this->assertSame(
             [],
             $missing->all(),
-            "EduCoreApi.kt is missing registered native API routes:\n".
+            "Android client is missing registered native API routes:\n".
                 $missing->implode("\n")
         );
     }

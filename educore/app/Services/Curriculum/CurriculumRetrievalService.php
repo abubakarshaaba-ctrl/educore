@@ -33,6 +33,7 @@ class CurriculumRetrievalService
                     // the canonical knowledge base. Human download/read status is irrelevant.
                     ->whereNull('tenant_id')
                     ->where('is_active', true)
+                    ->where('review_status', 'approved')
                     ->where('extraction_status', 'extracted')
                     ->where('index_status', 'indexed')
                     ->where(function ($term) use ($plan) {

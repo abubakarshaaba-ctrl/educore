@@ -77,7 +77,7 @@ class MessageController extends SchoolCommunicationApiController
     public function attachment(Request $request, MessageThreadReply $reply)
     {
         $thread = $reply->thread()->firstOrFail();
-        abort_unless((int) $thread->tenant_id === (int) $request->user()?->tenant_id, 404);
+        $this->authorizeThread($thread, $this->guard($request, allowStudent: true));
         abort_unless($reply->attachment_path && Storage::disk('local')->exists($reply->attachment_path), 404);
 
         return Storage::disk('local')->download(

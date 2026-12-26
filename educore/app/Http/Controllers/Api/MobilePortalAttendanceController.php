@@ -61,6 +61,7 @@ class MobilePortalAttendanceController extends Controller
             'total' => $records->count(),
             'present' => $records->where('status', 'present')->count(),
             'absent' => $records->where('status', 'absent')->count(),
+            'late' => $records->where('status', 'late')->count(),
         ];
         $stats['rate'] = StudentAttendance::rate($stats['present'], $stats['total']) ?? 0.0;
 

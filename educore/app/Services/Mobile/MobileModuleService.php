@@ -28,6 +28,7 @@ class MobileModuleService
         'staff-attendance.admin' => ['Staff Attendance', '/staff-attendance', 'staff-attendance'],
         'staff-attendance.self' => ['My Attendance', '/staff-attendance/my', 'staff-attendance'],
         'skills' => ['Skill Ratings', '/skills', 'skills'],
+        'cbt' => ['Computer-Based Tests', '/cbt/banks', 'scores'],
         'scores' => ['Score Entry', '/scores', 'scores'],
         'reports' => ['Report Cards', '/reports', 'reports'],
         'timetable' => ['Timetable', '/timetable', 'timetable'],
@@ -163,6 +164,7 @@ class MobileModuleService
                 if ($key === 'parallel-curriculum') {
                     return (bool) $user->tenant_id
                         && $this->parallel->enabledForTenant((int) $user->tenant_id)
+                        && $this->parallel->canManageLifecycle($user)
                         && $user->canAccessRoute('parallel-curriculum.index');
                 }
 

@@ -362,7 +362,7 @@ class ParallelCurriculumService
         return ParallelCurriculumComposite::withoutTenantScope()
             ->where('tenant_id', $class->tenant_id)
             ->where('parallel_curriculum_class_id', $class->id)
-            ->get(['conventional_class_arm_id', 'term_id'])
+            ->get(['tenant_id', 'conventional_class_arm_id', 'term_id'])
             ->contains(fn (ParallelCurriculumComposite $composite) =>
                 $this->compositeConventionalResultPublished($composite)
             );
@@ -759,7 +759,7 @@ class ParallelCurriculumService
         return ParallelCurriculumComposite::withoutTenantScope()
             ->where('tenant_id', $integration->tenant_id)
             ->where('parallel_curriculum_integration_id', $integration->id)
-            ->get(['conventional_class_arm_id', 'term_id'])
+            ->get(['tenant_id', 'conventional_class_arm_id', 'term_id'])
             ->contains(fn (ParallelCurriculumComposite $composite) =>
                 $this->compositeConventionalResultPublished($composite)
             );

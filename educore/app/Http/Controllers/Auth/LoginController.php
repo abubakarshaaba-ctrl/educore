@@ -95,7 +95,7 @@ class LoginController extends Controller
 
         $decision = $tenantAccess->applicationAccess($tenant);
 
-        if ($decision->isDenied()) {
+        if ($decision->isDenied() && ! $decision->allowsRenewalLogin($user)) {
             $audit->recordForUser($user, 'auth.login.denied', ['login_surface' => 'unified', 'state' => $decision->state], $request, 'tenant_' . $decision->state);
 
             return back()->withErrors(['login_id' => 'This school account is currently unavailable. Contact support.']);
@@ -112,6 +112,10 @@ class LoginController extends Controller
 
         if ($user->must_change_password) {
             return $this->handoff(route('account.password-required.edit'));
+        }
+
+        if ($decision->allowsRenewalLogin($user)) {
+            return $this->handoff(route('billing.v3.workspace'));
         }
 
         return $this->handoff($redirector->redirectFor($user)->getTargetUrl());

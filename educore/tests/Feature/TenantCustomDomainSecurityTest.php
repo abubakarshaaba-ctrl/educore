@@ -132,6 +132,17 @@ class TenantCustomDomainSecurityTest extends TestCase
             Schema::dropIfExists($table);
         }
 
+        Schema::dropIfExists('students');
+        Schema::create('students', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->string('first_name')->nullable();
+            $table->string('last_name')->nullable();
+            $table->string('status')->default('active');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
         Schema::create('tenants', function (Blueprint $table) {
             $table->id();
             $table->string('name');

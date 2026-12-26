@@ -1365,7 +1365,7 @@ Route::prefix('portal')->name('portal.parent.')->group(function () {
 
 
 // â”€â”€ Student Portal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-Route::middleware(['auth', 'active.account', \App\Http\Middleware\IdentifyTenant::class, \App\Http\Middleware\StudentPortalAccess::class])
+Route::middleware(['auth', 'active.account', \App\Http\Middleware\IdentifyTenant::class, 'tenant.access', \App\Http\Middleware\StudentPortalAccess::class])
      ->prefix('student')->name('student.portal.')->group(function () {
     Route::get('dashboard',   [\App\Http\Controllers\Portal\StudentPortalController::class, 'dashboard'])->name('dashboard');
     Route::get('results',     [\App\Http\Controllers\Portal\StudentPortalController::class, 'results'])->name('results');
@@ -1439,7 +1439,7 @@ Route::get('agent/register',  [\App\Http\Controllers\AgentPortalController::clas
 Route::post('agent/register', [\App\Http\Controllers\AgentPortalController::class, 'register'])->name('agent.register.post');
 
 // â”€â”€ CBT Exam Routes (accessible to students AND staff) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-Route::middleware(['auth', 'active.account', \App\Http\Middleware\IdentifyTenant::class])->group(function () {
+Route::middleware(['auth', 'active.account', \App\Http\Middleware\IdentifyTenant::class, 'tenant.access'])->group(function () {
     Route::get('cbt/exams/{exam}/start',          [\App\Http\Controllers\CbtController::class, 'startExam'])->name('cbt.exams.start');
     Route::post('cbt/exams/{exam}/begin',         [\App\Http\Controllers\CbtController::class, 'beginExam'])->name('cbt.exams.begin');
     Route::post('cbt/session/{session}/submit',   [\App\Http\Controllers\CbtController::class, 'submitExam'])->name('cbt.session.submit');

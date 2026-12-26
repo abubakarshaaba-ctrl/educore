@@ -136,7 +136,7 @@ class RoleLoginController extends Controller
         }
 
         $decision = $tenantAccess->applicationAccess($tenant);
-        if ($decision->isDenied()) {
+        if ($decision->isDenied() && ! $decision->allowsRenewalLogin($user)) {
             $audit->recordForUser($user, 'auth.login.denied', [
                 'login_surface' => $surface,
                 'state'         => $decision->state,
@@ -154,7 +154,9 @@ class RoleLoginController extends Controller
             'login_surface' => $surface,
         ], $request);
 
-        return $redirector->redirectFor($user);
+        return $decision->allowsRenewalLogin($user)
+            ? redirect()->route('billing.v3.workspace')
+            : $redirector->redirectFor($user);
     }
 
     private function userMatchesSurface(User $user, string $surface): bool

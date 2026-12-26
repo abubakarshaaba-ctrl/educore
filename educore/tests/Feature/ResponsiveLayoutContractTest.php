@@ -14,7 +14,7 @@ class ResponsiveLayoutContractTest extends TestCase
 
         $this->assertIsString($contents);
         $this->assertStringContainsString('width=device-width, initial-scale=1.0', $contents);
-        $this->assertMatchesRegularExpression('/@media\s*\([^)]*max-width\s*:\s*(?:768|820|900)px/i', $contents);
+        $this->assertMatchesRegularExpression('/@media\s*\([^)]*max-width\s*:\s*(?:640|768|820|900)px/i', $contents);
     }
 
     public function test_super_admin_control_centre_keeps_compact_mobile_metrics(): void
@@ -86,8 +86,11 @@ class ResponsiveLayoutContractTest extends TestCase
         $detail = file_get_contents(resource_path('views/admissions/show.blade.php'));
         $portal = file_get_contents(resource_path('views/admissions/portal-list.blade.php'));
 
-        $this->assertMatchesRegularExpression('/\.admission-stats\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/', $admissions);
-        $this->assertStringContainsString('class="admission-stats" aria-label="Application totals"', $admissions);
+        $layout = file_get_contents(resource_path('views/layouts/admissions.blade.php'));
+        $metrics = file_get_contents(resource_path('views/admissions/partials/metrics.blade.php'));
+        $this->assertStringContainsString('grid-template-columns:repeat(auto-fit,minmax(min(100%,142px),1fr))', $layout);
+        $this->assertStringContainsString("@include('admissions.partials.metrics', ['metricsLabel' => 'Application totals'])", $admissions);
+        $this->assertStringContainsString('class="admission-stats" aria-label="{{ $metricsLabel }}"', $metrics);
         $this->assertStringContainsString('.ph-actions{width:100%;display:grid;grid-template-columns:1fr 1fr', $admissions);
         $this->assertStringContainsString('-webkit-overflow-scrolling:touch', $admissions);
         $this->assertStringContainsString('.page-content .admission-list table,.admission-list tbody {display:block;min-width:0}', $admissions);

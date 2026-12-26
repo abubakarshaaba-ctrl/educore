@@ -103,6 +103,7 @@ class MobileCommunicationTest extends TestCase
         });
         Schema::create('guardian_student', function (Blueprint $table): void {
             $table->id();
+            $table->unsignedBigInteger('tenant_id');
             $table->unsignedBigInteger('guardian_id');
             $table->unsignedBigInteger('student_id');
             $table->boolean('is_primary_contact')->default(false);
@@ -155,7 +156,10 @@ class MobileCommunicationTest extends TestCase
         Schema::create('message_threads', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('tenant_id');
-            $table->unsignedBigInteger('student_id');
+            $table->unsignedBigInteger('student_id')->nullable();
+            $table->string('conversation_type')->nullable();
+            $table->unsignedBigInteger('recipient_user_id')->nullable();
+            $table->string('audience')->nullable();
             $table->string('subject');
             $table->unsignedBigInteger('initiated_by');
             $table->string('status')->default('open');
@@ -216,20 +220,42 @@ class MobileCommunicationTest extends TestCase
     {
         Storage::fake('local');
         [$tenant, $admin, $studentUser, $student] = $this->school('Message School');
-        [, , $otherStudentUser] = $this->school('Other Message School');
+        [, $otherAdmin, $otherStudentUser] = $this->school('Other Message School');
+        $parent = User::create(['tenant_id' => $tenant->id, 'name' => 'Parent', 'role' => 'parent', 'is_active' => true]);
         $adminToken = ApiToken::issue($admin, 'admin-messages');
 
         $this->withToken($adminToken)->getJson('/api/v1/messages/recipients')
-            ->assertOk()->assertJsonCount(1, 'recipients')->assertJsonPath('recipients.0.student_id', $student->id);
+            ->assertOk()->assertJsonPath('contract_version', 3)
+            ->assertJsonFragment(['target' => 'parent:'.$parent->id])
+            ->assertJsonFragment(['target' => 'all_staff'])
+            ->assertJsonFragment(['target' => 'all_parents'])
+            ->assertJsonMissing(['target' => 'staff:'.$otherAdmin->id]);
 
         $response = $this->withToken($adminToken)->post('/api/v1/messages', [
-            'student_id' => $student->id,
+            'target' => 'parent:'.$parent->id,
             'subject' => 'Biology materials',
             'body' => 'Please review the attached revision guide.',
             'attachment' => UploadedFile::fake()->create('revision.pdf', 32, 'application/pdf'),
-        ])->assertCreated()->assertJsonPath('thread.subject', 'Biology materials')->assertJsonPath('reply.attachment.name', 'revision.pdf');
+        ])->assertCreated()->assertJsonPath('thread.subject', 'Biology materials')->assertJsonPath('thread.replies.0.attachment.name', 'revision.pdf');
         $threadId = $response->json('thread.id');
-        $replyId = $response->json('reply.id');
+        $replyId = $response->json('thread.replies.0.id');
+        $this->withToken(ApiToken::issue($parent, 'recipient'))
+            ->get("/api/v1/messages/replies/{$replyId}/attachment")->assertOk();
+        $this->withToken(ApiToken::issue($studentUser, 'nonparticipant'))
+            ->getJson("/api/v1/messages/replies/{$replyId}/attachment")->assertForbidden();
+
+        // Student conversations predate the v3 recipient directory.
+        $thread = MessageThread::create([
+            'tenant_id' => $tenant->id, 'student_id' => $student->id,
+            'subject' => 'Revision', 'initiated_by' => $admin->id, 'status' => 'open',
+        ]);
+        Storage::disk('local')->put('revision.pdf', 'Revision guide');
+        $replyId = $thread->replies()->create([
+            'tenant_id' => $tenant->id, 'sender_id' => $admin->id, 'body' => 'Read this.',
+            'attachment_path' => 'revision.pdf', 'attachment_name' => 'revision.pdf',
+            'attachment_mime' => 'application/pdf',
+        ])->id;
+        $threadId = $thread->id;
 
         $studentToken = ApiToken::issue($studentUser, 'student-messages');
         $this->withToken($studentToken)->getJson("/api/v1/messages/{$threadId}")

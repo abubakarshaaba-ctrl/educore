@@ -53,7 +53,9 @@ class ResolveTenantFromHost
 
         if (!$this->routeAllowsUnavailableTenant($request) && !$this->routeAllowsPublicAdmission($request, $tenant)) {
             $decision = $this->access->applicationAccess($tenant);
-            if ($decision->isDenied()) {
+            // Expired schools still need the central sign-in redirect for renewal.
+            if ($decision->isDenied() && ! ($decision->state === 'expired'
+                && $request->routeIs('tenant.host.login', 'tenant.host.login.submit'))) {
                 $this->audit->recordForTenant($tenant, 'tenant.host.denied', [
                     'host' => $resolution->host,
                     'type' => $resolution->type,

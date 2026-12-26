@@ -15,6 +15,7 @@ class AcademicRepositoryQualityServiceTest extends TestCase
     public function test_strong_topic_passes_core_quality_checks(): void
     {
         $topic = new AcademicTopic([
+            'status' => 'approved',
             'introduction' => 'The teacher displays two insect life-cycle charts and asks learners to identify visible differences.',
             'entry_behaviour' => 'Learners have previously observed common insects in their environment.',
             'previous_knowledge' => 'Learners were previously taught reproduction and growth in living organisms.',
@@ -43,6 +44,7 @@ class AcademicRepositoryQualityServiceTest extends TestCase
     public function test_vague_objective_is_flagged_as_quality_critical(): void
     {
         $topic = new AcademicTopic([
+            'status' => 'approved',
             'introduction' => 'The teacher introduces the topic with a classroom discussion that connects prior knowledge to the new lesson.',
             'entry_behaviour' => 'Learners have encountered the topic informally in earlier classes.',
             'previous_knowledge' => 'Learners have some background knowledge relevant to the lesson content.',

@@ -116,15 +116,15 @@ class ParallelCurriculumExperienceTest extends TestCase
 
         $this->assertStringContainsString('@media print', $parallel);
         $this->assertStringContainsString('Cumulative Broadsheet', $parallel);
-        $this->assertStringContainsString('CUMULATIVE', $parallelPdf);
+        $this->assertStringContainsString("'cumulative' ? 'Annual' : 'Termly'", $parallelPdf);
 
         $this->assertStringContainsString('@media print', $conventional);
         $this->assertStringContainsString(
-            'Conventional Curriculum Cumulative Broadsheet',
+            'Annual Class Broadsheet',
             $conventional
         );
         $this->assertStringContainsString(
-            'CUMULATIVE CLASS BROADSHEET',
+            'Annual Class Broadsheet',
             $conventionalPdf
         );
     }

@@ -39,7 +39,7 @@ class TimetableWebRenderingContractTest extends TestCase
         );
         $this->assertStringContainsString(
             "'day_start_times' => \$dayStartTimes",
-            $controller
+            preg_replace('/\s+/', ' ', $controller)
         );
         $this->assertStringContainsString(
             'startingTimeFor(',

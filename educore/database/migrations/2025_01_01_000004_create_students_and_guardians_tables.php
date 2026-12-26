@@ -46,7 +46,12 @@ return new class extends Migration
             $table->string('blood_group')->nullable();
             $table->string('genotype')->nullable();
             $table->string('passport_photo_path')->nullable();
-            $table->enum('status', ['applicant','active','suspended','graduated','withdrawn'])->default('applicant');
+            // SQLite cannot apply the later MySQL lifecycle status widening.
+            if (Schema::getConnection()->getDriverName() === 'sqlite') {
+                $table->string('status', 40)->default('applicant');
+            } else {
+                $table->enum('status', ['applicant','active','suspended','graduated','withdrawn'])->default('applicant');
+            }
             $table->date('admission_date')->nullable();
             $table->date('graduation_date')->nullable();
             $table->timestamps();

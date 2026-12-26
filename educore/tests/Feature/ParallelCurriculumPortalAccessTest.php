@@ -59,6 +59,7 @@ class ParallelCurriculumPortalAccessTest extends TestCase
 
     public function test_parallel_student_report_exposes_conventional_report_card_content(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-09-21 10:00:00'));
         $fixture = $this->publishedFixture();
 
         ParallelCurriculumAttendanceRecord::create([
@@ -103,7 +104,7 @@ class ParallelCurriculumPortalAccessTest extends TestCase
         );
         $this->assertSame(1, $presentation['attendanceSummary']['days_open']);
         $this->assertSame(1, $presentation['attendanceSummary']['days_present']);
-        $this->assertSame(100, $presentation['attendanceSummary']['rate']);
+        $this->assertSame(100.0, $presentation['attendanceSummary']['rate']);
         $this->assertNotEmpty($presentation['principalRemark']);
     }
 
@@ -168,6 +169,7 @@ class ParallelCurriculumPortalAccessTest extends TestCase
 
     public function test_learner_portal_service_returns_only_the_students_parallel_schedule_and_attendance(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-09-21 10:00:00'));
         $fixture = $this->publishedFixture();
 
         ParallelCurriculumTimetablePeriod::create([

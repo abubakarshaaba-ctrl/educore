@@ -75,7 +75,8 @@ class StudentMessageAccessTest extends TestCase
             $table->unsignedBigInteger('student_id');
             $table->string('subject');
             $table->unsignedBigInteger('initiated_by');
-            $table->unsignedBigInteger('recipient_id')->nullable();
+            $table->unsignedBigInteger('recipient_user_id')->nullable();
+            $table->string('audience')->nullable();
             $table->string('status')->default('open');
             $table->timestamps();
         });
@@ -248,5 +249,10 @@ class StudentMessageAccessTest extends TestCase
         ]);
         $replyRequest->setUserResolver(fn () => $parent);
         $this->assertSame(201, $controller->reply($replyRequest, $thread->refresh())->status());
+
+        DB::table('guardian_student')->where('guardian_id', 20)->delete();
+        $this->assertSame([], $controller->index($request)->getData(true)['threads']);
+        $this->expectException(HttpException::class);
+        $controller->show($request, $thread);
     }
 }

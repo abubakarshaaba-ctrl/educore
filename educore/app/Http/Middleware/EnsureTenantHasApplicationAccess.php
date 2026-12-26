@@ -94,13 +94,7 @@ class EnsureTenantHasApplicationAccess
             return true;
         }
 
-        foreach (['billing', 'renew', 'subscription', 'support'] as $token) {
-            if (str_contains($routeName, $token)) {
-                return true;
-            }
-        }
-
-        return false;
+        return str_starts_with($routeName, 'billing.');
     }
 
     private function isVerifiedImpersonation(Request $request, Tenant $tenant): bool

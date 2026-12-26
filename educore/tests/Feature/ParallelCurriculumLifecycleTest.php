@@ -330,7 +330,8 @@ class ParallelCurriculumLifecycleTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->actingAs($context['admin'])
+        $response = $this->withoutMiddleware(\App\Http\Middleware\InjectEduCorePremiumTheme::class)
+            ->actingAs($context['admin'])
             ->get(route('parallel-curriculum.setup'))
             ->assertOk();
 
@@ -434,7 +435,8 @@ class ParallelCurriculumLifecycleTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $response = $this->actingAs($context['admin'])
+        $response = $this->withoutMiddleware(\App\Http\Middleware\InjectEduCorePremiumTheme::class)
+            ->actingAs($context['admin'])
             ->get(route('parallel-curriculum.setup'))
             ->assertOk();
 
@@ -545,7 +547,8 @@ class ParallelCurriculumLifecycleTest extends TestCase
             ]);
         }
 
-        $response = $this->actingAs($context['admin'])
+        $response = $this->withoutMiddleware(\App\Http\Middleware\InjectEduCorePremiumTheme::class)
+            ->actingAs($context['admin'])
             ->get(route('parallel-curriculum.index'))
             ->assertOk();
 

@@ -13,6 +13,6 @@ class TranscriptFilterSmokeTest extends TestCase
         $this->assertStringContainsString('name="graduation_year"', $view);
         $this->assertStringContainsString('name="class_arm_id"', $view);
         $this->assertStringContainsString("whereYear('graduation_date'", $view);
-        $this->assertStringContainsString("whereHas('enrollments'", $view);
+        $this->assertStringContainsString("orWhereHas('enrollments'", $view);
     }
 }

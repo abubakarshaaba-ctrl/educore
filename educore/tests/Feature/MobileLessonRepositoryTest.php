@@ -192,8 +192,8 @@ class MobileLessonRepositoryTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('lesson_plan.class_level.id', $school['level']->id)
             ->assertJsonPath('lesson_plan.ai_generated', true)
-            ->assertJsonPath('lesson_plan.sections.4.key', 'presentation')
-            ->assertJsonMissing(['key' => 'entry_behaviour']);
+            ->assertJsonPath('lesson_plan.sections.5.key', 'presentation')
+            ->assertJsonPath('lesson_plan.sections.0.key', 'entry_behaviour');
     }
 
     private function school(string $slug): array

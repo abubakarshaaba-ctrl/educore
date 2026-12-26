@@ -223,6 +223,7 @@ class MobileParallelCurriculumOperationsTest extends TestCase
 
     public function test_assigned_subject_teacher_gets_attendance_workspace_without_timetable_management(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-09-21 10:00:00'));
         $context = $this->context();
         $teacher = User::create([
             'email' => uniqid('staff-').'@example.test',
@@ -379,6 +380,7 @@ class MobileParallelCurriculumOperationsTest extends TestCase
 
     public function test_parallel_setup_is_manager_only_and_teacher_navigation_hides_manager_workspaces(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-09-21 10:00:00'));
         $context = $this->context();
 
         $adminModules = collect(app(MobileModuleService::class)->forUser($context['admin']));
@@ -427,7 +429,7 @@ class MobileParallelCurriculumOperationsTest extends TestCase
                 'date' => now()->toDateString(),
             ]))
             ->assertOk()
-            ->assertSee('Timetable & Attendance', false)
+            ->assertSee('Timetable & Attendance')
             ->assertDontSee('Programme Setup')
             ->assertDontSee('Student Assignments')
             ->assertDontSee('Academic Lifecycle')
@@ -647,6 +649,7 @@ class MobileParallelCurriculumOperationsTest extends TestCase
 
     public function test_parallel_attendance_is_saved_separately_from_conventional_attendance(): void
     {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-09-21 10:00:00'));
         $context = $this->context();
         $term = Term::create([
             'tenant_id' => $context['tenant']->id,

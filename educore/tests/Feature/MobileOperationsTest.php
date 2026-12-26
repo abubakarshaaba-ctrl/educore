@@ -134,7 +134,7 @@ class MobileOperationsTest extends TestCase
         });
     }
 
-    public function test_admin_receives_tenant_scoped_read_first_operations_contracts(): void
+    public function test_admin_receives_tenant_scoped_native_operations_contracts(): void
     {
         [$tenant, $admin, $term] = $this->school('Greenfield');
         [$otherTenant, , $otherTerm] = $this->school('Other School');
@@ -149,7 +149,7 @@ class MobileOperationsTest extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/operations/fees')
             ->assertOk()->assertJsonPath('contract_version', 1)
-            ->assertJsonPath('module.key', 'fees')->assertJsonPath('module.mobile_policy', 'read_first')
+            ->assertJsonPath('module.key', 'fees')->assertJsonPath('module.mobile_policy', 'native_full')
             ->assertJsonCount(1, 'sections.0.records')->assertJsonPath('sections.0.records.0.title', 'INV-001')
             ->assertJsonPath('metrics.2.value', '₦60,000.00');
 

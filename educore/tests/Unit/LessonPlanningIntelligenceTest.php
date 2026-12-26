@@ -69,10 +69,10 @@ class LessonPlanningIntelligenceTest extends TestCase
         $this->assertNotEmpty($result['factual_concerns']);
     }
 
-    public function test_institutional_section_order_omits_entry_behaviour(): void
+    public function test_institutional_section_order_starts_with_entry_behaviour(): void
     {
         $keys = array_keys(LessonPlan::nerdcSections());
-        $this->assertNotContains('entry_behaviour', $keys);
+        $this->assertSame('entry_behaviour', $keys[0]);
         $this->assertNotContains('class_activity', $keys);
         $this->assertNotContains('conclusion', $keys);
         $this->assertSame('reference_materials', array_key_last(LessonPlan::nerdcSections()));

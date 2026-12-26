@@ -281,7 +281,7 @@ class MobileParallelCurriculumStructureTest extends TestCase
         $this->withToken($token)
             ->getJson('/api/v1/parallel-curriculum/lifecycle?parallel_curriculum_id='.$curriculumId)
             ->assertOk()
-            ->assertJsonPath('contract_version', 3)
+            ->assertJsonPath('contract_version', 4)
             ->assertJsonPath('assessment_templates.0.name', 'Parallel 40/60')
             ->assertJsonPath('curricula.0.name', 'Islamiyyah')
             ->assertJsonPath('curricula.0.default_assessment_template_id', $template->id)

@@ -34,6 +34,7 @@ class CbtLanParityTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
+        config(['cbt_lan.enabled' => true]);
 
         $now = now();
         $tenant = DB::table('tenants')->insertGetId([
@@ -188,7 +189,7 @@ class CbtLanParityTest extends TestCase
             'HTTP_HOST' => 'educoreng.online',
             'SERVER_NAME' => 'educoreng.online',
             'HTTPS' => 'on',
-        ])->get('/cbt/lan/access')->assertNotFound();
+        ])->get('https://educoreng.online/cbt/lan/access')->assertNotFound();
     }
 
     public function test_lan_import_can_provision_a_local_account_for_a_student_without_portal_access(): void
@@ -288,6 +289,7 @@ class CbtLanParityTest extends TestCase
     {
         [$exam] = $this->exam();
         $token = Crypt::encryptString($this->ids['tenant'].'|'.$exam->id.'|'.now()->addHour()->timestamp);
+        $exam->update(['lan_sync_token' => $token]);
 
         $this->postJson('/api/lan/sync', [
             'token' => $token,
@@ -300,6 +302,7 @@ class CbtLanParityTest extends TestCase
     {
         [$exam] = $this->exam();
         $token = Crypt::encryptString($this->ids['tenant'].'|'.$exam->id.'|'.now()->addHour()->timestamp);
+        $exam->update(['lan_sync_token' => $token]);
 
         $this->postJson('/api/lan/sync', [
             'token' => $token,
@@ -317,6 +320,7 @@ class CbtLanParityTest extends TestCase
     {
         [$exam, $section, $question] = $this->exam();
         $token = Crypt::encryptString($this->ids['tenant'].'|'.$exam->id.'|'.now()->addHour()->timestamp);
+        $exam->update(['lan_sync_token' => $token]);
         $lanSessionId = 98765;
         $eventUuid = (string) Str::uuid();
 

@@ -295,18 +295,27 @@ class SuperAdminTenantEditTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($admin)
-            ->post(route('billing.generate-invoice'), [
-                'billing_cycle' => 'termly',
-                'anticipated_enrollment' => 700,
-            ])
-            ->assertRedirect(route('super.billing.pay', DB::table('platform_invoices')->value('id')));
+        $purchase = [
+            'operation' => 'initial',
+            'billing_cycle' => 'termly',
+            'anticipated_enrollment' => 700,
+            'purchase_key' => 'repair-legacy-invoice',
+        ];
+        $this->actingAs($admin)->post(route('billing.generate-invoice'), $purchase)
+            ->assertSessionHasErrors('billing');
 
+        // A legacy invoice must be reconciled or cancelled before replacement.
+        $oldId = DB::table('platform_invoices')->value('id');
+        app(\App\Services\Billing\SubscriptionBillingService::class)
+            ->cancel($oldId, $admin->id, 'Legacy invoice had zero value');
+        $this->post(route('billing.generate-invoice'), $purchase)
+            ->assertRedirect(route('billing.v3.workspace', ['tenant_id' => $tenant->id]));
         $this->assertDatabaseHas('platform_invoices', [
-            'tenant_id' => $tenant->id,
-            'invoice_number' => 'INV-ZERO-LEGACY',
-            'student_count' => 700,
-            'amount' => 210000,
+            'id' => $oldId, 'status' => 'cancelled', 'amount' => 0,
+        ]);
+        $this->assertDatabaseHas('platform_invoices', [
+            'tenant_id' => $tenant->id, 'status' => 'pending',
+            'student_count' => 700, 'amount' => 210000,
         ]);
     }
 
@@ -314,17 +323,8 @@ class SuperAdminTenantEditTest extends TestCase
     {
         $owner = $this->tenantFixture('Billing Owner', 'billing-owner');
         $other = $this->tenantFixture('Other Billing School', 'other-billing-school');
-        $invoiceId = DB::table('platform_invoices')->insertGetId([
-            'tenant_id' => $owner->id,
-            'invoice_number' => 'INV-BANK-1',
-            'amount' => 36000,
-            'student_count' => 120,
-            'status' => 'pending',
-            'billing_cycle' => 'termly',
-            'due_date' => now()->addDay()->toDateString(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $invoiceId = app(\App\Services\Billing\SubscriptionBillingService::class)
+            ->createInvoice($owner, 'initial', 'termly', 120, 'bank-transfer-test')->id;
 
         $this->actingAs($this->tenantAdmin($other))
             ->post(route('super.billing.bank-transfer', $invoiceId), ['transfer_reference' => 'ATTACK-REF'])
@@ -332,7 +332,7 @@ class SuperAdminTenantEditTest extends TestCase
 
         $this->actingAs($this->tenantAdmin($owner))
             ->post(route('super.billing.bank-transfer', $invoiceId), ['transfer_reference' => 'BANK-REF-100'])
-            ->assertRedirect(route('billing.subscription'));
+            ->assertRedirect(route('billing.v3.workspace', ['tenant_id' => $owner->id]));
 
         $this->assertDatabaseHas('platform_invoices', [
             'id' => $invoiceId,
@@ -418,7 +418,6 @@ class SuperAdminTenantEditTest extends TestCase
                 'support_whatsapp' => '+2347065595768',
                 'support_website' => 'https://educoreng.online',
                 'office_address' => 'Abuja, FCT, Nigeria',
-                'trial_days' => 30,
                 'grace_period_days' => 7,
                 'default_sms_gateway' => 'termii',
                 'sms_sender_id' => 'EduCore',

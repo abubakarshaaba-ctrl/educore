@@ -66,9 +66,10 @@ class AuthenticateApiToken
             ], 428);
         }
 
-        $billingExempt = $path === 'bootstrap' || $path === 'me' || $path === 'auth/logout'
-            || $path === 'profile/password' || str_starts_with($path, 'admin/subscription')
-            || str_starts_with($path, 'support') || $path === 'account-status';
+        $billingExempt = $path === 'bootstrap' || $path === 'auth/logout'
+            || $path === 'profile/password' || $path === 'admin/subscription'
+            || str_starts_with($path, 'admin/subscription/')
+            || $path === 'account-status';
         if (!$user->isSuperAdmin() && $user->tenant && !$billingExempt) {
             $decision = app(\App\Services\TenantAccessService::class)->applicationAccess($user->tenant);
             if ($decision->isDenied()) return response()->json([

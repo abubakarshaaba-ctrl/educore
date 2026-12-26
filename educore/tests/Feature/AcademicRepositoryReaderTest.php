@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CurriculumFragment;
 use App\Models\CurriculumSource;
+use App\Models\StaffPermission;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,11 +76,10 @@ class AcademicRepositoryReaderTest extends TestCase
             ->assertDontSee('Activate')
             ->assertDontSee('Remove');
 
+        $teacher = $this->grantReader($teacher, $admin);
         $this->actingAs($teacher)
             ->get(route('academic-repository.show', $source))
-            ->assertOk()
-            ->assertSee('Biology is the scientific study of living organisms')
-            ->assertSee('Download original');
+            ->assertRedirect(route('academic-repository.download', $source));
 
         $this->actingAs($teacher)
             ->get(route('academic-repository.download', $source))
@@ -96,6 +96,8 @@ class AcademicRepositoryReaderTest extends TestCase
         $owner = User::factory()->create(['is_super_admin' => true, 'is_active' => true]);
         $teacher = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'form_teacher', 'is_active' => true]);
 
+        $admin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'admin', 'is_active' => true]);
+        $teacher = $this->grantReader($teacher, $admin);
         $inactive = $this->source($owner, null, 'Inactive platform note', false);
         $schoolOwned = $this->source($owner, $tenant->id, 'Private school note', true);
 
@@ -107,6 +109,20 @@ class AcademicRepositoryReaderTest extends TestCase
 
         $this->actingAs($teacher)->get(route('academic-repository.show', $inactive))->assertNotFound();
         $this->actingAs($teacher)->get(route('academic-repository.show', $schoolOwned))->assertNotFound();
+    }
+
+    private function grantReader(User $teacher, User $admin): User
+    {
+        $this->actingAs($teacher)->get(route('academic-repository.index'))->assertForbidden();
+        StaffPermission::create([
+            'tenant_id' => $teacher->tenant_id,
+            'user_id' => $teacher->id,
+            'module' => 'academic-repository',
+            'type' => 'grant',
+            'granted_by' => $admin->id,
+        ]);
+
+        return $teacher->fresh();
     }
 
     private function source(User $owner, ?int $tenantId, string $title, bool $active): CurriculumSource

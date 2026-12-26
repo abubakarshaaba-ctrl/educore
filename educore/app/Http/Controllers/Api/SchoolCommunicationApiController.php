@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MessageThread;
 use App\Models\MessageThreadReply;
 use App\Models\User;
+use App\Models\Student;
 use App\Services\Notifications\PushNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,21 +18,28 @@ class SchoolCommunicationApiController extends Controller
 {
     public function index(Request $request)
     {
-        $user = $this->guard($request);
+        $user = $this->guard($request, allowStudent: true);
         $userId = (int) $user->id;
         $audiences = $this->audiencesFor($user);
 
-        $query = MessageThread::query()
-            ->where('tenant_id', $user->tenant_id)
-            ->whereNull('student_id');
-
-        if (! $this->canOversee($user)) {
-            $query->where(function ($visible) use ($userId, $audiences): void {
-                $visible->where('initiated_by', $userId)
-                    ->orWhere('recipient_user_id', $userId)
-                    ->orWhereHas('replies', fn ($replies) => $replies->where('sender_id', $userId));
-                if ($audiences !== []) {
-                    $visible->orWhereIn('audience', $audiences);
+        $query = MessageThread::query()->where('tenant_id', $user->tenant_id);
+        if ($user->isStudent()) {
+            $query->whereIn('student_id', $this->linkedStudents($user));
+        } else {
+            $query->where(function ($threads) use ($user, $userId, $audiences) {
+                $threads->where(function ($direct) use ($user, $userId, $audiences) {
+                    $direct->whereNull('student_id');
+                    if (! $this->canOversee($user)) {
+                        $direct->where(function ($visible) use ($userId, $audiences) {
+                            $visible->where('initiated_by', $userId)
+                                ->orWhere('recipient_user_id', $userId)
+                                ->orWhereHas('replies', fn ($replies) => $replies->where('sender_id', $userId))
+                                ->orWhereIn('audience', $audiences);
+                        });
+                    }
+                });
+                if ($user->isParent()) {
+                    $threads->orWhereIn('student_id', $this->linkedStudents($user));
                 }
             });
         }
@@ -144,7 +152,7 @@ class SchoolCommunicationApiController extends Controller
 
     public function show(Request $request, MessageThread $thread)
     {
-        $user = $this->guard($request);
+        $user = $this->guard($request, allowStudent: true);
         $this->authorizeThread($thread, $user);
         $this->markRead($thread, $user);
         $thread->load(['initiator:id,name,role', 'recipient:id,name,role', 'replies.sender:id,name']);
@@ -154,7 +162,7 @@ class SchoolCommunicationApiController extends Controller
 
     public function reply(Request $request, MessageThread $thread)
     {
-        $user = $this->guard($request);
+        $user = $this->guard($request, allowStudent: true);
         $this->authorizeThread($thread, $user);
         abort_if($thread->status !== 'open', 422, 'This thread has been closed.');
         $data = $request->validate([
@@ -252,9 +260,28 @@ class SchoolCommunicationApiController extends Controller
         throw ValidationException::withMessages(['target' => 'Select a valid school communication recipient.']);
     }
 
-    private function authorizeThread(MessageThread $thread, User $user): void
+    private function linkedStudents(User $user): \Illuminate\Database\Eloquent\Builder
     {
-        abort_unless((int) $thread->tenant_id === (int) $user->tenant_id && $thread->student_id === null, 404);
+        $students = Student::query()->select('students.id')->where('students.tenant_id', $user->tenant_id);
+        if ($user->isStudent()) {
+            return $students->where('students.user_id', $user->id);
+        }
+
+        return $students->whereHas('guardians', fn ($guardians) => $guardians
+            ->where('guardians.tenant_id', $user->tenant_id)
+            ->where('guardian_student.tenant_id', $user->tenant_id)
+            ->where('guardians.user_id', $user->id));
+    }
+
+    protected function authorizeThread(MessageThread $thread, User $user): void
+    {
+        abort_unless((int) $thread->tenant_id === (int) $user->tenant_id, 404);
+        if ($thread->student_id !== null) {
+            abort_unless(($user->isStudent() || $user->isParent())
+                && $this->linkedStudents($user)->whereKey($thread->student_id)->exists(), 403);
+            return;
+        }
+        abort_if($user->isStudent(), 403);
         if ($this->canOversee($user)) {
             return;
         }
@@ -372,10 +399,10 @@ class SchoolCommunicationApiController extends Controller
         return [];
     }
 
-    private function guard(Request $request): User
+    protected function guard(Request $request, bool $allowStudent = false): User
     {
         $user = $request->user();
-        abort_unless($user && $user->tenant_id && ($user->isParent() || $user->isTenantStaff()), 403);
+        abort_unless($user && $user->tenant_id && ($user->isParent() || $user->isTenantStaff() || ($allowStudent && $user->isStudent())), 403);
         if ($user->isTenantStaff()) {
             abort_unless($user->canAccessModule('messages') || $this->canOversee($user), 403);
         }

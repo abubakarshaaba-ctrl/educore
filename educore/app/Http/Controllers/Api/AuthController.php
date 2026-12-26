@@ -59,7 +59,7 @@ class AuthController extends Controller
 
         if (! $user->isSuperAdmin()) {
             $decision = $tenantAccess->applicationAccess($tenant);
-            if ($decision->isDenied()) {
+            if ($decision->isDenied() && ! $decision->allowsRenewalLogin($user)) {
                 return response()->json(['message' => 'This school account is currently unavailable.'], 403);
             }
         }

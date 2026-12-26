@@ -79,7 +79,7 @@ class TenantAccessEnforcementTest extends TestCase
 
     public function test_expired_free_tier_tenant_is_not_redirected(): void
     {
-        // Free tier (≤20 students) never expires on the automatic date
+        // Free tier (≤50 students) never expires on the automatic date
         // clock — matches the "free forever" pricing promise.
         $tenant = $this->tenantFixture('Free Tier School', 'free-tier-school', [
             'subscription_expires_at' => now()->subYear()->toDateString(),
@@ -107,6 +107,7 @@ class TenantAccessEnforcementTest extends TestCase
             ->assertSee('billing');
 
         $this->assertSame(0, AuditLog::where('action', 'tenant.access.blocked')->count());
+        $this->get('/__tenant-access/unrelated')->assertRedirect(route('tenant.account-status'));
     }
 
     public function test_verified_impersonation_bypasses_blocked_tenant_access_and_is_audited(): void
@@ -149,7 +150,7 @@ class TenantAccessEnforcementTest extends TestCase
     public function test_trial_tenant_gets_warning_decision_but_access_is_allowed(): void
     {
         // "Trial" under the pay-per-student model is just the free tier
-        // (≤20 students) — no separate subscription row needed.
+        // (≤50 students) — no separate subscription row needed.
         $tenant = $this->tenantFixture('Trial School', 'trial-school', studentCount: 5);
         $user = $this->staffFixture($tenant);
 
@@ -167,7 +168,11 @@ class TenantAccessEnforcementTest extends TestCase
 
         Route::middleware(['web', 'auth', 'active.account', 'tenant', 'tenant.access'])
             ->get('/__tenant-access/billing-exempt', fn () => response('billing'))
-            ->name('tenant-access.billing.subscription');
+            ->name('billing.subscription.test');
+
+        Route::middleware(['web', 'auth', 'active.account', 'tenant', 'tenant.access'])
+            ->get('/__tenant-access/unrelated', fn () => response('unrelated'))
+            ->name('notifications.subscription');
 
         Route::middleware(['web', 'auth', 'active.account', 'tenant', 'tenant.access'])
             ->get('/__tenant-access/protected-view', fn () => response('protected view'))
