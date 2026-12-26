@@ -33,6 +33,8 @@ class Term extends BaseTenantModel
 
     protected static function booted(): void
     {
+        parent::booted();
+
         static::created(function (Term $term): void {
             // Keep the historical/global 30:70 fallback for schools or class
             // levels that have not adopted Assessment Templates yet.

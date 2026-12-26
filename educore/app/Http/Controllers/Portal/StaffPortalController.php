@@ -9,7 +9,7 @@ use App\Models\MessageThreadReply;
 use App\Models\PayrollItem;
 use App\Models\PayrollPeriod;
 use App\Models\StaffAttendanceRecord;
-use App\Models\Term;
+use App\Services\AcademicCycleService;
 use App\Models\TimetablePeriod;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -24,7 +24,7 @@ class StaffPortalController extends Controller
         $user   = Auth::user();
         $tenant = $user->tenant;
 
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) auth()->user()->tenant_id);
 
         // Last 3 payroll items for this staff member
         $recentPayroll = PayrollItem::where('staff_id', $user->id)

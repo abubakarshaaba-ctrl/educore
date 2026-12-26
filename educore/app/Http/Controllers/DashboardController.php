@@ -13,7 +13,7 @@ use App\Models\PayrollPeriod;
 use App\Models\SchoolExpense;
 use App\Models\Student;
 use App\Models\StudentRiskFlag;
-use App\Models\Term;
+use App\Services\AcademicCycleService;
 use App\Models\User;
 use App\Services\Scores\ScoreEntryProgress;
 use Illuminate\Support\Facades\Auth;
@@ -93,9 +93,9 @@ class DashboardController extends Controller
 
     private function accountantDashboard()
     {
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) auth()->user()->tenant_id);
         $invoiceQuery = Invoice::query()
-            ->when($currentTerm, fn ($q) => $q->where('term_id', $currentTerm->id));
+            ->whereIn('term_id', $currentTerm ? [$currentTerm->id] : []);
 
         $totalInvoiced = (clone $invoiceQuery)->sum('total_amount');
         $totalCollected = (clone $invoiceQuery)->sum('amount_paid');
@@ -110,11 +110,11 @@ class DashboardController extends Controller
             'partial_invoices' => (clone $invoiceQuery)->where('status', 'partially_paid')->count(),
             'overdue_invoices' => (clone $invoiceQuery)->where('status', '!=', 'paid')->whereNotNull('due_date')->whereDate('due_date', '<', today())->count(),
             'expenses_this_month' => SchoolExpense::whereBetween('expense_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->sum('amount'),
-            'expenses_current_term' => $currentTerm ? SchoolExpense::where('term_id', $currentTerm->id)->sum('amount') : SchoolExpense::sum('amount'),
+            'expenses_current_term' => $currentTerm ? SchoolExpense::where('term_id', $currentTerm->id)->sum('amount') : 0,
         ];
 
         $recentInvoices = Invoice::with('student')
-            ->when($currentTerm, fn ($q) => $q->where('term_id', $currentTerm->id))
+            ->whereIn('term_id', $currentTerm ? [$currentTerm->id] : [])
             ->latest('updated_at')
             ->limit(8)
             ->get();
@@ -131,7 +131,7 @@ class DashboardController extends Controller
     private function schoolDashboard()
     {
         $tenantId = auth()->user()->tenant_id;
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) auth()->user()->tenant_id);
 
         // ── Core Stats ────────────────────────────────────────────────
         $totalStudents   = Student::where('status', Student::STATUS_ACTIVE)->count();
@@ -139,8 +139,8 @@ class DashboardController extends Controller
         $totalClasses    = ClassArm::count();
 
         // ── Fee Stats ─────────────────────────────────────────────────
-        $totalInvoiced   = Invoice::when($currentTerm, fn($q) => $q->where('term_id', $currentTerm->id))->sum('total_amount');
-        $totalCollected  = Invoice::when($currentTerm, fn($q) => $q->where('term_id', $currentTerm->id))->sum('amount_paid');
+        $totalInvoiced   = Invoice::whereIn('term_id', $currentTerm ? [$currentTerm->id] : [])->sum('total_amount');
+        $totalCollected  = Invoice::whereIn('term_id', $currentTerm ? [$currentTerm->id] : [])->sum('amount_paid');
         $totalOutstanding= $totalInvoiced - $totalCollected;
         $collectionRate  = $totalInvoiced > 0 ? round(($totalCollected / $totalInvoiced) * 100, 1) : 0;
 
@@ -255,7 +255,7 @@ class DashboardController extends Controller
         $openRiskFlags = null;
         try {
             $openRiskFlags = StudentRiskFlag::where('status', 'open')
-                ->when($currentTerm, fn($q) => $q->where('term_id', $currentTerm->id))
+                ->whereIn('term_id', $currentTerm ? [$currentTerm->id] : [])
                 ->selectRaw("risk_level, COUNT(*) as count")
                 ->groupBy('risk_level')
                 ->pluck('count', 'risk_level');

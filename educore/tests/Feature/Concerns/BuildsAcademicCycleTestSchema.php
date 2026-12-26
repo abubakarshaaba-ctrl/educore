@@ -119,14 +119,21 @@ trait BuildsAcademicCycleTestSchema
 
     protected function termFixture(Tenant $tenant, AcademicSession $session, string $name = 'First Term', bool $current = false): Term
     {
-        return Term::withoutTenantScope()->create([
+        // The minimal lifecycle schema omits assessment templates. Full-schema
+        // dashboard tests still exercise normal term creation and its events.
+        $query = Term::withoutTenantScope();
+        $attributes = [
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => $name,
             'start_date' => '2026-01-01',
             'end_date' => '2026-04-01',
             'is_current' => $current,
-        ]);
+        ];
+
+        return Schema::hasTable('assessment_types')
+            ? $query->create($attributes)
+            : $query->createQuietly($attributes);
     }
 
     protected function classArmFixture(Tenant $tenant, string $levelName, int $order, string $armName = 'A'): ClassArm

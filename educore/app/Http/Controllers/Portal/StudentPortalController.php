@@ -7,6 +7,7 @@ use App\Services\StudentAttendance;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
 use App\Models\Student;
+use App\Services\AcademicCycleService;
 use App\Models\Term;
 use App\Models\TermlySummary;
 use App\Models\AttendanceRecord;
@@ -94,7 +95,7 @@ class StudentPortalController extends Controller
     public function dashboard()
     {
         $student     = $this->getStudent();
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) auth()->user()->tenant_id);
 
         $student->load(['currentClassArm.classLevel', 'currentClassArm.academicTrack']);
 
@@ -302,7 +303,7 @@ class StudentPortalController extends Controller
     public function attendance(Request $request)
     {
         $student     = $this->getStudent();
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) auth()->user()->tenant_id);
         $termId      = $request->get('term_id', $currentTerm?->id);
         $terms       = Term::with('session')->latest()->get();
 

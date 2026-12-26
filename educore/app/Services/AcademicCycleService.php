@@ -337,6 +337,7 @@ class AcademicCycleService
                 'previous_current_term_ids' => $terms->where('is_current', true)->pluck('id')->all(),
             ];
 
+            // Dashboards read the current term across all sessions for this school.
             Term::withoutTenantScope()
                 ->where('tenant_id', $tenantId)
                 ->where('id', '!=', $target->id)
