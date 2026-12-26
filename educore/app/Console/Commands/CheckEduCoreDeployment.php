@@ -39,7 +39,7 @@ class CheckEduCoreDeployment extends Command
             $response = Http::withToken($token)
                 ->withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'educore-cron-deploy'])
                 ->timeout(30)
-                ->get('https://api.github.com/repos/abubakarshaaba-ctrl/educore/commits/master');
+                ->get('https://api.github.com/repos/abubakarshaaba-ctrl/educoreng/commits/master');
 
             if (! $response->successful()) {
                 $this->error('GitHub commit check failed: HTTP ' . $response->status());

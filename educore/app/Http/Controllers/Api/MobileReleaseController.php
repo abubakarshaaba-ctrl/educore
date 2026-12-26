@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class MobileReleaseController extends Controller
 {
-    private const REPO = 'abubakarshaaba-ctrl/educore';
+    private const REPO = 'abubakarshaaba-ctrl/educoreng';
     private const APP_UPDATES_TOPIC = 'educore_app_updates';
     private const RELEASE_FILE = 'mobile-releases/android.json';
     private const APK_ASSET_NAME = 'EduCore.apk';
