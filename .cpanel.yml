@@ -3,7 +3,7 @@ deployment:
   tasks:
     - export DEPLOYPATH=/home/educoren/public_html
     - /bin/sh ./educore/tools/billing-deploy-preflight.sh
-    - /usr/bin/rsync -a --delete-excluded --exclude='.git' --exclude='.cpanel.yml' --exclude='educore/.env' --exclude='educore/storage/' --exclude='educore/vendor/' --exclude='educore/node_modules/' --exclude='educore/bootstrap/cache/' ./educore/app/ $DEPLOYPATH/educore/app/
+    - /usr/bin/rsync -a --exclude='.git' --exclude='.cpanel.yml' --exclude='educore/.env' --exclude='educore/storage/' --exclude='educore/vendor/' --exclude='educore/node_modules/' --exclude='educore/bootstrap/cache/' ./educore/app/ $DEPLOYPATH/educore/app/
     - /usr/bin/rsync -a ./educore/routes/ $DEPLOYPATH/educore/routes/
     - /usr/bin/rsync -a ./educore/resources/ $DEPLOYPATH/educore/resources/
     - /usr/bin/rsync -a ./educore/config/ $DEPLOYPATH/educore/config/
