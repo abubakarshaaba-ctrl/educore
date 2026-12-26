@@ -15,6 +15,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\AcademicCycleService;
 use App\Services\StaffIdGenerator;
 use App\Services\StudentIdGenerator;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class AdminController extends Controller
         $user = $this->administrator($request);
         $tenantId = $user->tenant_id;
         $session = AcademicSession::where('tenant_id', $tenantId)->where('is_current', true)->first();
-        $term = Term::where('tenant_id', $tenantId)->where('is_current', true)->first();
+        $term = app(AcademicCycleService::class)->currentTermForTenant((int) $tenantId);
         $attendance = AttendanceRecord::sessionMarks()->where('tenant_id', $tenantId)
             ->whereDate('attendance_date', today());
         $attendanceTotal = (clone $attendance)->count();

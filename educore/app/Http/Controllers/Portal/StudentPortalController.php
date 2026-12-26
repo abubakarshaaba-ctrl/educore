@@ -14,6 +14,7 @@ use App\Models\CbtExam;
 use App\Models\CbtStudentSession;
 use App\Models\Announcement;
 use App\Models\TimetablePeriod;
+use App\Services\AcademicCycleService;
 use App\Services\ParallelCurriculumResultService;
 use App\Services\ParallelCurriculumPortalService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -94,7 +95,7 @@ class StudentPortalController extends Controller
     public function dashboard()
     {
         $student     = $this->getStudent();
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) $student->tenant_id);
 
         $student->load(['currentClassArm.classLevel', 'currentClassArm.academicTrack']);
 
@@ -302,7 +303,7 @@ class StudentPortalController extends Controller
     public function attendance(Request $request)
     {
         $student     = $this->getStudent();
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) $student->tenant_id);
         $termId      = $request->get('term_id', $currentTerm?->id);
         $terms       = Term::with('session')->latest()->get();
 

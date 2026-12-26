@@ -19,6 +19,7 @@ use App\Models\AcademicSession;
 use App\Models\TimetablePeriod;
 use App\Models\Invoice;
 use App\Models\Announcement;
+use App\Services\AcademicCycleService;
 use App\Services\ParallelCurriculumResultService;
 use App\Services\ParallelCurriculumPortalService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -71,7 +72,7 @@ class ParentPortalController extends Controller
         $guardian    = $this->getGuardian();
         $students    = $guardian->students()->with(['currentClassArm.classLevel'])->get();
         $student     = $this->resolveStudent($request, $guardian);
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) ($student?->tenant_id ?? $guardian->tenant_id));
 
         $summary    = null;
         $attendance = null;
@@ -298,7 +299,7 @@ class ParentPortalController extends Controller
         $guardian    = $this->getGuardian();
         $students    = $guardian->students()->get();
         $student     = $this->resolveStudent($request, $guardian);
-        $currentTerm = Term::where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant((int) ($student?->tenant_id ?? $guardian->tenant_id));
         $termId      = $request->get('term_id', $currentTerm?->id);
         $terms       = Term::with('session')->latest()->get();
 

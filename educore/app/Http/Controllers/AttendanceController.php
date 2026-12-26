@@ -9,6 +9,7 @@ use App\Models\AttendanceRecord;
 use App\Models\ClassArm;
 use App\Models\Student;
 use App\Models\Term;
+use App\Services\AcademicCycleService;
 use App\Services\Notifications\ActivityEmailService;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
@@ -351,7 +352,7 @@ class AttendanceController extends Controller
     public function studentHistory(Request $request, Student $student)
     {
         $terms   = Term::with('session')->latest()->get();
-        $termId  = $request->term_id ?? Term::where('is_current', true)->value('id');
+        $termId  = $request->term_id ?? app(AcademicCycleService::class)->currentTermForTenant($this->tenantId())?->id;
 
         $records = AttendanceRecord::sessionMarks()->where('student_id', $student->id)
                                    ->when($termId, fn($q) => $q->where('term_id', $termId))

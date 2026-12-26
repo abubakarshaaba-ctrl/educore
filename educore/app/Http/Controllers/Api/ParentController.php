@@ -13,6 +13,7 @@ use App\Models\ReportCardPublication;
 use App\Models\Student;
 use App\Models\Term;
 use App\Models\TermlySummary;
+use App\Services\AcademicCycleService;
 use App\Services\MobileReportCardService;
 use App\Services\ParallelCurriculumResultService;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class ParentController extends Controller
     public function dashboard(Request $request)
     {
         [$guardian, $students, $student] = $this->context($request);
-        $term = Term::where('is_current', true)->first();
+        $term = app(AcademicCycleService::class)->currentTermForTenant((int) ($student?->tenant_id ?? $guardian->tenant_id));
         $summary = $student && $term
             ? TermlySummary::where('student_id', $student->id)->where('term_id', $term->id)->first()
             : null;

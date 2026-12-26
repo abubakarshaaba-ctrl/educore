@@ -339,7 +339,6 @@ class AcademicCycleService
 
             Term::withoutTenantScope()
                 ->where('tenant_id', $tenantId)
-                ->where('session_id', $target->session_id)
                 ->where('id', '!=', $target->id)
                 ->where('is_current', true)
                 ->update(['is_current' => false]);

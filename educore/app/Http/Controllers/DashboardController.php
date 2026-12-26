@@ -13,8 +13,8 @@ use App\Models\PayrollPeriod;
 use App\Models\SchoolExpense;
 use App\Models\Student;
 use App\Models\StudentRiskFlag;
-use App\Models\Term;
 use App\Models\User;
+use App\Services\AcademicCycleService;
 use App\Services\Scores\ScoreEntryProgress;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -93,7 +93,8 @@ class DashboardController extends Controller
 
     private function accountantDashboard()
     {
-        $currentTerm = Term::where('is_current', true)->first();
+        $tenantId = (int) auth()->user()->tenant_id;
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant($tenantId);
         $invoiceQuery = Invoice::query()
             ->when($currentTerm, fn ($q) => $q->where('term_id', $currentTerm->id));
 
@@ -130,8 +131,8 @@ class DashboardController extends Controller
 
     private function schoolDashboard()
     {
-        $tenantId = auth()->user()->tenant_id;
-        $currentTerm = Term::where('is_current', true)->first();
+        $tenantId = (int) auth()->user()->tenant_id;
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant($tenantId);
 
         // ── Core Stats ────────────────────────────────────────────────
         $totalStudents   = Student::where('status', Student::STATUS_ACTIVE)->count();

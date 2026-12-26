@@ -8,6 +8,7 @@ use App\Models\ExamSupervision;
 use App\Models\Subject;
 use App\Models\Term;
 use App\Models\User;
+use App\Services\AcademicCycleService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -30,7 +31,7 @@ class ExamTimetableController extends Controller
     {
         $user = $this->guardAcademic($request);
         $tenantId = (int) $user->tenant_id;
-        $currentTerm = Term::where('tenant_id', $tenantId)->where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant($tenantId);
         $termId = $request->integer('term_id') ?: $currentTerm?->id;
 
         $query = ExamSchedule::with(['session', 'term', 'classArm.classLevel', 'subject', 'supervisions.staff'])
@@ -57,7 +58,7 @@ class ExamTimetableController extends Controller
     {
         $user = $this->guardAcademic($request);
         $tenantId = (int) $user->tenant_id;
-        $currentTerm = Term::where('tenant_id', $tenantId)->where('is_current', true)->first();
+        $currentTerm = app(AcademicCycleService::class)->currentTermForTenant($tenantId);
         $termId = $request->integer('term_id') ?: $currentTerm?->id;
 
         $query = ExamSupervision::with(['examSchedule.session', 'examSchedule.term', 'examSchedule.classArm.classLevel', 'examSchedule.subject'])
