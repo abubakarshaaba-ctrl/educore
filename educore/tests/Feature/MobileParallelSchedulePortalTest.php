@@ -49,6 +49,8 @@ class MobileParallelSchedulePortalTest extends TestCase
         ]);
 
         Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
@@ -74,6 +76,8 @@ class MobileParallelSchedulePortalTest extends TestCase
         ]);
 
         $parentUser = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Parent User',
             'role' => 'parent',

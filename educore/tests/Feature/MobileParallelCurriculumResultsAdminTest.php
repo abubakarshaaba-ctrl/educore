@@ -41,6 +41,8 @@ class MobileParallelCurriculumResultsAdminTest extends TestCase
         ]);
 
         $term = Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
@@ -48,6 +50,8 @@ class MobileParallelCurriculumResultsAdminTest extends TestCase
         ]);
 
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Academic Admin',
             'role' => 'admin',

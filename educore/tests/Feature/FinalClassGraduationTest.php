@@ -114,7 +114,7 @@ class FinalClassGraduationTest extends TestCase
         string $endDate,
         bool $current
     ): Term {
-        return Term::withoutTenantScope()->create([
+        return Term::withoutTenantScope()->createQuietly([
             'tenant_id' => $tenantId,
             'session_id' => $sessionId,
             'name' => $name,

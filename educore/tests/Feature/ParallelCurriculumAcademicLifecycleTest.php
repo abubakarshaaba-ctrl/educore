@@ -645,6 +645,8 @@ class ParallelCurriculumAcademicLifecycleTest extends TestCase
         ]);
 
         $term = Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $tenant->id,
             'session_id' => $sourceSession->id,
             'name' => 'Third Term',
@@ -654,7 +656,7 @@ class ParallelCurriculumAcademicLifecycleTest extends TestCase
         $conventionalLevel = ClassLevel::create([
             'tenant_id' => $tenant->id,
             'name' => 'JSS 1',
-            'section' => 'junior',
+            'section' => 'junior_secondary',
             'order_index' => 1,
         ]);
 

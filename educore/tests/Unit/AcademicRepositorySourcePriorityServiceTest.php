@@ -5,13 +5,13 @@ namespace Tests\Unit;
 use App\Models\AcademicTopic;
 use App\Models\CurriculumSource;
 use App\Services\AcademicRepositorySourcePriorityService;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class AcademicRepositorySourcePriorityServiceTest extends TestCase
 {
     public function test_curriculum_outranks_lesson_note(): void
     {
-        $service = new AcademicRepositorySourcePriorityService;
+        $service = app(AcademicRepositorySourcePriorityService::class);
 
         $curriculum = new AcademicTopic(['resource_type' => 'curriculum']);
         $curriculum->setRelation('source', new CurriculumSource(['is_official' => true, 'is_active' => true]));
@@ -24,7 +24,7 @@ class AcademicRepositorySourcePriorityServiceTest extends TestCase
 
     public function test_official_source_gets_small_bonus_without_overriding_resource_class(): void
     {
-        $service = new AcademicRepositorySourcePriorityService;
+        $service = app(AcademicRepositorySourcePriorityService::class);
 
         $officialLessonNote = new AcademicTopic(['resource_type' => 'lesson_note']);
         $officialLessonNote->setRelation('source', new CurriculumSource(['is_official' => true, 'is_active' => true]));

@@ -26,6 +26,7 @@ class SuperAdminTenantEditTest extends TestCase
         }
 
         $this->rebuildSchema();
+        (require database_path('migrations/2026_11_02_000001_unify_subscription_billing.php'))->up();
     }
 
     public function test_super_admin_can_open_edit_form_from_list_and_detail(): void
@@ -378,7 +379,7 @@ class SuperAdminTenantEditTest extends TestCase
     {
         $owner = $this->tenantFixture('Invoice Owner', 'invoice-owner');
         $attacker = $this->tenantFixture('Other School', 'other-school');
-        DB::table('platform_invoices')->insert([
+        $invoiceId = DB::table('platform_invoices')->insertGetId([
             'tenant_id' => $owner->id,
             'invoice_number' => 'INV-SECURITY-1',
             'amount' => 30000,
@@ -387,6 +388,16 @@ class SuperAdminTenantEditTest extends TestCase
             'payment_reference' => 'SECURE-REFERENCE',
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+
+        // Current callbacks resolve the attempt before checking invoice ownership.
+        DB::table('subscription_payment_attempts')->insert([
+            'invoice_id' => $invoiceId,
+            'tenant_id' => $owner->id,
+            'reference' => 'SECURE-REFERENCE',
+            'gateway' => 'paystack',
+            'amount_minor' => 3000000,
+            'terms_hash' => hash('sha256', 'test-terms'),
         ]);
 
         $this->actingAs($this->tenantAdmin($attacker))
@@ -685,6 +696,7 @@ class SuperAdminTenantEditTest extends TestCase
         });
 
         Schema::create('platform_agents', function (Blueprint $table) {
+            $table->softDeletes();
             $table->id();
             $table->string('name');
             $table->string('email')->unique();

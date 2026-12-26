@@ -19,8 +19,8 @@ class PlatformBroadcastImageContractTest extends TestCase
         $this->assertStringContainsString("'body' => ['nullable', 'string', 'max:5000', 'required_without:image']", $publisher);
         $this->assertStringContainsString('$body = trim((string) ($data[\'body\'] ?? \'\'))', $publisher);
         $this->assertStringContainsString("store('platform-broadcasts', 'public')", $publisher);
-        $this->assertStringContainsString("Storage::disk('public')->delete($imagePath)", $publisher);
-        $this->assertStringContainsString("'image_path' => $imagePath", $publisher);
+        $this->assertStringContainsString("Storage::disk('public')->delete(\$imagePath)", $publisher);
+        $this->assertStringContainsString("'image_path' => \$imagePath", $publisher);
 
         $this->assertStringContainsString('PlatformBroadcastPublisher', $controller);
         $this->assertStringContainsString('PlatformBroadcastPublisher', $webController);

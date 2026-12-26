@@ -17,9 +17,8 @@ class StaffNavigationPermissionTest extends TestCase
     {
         [$tenant, $admin, $teacher] = $this->staffFixture('subject_teacher');
 
-        $html = $this->actingAs($teacher)
-            ->view('layouts.partials.full-nav')
-            ->render();
+        $html = (string) $this->actingAs($teacher)
+            ->view('layouts.partials.full-nav');
 
         $this->assertStringContainsString('Lesson Planner', $html);
         $this->assertStringContainsString('Staff Attendance', $html);
@@ -42,9 +41,8 @@ class StaffNavigationPermissionTest extends TestCase
     {
         [, , $teacher] = $this->staffFixture('form_subject_teacher');
 
-        $html = $this->actingAs($teacher)
-            ->view('layouts.partials.full-nav')
-            ->render();
+        $html = (string) $this->actingAs($teacher)
+            ->view('layouts.partials.full-nav');
 
         $this->assertStringContainsString('Lesson Planner', $html);
         $this->assertStringContainsString('Skill Ratings', $html);
@@ -78,9 +76,8 @@ class StaffNavigationPermissionTest extends TestCase
         $this->assertTrue($teacher->canAccessModule('visitors'));
         $this->assertTrue($teacher->canAccessRoute('visitors.index'));
 
-        $html = $this->actingAs($teacher)
-            ->view('layouts.partials.full-nav')
-            ->render();
+        $html = (string) $this->actingAs($teacher)
+            ->view('layouts.partials.full-nav');
 
         $this->assertStringContainsString('Visitor Log', $html);
     }
@@ -113,9 +110,8 @@ class StaffNavigationPermissionTest extends TestCase
             ->pluck('key');
         $this->assertFalse($nativeModules->contains('scores'));
 
-        $html = $this->actingAs($teacher)
-            ->view('layouts.partials.full-nav')
-            ->render();
+        $html = (string) $this->actingAs($teacher)
+            ->view('layouts.partials.full-nav');
 
         $this->assertStringNotContainsString('data-tip="Scores"', $html);
         $this->assertStringNotContainsString('data-tip="Parallel Curriculum"', $html);
@@ -192,6 +188,8 @@ class StaffNavigationPermissionTest extends TestCase
         ]);
 
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Permission Admin',
             'role' => 'admin',
@@ -200,6 +198,8 @@ class StaffNavigationPermissionTest extends TestCase
         ]);
 
         $staff = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Permission Staff',
             'role' => $role,

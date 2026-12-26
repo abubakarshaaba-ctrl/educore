@@ -265,6 +265,7 @@ class MobilePaymentSettlementTest extends TestCase
             $table->decimal('amount_paid', 14, 2)->default(0);
             $table->string('status')->default('pending');
             $table->date('due_date')->nullable();
+            $table->softDeletes();
             $table->timestamps();
         });
         Schema::create('online_payment_logs', function (Blueprint $table) {

@@ -35,6 +35,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
     {
         $context = $this->context();
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Parallel Teacher',
             'role' => 'subject_teacher',
@@ -117,6 +119,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
     {
         $context = $this->context();
         $teacherA = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Teacher A',
             'role' => 'subject_teacher',
@@ -124,6 +128,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
             'employment_status' => User::STAFF_STATUS_ACTIVE,
         ]);
         $teacherB = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Teacher B',
             'role' => 'subject_teacher',
@@ -131,6 +137,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
             'employment_status' => User::STAFF_STATUS_ACTIVE,
         ]);
         $teacherC = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Teacher C',
             'role' => 'subject_teacher',
@@ -217,6 +225,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
     {
         $context = $this->context();
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Assigned Parallel Teacher',
             'role' => 'subject_teacher',
@@ -226,6 +236,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
         $context['classSubject']->update(['teacher_id' => $teacher->id]);
 
         $otherTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Other Subject Teacher',
             'role' => 'subject_teacher',
@@ -377,6 +389,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
         $this->assertNotNull($adminModules->firstWhere('key', 'parallel-timetable'));
 
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Assigned Parallel Teacher',
             'role' => 'subject_teacher',
@@ -425,6 +439,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
         $context = $this->context();
 
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Unassigned Conventional Teacher',
             'role' => 'subject_teacher',
@@ -454,6 +470,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
         $context = $this->context();
 
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Scoped Parallel Teacher',
             'role' => 'form_subject_teacher',
@@ -496,6 +514,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
         ]);
 
         $otherTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Other Parallel Teacher',
             'role' => 'subject_teacher',
@@ -820,6 +840,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
     {
         $context = $this->context();
         $classTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Class Teacher',
             'role' => 'subject_teacher',
@@ -827,6 +849,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
             'employment_status' => User::STAFF_STATUS_ACTIVE,
         ]);
         $subjectTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Subject Teacher',
             'role' => 'subject_teacher',
@@ -907,6 +931,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
     {
         $context = $this->context();
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Shared Parallel Teacher',
             'role' => 'subject_teacher',
@@ -1001,6 +1027,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
         $context = $this->context();
 
         $classTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Dedicated Class Teacher',
             'role' => 'subject_teacher',
@@ -1008,6 +1036,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
             'employment_status' => User::STAFF_STATUS_ACTIVE,
         ]);
         $newDefaultTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'New Default Subject Teacher',
             'role' => 'subject_teacher',
@@ -1096,6 +1126,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
     {
         $context = $this->context();
         $subjectTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Fallback Subject Teacher',
             'role' => 'subject_teacher',
@@ -1127,6 +1159,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
     {
         $context = $this->context();
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Parallel Class Teacher',
             'role' => 'subject_teacher',
@@ -1374,6 +1408,8 @@ class MobileParallelCurriculumOperationsTest extends TestCase
         ]);
 
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Academic Admin',
             'role' => 'admin',

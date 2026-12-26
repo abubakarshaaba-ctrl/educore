@@ -25,7 +25,7 @@ class MobileOperationsTest extends TestCase
             $this->markTestSkipped('Mobile operations tests require sqlite :memory:.');
         }
 
-        foreach (['assets', 'library_books', 'invoices', 'students', 'terms', 'academic_sessions', 'api_tokens', 'users', 'tenants'] as $table) {
+        foreach (['assets', 'library_books', 'invoices', 'students', 'terms', 'academic_sessions', 'api_tokens', 'school_settings', 'users', 'tenants'] as $table) {
             Schema::dropIfExists($table);
         }
 
@@ -37,6 +37,13 @@ class MobileOperationsTest extends TestCase
             $table->timestamps();
             $table->softDeletes();
         });
+        Schema::create('school_settings', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('tenant_id');
+            $table->string('key');
+            $table->text('value')->nullable();
+        });
+
         Schema::create('users', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('tenant_id')->nullable();
@@ -182,7 +189,7 @@ class MobileOperationsTest extends TestCase
         $tenant = Tenant::create(['name' => $name, 'slug' => str($name)->slug().'-'.uniqid(), 'status' => 'active']);
         $admin = User::create(['tenant_id' => $tenant->id, 'name' => $name.' Admin', 'role' => 'admin', 'is_active' => true, 'employment_status' => User::STAFF_STATUS_ACTIVE]);
         $session = AcademicSession::create(['tenant_id' => $tenant->id, 'name' => '2026/2027', 'is_current' => true]);
-        $term = Term::create(['tenant_id' => $tenant->id, 'session_id' => $session->id, 'name' => 'First Term', 'start_date' => '2026-09-01', 'end_date' => '2026-12-15', 'is_current' => true]);
+        $term = Term::createQuietly(['tenant_id' => $tenant->id, 'session_id' => $session->id, 'name' => 'First Term', 'start_date' => '2026-09-01', 'end_date' => '2026-12-15', 'is_current' => true]);
 
         return [$tenant, $admin, $term];
     }

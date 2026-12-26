@@ -138,6 +138,8 @@ class ParallelCurriculumTeacherIntegrationTest extends TestCase
         ]);
 
         $otherTeacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $context['tenant']->id,
             'name' => 'Other Parallel Teacher',
             'role' => 'subject_teacher',
@@ -268,6 +270,8 @@ class ParallelCurriculumTeacherIntegrationTest extends TestCase
         ]);
 
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Parallel Class Teacher',
             'role' => 'subject_teacher',

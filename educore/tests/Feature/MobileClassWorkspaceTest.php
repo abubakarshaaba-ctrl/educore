@@ -487,7 +487,7 @@ class MobileClassWorkspaceTest extends TestCase
             'name' => '2026/2027',
             'is_current' => true,
         ]);
-        Term::create([
+        Term::createQuietly([
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',

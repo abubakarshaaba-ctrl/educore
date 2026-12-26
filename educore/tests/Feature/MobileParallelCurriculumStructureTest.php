@@ -37,6 +37,8 @@ class MobileParallelCurriculumStructureTest extends TestCase
         ]);
 
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Subject Teacher',
             'role' => 'subject_teacher',
@@ -44,12 +46,19 @@ class MobileParallelCurriculumStructureTest extends TestCase
             'employment_status' => User::STAFF_STATUS_ACTIVE,
         ]);
 
+        $admin = User::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'School Admin',
+            'email' => 'admin@example.test',
+            'password' => 'test-password',
+            'role' => 'admin',
+        ]);
         StaffPermission::create([
             'tenant_id' => $tenant->id,
             'user_id' => $teacher->id,
             'module' => 'scores',
             'type' => 'grant',
-            'granted_by' => null,
+            'granted_by' => $admin->id,
         ]);
 
         $this->assertTrue($teacher->fresh()->canAccessExactModule('scores'));
@@ -95,6 +104,8 @@ class MobileParallelCurriculumStructureTest extends TestCase
         ]);
 
         $director = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Director of Studies',
             'role' => 'director_of_studies',
@@ -135,6 +146,8 @@ class MobileParallelCurriculumStructureTest extends TestCase
         ]);
 
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Academic Admin',
             'role' => 'admin',
@@ -306,6 +319,8 @@ class MobileParallelCurriculumStructureTest extends TestCase
         ]);
 
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Academic Admin',
             'role' => 'admin',

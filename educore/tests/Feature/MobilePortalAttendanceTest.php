@@ -49,12 +49,16 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $firstTerm = Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
             'is_current' => true,
         ]);
         $secondTerm = Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'Second Term',
@@ -72,6 +76,8 @@ class MobilePortalAttendanceTest extends TestCase
             'is_current' => true,
         ]);
         $otherTerm = Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $otherTenant->id,
             'session_id' => $otherSession->id,
             'name' => 'First Term',
@@ -96,6 +102,8 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $parentUser = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Parent User',
             'role' => 'parent',
@@ -312,6 +320,8 @@ class MobilePortalAttendanceTest extends TestCase
             'is_current' => true,
         ]);
         $term = Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
@@ -330,6 +340,8 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $studentUser = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Student User',
             'role' => 'student',
@@ -396,6 +408,8 @@ class MobilePortalAttendanceTest extends TestCase
         ]);
 
         $staff = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Teacher User',
             'role' => 'teacher',

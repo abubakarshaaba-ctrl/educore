@@ -404,7 +404,9 @@ class StaffLifecycleTest extends TestCase
                 'position_title' => 'Teacher',
                 'department_name' => 'Academics',
                 'employment_type' => 'Full-time',
-                'appointment_type' => 'Initial appointment',
+                'appointment_type' => 'Permanent',
+                'gender' => 'female',
+                'qualification' => 'BSc',
             ])
             ->assertRedirect(route('staff.index'));
 
@@ -772,6 +774,7 @@ class StaffLifecycleTest extends TestCase
             $table->string('staff_id')->nullable();
             $table->string('phone')->nullable();
             $table->string('gender', 10)->nullable();
+            $table->string('qualification')->nullable();
             $table->json('qualifications')->nullable();
             $table->boolean('is_active')->default(true);
             $table->boolean('is_super_admin')->default(false);

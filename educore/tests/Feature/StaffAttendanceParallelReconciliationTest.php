@@ -414,6 +414,8 @@ class StaffAttendanceParallelReconciliationTest extends TestCase
         ]);
 
         $teacher = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Dual Curriculum Teacher',
             'role' => 'subject_teacher',

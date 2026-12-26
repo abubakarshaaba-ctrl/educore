@@ -33,6 +33,8 @@ class MobileParallelCurriculumAssignmentImportTest extends TestCase
             'is_current' => true,
         ]);
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Academic Admin',
             'role' => 'admin',

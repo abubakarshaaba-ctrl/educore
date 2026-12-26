@@ -30,7 +30,7 @@ class ParallelCurriculumDirectoryTest extends TestCase
         $level = ClassLevel::create([
             'tenant_id' => $context['tenant']->id,
             'name' => 'JSS 1',
-            'section' => 'junior',
+            'section' => 'junior_secondary',
             'order_index' => 1,
         ]);
 
@@ -340,6 +340,8 @@ class ParallelCurriculumDirectoryTest extends TestCase
         ]);
 
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Academic Admin',
             'role' => 'admin',
@@ -362,6 +364,8 @@ class ParallelCurriculumDirectoryTest extends TestCase
     private function teacher(int $tenantId, string $name, string $staffId): User
     {
         return User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenantId,
             'name' => $name,
             'staff_id' => $staffId,

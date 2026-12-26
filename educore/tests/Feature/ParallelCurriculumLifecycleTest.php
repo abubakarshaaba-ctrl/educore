@@ -391,7 +391,7 @@ class ParallelCurriculumLifecycleTest extends TestCase
         $year12 = ClassLevel::create([
             'tenant_id' => $context['tenant']->id,
             'name' => 'Year 12',
-            'section' => 'senior',
+            'section' => 'senior_secondary',
             'order_index' => 12,
         ]);
 
@@ -575,13 +575,13 @@ class ParallelCurriculumLifecycleTest extends TestCase
         $levelOne = ClassLevel::create([
             'tenant_id' => $context['tenant']->id,
             'name' => 'SS 1',
-            'section' => 'senior',
+            'section' => 'senior_secondary',
             'order_index' => 1,
         ]);
         $levelTwo = ClassLevel::create([
             'tenant_id' => $context['tenant']->id,
             'name' => 'SS 2',
-            'section' => 'senior',
+            'section' => 'senior_secondary',
             'order_index' => 2,
         ]);
         $subject = Subject::create([
@@ -911,6 +911,8 @@ class ParallelCurriculumLifecycleTest extends TestCase
         ]);
 
         $term = Term::create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-12-18',
             'tenant_id' => $tenant->id,
             'session_id' => $session->id,
             'name' => 'First Term',
@@ -918,6 +920,8 @@ class ParallelCurriculumLifecycleTest extends TestCase
         ]);
 
         $admin = User::create([
+            'email' => uniqid('staff-').'@example.test',
+            'password' => 'test-password',
             'tenant_id' => $tenant->id,
             'name' => 'Academic Admin',
             'role' => 'admin',
@@ -948,7 +952,7 @@ class ParallelCurriculumLifecycleTest extends TestCase
         $classLevel = ClassLevel::create([
             'tenant_id' => $tenant->id,
             'name' => 'SS 1',
-            'section' => 'senior',
+            'section' => 'senior_secondary',
             'order_index' => 1,
         ]);
 

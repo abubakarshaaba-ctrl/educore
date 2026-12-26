@@ -6,10 +6,12 @@ use App\Models\AcademicTopic;
 use App\Models\AcademicTopicBlock;
 use App\Services\AcademicRepositoryQualityService;
 use Illuminate\Database\Eloquent\Collection;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class AcademicRepositoryQualityServiceTest extends TestCase
 {
+    use \Illuminate\Foundation\Testing\RefreshDatabase;
+
     public function test_strong_topic_passes_core_quality_checks(): void
     {
         $topic = new AcademicTopic([
@@ -30,7 +32,7 @@ class AcademicRepositoryQualityServiceTest extends TestCase
             $this->block('assignment', 'List two insects that undergo complete metamorphosis and state their developmental stages.', 1),
         ]));
 
-        $result = (new AcademicRepositoryQualityService)->inspect($topic);
+        $result = app(AcademicRepositoryQualityService::class)->inspect($topic);
 
         $this->assertGreaterThanOrEqual(70, $result['score']);
         $this->assertTrue($result['checks']['Measurable objectives']);
@@ -58,7 +60,7 @@ class AcademicRepositoryQualityServiceTest extends TestCase
             $this->block('assignment', 'Write short notes on the stages of insect development.', 1),
         ]));
 
-        $result = (new AcademicRepositoryQualityService)->inspect($topic);
+        $result = app(AcademicRepositoryQualityService::class)->inspect($topic);
 
         $this->assertFalse($result['checks']['Measurable objectives']);
         $this->assertNotEmpty($result['critical']);

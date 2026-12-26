@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\User;
 use App\Services\PricingService;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class PricingModelTest extends TestCase
 {
