@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
+# Stop before migrations or rsync if the checkout lacks Laravel.
+for file in artisan composer.json bootstrap/app.php config/app.php routes/web.php app/Models/Term.php app/Http/Controllers/DashboardController.php app/Http/Controllers/SelfDeployController.php app/Services/AcademicCycleService.php resources/views/dashboard/index.blade.php database/migrations/2025_01_01_000003_create_academic_foundation_tables.php; do
+    test -s "educore/$file" || { echo "Missing or empty Laravel file: $file" >&2; exit 1; }
+done
 # Run additive migrations against the live environment before copying new code.
 # Override PHP_BIN in the deployment environment if the host's default PHP is unsuitable.
 PHP_BIN=${PHP_BIN:-php}

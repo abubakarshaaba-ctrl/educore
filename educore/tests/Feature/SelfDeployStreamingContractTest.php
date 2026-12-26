@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\SelfDeployController;
 use Tests\TestCase;
 
 class SelfDeployStreamingContractTest extends TestCase
@@ -73,5 +74,28 @@ class SelfDeployStreamingContractTest extends TestCase
             '$bytes * 3',
             $controller
         );
+    }
+
+    public function test_incomplete_archive_is_rejected_before_any_live_write(): void
+    {
+        $dir = sys_get_temp_dir() . '/deploy-check-' . bin2hex(random_bytes(8));
+        mkdir($dir);
+        $zip = new \ZipArchive();
+        $path = $dir . '/partial.zip';
+        $this->assertTrue($zip->open($path, \ZipArchive::CREATE));
+        $zip->addFromString('repo-master/robots.txt', 'partial release');
+        $zip->close();
+        $this->assertTrue($zip->open($path));
+        try {
+            $method = new \ReflectionMethod(SelfDeployController::class, 'syncZipToLiveTree');
+            $method->invoke(new SelfDeployController(), $zip, $dir);
+            $this->fail('An incomplete archive was accepted.');
+        } catch (\RuntimeException $error) {
+            $this->assertStringContainsString('Incomplete Laravel archive', $error->getMessage());
+            $this->assertFileDoesNotExist($dir . '/robots.txt');
+        } finally {
+            $zip->close();
+            app('files')->deleteDirectory($dir);
+        }
     }
 }

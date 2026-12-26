@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class SelfDeployController extends Controller
 {
-    private const REPO = 'abubakarshaaba-ctrl/educore';
+    private const REPO = 'abubakarshaaba-ctrl/educoreng';
     private const APK_ASSET_NAME = 'EduCore.apk';
     private const APK_CHECKSUM_ASSET_NAME = 'EduCore.apk.sha256';
     private const ANDROID_RELEASE_TAG_PREFIX = 'android-';
@@ -395,6 +395,28 @@ class SelfDeployController extends Controller
      */
     private function syncZipToLiveTree(\ZipArchive $zip, string $docroot): int
     {
+        // GitHub wraps every file in the same generated directory.
+        $root = explode('/', (string) $zip->getNameIndex(0), 2)[0];
+        $required = [
+            'educore/artisan',
+            'educore/composer.json',
+            'educore/bootstrap/app.php',
+            'educore/config/app.php',
+            'educore/routes/web.php',
+            'educore/app/Models/Term.php',
+            'educore/app/Http/Controllers/DashboardController.php',
+            'educore/app/Http/Controllers/SelfDeployController.php',
+            'educore/app/Services/AcademicCycleService.php',
+            'educore/resources/views/dashboard/index.blade.php',
+            'educore/database/migrations/2025_01_01_000003_create_academic_foundation_tables.php',
+        ];
+        foreach ($required as $path) {
+            $entry = $zip->statName($root . '/' . $path);
+            if (! $entry || $entry['size'] < 1) {
+                throw new \RuntimeException("Incomplete Laravel archive. Missing or empty file {$path}");
+            }
+        }
+
         $copied = 0;
 
         for ($i = 0; $i < $zip->numFiles; $i++) {
