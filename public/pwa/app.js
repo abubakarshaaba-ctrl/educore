@@ -1055,7 +1055,7 @@
 
       <section class="hero-card">
         <div class="hero-top">
-          <span>${esc(state.tenant?.current_term || '1st Term')} · ${esc(state.tenant?.current_session || '2025/2026')}</span>
+          <span data-academic-period>${esc(periodLabel())}</span>
           <span class="hero-gold">${isClockedIn ? 'Clocked in' : 'Ready'}</span>
         </div>
         <div class="hero-metrics">
@@ -1185,7 +1185,7 @@
           <span class="tnum" style="font-size:13px;font-weight:500;color:var(--emerald);">${active.attend}%</span>
         </div>
         <div class="progress-track"><div class="progress-fill" style="width:${active.attend}%;"></div></div>
-        <div style="margin-top:6px;font-size:12px;color:var(--text-muted);">${esc(state.tenant?.current_term || '1st Term')} ${esc(state.tenant?.current_session || '2025/2026')} · Consistent punctuality</div>
+        <div style="margin-top:6px;font-size:12px;color:var(--text-muted);"><span data-academic-period>${esc(periodLabel())}</span> · Consistent punctuality</div>
       </section>
 
       <section>
@@ -2110,7 +2110,31 @@
     bindHandlers();
   }
 
+  function periodLabel() {
+    return [state.tenant?.current_term, state.tenant?.current_session].filter(Boolean).join(' · ') || 'Academic period unavailable';
+  }
+
+  async function refreshPeriod() {
+    const school = state.tenant;
+    if (!state.user || !school || !navigator.onLine) return;
+    try {
+      const period = await api('/api/academic-period');
+      if (school !== state.tenant || school.id !== period.tenant?.id) return;
+      school.current_term = period.current_term;
+      school.current_session = period.current_session;
+      document.querySelectorAll('[data-academic-period]').forEach(el => {
+        el.textContent = periodLabel();
+      });
+    } catch {
+      // Retain the last known period while the server is unreachable.
+    }
+  }
+
   async function boot() {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshPeriod();
+    });
+    window.addEventListener('online', refreshPeriod);
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
     }
